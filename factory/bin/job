@@ -45,8 +45,8 @@ TRANSITIONS = {
     "build": {"gate", "needs-human"},
     "gate": {"review", "build", "needs-human"},
     "review": {"approve", "build", "needs-human"},
-    "approve": {"approved", "needs-human"},
-    "approved": {"build", "rejected", "needs-human"},
+    "approve": {"approved", "needs-human", "gate"},  # gate only as the stale path
+    "approved": {"build", "rejected", "needs-human", "gate"},
     "needs-human": {"build", "rejected"},
 }
 TERMINAL = {"merged", "rejected"}
@@ -139,12 +139,13 @@ def running(jobs):
     return [j for j in jobs if j["stage"] not in TERMINAL | PARKED]
 
 
-def one_job():
-    require(CONCURRENCY == 1, "concurrency must be 1 in factory/config.json (ADR 5)")
+def check_concurrency():
+    require(isinstance(CONCURRENCY, int) and not isinstance(CONCURRENCY, bool) and 1 <= CONCURRENCY <= 3,
+            f"concurrency must be a positive integer, 1 to 3, in factory/config.json, not {CONCURRENCY!r}")
 
 
 def require_slot(job_id):
-    one_job()
+    check_concurrency()
     busy = [j["id"] for j in running(all_jobs()) if j["id"] != job_id]
     require(len(busy) < CONCURRENCY,
             f"concurrency {CONCURRENCY} reached; running: {', '.join(busy)}")
@@ -391,10 +392,49 @@ def next_round(job):
     job["reviews"] = {}
 
 
+def is_stale(job):
+    """True when origin/<base> has commits the job's branch lacks. Only fetches."""
+    git(job, "fetch", "origin", BASE)
+    return int(git(job, "rev-list", "--count", f"HEAD..origin/{BASE}").stdout) > 0
+
+
+def restale(job):
+    """Rebase a stale job onto origin/<base> and send it back through the gate, or
+    to needs-human on a conflict. Pushes only the job's own branch, with a lease."""
+    require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
+    was_approved = job["stage"] == "approved"
+    branch = job["branch"]
+    git(job, "fetch", "origin", branch, check=False)
+    res = git(job, "rev-parse", f"origin/{branch}", check=False)
+    expected = res.stdout.strip() if res.returncode == 0 else ""
+    if git(job, "rebase", f"origin/{BASE}", check=False).returncode != 0:
+        git(job, "rebase", "--abort", check=False)
+        why = (f"{branch} conflicts with the new origin/{BASE}, so it could not be rebased. "
+               "Give feedback to resolve it, or reject the job.")
+        escalate(job, why)
+        comment("pr", job["pr"], f"### Factory: needs a human\n\n{why}")
+        label("issue", job["issue"], add=LABELS["needs_human"], remove=LABELS["approved"] if was_approved else None)
+        job["stage"], job["ended"] = "needs-human", now()
+        return job
+    git(job, "push", f"--force-with-lease={branch}:{expected}", "origin", branch)
+    comment("pr", job["pr"], f"### Factory: rebased\n\n{branch} was rebased onto the new origin/{BASE}. "
+                             "The gate runs again.")
+    if was_approved:
+        label("issue", job["issue"], remove=LABELS["approved"])
+    next_round(job)
+    job["round_limit"] += 1  # a rebase never uses up a fix round
+    job["stage"], job["ended"] = "gate", None
+    return job
+
+
 def advance(job, stage):
     old = job["stage"]
     require(stage in TRANSITIONS.get(old, set()) or (stage == "merged" and old not in TERMINAL),
             f"{job['id']}: {old} → {stage} is not a legal transition")
+    stale_path = stage == "gate" and old in {"approve", "approved"}
+    if stale_path:
+        require(CONCURRENCY > 1 and is_stale(job), f"{job['id']}: {old} → gate needs concurrency above 1 and a stale branch")
+        return restale(job)
     d = job_dir(job["id"])
     decision = header(d / "intake.md").get("DECISION") if (d / "intake.md").exists() else None
     intake_body = lambda: "\n".join((d / "intake.md").read_text().split("\n\n", 1)[1:]).strip()
@@ -527,6 +567,8 @@ def advance(job, stage):
         if stage == "approved":
             hits = escalate_matches(job)
             require(not hits, f"escalate_paths match {', '.join(hits)}: the owner decides, use needs-human")
+            if CONCURRENCY > 1 and is_stale(job):
+                return restale(job)
 
     elif old in {"needs-human", "approved"}:
         feedback = sorted(d.glob("feedback-*.md"))
@@ -601,7 +643,7 @@ def cmd_queue():
     concurrency slots; the rest show as `hold` until a running job finishes."""
     jobs = {j["issue"]: j for j in all_jobs()}
     # A job is done once its PR is merged on GitHub, which also closes the issue.
-    one_job()
+    check_concurrency()
     for j in jobs.values():
         if j["stage"] not in TERMINAL and j["pr"]:
             state = pr_state(j)
@@ -609,6 +651,10 @@ def cmd_queue():
                 save(advance(sync(j), "merged"))
             elif state == "CLOSED" and j["stage"] == "approved":
                 save(advance(sync(j), "needs-human"))
+    if CONCURRENCY > 1:
+        for j in jobs.values():
+            if j["stage"] == "approved" and Path(j["worktree"]).exists() and is_stale(j):
+                save(restale(j))
     issues = gh_json("issue", "list", "--label", LABELS["queue"], "--state", "open",
                      "--limit", "200", "--json", "number,title")
     open_numbers = {i["number"] for i in issues}
