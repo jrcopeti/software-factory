@@ -173,10 +173,10 @@ in the 4c row is replaced by this PR; the issue sync updates issue #27 after it 
 
 ## 2026-12-05: step 4b concurrency is a setting (#32)
 
-`concurrency` is now 1 (default), 2 or 3; `job` and `preflight` refuse anything else (0, 4, negatives,
-non-integers, booleans). The owner capped it at 3, which overrides the "any positive number" in the first
-spec. The tests cover two jobs running and a third held, and the invalid values. ADR 5 is rewritten around
-1 to 3 with an `amended_by` note, and `factory/project.md` (an `escalate_paths` file) now says concurrency
+`concurrency` is now a positive whole number, default 1, with no upper limit as in the original factory; `job` and
+`preflight` refuse anything else (0, negatives, non-integers, booleans). The owner briefly capped it at 3,
+then removed the cap. The tests cover two jobs running and a third held, and the invalid values. ADR 5 is rewritten around
+a settable `concurrency` with an `amended_by` note, and `factory/project.md` (an `escalate_paths` file) now says concurrency
 defaults to 1 and only the owner raises it, so the PR goes to the owner.
 
 Rescoped by the owner after two build rounds: the first build also had a stale check, a rebase, a

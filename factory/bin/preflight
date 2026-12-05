@@ -52,8 +52,8 @@ def main(argv):
             for label in CONFIG["labels"].values():
                 check(f"label {label}", label in have, f"gh label create {label}")
     n = CONFIG["concurrency"]
-    check("concurrency is 1, 2 or 3", isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 3,
-          "set concurrency to 1, 2 or 3 in factory/config.json")
+    check("concurrency is a positive whole number", isinstance(n, int) and not isinstance(n, bool) and n >= 1,
+          "set concurrency to a positive whole number (1 or more) in factory/config.json")
     agents = {p.stem for p in (REPO / ".claude/agents").glob("*.md")}
     check("a model in config.json for each agent",
           set(CONFIG["models"]) == {"intake", "spec-writer", "builder", "approver"} and

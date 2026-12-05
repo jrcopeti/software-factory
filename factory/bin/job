@@ -140,8 +140,8 @@ def running(jobs):
 
 
 def check_concurrency():
-    require(isinstance(CONCURRENCY, int) and not isinstance(CONCURRENCY, bool) and 1 <= CONCURRENCY <= 3,
-            f"concurrency must be a positive integer, 1, 2 or 3, in factory/config.json, not {CONCURRENCY!r}")
+    require(isinstance(CONCURRENCY, int) and not isinstance(CONCURRENCY, bool) and CONCURRENCY >= 1,
+            f"concurrency must be a positive whole number (1 or more) in factory/config.json, not {CONCURRENCY!r}")
 
 
 def require_slot(job_id):

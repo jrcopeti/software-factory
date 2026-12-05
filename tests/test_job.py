@@ -113,7 +113,7 @@ def third_job_is_held_at_2(env):
     env.assertEqual(rows["3"][0], "hold")
 
 
-INVALID = (0, -1, 4, 1.5, "2", True)
+INVALID = (0, -1, 1.5, "2", True)
 
 
 def invalid_values_are_refused(env):
@@ -123,8 +123,7 @@ def invalid_values_are_refused(env):
         for args in (("create", "2"), ("queue",)):
             res = env.job(*args)
             env.assertNotEqual(res.returncode, 0, f"{args[0]} accepted concurrency {value!r}")
-            env.assertIn("positive integer", res.stderr)
-            env.assertIn("1, 2 or 3", res.stderr)
+            env.assertIn("positive whole number", res.stderr)
 
 
 class ConcurrencyTest(Env):
@@ -164,11 +163,11 @@ class ConcurrencyTest(Env):
         invalid_values_are_refused(self)
 
     def test_preflight_checks_the_value(self):
-        for value in (1, 2, 3, *INVALID):
+        for value in (1, 2, 3, 10, *INVALID):
             self.set_config(concurrency=value)
             res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight"])
             line = next(l for l in res.stdout.splitlines() if "concurrency" in l)
-            self.assertEqual(line.startswith("ok"), value in (1, 2, 3) and value is not True, f"{value!r}: {line}")
+            self.assertEqual(line.startswith("ok"), value in (1, 2, 3, 10) and value is not True, f"{value!r}: {line}")
 
     def test_guard_tests_fail_without_require_slot_check(self):
         self.patch_job("require(len(busy) < CONCURRENCY,", "require(True,")
@@ -177,7 +176,7 @@ class ConcurrencyTest(Env):
 
     def test_guard_tests_fail_without_validation(self):
         self.patch_job("require(isinstance(CONCURRENCY, int) and not isinstance(CONCURRENCY, bool) "
-                       "and 1 <= CONCURRENCY <= 3,", "require(True,")
+                       "and CONCURRENCY >= 1,", "require(True,")
         with self.assertRaises(AssertionError):
             invalid_values_are_refused(self)
 

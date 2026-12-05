@@ -22,7 +22,7 @@ This project's hot spots:
   command.
 - Check every `gh` and `git` call in `factory/bin/` for quoting and for a path that could merge,
   push to the base or touch another branch.
-- The factory must never gain a merge path, and `concurrency` defaults to 1 and is raised only by the owner in the protected `config.json`, up to 3.
+- The factory must never gain a merge path, and `concurrency` defaults to 1 and is raised only by the owner in the protected `config.json`.
 - Check the agents' tool lists and the builder's hook.
 - Check that no key, webhook URL, email address, IP address, home path or private repo name enters
   the repo, docs or examples (see `.gitleaks.toml`), and that `.githooks/` and the CI secret scan
