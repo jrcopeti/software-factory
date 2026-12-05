@@ -151,3 +151,22 @@ for leaving all of `AGENTS.md`, `CLAUDE.md` and `project.md` off ("every step PR
 and devlog, less so `AGENTS.md`, and not `CLAUDE.md` or `project.md`, which every agent reads and which are
 rarely edited; those two are now on `escalate_paths`. Possible follow-up: add `.github/*`, `.githooks/*` and `.gitleaks.toml`
 to the template's `protected_paths`.
+
+## 2026-12-05: step 4c reads the shared path lists
+
+With `escalate_paths` (#29), step 4c no longer needs a list of its own. `job merge` refuses when a
+changed file matches `protected_paths` or `escalate_paths`, using the same match as `advance
+approved`; the `auto_merge` block is only `enabled`. A protected change already fails the gate and an
+escalate match already can't reach `approved`, so the check is defence in depth, one place to keep in
+step instead of two. What the two lists left out, `factory/bin/*` and the public prose the approver
+always escalates (`docs/adr/*`, `GLOSSARY.md`, `README.md`, `docs/threat-model.md`), moves onto
+`escalate_paths` in 4c's own PR: `templates/config.json` in the PR, `factory/config.json` by the owner.
+That also stops any PR that touches `factory/bin/` from reaching `approved`. `factory/project.md` already
+asks the approver to escalate a change to a stage, transition, label or GitHub side effect in
+`factory/bin/job`; this widens it to any change in `factory/bin/`. Steps 4b and 4c escalate anyway, and
+step 5's tests and step 6's installer (`bin/software-factory`) are outside the path. The cost is that a
+later fix in `factory/bin/` always goes to the owner, which is the intent. fnmatch's `*` matches `/`, so
+`docs/adr/*` covers nested files; `README.md` and `GLOSSARY.md` match the top-level files only, which
+are the public prose. Because the lists start empty until the owner edits `factory/config.json`,
+`job merge` refuses while `auto_merge` is on and `escalate_paths` is empty. The `never_paths` wording
+in the 4c row is replaced by this PR; the issue sync updates issue #27 after it merges.
