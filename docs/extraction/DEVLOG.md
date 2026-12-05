@@ -90,3 +90,12 @@ byte-identical on refusal), no merge path (static scan plus the fake `gh` log), 
 names, `route` with `frontend` on and off, and gate PASS and FAIL. Two tests patch a copy of `job` to
 drop the `one_job` or `require_slot` check and assert the guard tests then fail. `factory/bin/*`,
 `checks.sh` and `config.json` are unchanged.
+
+## 2026-12-05: step 4a (plan and devlog move with the change, #21)
+
+Wrote the rule that every epic-step PR marks its PLAN row `done`, appends a DEVLOG entry and updates
+the docs and config it makes out of date, with protected files named in the PR for the owner. It is
+in `factory/conventions.md`, `.claude/agents/spec-writer.md` (the spec lists these edits) and
+`.claude/agents/reviewer-code.md` (a miss is a `CHANGES` finding). Follow-ups are proposed in the PR
+description or `decision.md`, never filed as issues. Prose only; `factory/bin/*`, the gate and
+`config.json` are unchanged.
