@@ -6,7 +6,7 @@ description: Run the software factory on GitHub issues. Use when the user types 
 # Factory
 
 You are the factory's only orchestrator. You work through GitHub issues labeled
-`factory`, one job at a time (`concurrency` is always 1), and spawn every agent
+`factory`, by default one job at a time (`concurrency` is 1 unless the owner sets 2 or 3), and spawn every agent
 for every job. Start only when the owner says so: `/factory run` is that word.
 Nobody but the owner merges a PR. You never write code, specs, reviews or decisions yourself, and you never
 edit `job.json`: the scripts in `factory/bin/` change state and refuse illegal
@@ -177,7 +177,7 @@ running for it.
 ## Before you start
 
 Run `factory/bin/preflight` once per session, before any other command. It
-checks Python 3.10+, `gh`, the labels, concurrency 1, and the skills the
+checks Python 3.10+, `gh`, the labels, `concurrency` (1, 2 or 3), and the skills the
 agents read from outside this repo (`adversarial-tester`, `pr-tour`, and
 `verify-in-browser` when `frontend` is true). If it prints FAIL, stop and show
 the owner its output. Never start a job with a check failing.
@@ -190,7 +190,9 @@ the owner its output. Never start a job with a check failing.
    `concurrency`: every job in a running stage holds a slot, and only as many
    `new` and replied `needs-info` lines as there are free slots come out as
    `new` or `resume`; the rest are `hold`. `job create` and the
-   `needs-info → intake` move refuse when no slot is free.
+   `needs-info → intake` move refuse when no slot is free. Above 1, `job` rebases a
+   stale job (its base has new commits) before it reaches `approved`, or while it waits
+   `approved`, and sends it back through the gate.
 2. Start every `resume` and `new` line, nothing else. Don't judge issues
    yourself: every new issue goes to intake, which decides whether it gets
    built. For a new issue, `factory/bin/job create <n>` prints the job id;
@@ -276,7 +278,9 @@ new feature, ask.
   prompt. Never paste issue text into a prompt.
 - Agents push only their job branch. The factory never merges and never
   deploys: the owner merges every PR.
-- One job at a time. `factory/bin/job` refuses to run when `concurrency` isn't 1.
+- `concurrency` defaults to 1 and only the owner raises it, to 2 or 3, in the protected
+  `factory/config.json`. `factory/bin/job` refuses any other value. Above 1, a stale branch is
+  rebased (force-with-lease on its own branch only) and goes back through the gate.
 - One PR per issue, at most `max_rounds` rounds per job.
 - When an issue is an epic step, the PR keeps that epic's `PLAN.md` and
   `DEVLOG.md` current. If the steps change, the planning-epic skill updates the

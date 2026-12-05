@@ -170,3 +170,17 @@ later fix in `factory/bin/` always goes to the owner, which is the intent. fnmat
 are the public prose. Because the lists start empty until the owner edits `factory/config.json`,
 `job merge` refuses while `auto_merge` is on and `escalate_paths` is empty. The `never_paths` wording
 in the 4c row is replaced by this PR; the issue sync updates issue #27 after it merges.
+
+## 2026-12-05: step 4b concurrency is a setting (#22)
+
+`concurrency` is now 1 (default), 2 or 3; `job` and `preflight` refuse anything else (0, 4, negatives,
+non-integers, booleans). The owner capped it at 3 after the issue was filed, which overrides the "any
+positive number" in the issue and spec. A stale job (`origin/<base>` has commits it lacks) is rebased,
+force-pushed with `--force-with-lease` on its own branch, and sent back to `gate` when it is about to
+reach `approved` (`advance approved`) or is `approved` when `job queue` runs. A rebase conflict aborts the
+rebase and parks the job at `needs-human`. A rebase starts a new round and raises `round_limit` by 1, so it
+never uses up a fix round while the gate and reviews still get a fresh `round-N/`. All of this runs only
+when `concurrency` is above 1, so at 1 every existing behaviour is unchanged. `is_stale(job)` is the one
+helper, with no side effect beyond the fetch; step 4c reuses it for `job merge`. ADR 5 gained an
+`amended_by` note, and `factory/project.md` (an `escalate_paths` file) now says concurrency defaults to 1
+and only the owner raises it, so the PR goes to the owner.

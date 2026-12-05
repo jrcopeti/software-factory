@@ -42,7 +42,8 @@ owner says so, `/factory run` builds those issues one at a time through
 intake → spec → build → gate → review → approve, one PR per issue. The factory
 never merges: an approved PR is labeled `factory:approved`, and the owner
 merges every PR. Models, routing and limits are in `factory/config.json`
-(`concurrency` must stay 1; `frontend: false` here, so no UX/UI review). State is in
+(`concurrency` is 1 by default; the owner may set 2 or 3 in the protected `factory/config.json`, and then `job`
+rebases a stale branch and sends it back through the gate; `frontend: false` here, so no UX/UI review). State is in
 `factory/jobs/` (gitignored); `factory/bin/job` is its only writer. Checks:
 `factory/checks.sh`. Dashboard: `cd factory && python3 -m http.server`, then
 open http://localhost:8000/dashboard.html.
