@@ -90,3 +90,20 @@ byte-identical on refusal), no merge path (static scan plus the fake `gh` log), 
 names, `route` with `frontend` on and off, and gate PASS and FAIL. Two tests patch a copy of `job` to
 drop the `one_job` or `require_slot` check and assert the guard tests then fail. `factory/bin/*`,
 `checks.sh` and `config.json` are unchanged.
+
+## 2026-12-05: auto-merge planned (step 4c)
+
+The owner asked whether approved PRs could merge themselves. Grilled it: yes, as a setting. Decisions:
+`factory/bin/job merge <n>` does the merge (`gh pr merge --merge`) after `approved`, only when
+`auto_merge.enabled` is true; the approver still only recommends, so the merge is a script behind a
+setting, not an agent's choice. It refuses and leaves the job `approved` on a red check, a stale
+branch, a changed file in `auto_merge.never_paths` (its own list, so it doesn't wait on step 2a; the plan review added the
+public prose the approver always escalates: ADRs, GLOSSARY, README, threat model) or a
+job not `approved`; the owner then merges by hand. The setting is off by default and the owner turns
+it on, since `config.json` is protected. A merge posts a PR comment and records `merged_by`.
+
+ADR 4 ("A factory that merges its own work is a dark factory") will be amended, not replaced, as step 4b
+will do for ADR 5; ADR 6 will record that auto-merge is opt-in. Both are written by step 4c. GLOSSARY changes Owner and Recommendation
+and gains Auto-merge. The step's own PR touches `factory/bin/job`, so it never auto-merges. Step 7b's
+"MERGE IT" card stays. 4c is built after 4b, which supplies the stale check at concurrency above 1; `job queue` records
+`merged_by: owner` when it sees a merge made on GitHub.
