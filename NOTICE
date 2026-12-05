@@ -1,0 +1,12 @@
+software-factory
+Copyright (C) 2026 the owner of jrcopeti/software-factory
+
+Licensed under the GNU General Public License v3.0; see LICENSE.
+
+Includes code from, modified since:
+- the software factory by ZazenCodes, GPL-3.0:
+  https://github.com/zazencodes/zazencodes-season-3/tree/main/src/software-factory-claude-code-v2
+
+Skills the agents use, not included here:
+- adversarial-tester and pr-tour, from https://github.com/dmoka/skills
+- grilling and domain-modeling, from https://github.com/mattpocock/skills
