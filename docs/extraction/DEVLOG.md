@@ -128,6 +128,30 @@ list is `.claude/*`, `factory/project.md` and `CLAUDE.md`; `AGENTS.md`, `PLAN.md
 on it because every epic step edits the plan and devlog, and escalating them would stop every job from
 being approved. `factory/config.json` is protected, so the owner adds the list.
 
+## 2026-12-05: step 2a (prices and escalate paths, #20)
+
+The factory's first build, and my first plan, had `.claude/*` going on `protected_paths`. That list
+forbids the factory to edit a file, so it would have blocked every step that edits `.claude/` (4b,
+4c, 7a) in the repo that builds itself. #29 added `escalate_paths` for that: editable, never
+approved without the owner. Step 2a now puts `.claude/*`, `factory/project.md` and `CLAUDE.md` on
+`escalate_paths` in `factory/config.json` and `templates/config.json`, and leaves `protected_paths`
+as it was (`factory/checks.sh` and `factory/config.json` in the template; the same plus `.github/*`,
+`.githooks/*` and `.gitleaks.toml` here). The owner made the edits to `factory/config.json` by hand,
+since it is protected.
+
+Prices checked on 2026-12-05 against the table at platform.claude.com/docs/en/about-claude/pricing:
+every value matched except `claude-sonnet-5-5` `cache_read`, 0.2 in the config and 0.10 on the page,
+now 0.1. Haiku 5.5 uses the row for prompts up to 100,000 tokens. The date is the new top-level
+`prices_checked`, outside `prices_usd_per_mtok`, because `cost_usd` in `factory/bin/job` looks prices
+up by model name. The config has no entry for Fable 5.2 (the page lists it at $8 input, $40 output);
+nothing in the factory runs on it, so none was added.
+
+`AGENTS.md`, `PLAN.md` and `DEVLOG.md` are on neither list: epic steps edit them. The earlier reason
+for leaving all of `AGENTS.md`, `CLAUDE.md` and `project.md` off ("every step PR edits them") fit the plan
+and devlog, less so `AGENTS.md`, and not `CLAUDE.md` or `project.md`, which every agent reads and which are
+rarely edited; those two are now on `escalate_paths`. Possible follow-up: add `.github/*`, `.githooks/*` and `.gitleaks.toml`
+to the template's `protected_paths`.
+
 ## 2026-12-05: step 4c reads the shared path lists
 
 With `escalate_paths` (#29), step 4c no longer needs a list of its own. `job merge` refuses when a
