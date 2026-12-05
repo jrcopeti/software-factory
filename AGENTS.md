@@ -27,6 +27,8 @@ rules there, not in the core files (`manifest.json` lists them). Starters are in
   dev server and no dependency install.
 - Validation: `bash factory/checks.sh` (Python syntax, `config.json`, shell syntax, and the unit
   tests in `tests/` once they exist). CI runs it, plus gitleaks and the image check.
+- The unit tests in `tests/` run copies of `factory/bin/*` against a fake `gh` and a local `origin`, so they
+  need no network and never touch `factory/jobs/`.
 
 ## Software factory
 
