@@ -5,7 +5,7 @@ project installs from a tagged version, and that showcases the factory by buildi
 ticket-bay-bot is the first project to install it.
 
 **Done when:** the steps below are done, `v0.1.0` is tagged, ticket-bay-bot runs the factory
-installed from it, and steps 2 to 11 each link a PR the factory built or drafted.
+installed from it, and every step from 2 on links a PR the factory built or drafted.
 
 ## Decisions
 
@@ -28,6 +28,14 @@ installed from it, and steps 2 to 11 each link a PR the factory built or drafted
 - **Tests never touch real GitHub:** a fake `gh` on PATH.
 - **Docs last,** so they describe what shipped; the owner approves each in its PR.
 - **Other projects adopt it in their own epics,** after this one.
+- **Follow-ups go through the plan** (GLOSSARY: Follow-up): found mid-build, proposed in a PR or
+  `decision.md`, filed only by a merged plan PR. Lettered steps (2a, 4a, 4b, 7a, 7b) keep the
+  numbers of the issues already filed.
+- **Build order:** merge PRs #17 (step 3) and #18 (step 4) first, since they are built; then 4a, so
+  its rule covers every step after it; then 2a, 4b, 5, 6, 7, 7a, 7b and 8 onward. The queue
+  follows issue numbers, not this table, so the owner starts them in that order.
+- **The three docs stay unprotected** (step 2a): every step PR updates `AGENTS.md`, `PLAN.md` or
+  `DEVLOG.md`, so protecting them would escalate every PR. Changing that is a plan change.
 
 ## Steps
 
@@ -35,12 +43,17 @@ installed from it, and steps 2 to 11 each link a PR the factory built or drafted
 |---|---|---|---|
 | 1 | **Bootstrap:** the repo with the factory, hooks and CI, labels, and this plan with its glossary and ADRs. | CI is green on `main`, and `factory/bin/preflight --planning` prints `preflight: ready` | done 2026-12-05 (#1) |
 | 2 | **Core vs profile:** move every project-specific line out of the agents and the factory skill into `factory/project.md`, which every agent reads; add `templates/` with starter profile files and `manifest.json` listing the core. | `grep` finds no project-specific line in a core file; each agent's Read list names `factory/project.md` | done 2026-12-05 (#2) |
+| 2a | **Prices and protected paths** (#15): check `prices_usd_per_mtok` in `factory/config.json` against the current published prices and write "last checked <date>" beside them; add `.claude/*` to `protected_paths` in `factory/config.json` and `templates/config.json`, and leave `AGENTS.md`, `CLAUDE.md` and `factory/project.md` out, saying why in the PR. | The prices carry a check date; `protected_paths` lists `.claude/*` in both files; the PR explains the three docs left out | todo |
 | 3 | **Conventions:** write `factory/conventions.md` with the branch, commit, plan/devlog and code-review rules, and point every core file at it instead of `~/brain`. | `grep -r '~/brain' .claude factory` prints nothing | todo |
 | 4 | **Tests for the job scripts:** unit tests for `job`, `route` and `gate` against a fake `gh`: legal and illegal moves, no merge path, concurrency 1, branch names, frontend on and off. | `bash factory/checks.sh` runs them and CI is green; removing the concurrency check makes a test fail | todo |
+| 4a | **Plan and devlog move with the change:** write into `factory/conventions.md`, the spec-writer prompt and the reviewer-code prompt that every epic-step PR marks its row `done` in `PLAN.md`, adds a DEVLOG entry, and updates any `config.json` or doc the change touches, and that the code reviewer fails a PR that skips them; and that a follow-up is proposed in a PR or `decision.md`, never filed as an issue. It adds to the sections step 3 wrote, and marks its own row and DEVLOG entry, since the rule doesn't exist until it merges. | `grep` finds each rule in all three files; the next epic-step spec lists the PLAN and DEVLOG edits | todo |
+| 4b | **Concurrency is a setting:** `concurrency` in `config.json` can be any positive number. `job`, `preflight`, the factory skill and `AGENTS.md` stop requiring 1; the default stays 1; the concurrency tests from step 4 are rewritten to match; ADR 5 is amended (not replaced) to say one is the default, not the rule. | Tests set `concurrency` to 2 and show two jobs run and a third is held; with 1 nothing changes; ADR 5 carries an `amended_by` note | todo |
 | 5 | **Tests for sync-issues:** create, update, label, close and reopen against a fake `gh`, and the dry run changing nothing. | `bash factory/checks.sh` runs them and CI is green | todo |
 | 6 | **Installer:** `bin/software-factory` with `install`, `update` and `doctor`, `factory/installed.json`, and tests. | The tests install into a temp repo, refuse an update over an edited core file, and change nothing without `--yes` | todo |
 | 7 | **Builder uses verify-in-browser:** when the target project has `.claude/skills/verify-in-browser/`, the builder checks pages with it, as the UX and UI reviewers do. | `builder.md` says so, in the same words as the reviewers | todo |
-| 8 | **CHANGELOG:** `CHANGELOG.md` with v0.1.0, listing what steps 2 to 7 changed. | It names each step from 2 to 7 | todo |
+| 7a | **pr-tour on escalation** (#16): when the approver escalates a PR that changes more than `pr_tour.when_files_over` files, the factory runs pr-tour as it does on approval, and gives the owner the path. | `.claude/skills/factory/SKILL.md` says so under the ESCALATE branch | todo |
+| 7b | **Dashboard status colors:** in `factory/dashboard.html`, an approved job's card says "MERGE IT" in green text with a green border; needs-info is yellow; needs-human stays red. | With one job in each stage, the dashboard shows green "MERGE IT", yellow needs-info and red needs-human | todo |
+| 8 | **CHANGELOG:** `CHANGELOG.md` with v0.1.0, listing what steps 2 to 7b changed. | It names each step from 2 to 7b, lettered ones included | todo |
 | 9 | **Tag v0.1.0** on `main`. | `git ls-remote --tags origin v0.1.0` prints it | todo |
 | 10 | **Threat model:** `docs/threat-model.md`: agents with push rights reading untrusted issue text, and how each leg of the trifecta is cut. | The owner approves it in its PR | todo |
 | 11 | **README:** prose, with the pipeline diagram, how to install, and links to this epic's factory PRs. | The owner approves it in its PR | todo |
@@ -60,7 +73,8 @@ installed from it, and steps 2 to 11 each link a PR the factory built or drafted
 
 | Doc | What changes | Step |
 |---|---|---|
-| `AGENTS.md` | the conventions and installer, once they exist (the profile is done) | 3, 6 |
+| `factory/conventions.md` | the plan/devlog and follow-up rule | 4a |
+| `AGENTS.md` | the conventions, concurrency and installer, once they exist (the profile is done) | 3, 4b, 6 |
 | `README.md` | written: it is a stub | 11 |
 | ticket-bay-bot's `AGENTS.md` | the factory section points at this repo | 12 |
 
