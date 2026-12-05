@@ -160,6 +160,12 @@ finished:
 - `ESCALATE`: `factory/bin/job advance <id> needs-human`. It marks the PR ready,
   posts the decision on it and labels the issue `factory:needs-human`.
 
+`advance <id> approved` is refused when the branch changes a file matching
+`escalate_paths` in `config.json`. Don't retry `approved`: that is an ESCALATE,
+so run `factory/bin/job advance <id> needs-human`. If `decision.md` says
+`APPROVE` while files match, it must say `ESCALATE` and name those files first:
+respawn the `approver` to rewrite it.
+
 Never merge, even an approved PR: no `gh pr merge`, no push to the base. The
 owner merges on GitHub, and `factory/bin/job queue` then moves the job to
 `merged`. A job is finished for this run when it reaches `approved`,

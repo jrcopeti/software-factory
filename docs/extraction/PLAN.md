@@ -36,8 +36,10 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 - **Build order:** merge PRs #17 (step 3) and #18 (step 4) first, since they are built; then 4a, so
   its rule covers every step after it; then 2a, 4b, 4c, 5, 6, 7, 7a, 7b and 8 onward. The queue
   follows issue numbers, not this table, so the owner starts them in that order.
-- **The three docs stay unprotected** (step 2a): every step PR updates `AGENTS.md`, `PLAN.md` or
-  `DEVLOG.md`, so protecting them would escalate every PR. Changing that is a plan change.
+- **Two path lists** (step 2a, #29): `protected_paths` forbids the factory to edit a file (checks,
+  config, CI, hooks); `escalate_paths` (`.claude/*`, `factory/project.md`, `CLAUDE.md`) lets it edit
+  but the job can't reach `approved` without the owner. `AGENTS.md`, `PLAN.md` and `DEVLOG.md` are on
+  neither, since step PRs edit them. Changing that is a plan change.
 
 ## Steps
 
@@ -45,7 +47,7 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 |---|---|---|---|
 | 1 | **Bootstrap:** the repo with the factory, hooks and CI, labels, and this plan with its glossary and ADRs. | CI is green on `main`, and `factory/bin/preflight --planning` prints `preflight: ready` | done 2026-12-05 (#1) |
 | 2 | **Core vs profile:** move every project-specific line out of the agents and the factory skill into `factory/project.md`, which every agent reads; add `templates/` with starter profile files and `manifest.json` listing the core. | `grep` finds no project-specific line in a core file; each agent's Read list names `factory/project.md` | done 2026-12-05 (#2) |
-| 2a | **Prices and protected paths** (#15): check `prices_usd_per_mtok` in `factory/config.json` against the current published prices and write "last checked <date>" beside them; add `.claude/*` to `protected_paths` in `factory/config.json` and `templates/config.json`, and leave `AGENTS.md`, `CLAUDE.md` and `factory/project.md` out, saying why in the PR. | The prices carry a check date; `protected_paths` lists `.claude/*` in both files; the PR explains the three docs left out | done 2026-12-05 (#28) |
+| 2a | **Prices and escalate paths** (#15): check `prices_usd_per_mtok` in `factory/config.json` against the current published prices and write the date in a top-level `prices_checked`; put `.claude/*`, `factory/project.md` and `CLAUDE.md` on `escalate_paths` (added by #29) in `factory/config.json` and `templates/config.json`, leaving `protected_paths` as it is and `AGENTS.md` on neither list, saying why in the PR. | `prices_checked` holds the date; `escalate_paths` lists the three files in both configs; the PR explains the choice | done 2026-12-05 (#28) |
 | 3 | **Conventions:** write `factory/conventions.md` with the branch, commit, plan/devlog and code-review rules, and point every core file at it instead of `~/brain`. | `grep -r '~/brain' .claude factory` prints nothing | done 2026-12-05 (#17) |
 | 4 | **Tests for the job scripts:** unit tests for `job`, `route` and `gate` against a fake `gh`: legal and illegal moves, no merge path, concurrency 1, branch names, frontend on and off. | `bash factory/checks.sh` runs them and CI is green; removing the concurrency check makes a test fail | done 2026-12-05 (#18) |
 | 4a | **Plan and devlog move with the change:** write into `factory/conventions.md`, the spec-writer prompt and the reviewer-code prompt that every epic-step PR marks its row `done` in `PLAN.md`, adds a DEVLOG entry, and updates any `config.json` or doc the change touches, and that the code reviewer fails a PR that skips them; and that a follow-up is proposed in a PR or `decision.md`, never filed as an issue. It adds to the sections step 3 wrote, and marks its own row and DEVLOG entry, since the rule doesn't exist until it merges. | `grep` finds each rule in all three files; the next epic-step spec lists the PLAN and DEVLOG edits | done 2026-12-05 (#25) |

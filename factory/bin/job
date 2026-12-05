@@ -20,6 +20,7 @@ Usage:
 """
 
 import fcntl
+import fnmatch
 import json
 import os
 import re
@@ -355,6 +356,22 @@ def git(job, *args, check=True):
     return run(["git", *args], cwd=job["worktree"], check=check)
 
 
+def escalate_matches(job):
+    """Files the branch added, changed, deleted or renamed that match escalate_paths."""
+    patterns = CONFIG.get("escalate_paths", [])
+    diff = git(job, "diff", "--name-status", "-z", f"origin/{BASE}...HEAD")
+    fields = diff.stdout.split("\0")
+    hits = []
+    i = 0
+    while i < len(fields) and fields[i]:
+        count = 3 if fields[i][0] in "RC" else 2  # status, then one path, or two for R and C
+        for path in fields[i + 1:i + count]:
+            if any(fnmatch.fnmatch(path, p) for p in patterns) and path not in hits:
+                hits.append(path)
+        i += count
+    return hits
+
+
 def pr_state(job):
     return gh_json("pr", "view", str(job["pr"]), "--json", "state")["state"]
 
@@ -507,6 +524,9 @@ def advance(job, stage):
         want = "APPROVE" if stage == "approved" else "ESCALATE"
         line = first_line(d / "decision.md")
         require(line == want, f"decision.md starts with {line!r}, not {want}")
+        if stage == "approved":
+            hits = escalate_matches(job)
+            require(not hits, f"escalate_paths match {', '.join(hits)}: the owner decides, use needs-human")
 
     elif old in {"needs-human", "approved"}:
         feedback = sorted(d.glob("feedback-*.md"))

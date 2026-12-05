@@ -53,8 +53,12 @@
   },
   "protected_paths": [
     "factory/checks.sh",
-    "factory/config.json",
-    ".claude/*"
+    "factory/config.json"
+  ],
+  "escalate_paths": [
+    ".claude/*",
+    "factory/project.md",
+    "CLAUDE.md"
   ],
   "ports": {
     "base": 5100,
