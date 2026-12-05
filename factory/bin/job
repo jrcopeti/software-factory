@@ -359,12 +359,16 @@ def git(job, *args, check=True):
 def escalate_matches(job):
     """Files the branch added, changed, deleted or renamed that match escalate_paths."""
     patterns = CONFIG.get("escalate_paths", [])
-    diff = git(job, "diff", "--name-status", f"origin/{BASE}...HEAD")
+    diff = git(job, "diff", "--name-status", "-z", f"origin/{BASE}...HEAD")
+    fields = diff.stdout.split("\0")
     hits = []
-    for line in diff.stdout.splitlines():
-        for path in line.split("\t")[1:]:
+    i = 0
+    while i < len(fields) and fields[i]:
+        count = 3 if fields[i][0] in "RC" else 2  # status, then one path, or two for R and C
+        for path in fields[i + 1:i + count]:
             if any(fnmatch.fnmatch(path, p) for p in patterns) and path not in hits:
                 hits.append(path)
+        i += count
     return hits
 
 

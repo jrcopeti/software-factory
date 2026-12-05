@@ -30,6 +30,11 @@ class EscalatePathsTest(Env):
         self.commit(wt, {".claude/agents/x.md": "x\n"})
         self.assert_refused(".claude/agents/x.md")
 
+    def test_non_ascii_match_is_refused(self):
+        wt = self.at_approve(escalate_paths=[".claude/*"])
+        self.commit(wt, {".claude/agents/café.md": "x\n"})
+        self.assert_refused(".claude/agents/café.md")
+
     def test_non_match_is_approved(self):
         wt = self.at_approve(escalate_paths=[".claude/*"])
         self.commit(wt, {"notes.txt": "x\n"})
