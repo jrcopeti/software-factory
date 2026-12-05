@@ -1,0 +1,39 @@
+import json
+
+from tests.harness import Env
+
+
+class RouteTest(Env):
+    def route_reviewers(self, risk="low", surfaces="none"):
+        self.write_job()
+        self.write_intake(risk=risk, surfaces=surfaces)
+        res = self.route("001-add-dark-mode")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        return set(self.job_state()["agents"]["reviewers"])
+
+    def test_route_base_reviewers(self):
+        self.assertEqual(self.route_reviewers(), {"code", "adversarial"})
+
+    def test_route_ui_with_frontend_off(self):
+        self.assertEqual(self.route_reviewers(surfaces="ui"), {"code", "adversarial"})
+
+    def test_route_ui_with_frontend_on(self):
+        self.set_config(frontend=True)
+        self.assertEqual(self.route_reviewers(surfaces="ui"), {"code", "adversarial", "ux", "ui"})
+
+    def test_route_security_with_frontend_off_and_on(self):
+        self.assertEqual(self.route_reviewers(surfaces="ui, security"), {"code", "adversarial", "security"})
+        self.set_config(frontend=True)
+        self.assertEqual(self.route_reviewers(surfaces="security"), {"code", "adversarial", "security"})
+
+    def test_route_unknown_risk_is_refused(self):
+        self.write_job()
+        self.write_intake(risk="extreme")
+        self.assertNotEqual(self.route("001-add-dark-mode").returncode, 0)
+        self.assertIsNone(self.job_state()["agents"])
+
+    def test_route_unknown_surface_is_refused(self):
+        self.write_job()
+        self.write_intake(surfaces="database")
+        self.assertNotEqual(self.route("001-add-dark-mode").returncode, 0)
+        self.assertIsNone(self.job_state()["agents"])
