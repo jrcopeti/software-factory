@@ -35,7 +35,7 @@ command with `cd <path> && `.
 
 ## Read
 
-1. `AGENTS.md` (or `CLAUDE.md`) in the worktree.
+1. `AGENTS.md` (or `CLAUDE.md`) and `factory/project.md` in the worktree.
 2. `<job folder>/spec.md` and `<job folder>/build.md`.
 3. The change: `git diff <base>...<branch>`.
 4. From round 2 on, your own review from the last round that had reviews

@@ -16,6 +16,11 @@ This repo is also the first project that runs it: it builds its own issues.
 - **Public prose** (README, threat model, ADRs, GLOSSARY): agents draft it, the owner approves each
   doc in its PR.
 
+## Profile
+
+The profile is `factory/project.md`: every agent reads it next to this file. Put project-specific
+rules there, not in the core files (`manifest.json` lists them). Starters are in `templates/`.
+
 ## Checks and setup
 
 - Setup: the hook setup above, Python 3.10+ first on PATH, and `gh` logged in. There is no app, no
