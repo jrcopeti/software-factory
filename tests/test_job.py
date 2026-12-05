@@ -123,7 +123,7 @@ def invalid_values_are_refused(env):
         for args in (("create", "2"), ("queue",)):
             res = env.job(*args)
             env.assertNotEqual(res.returncode, 0, f"{args[0]} accepted concurrency {value!r}")
-            env.assertIn("positive whole number", res.stderr)
+            env.assertIn("positive whole number (1 or more)", res.stderr)
 
 
 class ConcurrencyTest(Env):
@@ -167,7 +167,11 @@ class ConcurrencyTest(Env):
             self.set_config(concurrency=value)
             res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight"])
             line = next(l for l in res.stdout.splitlines() if "concurrency" in l)
-            self.assertEqual(line.startswith("ok"), value in (1, 2, 3, 10) and value is not True, f"{value!r}: {line}")
+            ok = value in (1, 2, 3, 10) and value is not True
+            self.assertEqual(line.startswith("ok"), ok, f"{value!r}: {line}")
+            self.assertIn("positive whole number", line)
+            if not ok:
+                self.assertIn("positive whole number (1 or more)", line)
 
     def test_guard_tests_fail_without_require_slot_check(self):
         self.patch_job("require(len(busy) < CONCURRENCY,", "require(True,")
