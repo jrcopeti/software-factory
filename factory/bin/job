@@ -141,7 +141,7 @@ def running(jobs):
 
 def check_concurrency():
     require(isinstance(CONCURRENCY, int) and not isinstance(CONCURRENCY, bool) and 1 <= CONCURRENCY <= 3,
-            f"concurrency must be a positive integer, 1 to 3, in factory/config.json, not {CONCURRENCY!r}")
+            f"concurrency must be a positive integer, 1, 2 or 3, in factory/config.json, not {CONCURRENCY!r}")
 
 
 def require_slot(job_id):
@@ -654,6 +654,10 @@ def cmd_queue():
     if CONCURRENCY > 1:
         for j in jobs.values():
             if j["stage"] == "approved" and Path(j["worktree"]).exists() and is_stale(j):
+                if git(j, "status", "--porcelain").stdout.strip():
+                    print(f"job: {j['id']} is stale but its worktree has uncommitted changes; left approved",
+                          file=sys.stderr)
+                    continue
                 save(restale(j))
     issues = gh_json("issue", "list", "--label", LABELS["queue"], "--state", "open",
                      "--limit", "200", "--json", "number,title")

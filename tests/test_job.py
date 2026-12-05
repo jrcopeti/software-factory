@@ -125,6 +125,7 @@ def invalid_values_are_refused(env):
             res = env.job(*args)
             env.assertNotEqual(res.returncode, 0, f"{args[0]} accepted concurrency {value!r}")
             env.assertIn("positive integer", res.stderr)
+            env.assertIn("1, 2 or 3", res.stderr)
 
 
 class ConcurrencyTest(Env):
@@ -233,6 +234,15 @@ class StaleTest(Env):
         self.assertIn(["issue", "edit", "2", "--remove-label", "factory:approved"], calls)
         self.assertTrue(any(c[:3] == ["pr", "comment", "6"] for c in calls))
         self.assert_no_merge_call()
+
+    def test_dirty_stale_job_does_not_block_the_queue(self):
+        self.set_config(concurrency=2)
+        _, wt_b = self.both_approved()
+        (wt_b / "b.txt").write_text("dirty\n")
+        res = self.job("queue")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state(JOB_B)["stage"], "approved")
+        self.assertIn("uncommitted", res.stderr)
 
     def test_at_concurrency_1_nothing_changes(self):
         _, wt_b = self.both_approved()

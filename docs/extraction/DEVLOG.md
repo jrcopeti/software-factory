@@ -181,6 +181,6 @@ reach `approved` (`advance approved`) or is `approved` when `job queue` runs. A 
 rebase and parks the job at `needs-human`. A rebase starts a new round and raises `round_limit` by 1, so it
 never uses up a fix round while the gate and reviews still get a fresh `round-N/`. All of this runs only
 when `concurrency` is above 1, so at 1 every existing behaviour is unchanged. `is_stale(job)` is the one
-helper, with no side effect beyond the fetch; step 4c reuses it for `job merge`. ADR 5 gained an
+helper, with no side effect beyond the fetch; step 4c reuses it for `job merge`. `job queue` leaves a stale approved job with a dirty worktree as it is and warns, so one job cannot block the queue. ADR 5 gained an
 `amended_by` note, and `factory/project.md` (an `escalate_paths` file) now says concurrency defaults to 1
 and only the owner raises it, so the PR goes to the owner.
