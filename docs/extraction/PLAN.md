@@ -34,7 +34,7 @@ installed from it, and steps 2 to 11 each link a PR the factory built or drafted
 | # | Step | Done when | Status |
 |---|---|---|---|
 | 1 | **Bootstrap:** the repo with the factory, hooks and CI, labels, and this plan with its glossary and ADRs. | CI is green on `main`, and `factory/bin/preflight --planning` prints `preflight: ready` | done 2026-12-05 (#1) |
-| 2 | **Core vs profile:** move every project-specific line out of the agents and the factory skill into `factory/project.md`, which every agent reads; add `templates/` with starter profile files and `manifest.json` listing the core. | `grep` finds no project-specific line in a core file; each agent's Read list names `factory/project.md` | todo |
+| 2 | **Core vs profile:** move every project-specific line out of the agents and the factory skill into `factory/project.md`, which every agent reads; add `templates/` with starter profile files and `manifest.json` listing the core. | `grep` finds no project-specific line in a core file; each agent's Read list names `factory/project.md` | done 2026-12-05 (#2) |
 | 3 | **Conventions:** write `factory/conventions.md` with the branch, commit, plan/devlog and code-review rules, and point every core file at it instead of `~/brain`. | `grep -r '~/brain' .claude factory` prints nothing | todo |
 | 4 | **Tests for the job scripts:** unit tests for `job`, `route` and `gate` against a fake `gh`: legal and illegal moves, no merge path, concurrency 1, branch names, frontend on and off. | `bash factory/checks.sh` runs them and CI is green; removing the concurrency check makes a test fail | todo |
 | 5 | **Tests for sync-issues:** create, update, label, close and reopen against a fake `gh`, and the dry run changing nothing. | `bash factory/checks.sh` runs them and CI is green | todo |
@@ -60,7 +60,7 @@ installed from it, and steps 2 to 11 each link a PR the factory built or drafted
 
 | Doc | What changes | Step |
 |---|---|---|
-| `AGENTS.md` | the profile, conventions and installer, once they exist | 2, 3, 6 |
+| `AGENTS.md` | the conventions and installer, once they exist (the profile is done) | 3, 6 |
 | `README.md` | written: it is a stub | 11 |
 | ticket-bay-bot's `AGENTS.md` | the factory section points at this repo | 12 |
 

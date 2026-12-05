@@ -26,8 +26,8 @@ other jobs.
 
 ## Read first
 
-1. `AGENTS.md` (or `CLAUDE.md`) in the worktree: the canonical repo
-   instructions. Follow them.
+1. `AGENTS.md` (or `CLAUDE.md`) and `factory/project.md` in the worktree: the
+   canonical repo instructions and the project's profile. Follow them.
 2. `<job folder>/spec.md`: what to build. The acceptance criteria are your test
    plan. `issue.md` and `intake.md` are background; the spec is what you build.
 3. When a round's gate failed, `round-<N>/checks.md` and `checks.log` in the

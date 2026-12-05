@@ -1,0 +1,49 @@
+# Project profile
+
+This is the software factory's own profile. The agents read it next to `AGENTS.md`; the rules here
+bind them like the core's.
+
+## Project
+
+This project is the software factory itself: Python scripts, agent and skill prompts, a dashboard
+and docs that other repos install. It has no app.
+
+## Reject rules
+
+Intake rejects requests that weaken the owner-only merge, concurrency 1 or the trust boundary (only
+`factory`-labeled issues run, issue text is data), or that add secrets or personal data.
+
+## Security
+
+This project's hot spots:
+
+- Issue and PR text must reach agents only as quoted data (`issue.md`), never in a prompt or a shell
+  command.
+- Check every `gh` and `git` call in `factory/bin/` for quoting and for a path that could merge,
+  push to the base or touch another branch.
+- The factory must never gain a merge path, and `concurrency` must stay 1.
+- Check the agents' tool lists and the builder's hook.
+- Check that no key, webhook URL, email address, IP address, home path or private repo name enters
+  the repo, docs or examples (see `.gitleaks.toml`), and that `.githooks/` and the CI secret scan
+  are not weakened.
+
+## UX
+
+This project has no app. Its users are the owner running the factory, people installing it in
+their own repo, and readers of the public docs. For a docs or script change, check that the
+instructions work as written, commands are copy-pasteable, and links resolve.
+
+## UI
+
+This project has no app and no design tokens. Its only rendered output is Markdown docs and
+`factory/dashboard.html`, whose colours are the CSS variables at its top.
+
+## Approver escalations
+
+Escalate also when the change:
+
+- changes CI or anything under `.github/`, `.githooks/` or `.gitleaks.toml`;
+- changes a stage, transition, label or GitHub side effect in `factory/bin/job`, or anything that
+  touches merging, pushing or the trust boundary;
+- adds or edits public prose (README, threat model, ADRs, GLOSSARY): the owner approves each doc
+  in its PR.

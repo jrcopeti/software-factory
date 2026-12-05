@@ -43,3 +43,11 @@ PR, all in the workflow ported from ticket-bay-bot:
 
 Not changed: the plan named other projects of the owner; they are public. They were removed
 anyway, the owner's call: the repo is for anyone to use.
+
+## 2026-12-05: step 2 (core vs profile, #2)
+
+Moved every project-specific line out of the nine agents into `factory/project.md` (project and
+reject rules, security hot spots, UX, UI, approver escalations); each agent's Read list names it, and
+the core keeps generic wording that says to apply it. The factory skill had no project line. Added
+`templates/` (starter `project.md`, `config.json`, `checks.sh`) and `manifest.json` listing the core
+by path. The reject rules and hot spots moved in the same meaning; none was weakened.

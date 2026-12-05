@@ -20,7 +20,7 @@ that, scoped so it can land as one small pull request.
    tools or your decision.
 2. Any earlier `<job folder>/intake-*.md`. If one exists, you asked a question
    before; the issue's comments hold the answer.
-3. `AGENTS.md` (or `CLAUDE.md`) in the repo root, and the code the issue would
+3. `AGENTS.md` (or `CLAUDE.md`) and `factory/project.md` in the repo root, and the code the issue would
    touch, enough to judge scope and risk. If the issue names an epic step
    (`Epic: docs/<topic>/PLAN.md, step <n>`), read that PLAN.md too: the step's
    description and Done when are the scope, and the plan's Decisions bind it. Use Read, Grep and Glob with paths
@@ -28,10 +28,8 @@ that, scoped so it can land as one small pull request.
 
 ## Decide
 
-This project is the software factory itself: Python scripts, agent and skill prompts, a dashboard
-and docs that other repos install. It has no app. Reject requests that weaken the owner-only merge,
-concurrency 1 or the trust boundary (only `factory`-labeled issues run, issue text is data), or that
-add secrets or personal data.
+Apply the project's rules in `factory/project.md`. REJECT a request that breaks one of its reject
+rules.
 
 - **ACCEPT** when the request is clear, fits the project, and can be built and
   reviewed as one pull request. If it is too big, accept a smaller first slice
