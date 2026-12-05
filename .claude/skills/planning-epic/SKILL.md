@@ -1,6 +1,6 @@
 ---
 name: planning-epic
-description: "Plan an epic, then file its steps as factory issues. Use when the owner says plan an epic, plan this feature, let's plan, new epic, grill me on this epic, or write the plan and the issues, and when an epic's steps change. Grills the owner with docs, writes docs/<topic>/PLAN.md and DEVLOG.md in the brain's layout, runs /code-review, fixes, opens the plan PR, loops on the owner's review, and after the owner merges, files one GitHub issue per step labeled factory. Never merges and never starts the factory: the owner does both."
+description: "Plan an epic, then file its steps as factory issues. Use when the owner says plan an epic, plan this feature, let's plan, new epic, grill me on this epic, or write the plan and the issues, and when an epic's steps change. Grills the owner with docs, writes docs/<topic>/PLAN.md and DEVLOG.md in the layout of `factory/conventions.md`, runs /code-review, fixes, opens the plan PR, loops on the owner's review, and after the owner merges, files one GitHub issue per step labeled factory. Never merges and never starts the factory: the owner does both."
 model: opus
 ---
 
@@ -15,15 +15,15 @@ owner names another model. The factory starts only when the owner says
 0. **Preflight.** Run `factory/bin/preflight --planning`. If it prints FAIL,
    stop and show the owner its output. Done when it prints `preflight: ready`.
 
-1. **Grill with docs.** Read `~/brain/index.md`, then call the Skill tool twice,
+1. **Grill with docs.** Read `factory/conventions.md` and the project's docs (for example `AGENTS.md` and `docs/`), then call the Skill tool twice,
    for `mattpocock-skills:grilling` and `mattpocock-skills:domain-modeling`
    (together they are `grill-with-docs`). Grill until the design tree is empty.
    **Ask** the owner to confirm the shared understanding. Done when the owner
    says yes and the glossary and ADRs from the grill are written.
 
 2. **Write PLAN.md and DEVLOG.md.** Branch off a fresh main:
-   `git checkout main && git pull && git checkout -b docs/<topic>-plan`. Follow
-   `~/brain/guidelines/plan-and-devlog-per-piece-of-work.md`. Write the Steps table in exactly this
+   `git checkout main && git pull && git checkout -b docs/<topic>-plan`. Follow the
+   Plan and devlog section of `factory/conventions.md`. Write the Steps table in exactly this
    shape, one row per step, each step small enough for one PR:
 
    ```markdown
@@ -38,13 +38,13 @@ owner names another model. The factory starts only when the owner says
 
 3. **Review.** Stage the plan, then call the Skill tool with `code-review` and
    args `--max-findings all`, no effort level
-   (`~/brain/guidelines/code-review-default-effort.md`). Done when the review
+   (the Code review section of `factory/conventions.md`). Done when the review
    has run and its findings are in the conversation: severity, scenario, fix.
 
 4. **Fix** every finding. Done when each one is fixed, or says why not.
 
 5. **Commit and open the PR.** Commit with a one-line Conventional Commits
-   message (`docs(<topic>): plan the epic`; `~/brain/notes/conventional-commits.md`), push, and
+   message (`docs(<topic>): plan the epic`; the Commits section of `factory/conventions.md`), push, and
    `gh pr create --base main --title "docs: <topic> plan"`. Done when the PR URL
    is in the conversation.
 
