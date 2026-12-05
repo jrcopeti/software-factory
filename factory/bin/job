@@ -20,6 +20,7 @@ Usage:
 """
 
 import fcntl
+import fnmatch
 import json
 import os
 import re
@@ -355,6 +356,18 @@ def git(job, *args, check=True):
     return run(["git", *args], cwd=job["worktree"], check=check)
 
 
+def escalate_matches(job):
+    """Files the branch added, changed, deleted or renamed that match escalate_paths."""
+    patterns = CONFIG.get("escalate_paths", [])
+    diff = git(job, "diff", "--name-status", f"origin/{BASE}...HEAD")
+    hits = []
+    for line in diff.stdout.splitlines():
+        for path in line.split("\t")[1:]:
+            if any(fnmatch.fnmatch(path, p) for p in patterns) and path not in hits:
+                hits.append(path)
+    return hits
+
+
 def pr_state(job):
     return gh_json("pr", "view", str(job["pr"]), "--json", "state")["state"]
 
@@ -507,6 +520,9 @@ def advance(job, stage):
         want = "APPROVE" if stage == "approved" else "ESCALATE"
         line = first_line(d / "decision.md")
         require(line == want, f"decision.md starts with {line!r}, not {want}")
+        if stage == "approved":
+            hits = escalate_matches(job)
+            require(not hits, f"escalate_paths match {', '.join(hits)}: the owner decides, use needs-human")
 
     elif old in {"needs-human", "approved"}:
         feedback = sorted(d.glob("feedback-*.md"))

@@ -55,6 +55,7 @@
     "factory/checks.sh",
     "factory/config.json"
   ],
+  "escalate_paths": [],
   "ports": {
     "base": 5100,
     "step": 10
