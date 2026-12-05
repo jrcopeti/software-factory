@@ -47,6 +47,10 @@ merges every PR. Models, routing and limits are in `factory/config.json`
 `factory/checks.sh`. Dashboard: `cd factory && python3 -m http.server`, then
 open http://localhost:8000/dashboard.html.
 
+`protected_paths` forbids edits: the gate fails a branch that changes one. `escalate_paths`
+(optional) allows edits, but a PR that touches a match can never reach `approved`, so the
+owner always decides.
+
 Each job works in its own git worktree, a full checkout of the repo at
 `.worktrees/<job-id>` (gitignored). A tool run from the repo root that doesn't
 read `.gitignore` sees those copies too; exclude `.worktrees/` in its config.

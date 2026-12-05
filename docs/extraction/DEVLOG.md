@@ -116,3 +116,14 @@ will do for ADR 5; ADR 6 will record that auto-merge is opt-in. Both are written
 and gains Auto-merge. The step's own PR touches `factory/bin/job`, so it never auto-merges. Step 7b's
 "MERGE IT" card stays. 4c is built after 4b, which supplies the stale check at concurrency above 1; `job queue` records
 `merged_by: owner` when it sees a merge made on GitHub.
+
+## 2026-12-05: escalate_paths (#29)
+
+Added an optional `escalate_paths` list to the config: fnmatch patterns for files the factory may edit
+but the owner must always decide on. `factory/bin/job advance <id> approved` refuses when the branch adds,
+changes, deletes or renames a match (both paths of a rename), and the job stays at `approve`; `needs-human`
+is unchanged. The approver prompt and the factory skill say a match is always an ESCALATE with the files
+named in `decision.md`. It differs from `protected_paths`, which the gate fails outright. The suggested
+list is `.claude/*`, `factory/project.md` and `CLAUDE.md`; `AGENTS.md`, `PLAN.md` and `DEVLOG.md` are not
+on it because every epic step edits the plan and devlog, and escalating them would stop every job from
+being approved. `factory/config.json` is protected, so the owner adds the list.
