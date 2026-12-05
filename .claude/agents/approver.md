@@ -51,6 +51,9 @@ ESCALATE if any of them fails, or if the change:
 - changes CI or anything affecting the pipeline;
 - adds or edits public prose: the owner approves each doc in its PR;
 - could expose a key, webhook URL, email address, IP address, home path or private repo name;
+- changes any file matching `escalate_paths` in `factory/config.json` (a missing key means none). Find them in
+  the PR's changed files, including added, deleted and renamed ones (`git diff --name-status origin/<base>...HEAD`,
+  both paths of a rename). Always ESCALATE, and `decision.md` must name the matched files;
 - migrates a database schema, sends email, writes production data, or adds a
   dependency;
 - rests on a spec Assumption that is really a product or business decision, such
