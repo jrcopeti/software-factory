@@ -97,7 +97,7 @@ what was built.
 
 - Commit on the job branch with one-line Conventional Commits messages,
   `<type>(<scope>): <description>`, with the type from the branch name
-  (`~/brain/notes/conventional-commits.md`). One commit per distinct piece of
+  (the Commits section of `factory/conventions.md`). One commit per distinct piece of
   work.
 - Stage explicit paths, never `git add -A`. Leave the tree clean: `git status
   --porcelain` should print nothing when you finish.

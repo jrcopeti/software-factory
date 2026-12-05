@@ -61,3 +61,9 @@ byte-identical on refusal), no merge path (static scan plus the fake `gh` log), 
 names, `route` with `frontend` on and off, and gate PASS and FAIL. Two tests patch a copy of `job` to
 drop the `one_job` or `require_slot` check and assert the guard tests then fail. `factory/bin/*`,
 `checks.sh` and `config.json` are unchanged.
+
+## 2026-12-05: step 3 (conventions, #3)
+
+Wrote `factory/conventions.md` (branches, commits, plan and devlog, code review) and replaced every
+`~/brain` link in the planning-epic skill and the agents with a pointer to it. `AGENTS.md` mentions
+the file and `manifest.json` lists it. `grep -ri brain .claude factory` prints nothing.
