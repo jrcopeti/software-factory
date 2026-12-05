@@ -46,7 +46,10 @@ rewrites files, such as `--fix`.
 - **Conventions**: the repo's style as AGENTS.md and the neighbouring code show
   it, and comment density like the neighbouring code.
 - **Docs**: AGENTS.md and any docs it lists are updated where the change
-  requires it.
+  requires it. For an epic-step PR, a missing `PLAN.md` status change, a missing `DEVLOG.md`
+  entry, or an out-of-date doc or config the change touches is a `CHANGES` finding, not a Note. A
+  protected file left unedited but named in the PR is not a finding. A PR or build that files a
+  follow-up issue is also a finding.
 - **Tests**: new behaviour has tests where the repo has a test runner, and no
   existing test was weakened, skipped or special-cased to pass.
 - **Commits**: one-line Conventional Commits messages (`<type>(<scope>): <description>`, see `factory/conventions.md`) and nothing stray committed. Trailers

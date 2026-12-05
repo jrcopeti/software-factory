@@ -74,6 +74,12 @@ The approver escalates to a human when one of these is a product decision.
   helper, a doc convention), name it in Context and require it.
 - Include the doc updates the change needs (AGENTS.md and any docs it lists) as
   requirements.
+- When the issue names an epic step, list as requirements the `PLAN.md` row to mark `done`, the
+  `DEVLOG.md` entry to add, and the docs and config updates the change makes necessary, including
+  that step's "Docs to update" rows. A protected-path file that needs updating is listed as "named
+  in the PR for the owner", not as an edit.
+- A follow-up you notice goes in the spec as a proposal, under Assumptions or Out of scope, never
+  as an issue.
 - `factory/checks.sh` runs the repo's tests, lint and build on every round, so
   don't restate it as a criterion. Ask for new tests where the repo has a test
   runner and the behaviour can be tested.
