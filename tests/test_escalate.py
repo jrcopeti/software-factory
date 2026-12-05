@@ -1,3 +1,4 @@
+import json
 import unittest
 
 from tests.harness import Env
@@ -44,6 +45,11 @@ class EscalatePathsTest(Env):
 
     def test_missing_key_changes_nothing(self):
         wt = self.at_approve()
+        # the harness copies the real config, which now has the key: drop it
+        path = self.repo / "factory" / "config.json"
+        config = json.loads(path.read_text())
+        config.pop("escalate_paths", None)
+        path.write_text(json.dumps(config, indent=2) + "\n")
         self.commit(wt, {".claude/agents/x.md": "x\n"})
         res = self.job("advance", JOB, "approved")
         self.assertEqual(res.returncode, 0, res.stderr)

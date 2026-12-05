@@ -55,7 +55,11 @@
     "factory/checks.sh",
     "factory/config.json"
   ],
-  "escalate_paths": [],
+  "escalate_paths": [
+    ".claude/*",
+    "factory/project.md",
+    "CLAUDE.md"
+  ],
   "ports": {
     "base": 5100,
     "step": 10
