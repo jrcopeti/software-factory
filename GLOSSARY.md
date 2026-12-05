@@ -25,6 +25,12 @@ _Avoid_: project, feature, initiative
 One numbered row of an epic's plan, small enough for one pull request, filed as one issue.
 _Avoid_: task, ticket, story
 
+**Follow-up**:
+A change found while building a step that isn't part of that step. It becomes work only when the
+owner merges a plan PR that adds it as a step; agents and the factory may propose one but never
+file its issue.
+_Avoid_: spin-off, side task
+
 ## Factory
 
 **Job**:

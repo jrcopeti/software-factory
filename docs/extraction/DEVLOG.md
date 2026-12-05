@@ -52,6 +52,29 @@ the core keeps generic wording that says to apply it. The factory skill had no p
 `templates/` (starter `project.md`, `config.json`, `checks.sh`) and `manifest.json` listing the core
 by path. The reject rules and hot spots moved in the same meaning; none was weakened.
 
+## 2026-12-05: follow-ups, and the plan moves with the change
+
+PR #17 (step 3) escalated for one reason: its spec told the builder not to touch `PLAN.md` or
+`DEVLOG.md`. The owner also turned down follow-up 2a (#15), filed without the plan, and asked for
+a dashboard colour change and for `concurrency` to be a setting. The grill settled, all on the
+recommended answers:
+
+- Follow-ups are plan steps: proposed by agents, filed only by a merged plan PR; a follow-up that
+  later steps depend on goes right after its parent. Added to the glossary; no ADR, it is cheap to
+  reverse.
+- New steps, lettered so no issue renumbers: 2a (prices, protected paths: `.claude/*` escalates,
+  the three docs do not), 4a (the plan/devlog/config rule, built first), 4b (concurrency as a
+  setting, amending ADR 5), 7a (pr-tour on escalation, #16), 7b (dashboard colours).
+- #15 and #16 close when `sync-issues` files the step issues; step 3's PR got a feedback round to
+  mark itself done.
+
+ADR 5 stays accepted until step 4b amends it: running jobs in parallel brings back the stale-base
+and conflict cost it named, and the owner chose to carry it.
+
+/code-review on this plan found 7; all fixed: the build order now merges steps 3 and 4 first and names every step, 4a marks its own row, 4b rewrites step 4's concurrency tests, and the unprotected docs are a recorded decision.
+
+Step 4b gained a stale-branch check. Upstream (ZazenCodes) runs three jobs at once and keeps merges safe because its approver syncs `origin/main`, reruns the gate and merges itself. Here only the owner merges, so `job` flags an open job stale after another PR merges, rebases it and reruns the gate instead.
+
 ## 2026-12-05: step 3 (conventions, #3)
 
 Wrote `factory/conventions.md` (branches, commits, plan and devlog, code review) and replaced every
