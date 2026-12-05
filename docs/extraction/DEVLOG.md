@@ -72,3 +72,5 @@ ADR 5 stays accepted until step 4b amends it: running jobs in parallel brings ba
 and conflict cost it named, and the owner chose to carry it.
 
 /code-review on this plan found 7; all fixed: the build order now merges steps 3 and 4 first and names every step, 4a marks its own row, 4b rewrites step 4's concurrency tests, and the unprotected docs are a recorded decision.
+
+Step 4b gained a stale-branch check. Upstream (ZazenCodes) runs three jobs at once and keeps merges safe because its approver syncs `origin/main`, reruns the gate and merges itself. Here only the owner merges, so `job` flags an open job stale after another PR merges, rebases it and reruns the gate instead.
