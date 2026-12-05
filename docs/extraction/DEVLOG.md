@@ -170,3 +170,18 @@ later fix in `factory/bin/` always goes to the owner, which is the intent. fnmat
 are the public prose. Because the lists start empty until the owner edits `factory/config.json`,
 `job merge` refuses while `auto_merge` is on and `escalate_paths` is empty. The `never_paths` wording
 in the 4c row is replaced by this PR; the issue sync updates issue #27 after it merges.
+
+## 2026-12-05: step 4b concurrency is a setting (#32)
+
+`concurrency` is now a positive whole number, default 1, with no upper limit as in the original factory; `job` and
+`preflight` refuse anything else (0, negatives, non-integers, booleans). The owner briefly capped it at 3,
+then removed the cap. The tests cover two jobs running and a third held, and the invalid values. ADR 5 is rewritten around
+a settable `concurrency` with an `amended_by` note, and `factory/project.md` (an `escalate_paths` file) now says concurrency
+defaults to 1 and only the owner raises it, so the PR goes to the owner.
+
+Rescoped by the owner after two build rounds: the first build also had a stale check, a rebase, a
+`--force-with-lease` push and an `approve → gate` loop in `job`. It was removed. It differs too much from
+the original factory and adds bottlenecks; syncing a branch with a newer `main` happens at merge time in
+step 4c (a merge commit, the gate again, a conflict goes to `needs-human`), so 4c no longer depends on
+4b for a stale check. Until 4c lands, the owner merges by hand and handles a behind branch. PLAN rows 4b and
+4c and issue #27 follow the new text; the earlier entries above that mention a stale check are history.

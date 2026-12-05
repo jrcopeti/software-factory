@@ -1,4 +1,5 @@
 import re
+import sys
 import unittest
 
 from tests.harness import SOURCE, Env
@@ -96,12 +97,33 @@ def second_create_is_refused(env):
     env.assertFalse(any(p.name.startswith("002") for p in (env.repo / "factory" / "jobs").iterdir()))
 
 
-def concurrency_2_is_refused(env):
-    env.add_issue(2, "Fix the login page")
+def third_job_is_held_at_2(env):
+    for n, title in ((1, "Add dark mode to the app"), (2, "Fix the login page"), (3, "Rename the config")):
+        env.add_issue(n, title)
     env.set_config(concurrency=2)
+    env.write_job(stage="build", round=1)
     res = env.job("create", "2")
-    env.assertNotEqual(res.returncode, 0, "concurrency 2 was accepted")
-    env.assertIn("concurrency must be 1", res.stderr)
+    env.assertEqual(res.returncode, 0, res.stderr)
+    res = env.job("create", "3")
+    env.assertNotEqual(res.returncode, 0, "a third job was created")
+    env.assertIn("concurrency 2 reached", res.stderr)
+    res = env.job("queue")
+    env.assertEqual(res.returncode, 0, res.stderr)
+    rows = {line.split("\t")[1]: line.split("\t") for line in res.stdout.splitlines()}
+    env.assertEqual(rows["3"][0], "hold")
+
+
+INVALID = (0, -1, 1.5, "2", True)
+
+
+def invalid_values_are_refused(env):
+    env.add_issue(2, "Fix the login page")
+    for value in INVALID:
+        env.set_config(concurrency=value)
+        for args in (("create", "2"), ("queue",)):
+            res = env.job(*args)
+            env.assertNotEqual(res.returncode, 0, f"{args[0]} accepted concurrency {value!r}")
+            env.assertIn("positive whole number (1 or more)", res.stderr)
 
 
 class ConcurrencyTest(Env):
@@ -134,19 +156,33 @@ class ConcurrencyTest(Env):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("concurrency 1 reached", res.stderr)
 
-    def test_concurrency_2_is_refused(self):
-        concurrency_2_is_refused(self)
+    def test_two_jobs_run_and_a_third_is_held_at_2(self):
+        third_job_is_held_at_2(self)
+
+    def test_invalid_values_are_refused(self):
+        invalid_values_are_refused(self)
+
+    def test_preflight_checks_the_value(self):
+        for value in (1, 2, 3, 10, *INVALID):
+            self.set_config(concurrency=value)
+            res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight"])
+            line = next(l for l in res.stdout.splitlines() if "concurrency" in l)
+            ok = value in (1, 2, 3, 10) and value is not True
+            self.assertEqual(line.startswith("ok"), ok, f"{value!r}: {line}")
+            self.assertIn("positive whole number", line)
+            if not ok:
+                self.assertIn("positive whole number (1 or more)", line)
 
     def test_guard_tests_fail_without_require_slot_check(self):
         self.patch_job("require(len(busy) < CONCURRENCY,", "require(True,")
         with self.assertRaises(AssertionError):
-            second_create_is_refused(self)
+            third_job_is_held_at_2(self)
 
-    def test_guard_tests_fail_without_one_job_check(self):
-        self.patch_job('    require(CONCURRENCY == 1, "concurrency must be 1 in factory/config.json (ADR 5)")',
-                       "    pass")
+    def test_guard_tests_fail_without_validation(self):
+        self.patch_job("require(isinstance(CONCURRENCY, int) and not isinstance(CONCURRENCY, bool) "
+                       "and CONCURRENCY >= 1,", "require(True,")
         with self.assertRaises(AssertionError):
-            concurrency_2_is_refused(self)
+            invalid_values_are_refused(self)
 
 
 class BranchNameTest(Env):

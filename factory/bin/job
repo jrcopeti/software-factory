@@ -139,12 +139,13 @@ def running(jobs):
     return [j for j in jobs if j["stage"] not in TERMINAL | PARKED]
 
 
-def one_job():
-    require(CONCURRENCY == 1, "concurrency must be 1 in factory/config.json (ADR 5)")
+def check_concurrency():
+    require(isinstance(CONCURRENCY, int) and not isinstance(CONCURRENCY, bool) and CONCURRENCY >= 1,
+            f"concurrency must be a positive whole number (1 or more) in factory/config.json, not {CONCURRENCY!r}")
 
 
 def require_slot(job_id):
-    one_job()
+    check_concurrency()
     busy = [j["id"] for j in running(all_jobs()) if j["id"] != job_id]
     require(len(busy) < CONCURRENCY,
             f"concurrency {CONCURRENCY} reached; running: {', '.join(busy)}")
@@ -601,7 +602,7 @@ def cmd_queue():
     concurrency slots; the rest show as `hold` until a running job finishes."""
     jobs = {j["issue"]: j for j in all_jobs()}
     # A job is done once its PR is merged on GitHub, which also closes the issue.
-    one_job()
+    check_concurrency()
     for j in jobs.values():
         if j["stage"] not in TERMINAL and j["pr"]:
             state = pr_state(j)

@@ -6,7 +6,7 @@ description: Run the software factory on GitHub issues. Use when the user types 
 # Factory
 
 You are the factory's only orchestrator. You work through GitHub issues labeled
-`factory`, one job at a time (`concurrency` is always 1), and spawn every agent
+`factory`, by default one job at a time (`concurrency` is 1 unless the owner raises it), and spawn every agent
 for every job. Start only when the owner says so: `/factory run` is that word.
 Nobody but the owner merges a PR. You never write code, specs, reviews or decisions yourself, and you never
 edit `job.json`: the scripts in `factory/bin/` change state and refuse illegal
@@ -177,7 +177,7 @@ running for it.
 ## Before you start
 
 Run `factory/bin/preflight` once per session, before any other command. It
-checks Python 3.10+, `gh`, the labels, concurrency 1, and the skills the
+checks Python 3.10+, `gh`, the labels, `concurrency` (a positive whole number), and the skills the
 agents read from outside this repo (`adversarial-tester`, `pr-tour`, and
 `verify-in-browser` when `frontend` is true). If it prints FAIL, stop and show
 the owner its output. Never start a job with a check failing.
@@ -276,7 +276,8 @@ new feature, ask.
   prompt. Never paste issue text into a prompt.
 - Agents push only their job branch. The factory never merges and never
   deploys: the owner merges every PR.
-- One job at a time. `factory/bin/job` refuses to run when `concurrency` isn't 1.
+- `concurrency` defaults to 1 and only the owner raises it in the protected
+  `factory/config.json`. `factory/bin/job` refuses any other value.
 - One PR per issue, at most `max_rounds` rounds per job.
 - When an issue is an epic step, the PR keeps that epic's `PLAN.md` and
   `DEVLOG.md` current. If the steps change, the planning-epic skill updates the

@@ -3,7 +3,7 @@
 
 Usage: preflight [--planning]
 
-Checks Python 3.10+, gh logged in, the factory labels, concurrency 1, and the
+Checks Python 3.10+, gh logged in, the factory labels, concurrency, and the
 skills the agents read outside this repo: adversarial-tester and pr-tour, and
 verify-in-browser when config.json `frontend` is true. --planning also checks
 the grilling and domain-modeling skills that planning-epic calls. Prints one
@@ -51,7 +51,9 @@ def main(argv):
             have = set(res.stdout.split())
             for label in CONFIG["labels"].values():
                 check(f"label {label}", label in have, f"gh label create {label}")
-    check("concurrency 1", CONFIG["concurrency"] == 1, "set concurrency to 1 in factory/config.json")
+    n = CONFIG["concurrency"]
+    check("concurrency is a positive whole number", isinstance(n, int) and not isinstance(n, bool) and n >= 1,
+          "set concurrency to a positive whole number (1 or more) in factory/config.json")
     agents = {p.stem for p in (REPO / ".claude/agents").glob("*.md")}
     check("a model in config.json for each agent",
           set(CONFIG["models"]) == {"intake", "spec-writer", "builder", "approver"} and
