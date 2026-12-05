@@ -51,3 +51,9 @@ reject rules, security hot spots, UX, UI, approver escalations); each agent's Re
 the core keeps generic wording that says to apply it. The factory skill had no project line. Added
 `templates/` (starter `project.md`, `config.json`, `checks.sh`) and `manifest.json` listing the core
 by path. The reject rules and hot spots moved in the same meaning; none was weakened.
+
+## 2026-12-05: step 3 (conventions, #3)
+
+Wrote `factory/conventions.md` (branches, commits, plan and devlog, code review) and replaced every
+`~/brain` link in the planning-epic skill and the agents with a pointer to it. `AGENTS.md` mentions
+the file and `manifest.json` lists it. `grep -ri brain .claude factory` prints nothing.
