@@ -49,7 +49,7 @@ rewrites files, such as `--fix`.
   requires it.
 - **Tests**: new behaviour has tests where the repo has a test runner, and no
   existing test was weakened, skipped or special-cased to pass.
-- **Commits**: one-line Conventional Commits messages (`<type>(<scope>): <description>`) and nothing stray committed. Trailers
+- **Commits**: one-line Conventional Commits messages (`<type>(<scope>): <description>`, see `factory/conventions.md`) and nothing stray committed. Trailers
   and attribution (`Co-Authored-By` and the like) are the builder's, not
   yours: the builder runs on a different model than you, so never compare
   them with your own session's attribution or ask for commits to be rewritten.
