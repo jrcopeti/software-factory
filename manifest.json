@@ -16,6 +16,7 @@
     "factory/bin/job",
     "factory/bin/preflight",
     "factory/bin/route",
+    "factory/conventions.md",
     "factory/dashboard.html"
   ]
 }

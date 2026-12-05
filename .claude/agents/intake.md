@@ -79,7 +79,7 @@ For NEEDS-INFO only: numbered questions for the author.
   `SURFACES`, `RESCOPED` and `TYPE` on every decision; for NEEDS-INFO and
   REJECT, write your best guess.
 - `TYPE` is the Conventional Commits type of the change. The job branch is
-  named `<TYPE>/issue-<n>-<slug>` from it.
+  named `<TYPE>/issue-<n>-<slug>` from it (Branches in `factory/conventions.md`).
 - `## Summary` comes right after the header: 3 to 5 short bullets a human can
   skim on the dashboard. The detail goes in the sections below it.
 - `RESCOPED: yes` when your Scope differs from what the issue asked for.
