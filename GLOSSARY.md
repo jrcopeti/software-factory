@@ -7,7 +7,7 @@ planning before it and merging after it.
 
 **Owner**:
 The one person who plans epics, starts the factory, and merges pull requests. Nobody and nothing
-else merges.
+else merges, unless the owner has turned on auto-merge.
 _Avoid_: user, human, maintainer
 
 **Author**:
@@ -45,8 +45,14 @@ _Avoid_: iteration, attempt
 The deterministic check between build and review: the profile's checks and the protected paths.
 _Avoid_: CI, tests
 
+**Auto-merge**:
+An opt-in setting, off by default, that lets `job merge` merge an approved pull request that has green
+checks and touches no protected or escalate path. Only the owner turns it on, in `config.json`.
+_Avoid_: automerge, auto-approve
+
 **Approval**:
-The approver's recommendation that the owner merge a pull request. It never merges anything.
+The approver's recommendation that the owner merge a pull request. It never merges anything, and
+with auto-merge on it is still only a recommendation.
 _Avoid_: merge, sign-off
 
 ## Installation

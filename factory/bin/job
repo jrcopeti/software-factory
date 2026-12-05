@@ -4,7 +4,8 @@
 Every stage change goes through `advance`, which checks the files that justify
 it and refuses anything else. GitHub side effects that belong to a transition
 (labels, comments, the worktree) happen here too, so the orchestrator never
-improvises them. The factory never merges: the owner merges every PR on GitHub.
+improvises them. The owner merges every PR on GitHub, unless the owner has turned on
+auto_merge in config.json: then only `job merge` merges, and only a safe PR.
 
 Usage:
   job queue                      what /factory run should do with each labeled issue
@@ -13,6 +14,7 @@ Usage:
   job feedback <job>             needs-human → build, with your feedback (stdin) as feedback-<k>.md
   job reject <job>               needs-info or needs-human → rejected, with your reason (stdin) as rejection.md
   job agents <job> <json>        record the routed agent set (called by factory/bin/route)
+  job merge <job>                merge an approved PR, only when auto_merge.enabled and the PR is safe
   job sync <job>                 refresh reviews, gate and cost from the job's files
   job summary [<job>...]         table of jobs: issue, stage, PR, cost, time
 
@@ -357,9 +359,9 @@ def git(job, *args, check=True):
     return run(["git", *args], cwd=job["worktree"], check=check)
 
 
-def escalate_matches(job):
-    """Files the branch added, changed, deleted or renamed that match escalate_paths."""
-    patterns = CONFIG.get("escalate_paths", [])
+def path_matches(job):
+    """Files the branch added, changed, deleted or renamed that match protected_paths or escalate_paths."""
+    patterns = CONFIG.get("protected_paths", []) + CONFIG.get("escalate_paths", [])
     diff = git(job, "diff", "--name-status", "-z", f"origin/{BASE}...HEAD")
     fields = diff.stdout.split("\0")
     hits = []
@@ -392,7 +394,7 @@ def next_round(job):
     job["reviews"] = {}
 
 
-def advance(job, stage):
+def advance(job, stage, why=None):
     old = job["stage"]
     require(stage in TRANSITIONS.get(old, set()) or (stage == "merged" and old not in TERMINAL),
             f"{job['id']}: {old} → {stage} is not a legal transition")
@@ -409,9 +411,12 @@ def advance(job, stage):
             label("issue", job["issue"], remove=LABELS["approved"])
 
     elif old == "approved" and stage == "needs-human":
-        require(pr_state(job) == "CLOSED", "only a PR closed without merging sends an approved job to needs-human")
-        escalate(job, f"PR #{job['pr']} was closed without merging. Give feedback to build it again, "
-                      "or reject the job.")
+        if why:
+            escalate(job, why)
+        else:
+            require(pr_state(job) == "CLOSED", "only a PR closed without merging sends an approved job to needs-human")
+            escalate(job, f"PR #{job['pr']} was closed without merging. Give feedback to build it again, "
+                          "or reject the job.")
         label("issue", job["issue"], remove=LABELS["approved"])
 
     elif stage == "rejected" and old in WAITING:
@@ -526,8 +531,8 @@ def advance(job, stage):
         line = first_line(d / "decision.md")
         require(line == want, f"decision.md starts with {line!r}, not {want}")
         if stage == "approved":
-            hits = escalate_matches(job)
-            require(not hits, f"escalate_paths match {', '.join(hits)}: the owner decides, use needs-human")
+            hits = path_matches(job)
+            require(not hits, f"protected_paths or escalate_paths match {', '.join(hits)}: the owner decides, use needs-human")
 
     elif old in {"needs-human", "approved"}:
         feedback = sorted(d.glob("feedback-*.md"))
@@ -607,7 +612,10 @@ def cmd_queue():
         if j["stage"] not in TERMINAL and j["pr"]:
             state = pr_state(j)
             if state == "MERGED":
-                save(advance(sync(j), "merged"))
+                j = advance(sync(j), "merged")
+                if j.get("merged_by") != "factory":
+                    j["merged_by"] = "owner"
+                save(j)
             elif state == "CLOSED" and j["stage"] == "approved":
                 save(advance(sync(j), "needs-human"))
     issues = gh_json("issue", "list", "--label", LABELS["queue"], "--state", "open",
@@ -671,6 +679,53 @@ def cmd_reject(job, text):
     print(f"{job['id']}: rejected")
 
 
+def checks_green(job):
+    """True when the PR has checks and every one succeeded (skipped and neutral count as passing)."""
+    rollup = gh_json("pr", "view", str(job["pr"]), "--json", "statusCheckRollup")["statusCheckRollup"] or []
+    if not rollup:
+        return False
+    # A check run has status and conclusion; a commit status has only state.
+    return all((c.get("conclusion") or c.get("state") or "").upper() in {"SUCCESS", "SKIPPED", "NEUTRAL"}
+               for c in rollup)
+
+
+def hand_to_owner(job, why):
+    """Send an approved job to needs-human, because the merge can't go ahead, and exit non-zero."""
+    save(advance(sync(job), "needs-human", why=why))
+    die(f"{job['id']}: {why} The job is needs-human; nothing was merged.")
+
+
+def sync_with_base(job):
+    """Bring the branch up to origin/<base> with a merge commit, gate it, push it."""
+    git(job, "fetch", "origin", BASE)
+    if git(job, "merge-base", "--is-ancestor", f"origin/{BASE}", "HEAD", check=False).returncode == 0:
+        return
+    if git(job, "merge", "--no-edit", f"origin/{BASE}", check=False).returncode != 0:
+        git(job, "merge", "--abort", check=False)
+        hand_to_owner(job, f"Merging origin/{BASE} into {job['branch']} conflicts.")
+    if run([sys.executable, str(BIN / "gate"), job["id"]], check=False).returncode != 0:
+        hand_to_owner(job, f"The gate failed after merging origin/{BASE} into {job['branch']}. "
+                           f"See round-{job['round']}/checks.md.")
+    git(job, "push")
+
+
+def cmd_merge(job):
+    """The only place the factory merges a PR (ADR 6). Off unless the owner enables auto_merge."""
+    require(job["stage"] == "approved", f"{job['id']} is in {job['stage']}, not approved")
+    require((CONFIG.get("auto_merge") or {}).get("enabled") is True, "auto_merge.enabled isn't true in config.json")
+    require(CONFIG.get("escalate_paths"), "escalate_paths is missing or empty in config.json")
+    require(checks_green(job), f"PR #{job['pr']} has no checks, or one is pending or failing")
+    sync_with_base(job)
+    hits = path_matches(job)
+    require(not hits, f"protected_paths or escalate_paths match {', '.join(hits)}: the owner merges this PR")
+    gh("pr", "merge", str(job["pr"]), "--merge")
+    comment("pr", job["pr"], "### Factory: merged\n\nThe factory merged this PR under `auto_merge`.")
+    job["merged_by"] = "factory"
+    save(job)
+    save(advance(sync(job), "merged"))
+    print(f"{job['id']}: merged")
+
+
 def cmd_agents(job, spec):
     if job["stage"] != "intake" or (job["intake"] or {}).get("decision") != "ACCEPT":
         die(f"{job['id']}: route only an intake job that intake ACCEPTed")
@@ -687,11 +742,11 @@ def elapsed(job):
 
 def cmd_summary(args):
     jobs = [resolve(a) for a in args] if args else all_jobs()
-    rows = [("job", "issue", "stage", "round", "pr", "cost", "time")]
+    rows = [("job", "issue", "stage", "round", "pr", "merged_by", "cost", "time")]
     for j in jobs:
         sync(j)  # for display only; the orchestrator owns the saved state
         rows.append((j["id"], f"#{j['issue']}", j["stage"], str(j["round"]),
-                     f"#{j['pr']}" if j["pr"] else "-", f"${j['cost_usd']:.2f}", elapsed(j)))
+                     f"#{j['pr']}" if j["pr"] else "-", j.get("merged_by") or "-", f"${j['cost_usd']:.2f}", elapsed(j)))
     widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
     for r in rows:
         print("  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())
@@ -718,6 +773,8 @@ def main(argv):
             cmd_reject(resolve(args[0]), sys.stdin.read())
         elif cmd == "agents" and len(args) == 2:
             cmd_agents(sync(resolve(args[0])), args[1])
+        elif cmd == "merge" and len(args) == 1:
+            cmd_merge(sync(resolve(args[0])))
         elif cmd == "sync" and len(args) == 1:
             job = sync(resolve(args[0]))
             save(job)

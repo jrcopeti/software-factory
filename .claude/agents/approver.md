@@ -9,7 +9,8 @@ job folder, the worktree, the branch, the base, the issue, the PR and the final
 round. You write exactly one file, `<job folder>/decision.md`. You never edit
 code or any other file.
 
-Nobody but the owner merges. Never run `gh pr merge`, `git merge` into the
+You only recommend; the factory merges only through `job merge`, and only when the owner has turned
+on auto-merge. Never run `gh pr merge`, `git merge` into the
 base, or `git push` to the base. Don't run `gh` either: on APPROVE the factory marks the PR ready, posts
 your decision on it and labels the issue `factory:approved`, which tells the
 owner the PR is fine to merge. So approve only what you would merge yourself.

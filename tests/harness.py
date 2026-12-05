@@ -13,7 +13,7 @@ SOURCE = Path(__file__).resolve().parents[1]
 
 FAKE_GH = '''#!{python}
 """Fake gh: answers from $FAKE_GH_DIR/fixtures.json and logs every call."""
-import json, os, sys
+import json, os, subprocess, sys
 d = os.environ["FAKE_GH_DIR"]
 args = sys.argv[1:]
 with open(os.path.join(d, "calls.jsonl"), "a") as f:
@@ -26,6 +26,12 @@ elif args[:2] == ["issue", "list"]:
                       if i["state"] == "OPEN" and "factory" in [l["name"] for l in i["labels"]]]))
 elif args[:2] == ["pr", "view"]:
     print(json.dumps(fx["prs"][args[2]]))
+elif args[:2] == ["pr", "merge"]:
+    refs = subprocess.run(["git", "--git-dir", fx["origin"], "for-each-ref", "--format=%(refname) %(objectname)"],
+                          capture_output=True, text=True).stdout
+    open(os.path.join(d, "origin-at-merge.txt"), "w").write(refs)
+    fx["prs"][args[2]]["state"] = "MERGED"
+    json.dump(fx, open(os.path.join(d, "fixtures.json"), "w"))
 elif args[:2] == ["pr", "list"]:
     print(json.dumps(fx["pr_list"]))
 elif args[:2] == ["api", "user"]:
@@ -60,7 +66,7 @@ class Env(unittest.TestCase):
             "CLAUDE_CONFIG_DIR": str(self.tmp / "claude"),
             "FAKE_GH_DIR": str(self.gh_dir),
         }
-        self.fixtures = {"user": "owner", "issues": {}, "prs": {}, "pr_list": []}
+        self.fixtures = {"user": "owner", "origin": str(self.origin), "issues": {}, "prs": {}, "pr_list": []}
         self.save_fixtures()
         self.build_repo()
 
@@ -104,8 +110,9 @@ class Env(unittest.TestCase):
         }
         self.save_fixtures()
 
-    def set_pr(self, number, state="OPEN", is_draft=False):
-        self.fixtures["prs"][str(number)] = {"state": state, "isDraft": is_draft}
+    def set_pr(self, number, state="OPEN", is_draft=False, checks=()):
+        """checks are statusCheckRollup entries, as `gh pr view --json statusCheckRollup` prints them."""
+        self.fixtures["prs"][str(number)] = {"state": state, "isDraft": is_draft, "statusCheckRollup": list(checks)}
         self.save_fixtures()
 
     def gh_calls(self):
