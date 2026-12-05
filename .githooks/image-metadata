@@ -1,0 +1,38 @@
+#!/bin/sh
+# Fails if any image given has metadata left (EXIF, GPS, XMP, comments): stripping it would change the
+# file. The colour profile may stay. Fix: exiftool -all= -tagsfromfile @ -icc_profile -overwrite_original <file>
+# Usage: image-metadata <file>...   or, from the pre-commit hook, image-metadata --staged
+#        image-metadata --history: every image blob in every commit (CI), so a later fix can't hide one
+if ! command -v exiftool >/dev/null 2>&1; then
+  echo "image-metadata: exiftool is not installed (brew install exiftool), images can't be checked" >&2
+  exit 1
+fi
+tmp=$(mktemp -d) && trap 'rm -rf "$tmp"' EXIT
+bad=0
+check() {  # $1: file to read, $2: name to report
+  case $1 in -*) set -- "./$1" "$2" ;; esac  # a name exiftool would read as an option
+  # -all= also drops structural blocks such as a JPEG's JFIF header; stripping those is harmless.
+  if ! exiftool -q -q -all= -tagsfromfile @ -icc_profile -o - "$1" > "$tmp/stripped" 2>/dev/null; then
+    echo "image-metadata: exiftool can't read $2 (a Git LFS pointer or an unsupported format?), so it can't be checked" >&2
+    bad=1
+  elif ! cmp -s "$tmp/stripped" "$1"; then
+    echo "image-metadata: $2 has metadata exiftool strips (EXIF, GPS, XMP, a comment or a header block), strip it first:" >&2
+    echo "  exiftool -all= -tagsfromfile @ -icc_profile -overwrite_original $2" >&2
+    bad=1
+  fi
+}
+images='\.(png|jpe?g|gif|webp|tiff?|heic)$'
+if [ "$1" = --staged ]; then
+  git diff --cached --name-only --diff-filter=ACMR -z | tr '\0' '\n' | grep -iE "$images" > "$tmp/list"
+  while IFS= read -r f; do
+    git show ":$f" > "$tmp/blob" && check "$tmp/blob" "$f"
+  done < "$tmp/list"
+elif [ "$1" = --history ]; then
+  git rev-list --objects --all | grep -iE "$images" | sort -u -k1,1 > "$tmp/list"
+  while read -r sha f; do
+    git cat-file blob "$sha" > "$tmp/blob" && check "$tmp/blob" "$f (blob ${sha%"${sha#???????}"})"
+  done < "$tmp/list"
+else
+  for f in "$@"; do check "$f" "$f"; done
+fi
+exit $bad
