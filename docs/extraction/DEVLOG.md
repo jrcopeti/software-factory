@@ -51,3 +51,13 @@ reject rules, security hot spots, UX, UI, approver escalations); each agent's Re
 the core keeps generic wording that says to apply it. The factory skill had no project line. Added
 `templates/` (starter `project.md`, `config.json`, `checks.sh`) and `manifest.json` listing the core
 by path. The reject rules and hot spots moved in the same meaning; none was weakened.
+
+## 2026-12-05: step 4 (tests for the job scripts, #18)
+
+Added a stdlib `unittest` suite in `tests/` (29 tests) for `job`, `route` and `gate`. Each test copies
+`factory/bin/*` and `config.json` into a temp repo with a local bare `origin` and a fake `gh` first on
+PATH, so nothing touches GitHub or `factory/jobs/`. It covers legal and illegal moves (`job.json`
+byte-identical on refusal), no merge path (static scan plus the fake `gh` log), concurrency 1, branch
+names, `route` with `frontend` on and off, and gate PASS and FAIL. Two tests patch a copy of `job` to
+drop the `one_job` or `require_slot` check and assert the guard tests then fail. `factory/bin/*`,
+`checks.sh` and `config.json` are unchanged.
