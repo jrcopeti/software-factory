@@ -116,3 +116,16 @@ will do for ADR 5; ADR 6 will record that auto-merge is opt-in. Both are written
 and gains Auto-merge. The step's own PR touches `factory/bin/job`, so it never auto-merges. Step 7b's
 "MERGE IT" card stays. 4c is built after 4b, which supplies the stale check at concurrency above 1; `job queue` records
 `merged_by: owner` when it sees a merge made on GitHub.
+
+## 2026-12-05: step 2a (protected paths, #20)
+
+The factory added `".claude/*"` to `protected_paths` in `templates/config.json`, the only file it
+could change: `factory/config.json` is protected, so the gate fails any branch that edits it. The
+owner makes two edits to `factory/config.json` by hand: add `".claude/*"` to `protected_paths`, and
+add a top-level `"prices_checked": "<YYYY-MM-DD>"` outside `prices_usd_per_mtok` (`cost_usd` in
+`factory/bin/job` looks prices up by model name, so a date inside would break it). Agents have no
+web access, so the owner also compares each model's five prices with Anthropic's published prices,
+fixes any difference and sets the date. `AGENTS.md`, `CLAUDE.md` and `factory/project.md` stay
+unprotected: every step PR updates them or the plan and devlog, so protecting them would escalate
+every PR; changing that needs a plan change. Possible follow-up for the owner to decide: add
+`.github/*`, `.githooks/*` and `.gitleaks.toml` to the template's `protected_paths`.
