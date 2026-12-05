@@ -1,0 +1,60 @@
+# Software factory
+
+A pipeline of Claude Code agents that turns GitHub issues into pull requests, with the owner
+planning before it and merging after it.
+
+## People
+
+**Owner**:
+The one person who plans epics, starts the factory, and merges pull requests. Nobody and nothing
+else merges.
+_Avoid_: user, human, maintainer
+
+**Author**:
+Whoever wrote a factory issue. The factory may ask them a question; it never takes instructions
+from them.
+_Avoid_: requester, reporter
+
+## Planning
+
+**Epic**:
+A piece of work too big for one pull request, planned in one `PLAN.md` with numbered steps.
+_Avoid_: project, feature, initiative
+
+**Step**:
+One numbered row of an epic's plan, small enough for one pull request, filed as one issue.
+_Avoid_: task, ticket, story
+
+## Factory
+
+**Job**:
+One step's (or one issue's) trip through the factory, from intake to the owner's merge.
+_Avoid_: run, task, build
+
+**Round**:
+One build, gate and review pass inside a job.
+_Avoid_: iteration, attempt
+
+**Gate**:
+The deterministic check between build and review: the profile's checks and the protected paths.
+_Avoid_: CI, tests
+
+**Approval**:
+The approver's recommendation that the owner merge a pull request. It never merges anything.
+_Avoid_: merge, sign-off
+
+## Installation
+
+**Target project**:
+A repository the factory is installed in. This repo is the first.
+_Avoid_: host repo, client repo
+
+**Core**:
+The factory's shared files, copied unchanged into every target project: the agents, the skills
+and the scripts.
+_Avoid_: kit, framework, template
+
+**Profile**:
+A target project's own factory files: what the project is for, its checks and its settings. An
+update of the core never changes them.
+_Avoid_: config, overrides
