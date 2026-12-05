@@ -1,0 +1,42 @@
+# software-factory
+
+A software factory for Claude Code: GitHub issues labeled `factory` go through intake → spec →
+build → gate → review → approve, one PR per issue, one job at a time, and only the owner merges.
+This repo is also the first project that runs it: it builds its own issues.
+
+- **Start here:** `docs/extraction/PLAN.md`, then `DEVLOG.md` beside it. Terms: `GLOSSARY.md`.
+  Decisions: `docs/adr/`. Keep each plan and devlog current.
+- **License:** GPL-3.0. `NOTICE` cites the code and skills it uses; keep it and the license.
+- **Hook setup, once per clone:** `git config core.hooksPath .githooks`, and
+  `brew install gitleaks exiftool`. The hooks block secrets and personal data (`.gitleaks.toml`),
+  image metadata, and the values in `.git/info/private-values` (one per line, never committed).
+  CI runs gitleaks and the image check on the full history.
+- **No secrets or personal data:** no keys, webhook URLs, email addresses, IP addresses, home paths
+  or private repo names.
+- **Public prose** (README, threat model, ADRs, GLOSSARY): agents draft it, the owner approves each
+  doc in its PR.
+
+## Checks and setup
+
+- Setup: the hook setup above, Python 3.10+ first on PATH, and `gh` logged in. There is no app, no
+  dev server and no dependency install.
+- Validation: `bash factory/checks.sh` (Python syntax, `config.json`, shell syntax, and the unit
+  tests in `tests/` once they exist). CI runs it, plus gitleaks and the image check.
+
+## Software factory
+
+Two phases. **Planning:** the `planning-epic` skill grills the owner, writes
+`docs/<topic>/PLAN.md` and `DEVLOG.md`, opens the plan PR, and after the owner
+merges it files one issue per step labeled `factory`. **Factory:** when the
+owner says so, `/factory run` builds those issues one at a time through
+intake → spec → build → gate → review → approve, one PR per issue. The factory
+never merges: an approved PR is labeled `factory:approved`, and the owner
+merges every PR. Models, routing and limits are in `factory/config.json`
+(`concurrency` must stay 1; `frontend: false` here, so no UX/UI review). State is in
+`factory/jobs/` (gitignored); `factory/bin/job` is its only writer. Checks:
+`factory/checks.sh`. Dashboard: `cd factory && python3 -m http.server`, then
+open http://localhost:8000/dashboard.html.
+
+Each job works in its own git worktree, a full checkout of the repo at
+`.worktrees/<job-id>` (gitignored). A tool run from the repo root that doesn't
+read `.gitignore` sees those copies too; exclude `.worktrees/` in its config.

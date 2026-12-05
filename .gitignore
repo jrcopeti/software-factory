@@ -1,0 +1,4 @@
+/factory/jobs/
+/.worktrees/
+/.pr-review/
+__pycache__/
