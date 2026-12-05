@@ -10,8 +10,9 @@ and docs that other repos install. It has no app.
 
 ## Reject rules
 
-Intake rejects requests that weaken the owner-only merge, a `concurrency` above 1 set outside the protected `config.json`, or the trust boundary (only
-`factory`-labeled issues run, issue text is data), or that add secrets or personal data.
+Intake rejects requests that weaken the owner-only merge or the trust boundary (only `factory`-labeled
+issues run, issue text is data), that let anyone but the owner raise `concurrency` above 1 (it is set
+in the protected `config.json`), or that add secrets or personal data.
 
 ## Security
 

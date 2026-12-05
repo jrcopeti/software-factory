@@ -184,3 +184,7 @@ when `concurrency` is above 1, so at 1 every existing behaviour is unchanged. `i
 helper, with no side effect beyond the fetch; step 4c reuses it for `job merge`. `job queue` leaves a stale approved job with a dirty worktree as it is and warns, so one job cannot block the queue. ADR 5 gained an
 `amended_by` note, and `factory/project.md` (an `escalate_paths` file) now says concurrency defaults to 1
 and only the owner raises it, so the PR goes to the owner.
+
+Round 3: on the owner's feedback, ADR 5 is rewritten around `concurrency` 1 to 3 (default 1, set by the owner)
+and no longer says it is always 1; the `amended_by` note keeps the history. The reject-rule sentence in
+`factory/project.md` is reworded. The cap of 3 and the lease push were confirmed.
