@@ -171,7 +171,7 @@ are the public prose. Because the lists start empty until the owner edits `facto
 `job merge` refuses while `auto_merge` is on and `escalate_paths` is empty. The `never_paths` wording
 in the 4c row is replaced by this PR; the issue sync updates issue #27 after it merges.
 
-## 2026-12-05: step 4b concurrency is a setting (#22)
+## 2026-12-05: step 4b concurrency is a setting (#32)
 
 `concurrency` is now 1 (default), 2 or 3; `job` and `preflight` refuse anything else (0, 4, negatives,
 non-integers, booleans). The owner capped it at 3 after the issue was filed, which overrides the "any
