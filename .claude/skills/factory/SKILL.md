@@ -190,9 +190,7 @@ the owner its output. Never start a job with a check failing.
    `concurrency`: every job in a running stage holds a slot, and only as many
    `new` and replied `needs-info` lines as there are free slots come out as
    `new` or `resume`; the rest are `hold`. `job create` and the
-   `needs-info → intake` move refuse when no slot is free. Above 1, `job` rebases a
-   stale job (its base has new commits) before it reaches `approved`, or while it waits
-   `approved`, and sends it back through the gate.
+   `needs-info → intake` move refuse when no slot is free.
 2. Start every `resume` and `new` line, nothing else. Don't judge issues
    yourself: every new issue goes to intake, which decides whether it gets
    built. For a new issue, `factory/bin/job create <n>` prints the job id;
@@ -279,8 +277,7 @@ new feature, ask.
 - Agents push only their job branch. The factory never merges and never
   deploys: the owner merges every PR.
 - `concurrency` defaults to 1 and only the owner raises it, to 2 or 3, in the protected
-  `factory/config.json`. `factory/bin/job` refuses any other value. Above 1, a stale branch is
-  rebased (force-with-lease on its own branch only) and goes back through the gate.
+  `factory/config.json`. `factory/bin/job` refuses any other value.
 - One PR per issue, at most `max_rounds` rounds per job.
 - When an issue is an epic step, the PR keeps that epic's `PLAN.md` and
   `DEVLOG.md` current. If the steps change, the planning-epic skill updates the

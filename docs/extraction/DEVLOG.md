@@ -174,17 +174,14 @@ in the 4c row is replaced by this PR; the issue sync updates issue #27 after it 
 ## 2026-12-05: step 4b concurrency is a setting (#32)
 
 `concurrency` is now 1 (default), 2 or 3; `job` and `preflight` refuse anything else (0, 4, negatives,
-non-integers, booleans). The owner capped it at 3 after the issue was filed, which overrides the "any
-positive number" in the issue and spec. A stale job (`origin/<base>` has commits it lacks) is rebased,
-force-pushed with `--force-with-lease` on its own branch, and sent back to `gate` when it is about to
-reach `approved` (`advance approved`) or is `approved` when `job queue` runs. A rebase conflict aborts the
-rebase and parks the job at `needs-human`. A rebase starts a new round and raises `round_limit` by 1, so it
-never uses up a fix round while the gate and reviews still get a fresh `round-N/`. All of this runs only
-when `concurrency` is above 1, so at 1 every existing behaviour is unchanged. `is_stale(job)` is the one
-helper, with no side effect beyond the fetch; step 4c reuses it for `job merge`. `job queue` leaves a stale approved job with a dirty worktree as it is and warns, so one job cannot block the queue. ADR 5 gained an
-`amended_by` note, and `factory/project.md` (an `escalate_paths` file) now says concurrency defaults to 1
-and only the owner raises it, so the PR goes to the owner.
+non-integers, booleans). The owner capped it at 3, which overrides the "any positive number" in the first
+spec. The tests cover two jobs running and a third held, and the invalid values. ADR 5 is rewritten around
+1 to 3 with an `amended_by` note, and `factory/project.md` (an `escalate_paths` file) now says concurrency
+defaults to 1 and only the owner raises it, so the PR goes to the owner.
 
-Round 3: on the owner's feedback, ADR 5 is rewritten around `concurrency` 1 to 3 (default 1, set by the owner)
-and no longer says it is always 1; the `amended_by` note keeps the history. The reject-rule sentence in
-`factory/project.md` is reworded. The cap of 3 and the lease push were confirmed.
+Rescoped by the owner after two build rounds: the first build also had a stale check, a rebase, a
+`--force-with-lease` push and an `approve → gate` loop in `job`. It was removed. It differs too much from
+the original factory and adds bottlenecks; syncing a branch with a newer `main` happens at merge time in
+step 4c (a merge commit, the gate again, a conflict goes to `needs-human`), so 4c no longer depends on
+4b for a stale check. Until 4c lands, the owner merges by hand and handles a behind branch. PLAN rows 4b and
+4c and issue #27 follow the new text; the earlier entries above that mention a stale check are history.

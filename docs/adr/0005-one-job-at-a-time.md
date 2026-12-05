@@ -13,8 +13,6 @@ branches from a base that already has it. An epic's steps usually build on each 
 on a stale base mean conflicts and reviews of code that is about to change; one owner can only review
 one PR at a time anyway. The cost is speed.
 
-At 2 or 3, that many jobs hold slots at once, and each pays for it in conflicts. So when another PR
-merges, `job` finds every job that has not merged and whose branch lacks the new base commits (stale).
-Before such a job reaches `approved`, or while it waits there, `job` rebases it onto the new base,
-force-pushes it with a lease to its own branch only, and sends it back through the gate. A rebase
-conflict goes to the owner as `needs-human`. At 1 none of this runs. The owner still merges every PR.
+At 2 or 3, that many jobs hold slots at once, and parallel runs cost conflicts. `job` does not check for
+them. Step 4c syncs the branch with `main` when it merges: a merge commit, the gate again, and a conflict
+goes to `needs-human`. Until 4c lands, the owner merges by hand and handles a branch that is behind.
