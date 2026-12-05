@@ -53,7 +53,8 @@
   },
   "protected_paths": [
     "factory/checks.sh",
-    "factory/config.json"
+    "factory/config.json",
+    ".claude/*"
   ],
   "ports": {
     "base": 5100,
