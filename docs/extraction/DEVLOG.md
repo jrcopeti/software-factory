@@ -416,3 +416,7 @@ The owner asked for the repo's name in the dashboard's upper right corner, set p
 ## 2026-12-06: tag v0.1.2
 
 Dated the Unreleased section of `CHANGELOG.md` as `v0.1.2` and pointed the README's clone line at it. It holds step 14 (the repo name on the dashboard) and the new logo. The tag goes on the merge commit of this PR.
+
+## 2026-12-06: add step 15, one-line installer
+
+The owner asked how a user installs or updates without keeping a clone of this repo, since `bin/software-factory` is the installer. Added step 15: an `install.sh` that clones a tag into a temp directory (`SF_REF`, or a default each release PR sets, since a piped script cannot read its own URL), runs `install` or `update` on the target and deletes the clone. It stays new work, not a follow-up to step 6. The script is kept out of `manifest.json`: that file lists what gets copied into targets. The README change is public prose, so the owner approves it in the step's PR, and a `curl | bash` line is a trust decision, so the README says so and shows the download-and-read form too.
