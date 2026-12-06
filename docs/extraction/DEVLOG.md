@@ -404,3 +404,7 @@ installer's starters (an empty `project.md`, a `checks.sh` that is `exit 0`), be
 old branch's agent lines and checks; the owner set `concurrency` 3 and `auto_merge.enabled` on. The
 row now says to adapt the profile. The old hand-copied factory lived on `feat/software-factory`, which was never
 merged: it was already gone from origin, and the local copy is deleted.
+
+## 2026-12-06: step 13, pin the repo
+
+The owner pinned the repo on their GitHub profile, and issues #12 and #13 are closed. Every step in the table is now done. What is left is under Open in `PLAN.md`: more projects adopting the factory, a plugin instead of copies, and an `examples/` folder. Not started, since each is its own epic or waits on need.
