@@ -1,3 +1,4 @@
+import subprocess
 import unittest
 
 from tests.harness import Env
@@ -104,6 +105,16 @@ class SyncBaseTest(Env):
         res = self.job("sync-base", JOB)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.pushed("CHANGELOG.md") + "\n", CHANGELOG + "- base\n- job\n")
+
+    def test_crlf_line_endings_are_kept(self):
+        crlf = "# Changelog\r\n\r\n- one\r\n"
+        self.push_to_main({"CHANGELOG.md": crlf})
+        self.at_job({"CHANGELOG.md": crlf + "- job\r\n"})
+        self.push_to_main({"CHANGELOG.md": crlf + "- base\r\n"})
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        raw = subprocess.run(["git", "show", f"{BRANCH}:CHANGELOG.md"], cwd=self.origin, capture_output=True).stdout
+        self.assertEqual(raw, b"# Changelog\r\n\r\n- one\r\n- base\r\n- job\r\n")
 
     def test_clean_hunks_stay(self):
         job_plan = PLAN.replace("Intro.", "Job intro.").replace("| 3 | three |", "| 3 | job three |")

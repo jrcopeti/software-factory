@@ -826,9 +826,10 @@ def resolve_conflicts(job, files):
         stages = {l.split()[2] for l in git(job, "ls-files", "-u", "--", name).stdout.splitlines()}
         if not {"2", "3"} <= stages:
             raise Unresolvable(f"{name} was deleted or renamed on one side")
+        require(not (worktree / name).is_symlink(), f"{name} is a symlink")
         git(job, "checkout", "--conflict=diff3", "--", name)
         text, hunks = [], []
-        for part in conflict_hunks(name, (worktree / name).read_text()):
+        for part in conflict_hunks(name, (worktree / name).read_text(newline="")):
             if part[0] == "text":
                 text += part[1]
                 continue
@@ -850,7 +851,7 @@ def resolve_conflicts(job, files):
                 raise Unresolvable(f"the result for {name} has a leftover conflict marker")
             if line.strip() and line.strip() not in known:
                 raise Unresolvable(f"the result for {name} has a line that neither side has: {line.strip()!r}")
-        (worktree / name).write_text("".join(text))
+        (worktree / name).write_text("".join(text), newline="")
         git(job, "add", "--", name)
         resolved[name] = hunks
     return resolved
