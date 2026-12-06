@@ -398,5 +398,9 @@ Dated the Unreleased section of `CHANGELOG.md` as `v0.1.1` and pointed the READM
 
 Installed v0.1.1 in ticket-bay-bot with `bin/software-factory install --yes`, on a fresh branch from
 `main` (PR #38 there), since v0.1.1 was tagged after the step was written as v0.1.0. `doctor` prints
-`preflight: ready`. The old hand-copied factory lived on `feat/software-factory`, which was never
+`preflight: ready`. That was not enough: the first push left the three profile files as the
+installer's starters (an empty `project.md`, a `checks.sh` that is `exit 0`), because the README's
+"edit the three files" line was skipped and `doctor` doesn't check them. They are now adapted from the
+old branch's agent lines and checks; the owner set `concurrency` 3 and `auto_merge.enabled` on. The
+row now says to adapt the profile. The old hand-copied factory lived on `feat/software-factory`, which was never
 merged: it was already gone from origin, and the local copy is deleted.
