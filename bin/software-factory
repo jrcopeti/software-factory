@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Install, update or check the software factory in a git repo, by copying.
+
+Usage: software-factory {install|update|doctor} <target> [--yes]
+
+Run it from the checkout at the version you want; the source is the repo that
+holds this script, never the network. install and update only print what they
+would do unless --yes. update refuses over an edited or missing core file, even
+with --yes. doctor is read-only and runs the target's factory/bin/preflight.
+"""
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parents[1]
+PROFILE = ["factory/project.md", "factory/config.json", "factory/checks.sh"]
+RECORD = "factory/installed.json"
+USAGE = "Usage: software-factory {install|update|doctor} <target> [--yes]"
+
+
+def die(msg):
+    print(f"software-factory: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def safe_rel(rel):
+    p = Path(rel)
+    if not isinstance(rel, str) or not rel or p.is_absolute() or ".." in p.parts:
+        die(f"unsafe path: {rel!r}")
+    return rel
+
+
+def inside(root, rel):
+    """root/rel, refusing any symlink on the way (so nothing leaves root)."""
+    p = root
+    for part in Path(safe_rel(rel)).parts:
+        p = p / part
+        if p.is_symlink():
+            die(f"refusing to follow a symlink: {rel}")
+    return p
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def manifest():
+    files = json.loads((SOURCE / "manifest.json").read_text())["files"]
+    for rel in files:
+        if not inside(SOURCE, rel).is_file():
+            die(f"manifest lists a missing file: {rel}")
+    return files
+
+
+def version():
+    for cmd in (["describe", "--tags", "--exact-match"], ["rev-parse", "--short", "HEAD"]):
+        r = subprocess.run(["git", "-C", str(SOURCE), *cmd], capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip()
+    return "unknown"
+
+
+def read_record(target):
+    p = inside(target, RECORD)
+    if not p.is_file():
+        return None
+    try:
+        rec = json.loads(p.read_text())
+        files = rec["files"]
+        assert isinstance(files, dict)
+    except (ValueError, KeyError, AssertionError):
+        die(f"{RECORD} is not valid")
+    for rel in files:
+        safe_rel(rel)
+    return rec
+
+
+def copy(src, dst):
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src, dst)
+    shutil.copymode(src, dst)
+
+
+def write_record(target, files):
+    p = inside(target, RECORD)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    hashes = {rel: sha(inside(target, rel)) for rel in files}
+    p.write_text(json.dumps({"version": version(), "files": hashes}, indent=2) + "\n")
+
+
+def drifted(target, rec):
+    return [rel for rel, h in rec["files"].items()
+            if not (f := inside(target, rel)).is_file() or sha(f) != h]
+
+
+def finish(yes):
+    if not yes:
+        print("Nothing was written (dry run). Pass --yes to apply.")
+
+
+def install(target, yes):
+    if not target.is_dir():
+        die(f"{target} is not a directory")
+    r = subprocess.run(["git", "-C", str(target), "rev-parse", "--git-dir"], capture_output=True)
+    if r.returncode != 0:
+        die(f"{target} is not a git repo")
+    if inside(target, RECORD).exists():
+        die(f"{RECORD} exists in {target}; use update")
+    files = manifest()
+    for rel in files:
+        print(f"copy {rel}")
+        if yes:
+            copy(inside(SOURCE, rel), inside(target, rel))
+    for rel in PROFILE:
+        dst = inside(target, rel)
+        if dst.exists():
+            print(f"keep {rel}")
+        else:
+            print(f"copy {rel} (from templates/)")
+            if yes:
+                copy(inside(SOURCE, "templates/" + Path(rel).name), dst)
+    if yes:
+        write_record(target, files)
+    print(f"{'wrote' if yes else 'would write'} {RECORD} ({version()})")
+    finish(yes)
+
+
+def update(target, yes):
+    rec = read_record(target)
+    if rec is None:
+        die(f"no {RECORD} in {target}; use install")
+    bad = drifted(target, rec)
+    if bad:
+        for rel in bad:
+            print(f"edited or missing: {rel}")
+        die("core files differ from the install record; nothing changed")
+    files = manifest()
+    for rel in files:
+        dst = inside(target, rel)
+        if rel not in rec["files"]:
+            print(f"add {rel}")
+        elif sha(inside(SOURCE, rel)) != rec["files"][rel]:
+            print(f"update {rel}")
+        else:
+            print(f"keep {rel}")
+        if yes:
+            copy(inside(SOURCE, rel), dst)
+    for rel in rec["files"]:
+        if rel not in files:
+            print(f"dropped {rel} (not deleted)")
+    if yes:
+        write_record(target, files)
+    print(f"{'wrote' if yes else 'would write'} {RECORD} ({version()})")
+    finish(yes)
+
+
+def doctor(target):
+    problems = 0
+    rec = read_record(target) if target.is_dir() else None
+    if rec is None:
+        print(f"problem: {RECORD} is missing")
+        problems += 1
+    else:
+        print(f"version: {rec.get('version', 'unknown')}")
+        for rel in drifted(target, rec):
+            print(f"problem: core file edited or missing: {rel}")
+            problems += 1
+    for rel in PROFILE:
+        if not inside(target, rel).is_file():
+            print(f"problem: profile file missing: {rel}")
+            problems += 1
+    pre = inside(target, "factory/bin/preflight")
+    if not pre.is_file():
+        print("problem: factory/bin/preflight is missing")
+        problems += 1
+    else:
+        r = subprocess.run([sys.executable, str(pre)], cwd=target, capture_output=True, text=True)
+        print(r.stdout, end="")
+        print(r.stderr, end="", file=sys.stderr)
+        if r.returncode != 0:
+            print("problem: preflight failed")
+            problems += 1
+    print("doctor: ok" if not problems else f"doctor: {problems} problem(s)")
+    sys.exit(1 if problems else 0)
+
+
+def main(argv):
+    args = [a for a in argv if a != "--yes"]
+    yes = len(args) != len(argv)
+    if len(args) != 2 or args[0] not in ("install", "update", "doctor") or args[1].startswith("-"):
+        print(USAGE, file=sys.stderr)
+        sys.exit(2)
+    cmd, target = args[0], Path(args[1]).absolute()
+    if cmd == "install":
+        install(target, yes)
+    elif cmd == "update":
+        update(target, yes)
+    else:
+        doctor(target)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
