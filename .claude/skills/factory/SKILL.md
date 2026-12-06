@@ -32,7 +32,7 @@ reviewers (sonnet)   → code + adversarial always, security on that surface, ux
                        parallel, WAIT FOR ALL; CHANGES → builder → gate → reviewers
 approver (opus)      → APPROVE: PR ready, decision as PR comment, label factory:approved
                        ESCALATE: PR ready, decision as PR comment, label factory:needs-human
-pr-tour (sonnet)     → only on APPROVE, when the PR changes more than 5 files: a reading tour for the owner
+pr-tour (sonnet)     → on APPROVE or ESCALATE, when the PR changes more than 5 files: a reading tour for the owner
 owner                → merges the PR on GitHub, or gives feedback with /factory
 ```
 
@@ -158,11 +158,16 @@ finished:
   `<header> PR: #<pr>. Call the Skill tool with "pr-tour" for PR #<pr>, with --out <repo>/factory/jobs/<id>/pr-tour. Reply with one line: the path of the HTML page.`
   When it returns, give the owner that path with the approval.
 - `ESCALATE`: `factory/bin/job advance <id> needs-human`. It marks the PR ready,
-  posts the decision on it and labels the issue `factory:needs-human`.
+  posts the decision on it and labels the issue `factory:needs-human`. Then
+  count the PR's files and, when more than `pr_tour.when_files_over`, spawn the
+  same background pr-tour agent as in the `APPROVE` bullet (same model rule,
+  prompt and `--out` path). When it returns, give the owner that path with the
+  escalation.
 
 `advance <id> approved` is refused when the branch changes a file matching
 `escalate_paths` in `config.json`. Don't retry `approved`: that is an ESCALATE,
-so run `factory/bin/job advance <id> needs-human`. If `decision.md` says
+so run `factory/bin/job advance <id> needs-human`, and give it the pr-tour
+too, as in the `ESCALATE` bullet. If `decision.md` says
 `APPROVE` while files match, it must say `ESCALATE` and name those files first:
 respawn the `approver` to rewrite it.
 
