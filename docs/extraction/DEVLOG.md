@@ -321,9 +321,15 @@ New core skill `.claude/skills/add-step/SKILL.md`, listed in `manifest.json`: it
 
 The README's pipeline diagram and the sentence under it now show the `add-step` skill as a second way into a plan PR (#54 added the skill; its own PR left the README alone). Public prose, so the owner approves it in this PR.
 
-## 2026-12-06: smoke test 8f
+## 2026-12-06: 8b smoke run, and what it showed
 
-Smoke test 8f adds a throwaway file and one PLAN row, DEVLOG entry and CHANGELOG bullet. It exercises step 8b, the script-resolved bookkeeping conflicts.
+Two throwaway issues (#56, #57) each added a scratch file and a PLAN row, DEVLOG entry and CHANGELOG bullet, and the second PR to merge conflicted only in those three files. `job sync-base 56` resolved it by script, kept both sides, gated, pushed and commented the hunks, and the job stayed `approved`. The smoke files, rows, entries and bullets are reverted in this PR. What it showed:
+
+- `job` commands take the issue number, not the PR number: `sync-base 59` failed with "no job for issue #59".
+- A new Steps row needs a step-number id (`14`, `8g`). `S1` made 8b refuse and sent the job to `needs-human`; the message does not say which ids are accepted.
+- Owner feedback can leave the spec stale: renaming the row made the adversarial reviewer return `CHANGES` against the old spec. The factory skill has no step for this; it was settled by resuming that reviewer with the owner's decision.
+- Auto-merge is enabled here, but nothing in the factory loop calls `job merge`, so approved PRs wait for the owner. A follow-up step could have the orchestrator call it after approval.
+- The 8c small-conflict path is still untested; it needs two issues that change the same line of a file on neither path list.
 
 ## 2026-12-06: Smoke test 8e
 
