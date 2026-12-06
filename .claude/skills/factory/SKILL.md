@@ -21,9 +21,6 @@ tell the user; never work around it.
 
 ## The pipeline
 
-Names like `models.intake`, `pr_tour.when_files_over`, `ports.base` and `labels.approved` are keys in
-`factory/config.json`: read the value there, never from this file.
-
 ```
 intake (models.intake)             → ACCEPT (scope possibly changed) | NEEDS-INFO | REJECT, posted as an issue comment
 route (script)                     → reviewers + models from risk/surfaces via config.json
@@ -331,7 +328,7 @@ new feature, ask.
   new number:
 
   ```bash
-  gh issue create --label <labels.queue> --title "<short imperative title>" --body "<the feature, verbatim>"
+  gh issue create --label factory --title "<short imperative title>" --body "<the feature, verbatim>"
   ```
 
 ## Guardrails
