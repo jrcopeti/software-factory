@@ -1,0 +1,28 @@
+# Changelog
+
+## v0.1.0
+
+Unreleased: the date is added when step 9 tags it. Steps 7 and 7a link open PRs.
+
+- **Step 2, Core vs profile** ([#14](https://github.com/jrcopeti/software-factory/pull/14)): every project-specific line moved out of the agents into `factory/project.md`, which each agent reads.
+  `templates/` has starter profile files and `manifest.json` lists the core.
+- **Step 2a, Prices and escalate paths** ([#28](https://github.com/jrcopeti/software-factory/pull/28)): `prices_usd_per_mtok` was checked and the date is in `prices_checked`; `.claude/*`, `factory/project.md` and `CLAUDE.md` are on `escalate_paths`.
+  The factory may edit them, but only the owner can approve such a PR.
+- **Step 3, Conventions** ([#17](https://github.com/jrcopeti/software-factory/pull/17)): `factory/conventions.md` holds the branch, commit, plan and devlog, and code review rules.
+  Agents and skills point to it instead of `~/brain`.
+- **Step 4, Tests for the job scripts** ([#18](https://github.com/jrcopeti/software-factory/pull/18)): unit tests in `tests/` cover `job`, `route` and `gate` against a fake `gh`, with no network.
+  They check legal and illegal moves, no merge path, concurrency, branch names and the frontend setting.
+- **Step 4a, Plan and devlog move with the change** ([#25](https://github.com/jrcopeti/software-factory/pull/25)): every epic-step PR marks its PLAN row `done`, adds a DEVLOG entry and updates the docs and config it touches.
+  The spec writer lists those edits and the code reviewer fails a PR that skips them.
+- **Step 4b, Concurrency is a setting** ([#32](https://github.com/jrcopeti/software-factory/pull/32)): `concurrency` in `config.json` is a positive whole number, default 1, and `job` and `preflight` refuse anything else.
+  ADR 5 is rewritten around it.
+- **Step 4c, Auto-merge is opt-in** ([#33](https://github.com/jrcopeti/software-factory/pull/33)): `job merge <n>` merges an approved PR only when `auto_merge.enabled` is true, checks are green and no protected or escalate path changed.
+  It syncs with the base first; ADR 4 is amended and ADR 6 added.
+- **Step 5, Tests for sync-issues** ([#37](https://github.com/jrcopeti/software-factory/pull/37)): tests run `sync-issues.py` against a fake `gh` and cover create, update, labels, close and the dry run.
+  Reopen is tested as a warning, since the script has no reopen path.
+- **Step 6, Installer** ([#38](https://github.com/jrcopeti/software-factory/pull/38)): `bin/software-factory` has `install`, `update` and `doctor`, and writes `factory/installed.json`.
+  Each is a dry run unless `--yes`, and `update` refuses over an edited core file.
+- **Step 7, Builder uses verify-in-browser** ([#39](https://github.com/jrcopeti/software-factory/pull/39), open): when the target project has `.claude/skills/verify-in-browser/`, the builder checks pages with it, as the UX and UI reviewers do.
+- **Step 7a, pr-tour on escalation** ([#35](https://github.com/jrcopeti/software-factory/pull/35), open): when the approver escalates a PR that changes more than `pr_tour.when_files_over` files, the factory runs pr-tour and gives the owner the path.
+- **Step 7b, Dashboard status colors** ([#36](https://github.com/jrcopeti/software-factory/pull/36)): an approved job's card says "MERGE IT" in green with a green border, and needs-info is yellow.
+  Needs-human stays red.

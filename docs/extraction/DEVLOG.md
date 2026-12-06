@@ -232,3 +232,11 @@ symlinks are refused; `doctor` is read-only and runs the target's `preflight`. T
 `--no-factory`), the done skip, update, in sync, label removal, close for done and removed steps, the dry run against
 `--yes`, and both error exits. "Reopen" is tested as "warns and does not reopen", since the script has no reopen path.
 No bug found in the script (#37).
+
+## 2026-12-06: changelog (step 8)
+
+Added `CHANGELOG.md` with one `## v0.1.0` section and an entry for each of steps 2, 2a, 3, 4, 4a, 4b, 4c, 5, 6, 7,
+7a and 7b, each linking the PR that built it (the plan's `(#N)` values are issue numbers and differ for some steps).
+The descriptions come from the PLAN rows and this DEVLOG. Steps 7 (#39) and 7a (#35) link PRs that were still open, so
+merge them first or recheck the links. The heading has no date: the release date waits for step 9, which tags it.
+Docs only (#40).
