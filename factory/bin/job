@@ -15,6 +15,7 @@ Usage:
   job reject <job>               needs-info or needs-human → rejected, with your reason (stdin) as rejection.md
   job agents <job> <json>        record the routed agent set (called by factory/bin/route)
   job merge <job>                merge an approved PR, only when auto_merge.enabled and the PR is safe
+  job sync-base <job>            merge the base into an approved or needs-human job's branch, gate and push it, never merge the PR
   job sync <job>                 refresh reviews, gate and cost from the job's files
   job summary [<job>...]         table of jobs: issue, stage, PR, cost, time
 
@@ -713,28 +714,197 @@ def checks_green(job):
 
 
 def hand_to_owner(job, why):
-    """Send an approved job to needs-human, because the merge can't go ahead, and exit non-zero."""
-    save(advance(sync(job), "needs-human", why=why))
+    """Send an approved job to needs-human, because the merge can't go ahead, and exit non-zero.
+    A job already in needs-human stays there."""
+    if job["stage"] != "needs-human":
+        save(advance(sync(job), "needs-human", why=why))
     die(f"{job['id']}: {why} The job is needs-human; nothing was merged.")
+
+
+# ---- Resolving plan, devlog and changelog conflicts by script ---------------
+
+RESOLVABLE = {"PLAN.md", "DEVLOG.md", "CHANGELOG.md"}
+STEP_ROW = re.compile(r"^\|\s*([^|\s][^|]*?)\s*\|")
+STEP_NUMBER = re.compile(r"^(\d+)([a-z]*)$")
+MARKER_LINE = re.compile(r"^(<<<<<<<|\|\|\|\|\|\|\||>>>>>>>)( |$)|^=======$")
+
+
+class Unresolvable(Exception):
+    pass
+
+
+def conflict_hunks(name, text):
+    """Split a diff3-style file into ('text', lines) and ('hunk', ancestor, ours, theirs) parts."""
+    parts, plain, section, hunk = [], [], None, None
+    for line in text.splitlines(keepends=True):
+        bare = line.rstrip("\r\n")
+        if section is None and bare.startswith("<<<<<<<"):
+            parts.append(("text", plain))
+            plain, hunk, section = [], {"ours": [], "ancestor": [], "theirs": []}, "ours"
+        elif section == "ours" and bare.startswith("|||||||"):
+            section = "ancestor"
+        elif section in {"ours", "ancestor"} and bare == "=======":
+            section = "theirs"
+        elif section == "theirs" and bare.startswith(">>>>>>>"):
+            parts.append(("hunk", hunk["ancestor"], hunk["ours"], hunk["theirs"]))
+            section = None
+        elif section:
+            hunk[section].append(line)
+        else:
+            plain.append(line)
+    if section is not None:
+        raise Unresolvable(f"{name} has a conflict marker without its end")
+    parts.append(("text", plain))
+    return parts
+
+
+def resolve_appends(name, ancestor, ours, theirs):
+    """DEVLOG and CHANGELOG: both sides only added lines, so the base's come first."""
+    if ancestor or not (ours and theirs):
+        raise Unresolvable(f"a conflicted hunk in {name} is not two sides that each only added lines")
+    if not theirs[-1].endswith("\n"):
+        theirs = theirs[:-1] + [theirs[-1] + "\n"]
+    return theirs + ours
+
+
+def step_order(key):
+    m = STEP_NUMBER.match(key)
+    return (int(m.group(1)), m.group(2)) if m else None
+
+
+def resolve_rows(name, ancestor, ours, theirs):
+    """PLAN: Steps-table rows from both sides, matched by step number."""
+    sides = {}
+    for label, lines in (("ancestor", ancestor), ("ours", ours), ("theirs", theirs)):
+        rows = {}
+        for line in lines:
+            bare = line.rstrip("\r\n")
+            m = STEP_ROW.match(bare)
+            if not bare.strip() or not m or m.group(1) in rows:
+                raise Unresolvable(f"a conflicted hunk in {name} has a line that isn't a Steps-table row "
+                                   f"with its own step number: {bare!r}")
+            rows[m.group(1)] = line
+        sides[label] = rows
+    base, mine, theirs_rows = sides["ancestor"], sides["ours"], sides["theirs"]
+    order = list(base)
+    for key in list(mine) + list(theirs_rows):
+        if key in order:
+            continue
+        mine_key = step_order(key)
+        if mine_key is None:
+            raise Unresolvable(f"{name} has a new row {key!r} that isn't a step number")
+        later = [i for i, k in enumerate(order) if step_order(k) and step_order(k) > mine_key]
+        order.insert(later[0] if later else len(order), key)
+    out = []
+    for key in order:
+        was, mine_row, their_row = base.get(key), mine.get(key), theirs_rows.get(key)
+        if was is not None and (mine_row is None or their_row is None):
+            raise Unresolvable(f"a row of step {key} in {name} was deleted")
+        if mine_row == their_row or their_row == was:
+            out.append(mine_row)
+        elif mine_row == was:
+            out.append(their_row)
+        else:
+            raise Unresolvable(f"both sides changed the step {key} row in {name}")
+    return out
+
+
+def fence(lines):
+    text = "".join(l if l.endswith("\n") else l + "\n" for l in lines)
+    ticks = "`" * max(3, max((len(m) for m in re.findall(r"`+", text)), default=0) + 1)
+    return f"{ticks}\n{text}{ticks}"
+
+
+def resolve_conflicts(job, files):
+    """Resolve each conflicted file in place and stage it. Returns {file: [resolved hunks]}.
+    Raises Unresolvable, naming the cause, when any hunk or the result can't be trusted."""
+    worktree = Path(job["worktree"])
+    resolved = {}
+    for name in files:
+        if Path(name).name not in RESOLVABLE:
+            raise Unresolvable(f"{name} conflicts and only {', '.join(sorted(RESOLVABLE))} resolve by script")
+        stages = {l.split()[2] for l in git(job, "ls-files", "-u", "--", name).stdout.splitlines()}
+        if not {"2", "3"} <= stages:
+            raise Unresolvable(f"{name} was deleted or renamed on one side")
+        require(not (worktree / name).is_symlink(), f"{name} is a symlink")
+        git(job, "checkout", "--conflict=diff3", "--", name)
+        text, hunks = [], []
+        for part in conflict_hunks(name, (worktree / name).read_bytes().decode()):
+            if part[0] == "text":
+                text += part[1]
+                continue
+            _, ancestor, ours, theirs = part
+            if Path(name).name == "PLAN.md":
+                lines = resolve_rows(name, ancestor, ours, theirs)
+            else:
+                lines = resolve_appends(name, ancestor, ours, theirs)
+            text += lines
+            hunks.append(lines)
+        if not hunks:
+            raise Unresolvable(f"{name} conflicts without a text hunk to resolve")
+        known = set()
+        for ref in (f"origin/{BASE}", "HEAD"):
+            shown = git(job, "show", f"{ref}:{name}", check=False)
+            known |= {l.strip() for l in shown.stdout.splitlines()} if shown.returncode == 0 else set()
+        for line in text:
+            if MARKER_LINE.match(line.rstrip("\r\n")):
+                raise Unresolvable(f"the result for {name} has a leftover conflict marker")
+            if line.strip() and line.strip() not in known:
+                raise Unresolvable(f"the result for {name} has a line that neither side has: {line.strip()!r}")
+        (worktree / name).write_bytes("".join(text).encode())
+        git(job, "add", "--", name)
+        resolved[name] = hunks
+    return resolved
 
 
 def sync_with_base(job):
     """Bring the branch up to origin/<base> with a merge commit, gate it, push it.
-    Returns True when it pushed. Refuses when the PR branch on origin isn't the local HEAD."""
+    Conflicts only in PLAN.md, DEVLOG.md or CHANGELOG.md resolve by script, with a PR comment
+    listing the hunks. Returns True when it pushed. Refuses when the PR branch on origin isn't the local HEAD.
+    The job's stage doesn't change."""
     git(job, "fetch", "origin", BASE, job["branch"])
     head = git(job, "rev-parse", "HEAD").stdout.strip()
     remote = git(job, "rev-parse", f"origin/{job['branch']}").stdout.strip()
     require(head == remote, f"{job['branch']} on origin ({remote[:7]}) isn't the local HEAD ({head[:7]})")
     if git(job, "merge-base", "--is-ancestor", f"origin/{BASE}", "HEAD", check=False).returncode == 0:
         return False
+    resolved = {}
     if git(job, "merge", "--no-edit", f"origin/{BASE}", check=False).returncode != 0:
-        git(job, "merge", "--abort", check=False)
-        hand_to_owner(job, f"Merging origin/{BASE} into {job['branch']} conflicts.")
+        why = f"Merging origin/{BASE} into {job['branch']} conflicts."
+        try:
+            files = [f for f in git(job, "diff", "--name-only", "-z", "--diff-filter=U").stdout.split("\0") if f]
+            if not files:
+                raise Unresolvable("git reports no conflicted file")
+            resolved = resolve_conflicts(job, files)
+            git(job, "commit", "--no-edit")
+        except (Unresolvable, Refused, UnicodeDecodeError) as e:  # not UTF-8: a person must look
+            git(job, "merge", "--abort", check=False)
+            hand_to_owner(job, f"{why} It can't be resolved by script: {e}")
     if run([sys.executable, str(BIN / "gate"), job["id"]], check=False).returncode != 0:
         hand_to_owner(job, f"The gate failed after merging origin/{BASE} into {job['branch']}. "
                            f"See round-{job['round']}/checks.md.")
     git(job, "push", "origin", f"HEAD:refs/heads/{job['branch']}")
+    if resolved:
+        body = "### Factory: conflicts resolved\n\nMerging the base conflicted; the script resolved these hunks, "
+        body += "keeping both sides, and no reviewer ran.\n"
+        for name, hunks in resolved.items():
+            body += f"\n`{name}`\n" + "\n".join(f"\n{fence(h)}" for h in hunks) + "\n"
+        try:  # the push is final: a failed comment must not undo it
+            comment("pr", job["pr"], body)
+        except Refused as e:
+            print(f"job: pushed, but the PR comment failed: {e}", file=sys.stderr)
     return True
+
+
+def cmd_sync_base(job):
+    """Merge the base into the branch of a job the owner will merge, without merging the PR."""
+    require(job["stage"] in {"approved", "needs-human"}, f"{job['id']} is in {job['stage']}, not approved or needs-human")
+    require(job["pr"], f"{job['id']} has no PR")
+    require(job["worktree"] and Path(job["worktree"]).is_dir(), f"{job['id']} has no worktree")
+    if sync_with_base(job):
+        print(f"{job['id']}: pushed {git(job, 'rev-parse', '--short', 'HEAD').stdout.strip()} to {job['branch']}")
+    else:
+        print(f"{job['id']}: up to date with {BASE}")
 
 
 def cmd_merge(job):
@@ -807,6 +977,8 @@ def main(argv):
             cmd_agents(sync(resolve(args[0])), args[1])
         elif cmd == "merge" and len(args) == 1:
             cmd_merge(sync(resolve(args[0])))
+        elif cmd == "sync-base" and len(args) == 1:
+            cmd_sync_base(sync(resolve(args[0])))
         elif cmd == "sync" and len(args) == 1:
             job = sync(resolve(args[0]))
             save(job)

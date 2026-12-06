@@ -191,6 +191,13 @@ no `gh pr merge`. Never push to the base. When it isn't on, the owner merges on 
 or sends the job to `needs-human`, report it and don't retry. A job is finished for this run when it reaches `approved`,
 `needs-human`, `needs-info`, `rejected` or `merged`.
 
+When a PR conflicts with the base, run `factory/bin/job sync-base <n>` instead of
+resuming the builder. It merges the base into the branch and, when only `PLAN.md`,
+`DEVLOG.md` or `CHANGELOG.md` conflict, resolves them by script, gates, pushes and
+comments the resolved hunks on the PR. An approved job stays approved, and no reviewer
+runs after a script resolution. If it exits non-zero the job is `needs-human`, as for
+any conflict it can't resolve; report it and don't retry.
+
 If the owner merges a PR while its job is still running, stop any agents still
 running for it.
 
