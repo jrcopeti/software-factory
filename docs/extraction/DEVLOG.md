@@ -209,3 +209,10 @@ The owner set `concurrency` to 3 and `auto_merge.enabled` to true in `factory/co
 protected path. The shipped defaults are unchanged (1, and off). The unit tests copy the real config, so the
 harness now pins `concurrency` to 1 and drops `auto_merge` after the copy; without that four tests failed in CI.
 AGENTS.md says what this repo sets.
+
+## 2026-12-06: pr-tour on escalation (#23)
+
+Step 7a. The ESCALATE branch in `.claude/skills/factory/SKILL.md` now counts the PR's files after `advance <id> needs-human`
+and, over `pr_tour.when_files_over`, runs the same background pr-tour agent as on approval and gives the owner the path.
+A refused `approved` is an ESCALATE, so it gets the tour too. The flow diagram says the tour runs on APPROVE or ESCALATE.
+Prose only: no script, config or label changed.
