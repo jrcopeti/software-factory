@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>The factory pipeline</title>
-<!-- Page: a 1280x720 frame that matches a ZazenCodes slide. -->
+<!-- Page: a 1280x920 frame (taller than the 1280x720 slide) so every transition has its own arrow. Render with Chrome at --window-size=1280,920 --force-device-scale-factor=2. -->
 <style>
 html, body { margin: 0; }
 .frame {
-  width: 1280px; height: 720px; box-sizing: border-box; padding: 56px 72px 84px;
+  width: 1280px; height: 920px; box-sizing: border-box; padding: 56px 72px 84px;
   display: flex; flex-direction: column; justify-content: center;
   background: var(--zc-bg); color: var(--zc-body);
   font-family: "Inter"; -webkit-font-smoothing: antialiased;
@@ -92,42 +92,53 @@ html, body { margin: 0; }
 <body>
 <div class="frame">
 <h1>The factory pipeline</h1>
-<div class="dg" style="height: 468px">
+<div class="dg" style="height: 650px">
 <div class="group" style="left:0; top:0; width:560px; height:176px"></div>
-<div class="cap" style="left:20px; top:9px">Planning</div>
+<div class="cap" style="left:20px; top:9px;">Planning</div>
 <div class="box" style="left:20px; top:40px; width:200px; height:46px; text-align:center"><span class="t small">planning-epic</span></div>
-<div class="box" style="left:240px; top:40px; width:300px; height:46px"><span class="t small">add-step</span> &nbsp;<span class="s">one step, no grill</span></div>
+<div class="box" style="left:240px; top:40px; width:300px; height:46px;"><span class="t small">add-step</span> &nbsp;<span class="s">one step, no grill</span></div>
 <div class="varr d" style="left:119px; top:92px; height:24px"></div>
 <div class="varr d" style="left:389px; top:92px; height:24px"></div>
-<div class="box" style="left:20px; top:122px; width:520px; height:46px"><span class="t small">Plan PR</span> &nbsp;<span class="s">a plan for the epic, or for the one step</span></div>
-<div class="varr d" style="left:60px; top:176px; height:22px"></div>
-<div class="cap" style="left:76px; top:180px">owner approves the plan PR and files issues</div>
-<div class="box" style="left:600px; top:96px; width:536px; height:70px"><div class="t small">Fix round</div><div class="s">gate or review fails: back to build, up to max_rounds</div></div>
-<div class="varr u" style="left:639px; top:172px; height:26px"></div>
-<div class="varr u" style="left:784px; top:172px; height:26px"></div>
-<div class="box" style="left:0px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">Issues</span></div>
-<div class="box" style="left:145px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">intake</span></div>
-<div class="box" style="left:290px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">spec</span></div>
-<div class="box" style="left:435px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">build</span></div>
-<div class="box" style="left:580px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">gate</span></div>
-<div class="box" style="left:725px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">review</span></div>
-<div class="box" style="left:870px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">approve</span></div>
-<div class="box" style="left:1015px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">merged</span></div>
-<div class="arr r" style="left:124px; top:226px; width:15px"></div>
-<div class="arr r" style="left:269px; top:226px; width:15px"></div>
-<div class="arr r" style="left:414px; top:226px; width:15px"></div>
-<div class="arr r" style="left:559px; top:226px; width:15px"></div>
-<div class="arr r" style="left:704px; top:226px; width:15px"></div>
-<div class="arr r" style="left:849px; top:226px; width:15px"></div>
-<div class="arr r" style="left:994px; top:226px; width:15px"></div>
-<div class="cap" style="left:0; top:258px">/factory run</div>
-<div class="cap" style="left:880px; top:178px; width:256px; text-align:right">owner merges or auto-merges</div>
-<div class="varr d" style="left:204px; top:256px; height:24px"></div>
-<div class="varr d" style="left:639px; top:256px; height:24px"></div>
-<div class="varr d" style="left:494px; top:256px; height:24px"></div>
-<div class="varr d" style="left:784px; top:256px; height:24px"></div>
-<div class="varr d" style="left:929px; top:256px; height:24px"></div>
-<div class="box" style="left:145px; top:286px; width:843px; height:181px"><div class="rows" style="margin-top:0"><div><span class="t small">needs-info</span><span class="s">from intake: waits for an answer on the issue</span></div><div><span class="t small">needs-human</span><span class="s">from build, gate, review, approve or approved: waits for the owner</span></div><div><span class="t small">rejected</span><span class="s">from intake, needs-info, needs-human or approved: ends the job</span></div></div></div>
+<div class="box" style="left:20px; top:122px; width:520px; height:46px;"><span class="t small">Plan PR</span> &nbsp;<span class="s">a plan for the epic, or for the one step</span></div>
+<div class="varr d" style="left:60px; top:176px; height:130px"></div>
+<div class="cap" style="left:76px; top:183px; width:360px;">owner approves the plan PR and files issues</div>
+<div class="cap" style="left:76px; top:272px; width:200px;">/factory run</div>
+<div class="box" style="left:290px; top:216px; width:450px; height:46px;"><span class="t small">Fix round</span> &nbsp;<span class="s">back to build, up to max_rounds</span></div>
+<div class="varr d" style="left:349px; top:268px; height:38px"></div>
+<div class="varr u" style="left:494px; top:268px; height:38px"></div>
+<div class="varr u" style="left:639px; top:268px; height:38px"></div>
+<div class="box" style="left:0px; top:312px; width:118px; height:46px; text-align:center"><span class="t small">intake</span></div>
+<div class="box" style="left:145px; top:312px; width:118px; height:46px; text-align:center"><span class="t small">spec</span></div>
+<div class="box" style="left:290px; top:312px; width:118px; height:46px; text-align:center"><span class="t small">build</span></div>
+<div class="box" style="left:435px; top:312px; width:118px; height:46px; text-align:center"><span class="t small">gate</span></div>
+<div class="box" style="left:580px; top:312px; width:118px; height:46px; text-align:center"><span class="t small">review</span></div>
+<div class="box" style="left:725px; top:312px; width:118px; height:46px; text-align:center"><span class="t small">approve</span></div>
+<div class="box" style="left:870px; top:312px; width:118px; height:46px; text-align:center"><span class="t small">approved</span></div>
+<div class="box" style="left:1015px; top:312px; width:118px; height:46px; text-align:center"><span class="t small">merged</span></div>
+<div class="arr r" style="left:124px; top:334px; width:15px"></div>
+<div class="arr r" style="left:269px; top:334px; width:15px"></div>
+<div class="arr r" style="left:414px; top:334px; width:15px"></div>
+<div class="arr r" style="left:559px; top:334px; width:15px"></div>
+<div class="arr r" style="left:704px; top:334px; width:15px"></div>
+<div class="arr r" style="left:849px; top:334px; width:15px"></div>
+<div class="arr r" style="left:994px; top:334px; width:15px"></div>
+<div class="cap" style="left:880px; top:284px; width:256px; text-align:right;">owner merges or auto-merges</div>
+<div class="box" style="left:40px; top:430px; width:140px; height:46px; text-align:center"><span class="t small">needs-info</span></div>
+<div class="varr d" style="left:60px; top:364px; height:60px"></div>
+<div class="varr u" style="left:120px; top:364px; height:60px"></div>
+<div class="box" style="left:290px; top:430px; width:600px; height:46px;"><span class="t small">needs-human</span> &nbsp;<span class="s">waits for the owner</span></div>
+<div class="varr d" style="left:349px; top:364px; height:60px"></div>
+<div class="varr d" style="left:494px; top:364px; height:60px"></div>
+<div class="varr d" style="left:639px; top:364px; height:60px"></div>
+<div class="varr d" style="left:784px; top:364px; height:60px"></div>
+<div class="varr d" style="left:880px; top:364px; height:60px"></div>
+<div class="varr u" style="left:310px; top:364px; height:60px"></div>
+<div class="box" style="left:0px; top:560px; width:1136px; height:46px;"><span class="t small">rejected</span> &nbsp;<span class="s">ends the job</span></div>
+<div class="varr d" style="left:12px; top:364px; height:190px"></div>
+<div class="varr d" style="left:150px; top:482px; height:72px"></div>
+<div class="varr d" style="left:500px; top:482px; height:72px"></div>
+<div class="varr d" style="left:950px; top:364px; height:190px"></div>
+<div class="cap" style="left:0px; top:622px;">approved can also go back to build or gate</div>
 </div>
 </div>
 </body>
