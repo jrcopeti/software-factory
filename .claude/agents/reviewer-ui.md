@@ -66,7 +66,7 @@ Apply the UI notes in `factory/project.md`: the project's design tokens and rend
 VERDICT: PASS | CHANGES
 
 ## Summary
-- 3 to 5 short bullets: what happened in this step and why
+- 3 to 5 short bullets: what happened in this stage and why
 
 ## Findings
 1. <path:line or page> <what looks wrong and the fix you want>

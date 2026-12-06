@@ -602,7 +602,7 @@ function inline(s) {
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`)
 }
 
-// Every step's file has a `## Summary` of a few bullets; show it first, in a box.
+// Every stage's file has a `## Summary` of a few bullets; show it first, in a box.
 function splitSummary(lines) {
   const start = lines.findIndex((l) => /^##\s+Summary\s*$/.test(l))
   if (start === -1) return { lines, summary: null }

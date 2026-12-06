@@ -64,7 +64,7 @@ rewrites files, such as `--fix`.
 VERDICT: PASS | CHANGES
 
 ## Summary
-- 3 to 5 short bullets: what happened in this step and why
+- 3 to 5 short bullets: what happened in this stage and why
 
 ## Findings
 1. <path:line> <the problem and the fix you want>
