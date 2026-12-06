@@ -1,0 +1,246 @@
+import unittest
+
+from tests.harness import Env
+
+JOB = "001-add-dark-mode"
+BRANCH = "feat/issue-1-add-dark-mode-to"
+GREEN = {"status": "COMPLETED", "conclusion": "SUCCESS"}
+
+PLAN = ("# Plan\n\nIntro.\n\n| Step | What |\n|---|---|\n| 1 | one |\n| 2 | two |\n| 3 | three |\n| 4 | four |\n\n"
+        "Tail.\n")
+DEVLOG = "# Devlog\n\n## day one\n\nfirst\n"
+CHANGELOG = "# Changelog\n\n- one\n"
+SEED = {"docs/PLAN.md": PLAN, "docs/DEVLOG.md": DEVLOG, "CHANGELOG.md": CHANGELOG, "notes.txt": "a\n"}
+
+
+class SyncBaseTest(Env):
+    def setUp(self):
+        super().setUp()
+        self.push_to_main(SEED)
+
+    def push_to_main(self, files):
+        wt = self.make_worktree("seed", "test/seed")
+        self.commit(wt, files)
+        self.git("push", "-q", "origin", "test/seed:main", cwd=wt)
+        self.git("worktree", "remove", "--force", wt)
+        self.git("branch", "-q", "-D", "test/seed")
+        self.git("fetch", "-q", "origin")
+
+    def at_job(self, files, stage="approved"):
+        """A job with PR 5 whose branch has one commit changing files, pushed."""
+        self.add_issue(1, "Add dark mode to the app")
+        wt = self.make_worktree(JOB, BRANCH)
+        self.commit(wt, files)
+        self.git("push", "-q", "-u", "origin", BRANCH, cwd=wt)
+        self.write_job(stage=stage, branch=BRANCH, round=1, pr=5, worktree=str(wt))
+        (self.job_dir(JOB) / "round-1").mkdir()
+        self.set_pr(5, checks=[GREEN])
+        return wt
+
+    def pushed(self, name):
+        return self.git("show", f"{BRANCH}:{name}", cwd=self.origin)
+
+    def tip(self):
+        return self.git("rev-parse", BRANCH, cwd=self.origin)
+
+    def merge_calls(self):
+        return [c for c in self.gh_calls() if c[:2] == ["pr", "merge"]]
+
+    def comments(self):
+        return [c for c in self.gh_calls() if c[:3] == ["pr", "comment", "5"] and "conflicts resolved" in c[-1]]
+
+    def assert_aborted(self, wt, head, tip, stage="approved"):
+        res = self.job("sync-base", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), head)
+        self.assertEqual(self.tip(), tip)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        self.assertEqual(self.comments(), [])
+        self.assertEqual(self.merge_calls(), [])
+        return res
+
+    # ---- resolved
+
+    def test_two_plan_rows_resolve(self):
+        wt = self.at_job({"docs/PLAN.md": PLAN.replace("| 3 | three |", "| 3 | job three |")})
+        self.push_to_main({"docs/PLAN.md": PLAN.replace("| 2 | two |", "| 2 | base two |")})
+        main = self.git("rev-parse", "origin/main")
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        plan = self.pushed("docs/PLAN.md")
+        self.assertIn("| 2 | base two |", plan)
+        self.assertIn("| 3 | job three |", plan)
+        self.assertNotIn("<<<<", plan)
+        self.assertEqual(plan + "\n", PLAN.replace("| 2 | two |", "| 2 | base two |").replace("| 3 | three |", "| 3 | job three |"))
+        parents = self.git("rev-list", "--parents", "-n", "1", self.tip(), cwd=self.origin).split()
+        self.assertEqual(len(parents), 3)
+        self.assertIn(main, parents)
+        self.assertIn("GATE: PASS", (self.job_dir(JOB) / "round-1" / "checks.md").read_text())
+        self.assertEqual(list(self.job_dir(JOB).glob("review-*")) + list((self.job_dir(JOB) / "round-1").glob("review-*")), [])
+        self.assertEqual(self.job_state()["stage"], "approved")
+        self.assertEqual(self.merge_calls(), [])
+        self.assertIn(self.git("rev-parse", "--short", "HEAD", cwd=wt), res.stdout)
+        self.assertIn(BRANCH, res.stdout)
+        self.assertEqual(self.git("rev-parse", "main", cwd=self.origin), main)
+
+    def test_new_rows_from_both_sides_go_by_step_number(self):
+        self.at_job({"docs/PLAN.md": PLAN.replace("| 4 | four |\n", "| 4 | four |\n| 6 | job six |\n")})
+        self.push_to_main({"docs/PLAN.md": PLAN.replace("| 4 | four |\n", "| 4 | four |\n| 5 | base five |\n")})
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("| 4 | four |\n| 5 | base five |\n| 6 | job six |", self.pushed("docs/PLAN.md"))
+
+    def test_devlog_keeps_both_entries_base_first(self):
+        self.at_job({"docs/DEVLOG.md": DEVLOG + "\n## job day\n\njob\n"})
+        self.push_to_main({"docs/DEVLOG.md": DEVLOG + "\n## base day\n\nbase\n"})
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.pushed("docs/DEVLOG.md") + "\n", DEVLOG + "\n## base day\n\nbase\n\n## job day\n\njob\n")
+
+    def test_changelog_keeps_both_entries_base_first(self):
+        self.at_job({"CHANGELOG.md": CHANGELOG + "- job\n"})
+        self.push_to_main({"CHANGELOG.md": CHANGELOG + "- base\n"})
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.pushed("CHANGELOG.md") + "\n", CHANGELOG + "- base\n- job\n")
+
+    def test_clean_hunks_stay(self):
+        job_plan = PLAN.replace("Intro.", "Job intro.").replace("| 3 | three |", "| 3 | job three |")
+        base_plan = PLAN.replace("Tail.", "Base tail.").replace("| 2 | two |", "| 2 | base two |")
+        self.at_job({"docs/PLAN.md": job_plan})
+        self.push_to_main({"docs/PLAN.md": base_plan})
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        plan = self.pushed("docs/PLAN.md")
+        for text in ("Job intro.", "Base tail.", "| 2 | base two |", "| 3 | job three |"):
+            self.assertIn(text, plan)
+
+    def test_resolution_posts_one_comment(self):
+        self.at_job({"CHANGELOG.md": CHANGELOG + "- job\n"})
+        self.push_to_main({"CHANGELOG.md": CHANGELOG + "- base\n"})
+        self.assertEqual(self.job("sync-base", JOB).returncode, 0)
+        self.assertEqual(len(self.comments()), 1)
+        body = self.comments()[0][-1]
+        self.assertIn("### Factory: conflicts resolved", body)
+        self.assertIn("CHANGELOG.md", body)
+        self.assertIn("- base\n- job\n", body)
+
+    def test_clean_merge_posts_no_comment(self):
+        self.at_job({"notes.txt": "mine\n"})
+        self.push_to_main({"other.txt": "theirs\n"})
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.comments(), [])
+        self.assertEqual(self.job_state()["stage"], "approved")
+
+    def test_needs_human_stays_needs_human(self):
+        self.at_job({"CHANGELOG.md": CHANGELOG + "- job\n"}, stage="needs-human")
+        self.push_to_main({"CHANGELOG.md": CHANGELOG + "- base\n"})
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+
+    def test_merge_resolves_then_merges_on_green_checks(self):
+        self.set_config(auto_merge={"enabled": True})
+        self.at_job({"CHANGELOG.md": CHANGELOG + "- job\n"})
+        self.push_to_main({"CHANGELOG.md": CHANGELOG + "- base\n"})
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(len(self.merge_calls()), 1)
+        self.assertEqual(len(self.comments()), 1)
+        self.assertEqual(self.job_state()["stage"], "merged")
+
+    def test_merge_resolves_and_leaves_an_escalate_pr_approved(self):
+        self.set_config(auto_merge={"enabled": True})
+        self.at_job({"CHANGELOG.md": CHANGELOG + "- job\n", ".claude/agents/x.md": "x\n"})
+        self.push_to_main({"CHANGELOG.md": CHANGELOG + "- base\n"})
+        res = self.job("merge", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(".claude/agents/x.md", res.stderr)
+        self.assertEqual(self.pushed("CHANGELOG.md") + "\n", CHANGELOG + "- base\n- job\n")
+        self.assertEqual(self.job_state()["stage"], "approved")
+        self.assertEqual(self.merge_calls(), [])
+
+    # ---- refused
+
+    def test_same_row_refuses(self):
+        wt = self.at_job({"docs/PLAN.md": PLAN.replace("| 2 | two |", "| 2 | job two |")})
+        self.push_to_main({"docs/PLAN.md": PLAN.replace("| 2 | two |", "| 2 | base two |")})
+        head, tip = self.git("rev-parse", "HEAD", cwd=wt), self.tip()
+        res = self.assert_aborted(wt, head, tip)
+        self.assertIn("step 2", res.stderr)
+
+    def test_same_row_changed_the_same_way_resolves(self):
+        self.at_job({"docs/PLAN.md": PLAN.replace("| 2 | two |", "| 2 | both |")})
+        self.push_to_main({"docs/PLAN.md": PLAN.replace("| 2 | two |", "| 2 | both |")})
+        self.assertEqual(self.job("sync-base", JOB).returncode, 0)
+
+    def test_other_file_refuses(self):
+        wt = self.at_job({"notes.txt": "mine\n"})
+        self.push_to_main({"notes.txt": "theirs\n"})
+        self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
+
+    def test_other_file_mixed_with_plan_refuses(self):
+        wt = self.at_job({"notes.txt": "mine\n", "docs/PLAN.md": PLAN.replace("| 3 | three |", "| 3 | job three |")})
+        self.push_to_main({"notes.txt": "theirs\n", "docs/PLAN.md": PLAN.replace("| 2 | two |", "| 2 | base two |")})
+        self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
+
+    def test_plan_prose_in_hunk_refuses(self):
+        wt = self.at_job({"docs/PLAN.md": PLAN.replace("| 3 | three |\n", "| 3 | three |\nJob prose.\n")})
+        self.push_to_main({"docs/PLAN.md": PLAN.replace("| 3 | three |\n", "| 3 | three |\nBase prose.\n")})
+        self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
+
+    def test_plan_row_edited_differently_refuses(self):
+        wt = self.at_job({"docs/PLAN.md": PLAN.replace("| 3 | three |", "| 3 | job |").replace("| 2 | two |", "| 2 | j |")})
+        self.push_to_main({"docs/PLAN.md": PLAN.replace("| 3 | three |", "| 3 | base |")})
+        self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
+
+    def test_devlog_edit_of_old_entry_refuses(self):
+        wt = self.at_job({"docs/DEVLOG.md": DEVLOG.replace("first", "job first")})
+        self.push_to_main({"docs/DEVLOG.md": DEVLOG.replace("first", "base first")})
+        self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
+
+    def test_gate_failure_after_resolution_goes_to_needs_human(self):
+        self.at_job({"CHANGELOG.md": CHANGELOG + "- job\n"})
+        self.push_to_main({"CHANGELOG.md": CHANGELOG + "- base\n"})
+        self.set_checks(1)
+        tip = self.tip()
+        res = self.job("sync-base", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        self.assertEqual(self.tip(), tip)
+        self.assertEqual(self.comments(), [])
+
+    # ---- stages
+
+    def test_wrong_stage_refuses_and_leaves_job_alone(self):
+        self.at_job({"notes.txt": "mine\n"})
+        for stage in ("review", "build", "merged"):
+            with self.subTest(stage=stage):
+                self.write_job(stage=stage, branch=BRANCH, round=1, pr=5, worktree=str(self.repo / ".worktrees" / JOB))
+                before = self.job_bytes()
+                res = self.job("sync-base", JOB)
+                self.assertNotEqual(res.returncode, 0)
+                self.assertEqual(self.job_bytes(), before)
+
+    def test_no_pr_refuses_and_leaves_job_alone(self):
+        self.at_job({"notes.txt": "mine\n"})
+        self.write_job(stage="approved", branch=BRANCH, round=1, pr=None, worktree=str(self.repo / ".worktrees" / JOB))
+        before = self.job_bytes()
+        res = self.job("sync-base", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.job_bytes(), before)
+
+    def test_up_to_date_changes_nothing(self):
+        self.at_job({"notes.txt": "mine\n"})
+        before, tip = self.job_bytes(), self.tip()
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("up to date", res.stdout)
+        self.assertEqual(self.job_bytes(), before)
+        self.assertEqual(self.tip(), tip)
+
+
+if __name__ == "__main__":
+    unittest.main()
