@@ -239,3 +239,10 @@ Step 7a. The ESCALATE branch in `.claude/skills/factory/SKILL.md` now counts the
 and, over `pr_tour.when_files_over`, runs the same background pr-tour agent as on approval and gives the owner the path.
 A refused `approved` is an ESCALATE, so it gets the tour too. The flow diagram says the tour runs on APPROVE or ESCALATE.
 Prose only: no script, config or label changed.
+
+## 2026-12-06: README (step 11)
+
+`README.md` is now prose: what the factory is, a Mermaid pipeline diagram with the parking states and where the owner
+acts, the guardrails in short with ADR links, install and `doctor`/`update`, running and the dashboard, one PR link per merged
+step, and pointers. It names no release tag, since v0.1.0 is not tagged, and omits the threat model, which does not exist yet.
+Docs only (#11).
