@@ -420,3 +420,7 @@ Dated the Unreleased section of `CHANGELOG.md` as `v0.1.2` and pointed the READM
 ## 2026-12-06: add step 15, one-line installer
 
 The owner asked how a user installs or updates without keeping a clone of this repo, since `bin/software-factory` is the installer. Added step 15: an `install.sh` that clones a tag into a temp directory (`SF_REF`, or a default each release PR sets, since a piped script cannot read its own URL), runs `install` or `update` on the target and deletes the clone. It stays new work, not a follow-up to step 6. The script is kept out of `manifest.json`: that file lists what gets copied into targets. The README change is public prose, so the owner approves it in the step's PR, and a `curl | bash` line is a trust decision, so the README says so and shows the download-and-read form too.
+
+## 2026-12-06: fix the step 15 row
+
+The row had a pipe in its `curl` example, which split the table cell and made `sync-issues.py` refuse the plan. Reworded it without the pipe.
