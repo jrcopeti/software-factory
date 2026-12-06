@@ -13,14 +13,14 @@ approved PRs itself. This repo is also the first project that runs it: it builds
 
 You need Python 3.10 or newer first on your PATH, and `gh` logged in. The factory also reads a few
 skills that live outside this repo: `adversarial-tester` and `pr-tour`, plus the grilling and
-domain-modeling skills from the `mattpocock-skills` plugin for planning. `doctor` tells you which
-are missing.
+domain-modeling skills from the `mattpocock-skills` plugin for planning. `doctor` checks the first
+two, and `factory/bin/preflight --planning` checks the planning ones.
 
-Clone this repo and run the installer on the repo you want the factory in. It only shows what it
-would do until you add `--yes`:
+Clone this repo at the latest release tag (`v0.1.0`) and run the installer on the repo you want the
+factory in. It only shows what it would do until you add `--yes`:
 
 ```sh
-git clone https://github.com/jrcopeti/software-factory
+git clone --branch v0.1.0 https://github.com/jrcopeti/software-factory
 cd software-factory
 python3 bin/software-factory install <target>          # dry run
 python3 bin/software-factory install <target> --yes    # copy the files
@@ -33,7 +33,7 @@ In the target, edit the three files that describe your project: `factory/project
 python3 bin/software-factory doctor <target>
 ```
 
-`doctor` changes nothing and runs the target's `factory/bin/preflight`. When it prints `ready`, start
+`doctor` changes nothing and runs the target's `factory/bin/preflight`. When it prints `preflight: ready` and `doctor: ok`, start
 Claude Code in the target and run:
 
 ```
@@ -78,21 +78,22 @@ Then `/factory run` takes the issues one at a time:
        │           │           │          ▲  fixes    │             │
        │           │           │          └───────────┘             │
        │           │           │       (up to max_rounds)           │
-       ▼           ▼           ▼                                    ▼
-  needs-info    needs-human  needs-human                  ┌──────────────────┐
-  rejected                                                │ PR is "approved" │
-                                                          └─────────┬────────┘
-                                                                    │
-                                          ┌─────────────────────────┴──────────┐
-                                          ▼                                    ▼
-                                 auto_merge off (default)             auto_merge on
-                                 the owner merges the PR     job merge, if checks are green
-                                          │                  and no protected or escalate
-                                          │                  path changed
-                                          │                                    │
-                                          └─────────────────┬──────────────────┘
-                                                            ▼
-                                                         merged
+       └───────────┴─────┬─────┴────────────────────────────────────┤
+                         ▼                                          ▼
+         needs-info, rejected, or needs-human         ┌──────────────────┐
+         (stuck, out of rounds, or escalated)         │ PR is "approved" │
+                                                      └────────┬─────────┘
+                                                               │
+                                     ┌─────────────────────────┴──────────┐
+                                     ▼                                    ▼
+                            auto_merge off (default)             auto_merge on
+                            the owner merges the PR     job merge, if checks are green
+                                     │                  and no protected or escalate
+                                     │                  path changed
+                                     │                                    │
+                                     └─────────────────┬──────────────────┘
+                                                       ▼
+                                                    merged
 ```
 
 - `needs-info` waits for an answer on the issue. `needs-human` waits for the owner. `rejected` ends
