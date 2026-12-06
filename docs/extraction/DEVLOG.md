@@ -284,3 +284,11 @@ three fixes, and the rest are the recommended defaults.
 same-row conflict; the skill is `add-step`, not `follow-up`, so it doesn't clash with the glossary
 term, and it goes in `manifest.json`; the steps run one at a time; the `conflicts` block is
 validated; and the Done-when checks run in `tests/`.
+
+## 2026-12-06: a missing review file doesn't stall a job (step 8a)
+
+The factory skill now handles a reviewer that returns without `round-<N>/review-<r>.md`: resume it once with
+`SendMessage`, respawn it once, then `needs-human`; the orchestrator never writes a review. All five `reviewer-*.md`
+say to write the file before replying. `check_reviews_done` in `job` keeps its checks and transitions, and its refusal
+now prints the next action per missing reviewer; the retry count stays in the orchestrator's session, not in `job.json`.
+`review` already allowed `needs-human`, so no transition changed. A new test in `tests/test_reviews.py` covers the refusal (#44).
