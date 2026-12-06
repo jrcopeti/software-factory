@@ -176,22 +176,26 @@ finished:
   files: `gh pr view <pr> --json changedFiles --jq .changedFiles`. When it's more than
   `pr_tour.when_files_over` in `config.json`, spawn a
   `general-purpose` agent in the background with `model` from
-  `pr_tour.model` (or the model the owner named) and the prompt
-  `<header> PR: #<pr>. Call the Skill tool with "pr-tour" for PR #<pr>, with --out <repo>/factory/jobs/<id>/pr-tour. Reply with one line: the path of the HTML page.`
-  When it returns, give the owner that path with the approval.
+  `pr_tour.model` (or the model the owner named) and the pr-tour prompt below.
+  When it returns, give the owner the path from the first line of its reply with the approval.
 - `ESCALATE`: `factory/bin/job advance <id> needs-human`. It marks the PR ready,
   posts the decision on it and labels the issue `labels.needs_human`. Then
   count the PR's files and, when more than `pr_tour.when_files_over`, spawn the
-  same background pr-tour agent as in the `APPROVE` bullet (same model rule,
-  prompt and `--out` path). When it returns, give the owner that path with the
+  same background agent as in the `APPROVE` bullet (same model rule, the pr-tour prompt
+  below). When it returns, give the owner the path from the first line of its reply with the
   escalation.
 
 `advance <id> approved` is refused when the branch changes a file matching
 `escalate_paths` in `config.json`. Don't retry `approved`: that is an ESCALATE,
 so run `factory/bin/job advance <id> needs-human`, and give it the pr-tour
-too, as in the `ESCALATE` bullet. If `decision.md` says
+too, as in the `ESCALATE` bullet, with the pr-tour prompt below. If `decision.md` says
 `APPROVE` while files match, it must say `ESCALATE` and name those files first:
 respawn the `approver` to rewrite it.
+
+**pr-tour prompt.** The one prompt for every pr-tour spawn, with `<header>` as for other agents
+and `<pr>`, `<id>` filled in:
+
+> `<header> PR: #<pr>. Call the Skill tool with "pr-tour" for PR #<pr>, with --out <repo>/factory/jobs/<id>/pr-tour. Then, in order: a) read the PR's diff; b) write tour-<pr>.notes.json next to the tour JSON in the --out directory; c) run annotate.mjs; d) render the page; e) confirm whatItDoes and fileNotes in the tour JSON are non-empty, with items only where something is worth checking. Reply with the path of the HTML page as the first line, then the item count and the high items as file:line.`
 
 Never merge, even an approved PR, except by `factory/bin/job merge <n>`, and
 call that only when `auto_merge.enabled` is true in `config.json`: otherwise
