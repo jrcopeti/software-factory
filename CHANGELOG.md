@@ -7,6 +7,7 @@ entry links to the pull request that made the change.
 
 - Step 8j, add-step picks the number ([#76](https://github.com/jrcopeti/software-factory/pull/76)). `add-step` runs `next-number.py`: a follow-up gets the next letter, new work the next whole number, and the owner can pass a number to use. It asks at most two questions, and asks for a number when the script refuses.
 - Step 8i, stage is a pipeline phase, step is a plan row ([#71](https://github.com/jrcopeti/software-factory/pull/71)). The agents, the factory skill and the dashboard comment now call intake, spec, build, gate, review and approve "stages", so "step" only means a row of a `PLAN.md`. `GLOSSARY.md` has a Stage entry and the order `epic → step → issue → job`.
+- Logo in the dashboard header ([#78](https://github.com/jrcopeti/software-factory/pull/78)). The dashboard shows the logo, 44px high, instead of the words "Software factory", and the header is shorter than before. It is embedded in `factory/dashboard.html`, so no new file is installed.
 
 ## v0.1.0
 
