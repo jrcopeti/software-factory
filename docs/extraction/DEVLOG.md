@@ -440,3 +440,7 @@ Added one named block, "pr-tour prompt", to the `approve` section of the factory
 ## 2026-12-07: add step 16, install keeps runtime files out of git
 
 ticket-bay-bot has no `.gitignore`, and install never touched one, so `factory/jobs/` got tracked there. Added step 16: `install` and `update` create the `.gitignore` if it is missing and append `/factory/jobs/` and `/.worktrees/`, and `doctor` flags a missing line or tracked jobs files. Only those two are added because the factory itself creates them. `.pr-review/` comes from the pr-tour skill and `__pycache__/` from a project's own Python, so they stay out.
+
+## 2026-12-07: step 16 takes all four ignore lines
+
+The owner pointed out that the four lines come from this repo's `.gitignore` (PR #1) and asked for all of them, to be safe. Step 16 now adds `/.pr-review/` and `__pycache__/` as well as `/factory/jobs/` and `/.worktrees/`, `doctor` checks tracked files under all four, and `update` keeps refusing over a drifted core file before it touches `.gitignore`. This happened before the step 16 issue was filed, so the issue gets the final row.
