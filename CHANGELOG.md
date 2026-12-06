@@ -3,7 +3,9 @@
 What changed in the software factory, release by release, grouped by theme. Each
 entry links to the pull request that made the change.
 
-## Unreleased
+## v0.1.1
+
+Released 2026-12-06 (tag `v0.1.1`).
 
 - Step 8j, add-step picks the number ([#76](https://github.com/jrcopeti/software-factory/pull/76)). `add-step` runs `next-number.py`: a follow-up gets the next letter, new work the next whole number, and the owner can pass a number to use. It asks at most two questions, and asks for a number when the script refuses.
 - Step 8i, stage is a pipeline phase, step is a plan row ([#71](https://github.com/jrcopeti/software-factory/pull/71)). The agents, the factory skill and the dashboard comment now call intake, spec, build, gate, review and approve "stages", so "step" only means a row of a `PLAN.md`. `GLOSSARY.md` has a Stage entry and the order `epic → step → issue → job`.

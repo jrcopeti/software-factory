@@ -16,11 +16,11 @@ skills that live outside this repo: `adversarial-tester` and `pr-tour`, plus the
 domain-modeling skills from the `mattpocock-skills` plugin for planning. `doctor` checks the first
 two, and `factory/bin/preflight --planning` checks the planning ones.
 
-Clone this repo at the latest release tag (`v0.1.0`) and run the installer on the repo you want the
+Clone this repo at the latest release tag (`v0.1.1`) and run the installer on the repo you want the
 factory in. It only shows what it would do until you add `--yes`:
 
 ```sh
-git clone --branch v0.1.0 https://github.com/jrcopeti/software-factory
+git clone --branch v0.1.1 https://github.com/jrcopeti/software-factory
 cd software-factory
 python3 bin/software-factory install <target>          # dry run
 python3 bin/software-factory install <target> --yes    # copy the files
