@@ -225,6 +225,21 @@ per core file). `update` refuses over an edited or missing core file even with `
 files dropped from the manifest without deleting them. Both are dry runs unless `--yes`; paths with `..`, absolute paths and
 symlinks are refused; `doctor` is read-only and runs the target's `preflight`. Tests in `tests/test_installer.py` (#6).
 
+## 2026-12-06: tests for sync-issues (step 5)
+
+`tests/test_sync_issues.py` runs a copy of `sync-issues.py` against a temp git repo and the fake `gh`, which gained an
+`api --paginate` handler that prints `api_issues` fixtures one JSON object per line. It covers create (with and without
+`--no-factory`), the done skip, update, in sync, label removal, close for done and removed steps, the dry run against
+`--yes`, and both error exits. "Reopen" is tested as "warns and does not reopen", since the script has no reopen path.
+No bug found in the script (#37).
+
+## 2026-12-06: pr-tour on escalation (#23)
+
+Step 7a. The ESCALATE branch in `.claude/skills/factory/SKILL.md` now counts the PR's files after `advance <id> needs-human`
+and, over `pr_tour.when_files_over`, runs the same background pr-tour agent as on approval and gives the owner the path.
+A refused `approved` is an ESCALATE, so it gets the tour too. The flow diagram says the tour runs on APPROVE or ESCALATE.
+Prose only: no script, config or label changed.
+
 ## 2026-12-06: builder uses verify-in-browser (step 7)
 
 The builder's Test section in `.claude/agents/builder.md` now tells it to read `.claude/skills/verify-in-browser/SKILL.md` when the worktree has it and follow its steps instead of the dev server and `agent-browser` bullet, in the reviewers' words. The builder records what the skill shows in `build.md`. The existing bullet is unchanged for projects without the skill (#39).

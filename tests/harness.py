@@ -36,6 +36,9 @@ elif args[:2] == ["pr", "list"]:
     print(json.dumps(fx["pr_list"]))
 elif args[:2] == ["api", "user"]:
     print(fx["user"])
+elif args[:2] == ["api", "--paginate"]:
+    for i in fx.get("api_issues", []):
+        print(json.dumps(i))
 '''
 
 
