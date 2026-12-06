@@ -21,7 +21,7 @@ it builds its own issues.
   not in the core files (`manifest.json` lists them). Starters are in `templates/`.
 - `factory/conventions.md` holds the rules every agent follows.
 - The factory never merges on its own. The owner merges, unless `auto_merge.enabled` is on in
-  `factory/config.json` (ADR 6). `factory/config.json` is protected: do not edit it.
+  `factory/config.json` (ADR 6). That file is protected, so only the owner edits it, and the gate fails a branch that changes it.
 - `factory/bin/job` is the only writer of `factory/jobs/` (gitignored).
 - `protected_paths` forbids edits, and the gate fails a branch that changes one. A PR that touches
   an `escalate_paths` match can never reach `approved`, so the owner always decides.

@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in the software factory, release by release, in the order the steps were built. Each
+What changed in the software factory, release by release, grouped by theme. Each
 entry links to the pull request that made the change.
 
 ## Unreleased
@@ -9,8 +9,7 @@ entry links to the pull request that made the change.
 
 ## v0.1.0
 
-Released 2026-12-06 (tag `v0.1.0`). This is the first release that can be installed into another
-project.
+Released 2026-12-06 (tag `v0.1.0`).
 
 ### Making it reusable
 
