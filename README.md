@@ -26,6 +26,28 @@ python3 bin/software-factory install <target>          # dry run
 python3 bin/software-factory install <target> --yes    # copy the files
 ```
 
+Or run the one-line installer. It clones the release tag into a temporary directory, runs the installer
+from it and deletes the clone. Like the commands above, it only shows what it would do until you add
+`--yes`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.2/install.sh | bash -s -- install <target>          # dry run
+curl -fsSL https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.2/install.sh | bash -s -- install <target> --yes    # copy the files
+```
+
+Piping a script into a shell is a trust decision: you run whatever the URL serves. To read it first,
+download it, read it, then run it:
+
+```sh
+curl -fsSL -o install.sh https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.2/install.sh
+less install.sh
+bash install.sh install <target> --yes
+```
+
+The script clones the tag in its `DEFAULT_REF` (set `SF_REF` to use another). Each release PR updates
+`DEFAULT_REF` in `install.sh` together with the clone line above. Use `update` in place of `install`
+to update a target.
+
 In the target, edit the three files that describe your project: `factory/project.md`,
 `factory/config.json` and `factory/checks.sh`. Then check the setup:
 
