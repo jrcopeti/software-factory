@@ -1,6 +1,6 @@
 ---
 name: add-step
-description: "Add one step to an existing epic plan. Use when the owner says add a step, one more step, add a task to the epic, add this to the plan, or hands over a single step-sized task for an epic that already has a PLAN.md. Skips the grill: asks at most one question (a testable Done when, only if missing), adds one lettered row to the Steps table and one DEVLOG entry, runs /code-review, opens the plan PR and loops on the owner's review. After the owner merges, runs sync-issues.py (dry run, then --yes on approval). Never files an issue before the merge, never merges and never runs /factory run: the owner does both."
+description: "Add one step to an existing epic plan. Use when the owner says add a step, one more step, add a task to the epic, add this to the plan, or hands over a single step-sized task for an epic that already has a PLAN.md. Skips the grill: asks at most two questions (a yes/no on follow-up vs new work when unclear, and a testable Done when if missing), picks the step number with next-number.py, adds one row to the Steps table and one DEVLOG entry, runs /code-review, opens the plan PR and loops on the owner's review. After the owner merges, runs sync-issues.py (dry run, then --yes on approval). Never files an issue before the merge, never merges and never runs /factory run: the owner does both."
 model: opus
 ---
 
@@ -13,14 +13,26 @@ names another model.
 ## Steps
 
 1. **Check the task.** It needs a testable "Done when": a check someone else can run.
-   If it has one, ask nothing. If not, **Ask** the owner for one, the only question
-   you may ask. Done when the task has a Done when.
+   If not, **Ask** the owner for one. Decide whether it is a follow-up to a step `<n>`,
+   new work, or has a number the owner gave (`/add-step <number> <task>`). If the
+   owner's words don't make a follow-up clear and they gave no number, **Ask** one
+   yes/no question ("Is this a follow-up to step <n>?"); never guess. Done when the
+   task has a Done when and you know which of the three it is.
 
 2. **Edit on a new branch off fresh main.** Follow the Branches, Plan and devlog sections of
    `factory/conventions.md`:
    `git checkout main && git pull && git checkout -b docs/<topic>-add-<slug>`.
-   - **PLAN.md:** add exactly one row in the existing table shape, numbered with a
-     letter after the step it extends (`8f`, `4d`), Status `todo`:
+   - **PLAN.md:** run the script, with `--extends <n>` for a follow-up, nothing for new
+     work, or the owner's number:
+
+     ```bash
+     .claude/skills/add-step/scripts/next-number.py docs/<topic>/PLAN.md [--extends <n>] [<number>]
+     ```
+
+     It prints `number: <n>` and `after: <row number>`. If it exits non-zero, show its
+     message, **Ask** the owner for a number and run it again with that number.
+     Add exactly one row in the existing table shape, with that number, right after
+     the `after` row, Status `todo`:
 
      ```markdown
      | 8f | **Name:** imperative description. | a check someone else can run | todo |
@@ -59,7 +71,7 @@ Then tell the owner the step is ready for `/factory run`, and stop.
 ## Gotchas
 
 - Never file an issue before the merge, never merge, never run `/factory run`.
-- At most one question, and only for a missing Done when. Don't grill.
+- At most two questions: the yes/no on follow-up vs new work, and a missing Done when. Don't grill.
 - One row and one DEVLOG entry; no renumbering, no other plan edits.
 - `/code-review` with no effort level reuses the last one typed. If the owner typed
   `high` or `max` earlier, say so before step 3.

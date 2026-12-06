@@ -1,10 +1,15 @@
 import json
 import re
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 from tests.harness import SOURCE
 
 SKILL = ".claude/skills/add-step/SKILL.md"
+SCRIPT = ".claude/skills/add-step/scripts/next-number.py"
 
 
 def frontmatter(text):
@@ -30,6 +35,124 @@ class AddStepSkillTest(unittest.TestCase):
     def test_manifest_lists_skill(self):
         files = json.loads((SOURCE / "manifest.json").read_text())["files"]
         self.assertIn(SKILL, files)
+
+    def test_skill_names_script_and_question_limit(self):
+        text = (SOURCE / SKILL).read_text()
+        self.assertIn("next-number.py", text)
+        self.assertIn("at most two questions", text.lower())
+        self.assertNotIn("lettered", text.lower())
+
+    def test_manifest_lists_script(self):
+        files = json.loads((SOURCE / "manifest.json").read_text())["files"]
+        self.assertIn(SCRIPT, files)
+
+
+class NextNumberTest(unittest.TestCase):
+    def plan(self, *nums, body=None):
+        rows = "".join(f"| {n} | **S{n}:** Do it. | it works | todo |\n" for n in nums)
+        text = "# Plan\n\n## Steps\n\n| # | Step | Done when | Status |\n| - | - | - | - |\n" + rows
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "PLAN.md"
+        path.write_text(body if body is not None else text)
+        return path
+
+    def run_script(self, path, *args):
+        return subprocess.run([sys.executable, str(SOURCE / SCRIPT), str(path), *args],
+                              capture_output=True, text=True)
+
+    def ok(self, path, *args):
+        res = self.run_script(path, *args)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        number, after = res.stdout.splitlines()
+        self.assertTrue(number.startswith("number: "))
+        self.assertTrue(after.startswith("after: "))
+        return number[len("number: "):], after[len("after: "):]
+
+    def refused(self, path, *args):
+        res = self.run_script(path, *args)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(res.stdout, "")
+        self.assertTrue(res.stderr.startswith("next-number:"), res.stderr)
+
+    def test_extends_whole_after_a_to_i(self):
+        plan = self.plan("7", "8", *(f"8{c}" for c in "abcdefghi"), "9")
+        self.assertEqual(self.ok(plan, "--extends", "8"), ("8j", "8i"))
+
+    def test_extends_bare_row_places_after_group(self):
+        plan = self.plan("4", "4a", "4b", "4c", "4d", "5")
+        self.assertEqual(self.ok(plan, "--extends", "4"), ("4e", "4d"))
+        self.assertEqual(self.ok(plan, "--extends", "4b"), ("4e", "4d"))
+
+    def test_extends_first_letter(self):
+        plan = self.plan("1", "2", "3")
+        self.assertEqual(self.ok(plan, "--extends", "2"), ("2a", "2"))
+
+    def test_gaps_are_not_filled(self):
+        plan = self.plan("8", "8e", "8g")
+        self.assertEqual(self.ok(plan, "--extends", "8"), ("8h", "8g"))
+
+    def test_new_work_compares_numbers(self):
+        plan = self.plan("9", "13", "8j")
+        self.assertEqual(self.ok(plan), ("14", "8j"))
+
+    def test_extends_at_z_is_refused(self):
+        plan = self.plan("8", *(f"8{c}" for c in "abcdefghijklmnopqrstuvwxyz"))
+        self.refused(plan, "--extends", "8")
+
+    def test_extends_unknown_step_is_refused(self):
+        self.refused(self.plan("1", "2"), "--extends", "7")
+
+    def test_extends_with_number_is_refused(self):
+        self.refused(self.plan("1", "2"), "--extends", "1", "20")
+
+    def test_bad_explicit_numbers_are_refused(self):
+        plan = self.plan("1", "2")
+        for bad in ("08", "8J", "5|x", "20\n", "-->", "8k-->", "", "0"):
+            with self.subTest(bad=bad):
+                self.refused(plan, bad)
+
+    def test_explicit_unused_number(self):
+        plan = self.plan("1", "2", "3")
+        self.assertEqual(self.ok(plan, "20"), ("20", "3"))
+
+    def test_explicit_used_number_is_refused(self):
+        self.refused(self.plan("1", "2", "2a"), "2a")
+        self.refused(self.plan("1", "2"), "2")
+
+    def test_explicit_letter_goes_after_its_group(self):
+        plan = self.plan("1", "2", "2a", "2b", "3")
+        self.assertEqual(self.ok(plan, "2f"), ("2f", "2b"))
+
+    def test_explicit_letter_without_group_goes_to_end(self):
+        plan = self.plan("1", "2")
+        self.assertEqual(self.ok(plan, "20a"), ("20a", "2"))
+
+    def test_malformed_tables_are_refused(self):
+        head = "| # | Step | Done when | Status |\n| - | - | - | - |\n"
+        cases = {
+            "no heading": "# Plan\n\n" + head + "| 1 | a | b | todo |\n",
+            "too short": "## Steps\n\n" + head,
+            "no # column": "## Steps\n\n| N | Step | Done when | Status |\n| - | - | - | - |\n| 1 | a | b | todo |\n",
+            "cell count": "## Steps\n\n" + head + "| 1 | a | todo |\n",
+            "bad number": "## Steps\n\n" + head + "| 08 | a | b | todo |\n",
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                self.refused(self.plan(body=body), "--extends", "1")
+
+    def test_bad_usage_and_missing_plan(self):
+        plan = self.plan("1")
+        self.refused(plan, "1a", "2a")
+        res = subprocess.run([sys.executable, str(SOURCE / SCRIPT)], capture_output=True, text=True)
+        self.assertNotEqual(res.returncode, 0)
+        self.refused(plan.parent / "missing.md")
+
+    def test_script_does_not_write(self):
+        plan = self.plan("1", "2")
+        before = plan.read_text()
+        self.ok(plan)
+        self.assertEqual(plan.read_text(), before)
 
 
 if __name__ == "__main__":

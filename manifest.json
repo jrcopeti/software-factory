@@ -10,6 +10,7 @@
     ".claude/agents/reviewer-ux.md",
     ".claude/agents/spec-writer.md",
     ".claude/skills/add-step/SKILL.md",
+    ".claude/skills/add-step/scripts/next-number.py",
     ".claude/skills/factory/SKILL.md",
     ".claude/skills/planning-epic/SKILL.md",
     ".claude/skills/planning-epic/scripts/sync-issues.py",
