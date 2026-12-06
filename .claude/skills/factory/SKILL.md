@@ -32,7 +32,7 @@ reviewers (sonnet)   → code + adversarial always, security on that surface, ux
                        parallel, WAIT FOR ALL; CHANGES → builder → gate → reviewers
 approver (opus)      → APPROVE: PR ready, decision as PR comment, label factory:approved
                        ESCALATE: PR ready, decision as PR comment, label factory:needs-human
-pr-tour (sonnet)     → on ESCALATE (on APPROVE only when auto-merge is off), when the PR changes more than 5 files: a reading tour for the owner
+pr-tour (sonnet)     → on ESCALATE, and on APPROVE unless the factory merged the PR, when the PR changes more than 5 files: a reading tour for the owner
 owner                → merges the PR on GitHub, or gives feedback with /factory
 ```
 
@@ -165,19 +165,23 @@ finished:
 - `APPROVE`: `factory/bin/job advance <id> approved`. It marks the PR ready,
   posts the decision on it and labels the issue `factory:approved`. Then:
   - when `auto_merge.enabled` is true in `config.json`, run `factory/bin/job merge <issue>`
-    (see **Auto-merge** below) and spawn no pr-tour: the factory merges, and the tour is for
-    the `ESCALATE` bullet;
-  - when it is off or absent, the job stays `approved` and the owner merges. Count the PR's
-    files: `gh pr view <pr> --json changedFiles --jq .changedFiles`. When it's more than
-    `pr_tour.when_files_over` in `config.json` (5), spawn a
-    `general-purpose` agent in the background with `model` from
-    `pr_tour.model` (or the model the owner named) and the prompt
-    `<header> PR: #<pr>. Call the Skill tool with "pr-tour" for PR #<pr>, with --out <repo>/factory/jobs/<id>/pr-tour. Reply with one line: the path of the HTML page.`
-    When it returns, give the owner that path with the approval.
+    (see **Auto-merge** below) and read where the job ended up. If it is `merged`, spawn no
+    pr-tour. If it is still `approved` (checks not green, or the 3-call limit reached) or
+    `needs-human`, give the owner the tour as below;
+  - when it is off or absent, the job stays `approved` and the owner merges; give the tour as
+    below.
+
+  The tour: count the PR's
+  files: `gh pr view <pr> --json changedFiles --jq .changedFiles`. When it's more than
+  `pr_tour.when_files_over` in `config.json` (5), spawn a
+  `general-purpose` agent in the background with `model` from
+  `pr_tour.model` (or the model the owner named) and the prompt
+  `<header> PR: #<pr>. Call the Skill tool with "pr-tour" for PR #<pr>, with --out <repo>/factory/jobs/<id>/pr-tour. Reply with one line: the path of the HTML page.`
+  When it returns, give the owner that path with the approval.
 - `ESCALATE`: `factory/bin/job advance <id> needs-human`. It marks the PR ready,
   posts the decision on it and labels the issue `factory:needs-human`. Then
   count the PR's files and, when more than `pr_tour.when_files_over`, spawn the
-  same background pr-tour agent as in the `APPROVE` bullet's auto-merge-off branch (same model rule,
+  same background pr-tour agent as in the `APPROVE` bullet (same model rule,
   prompt and `--out` path). When it returns, give the owner that path with the
   escalation.
 
