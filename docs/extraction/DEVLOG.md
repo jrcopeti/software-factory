@@ -257,3 +257,10 @@ Docs only (#40).
 acts, the guardrails in short with ADR links, install and `doctor`/`update`, running and the dashboard, one PR link per merged
 step, and pointers. It names no release tag, since v0.1.0 is not tagged, and omits the threat model, which does not exist yet.
 Docs only (#11).
+
+## 2026-12-06: threat model (step 10)
+
+`docs/threat-model.md` names the lethal trifecta and, for each leg, the control and the file that enforces it, checked
+against `factory/bin/job`, `factory/bin/gate`, `factory/config.json`, the agents' `tools:` lists, `.githooks/` and CI. Eight
+residual risks are listed, among them unsandboxed `Bash`, `.claude/*` being escalate rather than protected, and auto-merge
+skipping the owner's reading. Follow-ups are proposals in the doc, not changes (#10).

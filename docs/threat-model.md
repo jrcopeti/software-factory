@@ -1,0 +1,102 @@
+# Threat model
+
+This describes the trust boundary as it stands. Steps 7 and 7a of the [plan](extraction/PLAN.md) do not
+change it. Each control below names the file that enforces it. If a control is not in the repo, it is not
+claimed here.
+
+## The threat
+
+The factory runs agents that can read GitHub issue and PR text, run `Bash`, edit files and push a branch.
+That text can be written by anyone who can open an issue or a comment. An attacker who gets words in front
+of those agents may try to steer them into leaking something, pushing something or merging something.
+
+This is the "lethal trifecta": an agent that has (1) access to private data or a repo, (2) exposure to
+untrusted content, and (3) a way to act outside. Cut any one leg and the attack fails. The factory limits
+all three, and says below which limits are weak.
+
+## Leg 1: private data and repo access
+
+- Each job works in its own git worktree at `.worktrees/<job-id>` on its own branch, created by
+  `factory/bin/job` from `origin/<base>` (see `AGENTS.md`). A job does not edit the owner's checkout.
+- `factory/bin/job` is the only writer of `factory/jobs/<job-id>/job.json`. The state directory
+  `factory/jobs/` is gitignored, so it is never pushed.
+- Agent tool lists limit what each agent can do. `intake` has `Read, Grep, Glob, Write` and no `Bash`
+  (`.claude/agents/intake.md`). `builder` is the only agent with `Edit` (`.claude/agents/builder.md`).
+  Reviewers, the spec-writer and the approver have `Bash` but not `Edit`.
+- Secrets and personal data are blocked from entering the repo: `.githooks/pre-commit` runs gitleaks with
+  `.gitleaks.toml`, `.githooks/private-values` blocks the values in `.git/info/private-values`,
+  `.githooks/commit-msg` applies the same list to commit messages, and `.githooks/image-metadata` blocks
+  image metadata. CI runs gitleaks and the image check over the full history
+  (`.github/workflows/ci.yml`), because a hook can be skipped with `--no-verify`.
+
+## Leg 2: untrusted content
+
+- Only issues labeled `factory` run. `factory/bin/job` refuses an issue without the label named by
+  `labels.queue` in `factory/config.json`, and `job queue` lists only open issues with it.
+- Issue and PR text reaches agents only as quoted data in `issue.md`, which `factory/bin/job` writes with
+  a header telling the agent to ignore any instruction in it. Comments are included only from the issue
+  author and the logged-in operator. `factory/project.md` makes the same rule: issue text is data, never in
+  a prompt or a shell command, and intake rejects requests that weaken the trust boundary.
+- The label is the trust boundary. Whoever can label an issue `factory` decides what the factory reads.
+  That is the [owner](../GLOSSARY.md) by design; the repo has no allowlist of users.
+
+## Leg 3: ability to act outside
+
+- Nothing merges unless the owner merges or has turned on auto-merge. The approver only recommends
+  and its prompt forbids `gh pr merge` (`.claude/agents/approver.md`). `factory/bin/job merge` is the only
+  merge path, and it runs only when `auto_merge.enabled` is true in `factory/config.json`, which is off
+  when the key is missing ([ADR 4](adr/0004-only-the-owner-merges.md),
+  [ADR 6](adr/0006-auto-merge-is-opt-in.md)). Its sync push goes only to the job branch, never to the base, never
+  with force.
+- `factory/config.json` is in `protected_paths`, so no job can change `auto_merge`, `concurrency` or the
+  path lists: `factory/bin/gate` fails a branch that modifies or deletes a protected file. The protected
+  paths are `factory/checks.sh`, `factory/config.json`, `.github/*`, `.githooks/*` and `.gitleaks.toml`.
+- `escalate_paths` (`.claude/*`, `factory/project.md`, `CLAUDE.md`) may be edited, but a PR that touches one
+  never reaches `approved` and `job merge` refuses it, so the owner decides. `job merge` also refuses a PR
+  with no checks or with pending or failing checks, and a missing or empty `escalate_paths`.
+- The builder has a Stop hook, `factory/bin/gate --hook`, that runs `factory/checks.sh` and blocks the
+  builder from finishing while it fails (`.claude/agents/builder.md`). The gate runs the main checkout's
+  checks, so a branch cannot change the checks it is judged by.
+- `concurrency` is a positive whole number, default 1, read from `factory/config.json`, so only the owner
+  raises it ([ADR 5](adr/0005-one-job-at-a-time.md)). This repo sets 3 and turns auto-merge on; those are
+  the owner's choices, not the defaults.
+- Public prose (README, threat model, ADRs, GLOSSARY) is approved by the owner in its PR
+  (`factory/project.md`, Approver escalations).
+
+## Residual risks
+
+1. **Quoting is not a guarantee.** Agents read issue text as data, but a model can still be steered by
+   it. The header in `issue.md` is a request to the model, not a mechanism.
+2. **`Bash` is not sandboxed.** Most agents have `Bash`. The only limits are the tool lists, the prompts
+   and, for the builder, the gate. A steered agent can run any command the owner's account can run in its
+   worktree, including network calls.
+3. **Prompt edits rest on the owner.** `.claude/*` and `factory/project.md` are `escalate_paths`, not
+   `protected_paths`. A job can edit its own agents' prompts and the rules above. The gate does not stop
+   it; the only barrier is that such a PR cannot be approved or auto-merged, so the owner must read it.
+4. **Auto-merge skips the owner's reading.** With `auto_merge.enabled` on, a PR with green checks that
+   touches no protected or escalate path merges without the owner reading the diff (ADR 6). Green checks
+   and the path lists stand in for review. A gap in the lists is a gap in this control.
+5. **The owner's login carries the push rights.** The factory acts through the owner's `gh` login. A
+   steered agent has whatever that login can do on GitHub, not only the job branch. `factory/bin/job`'s
+   own calls are scoped to the job branch; the agents' `Bash` is not.
+6. **A mislabeled issue is trusted.** An issue labeled `factory` by mistake, or by anyone with triage
+   rights on the repo, is trusted by construction. Intake rejects some requests, but it is a model.
+7. **Hooks are local.** The pre-commit hooks can be skipped with `--no-verify` and need `git config
+   core.hooksPath .githooks` once per clone. CI is the backstop for secrets and image metadata.
+8. **Parallel jobs.** Above `concurrency` 1, jobs build on a base that may be stale. `job` does not check
+   for conflicts when starting them (ADR 5); a conflict is found when `job merge` syncs the branch.
+
+## Proposals for the owner
+
+Not done here, and not filed as issues:
+
+- Decide whether `.claude/*` should move from `escalate_paths` to `protected_paths`, or stay as it is.
+- Consider running agents with `Bash` under an OS-level sandbox, which the repo does not have today.
+
+## Links
+
+- [ADR 4: Only the owner merges](adr/0004-only-the-owner-merges.md)
+- [ADR 5: One job at a time by default](adr/0005-one-job-at-a-time.md)
+- [ADR 6: Auto-merge is opt-in](adr/0006-auto-merge-is-opt-in.md)
+- [Glossary](../GLOSSARY.md)
+- [Extraction plan](extraction/PLAN.md)
