@@ -1,5 +1,8 @@
 {
-  "concurrency": 1,
+  "concurrency": 3,
+  "auto_merge": {
+    "enabled": true
+  },
   "max_rounds": 3,
   "base_branch": "main",
   "frontend": false,
