@@ -35,3 +35,4 @@ Unreleased: the date is added when step 9 tags it.
   `job` and `preflight` validate the new `conflicts` block, and `templates/config.json` has it.
 - **Step 8d, add-step skill** ([#54](https://github.com/jrcopeti/software-factory/pull/54)): `.claude/skills/add-step/` adds one lettered step to an existing epic without the grill: at most one question (a missing Done when), one Steps row and one DEVLOG entry, the plan PR, and after the owner merges, `sync-issues.py` (dry run, then `--yes`).
   It never files before the merge, never merges and never starts the factory; `planning-epic` points to it for a single step.
+- **Smoke test 8e**: throwaway bullet for the 8b smoke run; adds `docs/smoke/8e.md`.
