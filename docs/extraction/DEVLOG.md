@@ -424,3 +424,7 @@ The owner asked how a user installs or updates without keeping a clone of this r
 ## 2026-12-06: fix the step 15 row
 
 The row had a pipe in its `curl` example, which split the table cell and made `sync-issues.py` refuse the plan. Reworded it without the pipe.
+
+## 2026-12-06: step 15, one-line installer
+
+Added `install.sh`: it checks for `git` and Python 3.10+, makes a relative target absolute, clones `SF_REF` (default `DEFAULT_REF`, `v0.1.2`) into a temp directory, runs `bin/software-factory` with the arguments and removes the clone on every exit path. It adds no `--yes` logic and is not in `manifest.json`. `tests/test_install_sh.py` runs it with a fake `git`. The README gains the `curl` command, a trust warning and the download-and-read form; the owner approves that prose in the PR.

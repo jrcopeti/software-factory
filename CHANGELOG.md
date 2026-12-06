@@ -5,6 +5,8 @@ entry links to the pull request that made the change.
 
 ## Unreleased
 
+- Step 15, one-line installer. `install.sh` clones a release tag into a temporary directory, runs `bin/software-factory install` or `update` on the target with the arguments it was given, and deletes the clone. Set `SF_REF` to pick another tag. The README shows the `curl` command, the trust warning and the download-and-read form.
+
 ## v0.1.2
 
 Released 2026-12-06 (tag `v0.1.2`).

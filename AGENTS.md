@@ -28,6 +28,7 @@ it builds its own issues.
 - `protected_paths` forbids edits, and the gate fails a branch that changes one. A PR that touches
   an `escalate_paths` match can never reach `approved`, so the owner always decides.
 - `bin/software-factory update` refuses over an edited or missing core file.
+- `install.sh` is the one-line installer. It stays out of the copied core (not in `manifest.json`).
 - Each job works in its own worktree at `.worktrees/<job-id>` (gitignored). Exclude `.worktrees/`
   in any tool that doesn't read `.gitignore`.
 
