@@ -4,6 +4,7 @@ A software factory for Claude Code: GitHub issues with the queue label go throug
 build, gate, review and approve, one PR per issue. This repo is also the first project that runs it:
 it builds its own issues.
 
+- **Overview, install and the pipeline:** `README.md`.
 - **Start here:** `docs/extraction/PLAN.md`, then `DEVLOG.md` beside it. Terms: `GLOSSARY.md`.
   Decisions: `docs/adr/`. Keep each plan and devlog current.
 - **License:** GPL-3.0. `NOTICE` cites the code and skills it uses; keep it and the license.
