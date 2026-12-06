@@ -244,6 +244,13 @@ Prose only: no script, config or label changed.
 
 The builder's Test section in `.claude/agents/builder.md` now tells it to read `.claude/skills/verify-in-browser/SKILL.md` when the worktree has it and follow its steps instead of the dev server and `agent-browser` bullet, in the reviewers' words. The builder records what the skill shows in `build.md`. The existing bullet is unchanged for projects without the skill (#39).
 
+## 2026-12-06: changelog (step 8)
+
+Added `CHANGELOG.md` with one `## v0.1.0` section and an entry for each of steps 2, 2a, 3, 4, 4a, 4b, 4c, 5, 6, 7,
+7a and 7b, each linking the PR that built it (the plan's `(#N)` values are issue numbers and differ for some steps).
+The descriptions come from the PLAN rows and this DEVLOG. The heading has no date: the release date waits for step 9, which tags it.
+Docs only (#40).
+
 ## 2026-12-06: README (step 11)
 
 `README.md` is now prose: what the factory is, a Mermaid pipeline diagram with the parking states and where the owner
