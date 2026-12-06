@@ -46,12 +46,13 @@ names another model.
    `gh pr view <n> --json state --jq .state` prints `MERGED`. Then `git checkout main && git pull` and dry-run:
 
    ```bash
-   .claude/skills/planning-epic/scripts/sync-issues.py docs/<topic>/PLAN.md --no-factory <the step, if only the owner can do it>
+   .claude/skills/planning-epic/scripts/sync-issues.py docs/<topic>/PLAN.md
    ```
 
-   Pass `--no-factory` for a step that needs the owner's hands (a VPS touch, an
-   email, a merge). Show the dry run, **Ask** the owner to approve it, then run it
-   again with `--yes`. Done when a second dry run prints `in sync: nothing to do`.
+   Only when the new step needs the owner's hands (a VPS touch, an email, a merge),
+   add `--no-factory <n>` with its step number; never pass the flag without a number.
+   Show the dry run, **Ask** the owner to approve it, then run the same command again
+   with `--yes`. Done when a second dry run prints `in sync: nothing to do`.
 
 Then tell the owner the step is ready for `/factory run`, and stop.
 
