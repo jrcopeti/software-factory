@@ -209,3 +209,10 @@ The owner set `concurrency` to 3 and `auto_merge.enabled` to true in `factory/co
 protected path. The shipped defaults are unchanged (1, and off). The unit tests copy the real config, so the
 harness now pins `concurrency` to 1 and drops `auto_merge` after the copy; without that four tests failed in CI.
 AGENTS.md says what this repo sets.
+
+## 2026-12-06: dashboard status colors (step 7b)
+
+Approved cards now have a green border, glow and a green `MERGE IT` flag (`--pass`); needs-info cards have a yellow
+border, glow and flag from a new `--info` variable. Needs-human stays red, and rejected keeps its orange flag. The
+`human` class still drives the hint and the Owner column; the colours are stage-class overrides after `.card.human`.
+Only `factory/dashboard.html` changed (#36).
