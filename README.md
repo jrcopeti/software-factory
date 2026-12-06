@@ -46,7 +46,8 @@ bash install.sh install <target> --yes
 
 The script clones the tag in its `DEFAULT_REF` (set `SF_REF` to use another). Each release PR updates
 `DEFAULT_REF` in `install.sh` together with the clone line above. Use `update` in place of `install`
-to update a target.
+to update a target. Both add `/factory/jobs/` and `/.worktrees/` to the target's `.gitignore` when they are missing
+(creating the file if needed), so the factory's runtime files stay out of git.
 
 In the target, edit the three files that describe your project: `factory/project.md`,
 `factory/config.json` and `factory/checks.sh`. Then check the setup:

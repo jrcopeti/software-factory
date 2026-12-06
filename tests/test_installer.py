@@ -205,6 +205,125 @@ class InstallerTest(unittest.TestCase):
         self.assertNotEqual(res.returncode, 0)
         self.assertEqual(list(outside.iterdir()), [])
 
+    def gi(self):
+        return self.target / ".gitignore"
+
+    def test_gitignore_created(self):
+        self.install()
+        self.assertEqual(self.gi().read_text(), "/factory/jobs/\n/.worktrees/\n")
+
+    def test_gitignore_keeps_other_lines_and_appends_missing(self):
+        self.gi().write_text("node_modules\n/factory/jobs/\n")
+        self.install()
+        self.assertEqual(self.gi().read_text(), "node_modules\n/factory/jobs/\n/.worktrees/\n")
+
+    def test_gitignore_variants_not_duplicated(self):
+        self.gi().write_text("  factory/jobs  \n\t/.worktrees\n")
+        self.install()
+        self.assertEqual(self.gi().read_text(), "  factory/jobs  \n\t/.worktrees\n")
+        self.gi().write_text("/factory/jobs\n.worktrees/\n")
+        res = self.run_sf("update", self.target, "--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.gi().read_text(), "/factory/jobs\n.worktrees/\n")
+
+    def test_gitignore_without_final_newline(self):
+        self.gi().write_text("node_modules")
+        self.install()
+        self.assertEqual(self.gi().read_text(), "node_modules\n/factory/jobs/\n/.worktrees/\n")
+
+    def test_gitignore_directory_stops_install(self):
+        self.gi().mkdir()
+        before = tree(self.target)
+        res = self.run_sf("install", self.target, "--yes")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(".gitignore", res.stderr)
+        self.assertEqual(tree(self.target), before)
+
+    def test_update_adds_lines(self):
+        self.install()
+        self.gi().write_text("node_modules\n")
+        res = self.run_sf("update", self.target, "--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.gi().read_text(), "node_modules\n/factory/jobs/\n/.worktrees/\n")
+
+    def test_update_drift_leaves_gitignore(self):
+        self.install()
+        self.gi().unlink()
+        (self.target / self.files[1]).write_text("edited\n")
+        before = tree(self.target)
+        res = self.run_sf("update", self.target, "--yes")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(tree(self.target), before)
+        self.assertFalse(self.gi().exists())
+
+    def test_update_gitignore_directory_stops(self):
+        self.install()
+        self.gi().unlink()
+        self.gi().mkdir()
+        before = tree(self.target)
+        res = self.run_sf("update", self.target, "--yes")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(tree(self.target), before)
+
+    def test_dry_run_mentions_gitignore(self):
+        before = tree(self.target)
+        res = self.run_sf("install", self.target)
+        self.assertIn(".gitignore", res.stdout)
+        self.assertEqual(tree(self.target), before)
+        self.install()
+        self.gi().write_text("")
+        before = tree(self.target)
+        res = self.run_sf("update", self.target)
+        self.assertIn(".gitignore", res.stdout)
+        self.assertEqual(tree(self.target), before)
+
+    def test_second_runs_change_nothing(self):
+        self.install()
+        first = self.gi().read_bytes()
+        for _ in range(2):
+            res = self.run_sf("update", self.target, "--yes")
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(self.gi().read_bytes(), first)
+
+    def test_doctor_flags_missing_line(self):
+        self.install()
+        self.gi().write_text("/factory/jobs/\n")
+        before = tree(self.target)
+        res = self.run_sf("doctor", self.target)
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("problem: .gitignore lacks /.worktrees/", res.stdout)
+        self.assertEqual(tree(self.target), before)
+
+    def test_doctor_flags_tracked_files(self):
+        self.install()
+        for rel in ("factory/jobs/a/x.txt", ".worktrees/w/y.txt"):
+            (self.target / rel).parent.mkdir(parents=True)
+            (self.target / rel).write_text("x\n")
+            subprocess.run(["git", "-C", str(self.target), "add", "-f", rel], check=True)
+        before = tree(self.target)
+        res = self.run_sf("doctor", self.target)
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("git rm -r --cached factory/jobs", res.stdout)
+        self.assertIn("git rm -r --cached .worktrees", res.stdout)
+        self.assertIn("no job is running", res.stdout)
+        self.assertIn("deletes those files in other clones", res.stdout)
+        self.assertEqual(tree(self.target), before)
+
+    def test_doctor_clean_gitignore(self):
+        self.install()
+        res = self.run_sf("doctor", self.target)
+        self.assertNotIn(".gitignore", res.stdout)
+        self.assertNotIn("tracked", res.stdout)
+
+    def test_doctor_gitignore_directory(self):
+        self.install()
+        self.gi().unlink()
+        self.gi().mkdir()
+        res = self.run_sf("doctor", self.target)
+        self.assertEqual(res.returncode, 1)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertIn("not a regular file", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

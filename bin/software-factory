@@ -5,8 +5,10 @@ Usage: software-factory {install|update|doctor} <target> [--yes]
 
 Run it from the checkout at the version you want; the source is the repo that
 holds this script, never the network. install and update only print what they
-would do unless --yes. update refuses over an edited or missing core file, even
-with --yes. doctor is read-only and runs the target's factory/bin/preflight.
+would do unless --yes, and add /factory/jobs/ and /.worktrees/ to the target's
+.gitignore when missing. update refuses over an edited or missing core file,
+even with --yes. doctor is read-only: it runs the target's factory/bin/preflight
+and flags a missing .gitignore line or a tracked runtime file.
 """
 
 import hashlib
@@ -20,6 +22,7 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parents[1]
 PROFILE = ["factory/project.md", "factory/config.json", "factory/checks.sh"]
 RECORD = "factory/installed.json"
+IGNORE = ["/factory/jobs/", "/.worktrees/"]
 USAGE = "Usage: software-factory {install|update|doctor} <target> [--yes]"
 
 
@@ -122,6 +125,41 @@ def check_writable(target, files, record=()):
         die("existing files would be overwritten; nothing changed")
 
 
+def gitignore_path(target):
+    """The target's .gitignore; a symlink to a regular file counts as one."""
+    return target / ".gitignore"
+
+
+def check_gitignore(target):
+    p = gitignore_path(target)
+    if (p.exists() or p.is_symlink()) and not p.is_file():
+        die(f".gitignore is not a regular file in {target}; nothing changed")
+
+
+def missing_ignores(target):
+    """The IGNORE lines the target's .gitignore lacks, in order."""
+    p = gitignore_path(target)
+    have = {l.strip() for l in p.read_text(errors="replace").splitlines()} if p.is_file() else set()
+    return [w for w in IGNORE if not have & {w, w[1:], w.rstrip("/"), w[1:].rstrip("/")}]
+
+
+def ensure_gitignore(target, yes):
+    p = gitignore_path(target)
+    missing = missing_ignores(target)
+    if not missing:
+        print("keep .gitignore")
+        return
+    if not p.is_file():
+        print("add .gitignore")
+    for w in missing:
+        print(f"append {w} to .gitignore")
+    if yes:
+        old = p.read_bytes() if p.is_file() else b""
+        if old and not old.endswith(b"\n"):
+            old += b"\n"
+        p.write_bytes(old + "".join(w + "\n" for w in missing).encode())
+
+
 def finish(yes):
     if not yes:
         print("Nothing was written (dry run). Pass --yes to apply.")
@@ -137,6 +175,7 @@ def install(target, yes):
         die(f"{RECORD} exists in {target}; use update")
     files = manifest()
     check_writable(target, files)
+    check_gitignore(target)
     for rel in files:
         print(f"copy {rel}")
         if yes:
@@ -152,6 +191,7 @@ def install(target, yes):
     if yes:
         write_record(target, files)
     print(f"{'wrote' if yes else 'would write'} {RECORD} ({version()})")
+    ensure_gitignore(target, yes)
     finish(yes)
 
 
@@ -168,6 +208,7 @@ def update(target, yes):
         die("core files differ from the install record; nothing changed")
     files = manifest()
     check_writable(target, files, rec["files"])
+    check_gitignore(target)
     for rel in files:
         dst = inside(target, rel)
         if rel not in rec["files"]:
@@ -184,6 +225,7 @@ def update(target, yes):
     if yes:
         write_record(target, files)
     print(f"{'wrote' if yes else 'would write'} {RECORD} ({version()})")
+    ensure_gitignore(target, yes)
     finish(yes)
 
 
@@ -201,6 +243,22 @@ def doctor(target):
     for rel in PROFILE:
         if not inside(target, rel).is_file():
             print(f"problem: profile file missing: {rel}")
+            problems += 1
+    gi = gitignore_path(target)
+    if (gi.exists() or gi.is_symlink()) and not gi.is_file():
+        print("problem: .gitignore is not a regular file")
+        problems += 1
+    else:
+        for w in missing_ignores(target):
+            print(f"problem: .gitignore lacks {w}")
+            problems += 1
+    for root in ("factory/jobs", ".worktrees"):
+        r = subprocess.run(["git", "-C", str(target), "ls-files", "--", root],
+                           capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            print(f"problem: files are tracked under {root}/")
+            print(f"  fix: git rm -r --cached {root}")
+            print("  Commit that only when no job is running: the next pull deletes those files in other clones.")
             problems += 1
     pre = inside(target, "factory/bin/preflight")
     if not pre.is_file():
