@@ -11,6 +11,7 @@ first project that runs it: it builds its own issues.
 flowchart TD
     subgraph Planning
         P[planning-epic skill] --> PP[plan PR]
+        AS[add-step skill, one step] --> PP
         PP -->|owner merges| SI[one step issue per step, labeled factory]
     end
     SI -->|owner starts /factory run| I[intake]
@@ -30,7 +31,7 @@ flowchart TD
 
 Solid arrows are the normal path. Dotted arrows are the parking states: `needs-info` waits for an
 answer on the issue, `needs-human` waits for the owner, and `rejected` ends the job. The owner acts three
-times: merging the plan PR, starting `/factory run`, and merging each approved PR.
+times: merging the plan PR (the `add-step` skill makes one for a single new step, with no grill), starting `/factory run`, and merging each approved PR.
 
 ## Guardrails
 
