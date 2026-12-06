@@ -57,6 +57,31 @@ overwrite a core file you edited or deleted.
 If you contribute to this repo itself, run `git config core.hooksPath .githooks` in your clone and
 `brew install gitleaks exiftool` once. The hooks block secrets, personal data and image metadata.
 
+## Using it
+
+Five steps, from an idea to a merged PR. Run them in Claude Code, in the target repo.
+
+1. **Plan an epic.** Say "plan an epic". The `planning-epic` skill grills you, writes
+   `docs/<topic>/PLAN.md` and `DEVLOG.md`, and opens a plan PR. Review it and merge it yourself.
+2. **Add a step later.** Say "add a step". The `add-step` skill adds one row to the plan without the
+   grilling, and opens a plan PR the same way.
+3. **File the issues.** After you merge a plan PR, the skill runs `sync-issues.py`, first as a dry
+   run and then with `--yes` once you approve it. You can run it yourself:
+
+   ```sh
+   .claude/skills/planning-epic/scripts/sync-issues.py docs/<topic>/PLAN.md          # dry run
+   .claude/skills/planning-epic/scripts/sync-issues.py docs/<topic>/PLAN.md --yes    # file them
+   ```
+
+   Each step that isn't done becomes an issue with the `factory` label. A step only you can do goes
+   in `--no-factory`, and gets no label.
+4. **Run the factory.** Run `/factory run`, or `/factory run <n>` for one issue. Each issue gets its
+   own job and one PR. Watch the dashboard.
+5. **Get it merged.** By default you merge each approved PR, and the dashboard shows "MERGE IT" on
+   it. If you set `auto_merge.enabled` to `true` in `factory/config.json`, the factory merges an
+   approved PR itself when its checks are green and it touches no protected or escalate path. A PR
+   that does touch one always waits for you.
+
 ## How a change gets through
 
 Work starts with a plan. The `planning-epic` skill grills the owner, writes a `PLAN.md` and
@@ -77,6 +102,32 @@ Then `/factory run` takes the issues one at a time:
 - When the base branch moves, `job sync-base` brings the PR up to date. Conflicts in `PLAN.md`,
   `DEVLOG.md` and `CHANGELOG.md` are resolved by script. A small conflict elsewhere goes to one
   resolver agent, and a bigger one goes back to the owner.
+
+## Configuration
+
+`factory/config.json` holds the settings. Only you edit it, and the gate fails a branch that changes
+it. These are the defaults the installer copies from `templates/config.json`.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `concurrency` | `1` | Jobs that run at the same time |
+| `auto_merge.enabled` | `false` | The factory merges approved PRs itself ([ADR 6](docs/adr/0006-auto-merge-is-opt-in.md)) |
+| `max_rounds` | `3` | Build rounds per job before it goes to `needs-human` |
+| `base_branch` | `main` | The branch PRs target |
+| `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
+| `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
+| `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |
+| `models` | `intake` and `approver`: `opus`; `spec-writer` and `builder`: `sonnet` | Model per agent |
+| `routing` | `code` and `adversarial` reviewers on `sonnet` for low, medium and high risk | Reviewers and models per risk |
+| `surface_reviewers` | `ui`: `ux` and `ui`; `security`: `security`; all `sonnet` | Extra reviewers for the surfaces a PR touches |
+| `pr_tour.when_files_over` | `5` | A PR for the owner with more files than this gets a pr-tour |
+| `pr_tour.model` | `sonnet` | Model for the pr-tour |
+| `conflicts.small_lines` | `20` | Largest conflict (in lines) `job sync-base` hands to a resolver agent |
+| `conflicts.model` | `sonnet` | Model for that resolver |
+| `protected_paths` | `factory/checks.sh`, `factory/config.json` | Paths no job may change, or the gate fails |
+| `escalate_paths` | `.claude/*`, `factory/project.md`, `CLAUDE.md`, `factory/bin/*`, `docs/adr/*`, `GLOSSARY.md`, `README.md`, `docs/threat-model.md` | A PR that touches one goes to you |
+| `ports.base`, `ports.step` | `5100`, `10` | Port for a job's builder is `base + step * job number` |
+| `prices_usd_per_mtok` | a price per model | Per million tokens, used for job costs |
 
 ## Guardrails
 
