@@ -1,6 +1,5 @@
 # Kept defaults for tests/test_config_literals.py. Format: see tests/test_config_literals.py.
 README.md: `factory` | You label a GitHub issue  # first-contact sentence names the default queue label
-AGENTS.md: .gitleaks.toml | hooks block secrets  # ordinary file reference, not a path-list rule
 factory/project.md: .gitleaks.toml | see `.gitleaks.toml`  # ordinary file reference to the secret-scan rules
 factory/project.md: .gitleaks.toml | changes CI  # the escalate rule names the file itself
 .claude/skills/factory/SKILL.md: sonnet | defaults to 20  # default of the optional conflicts.model, absent from config.json
