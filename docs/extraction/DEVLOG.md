@@ -264,3 +264,23 @@ Docs only (#11).
 against `factory/bin/job`, `factory/bin/gate`, `factory/config.json`, the agents' `tools:` lists, `.githooks/` and CI. Eight
 residual risks are listed, among them unsandboxed `Bash`, `.claude/*` being escalate rather than protected, and auto-merge
 skipping the owner's reading. Follow-ups are proposals in the doc, not changes (#10).
+
+## 2026-12-06: fixes from the first full run (steps 8a to 8d)
+
+The run that built steps 5 to 8, 10 and 11 at concurrency 3 showed two costs. A reviewer that
+replied without writing its `review-<r>.md` left the job stuck, since `job advance approve` refuses a
+missing review (8a). Parallel PRs conflicted, mostly in `PLAN.md` and `DEVLOG.md`, and each conflict
+went back to the builder as feedback: a full build, gate, every reviewer and the approver for a few
+lines (#35). 8b resolves plan, devlog and changelog conflicts by script, and only when the result
+holds no line that neither side has; 8c sends other small conflicts to one cheaper resolver instead
+of a rebuild, still reviewed by every routed reviewer and the approver. The owner added a third:
+adding one task to an epic meant the whole planning grill, so 8d is an `add-step` skill, written
+with write-great-skill, that adds one row through the same plan PR. No grill: the owner listed the
+three fixes, and the rest are the recommended defaults.
+
+/code-review (every finding) found 14, all fixed: the orchestrator no longer writes a missing review
+(only the reviewer does); the small-conflict path keeps every routed reviewer and the approver, and
+`job` limits what the resolver may change; the script keeps every other plan edit and refuses a
+same-row conflict; the skill is `add-step`, not `follow-up`, so it doesn't clash with the glossary
+term, and it goes in `manifest.json`; the steps run one at a time; the `conflicts` block is
+validated; and the Done-when checks run in `tests/`.

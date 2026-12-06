@@ -40,6 +40,11 @@ installed from it, and every step from 2 on links a PR the factory built or draf
   config, CI, hooks); `escalate_paths` (`.claude/*`, `factory/project.md`, `CLAUDE.md`) lets it edit
   but the job can't reach `approved` without the owner. `AGENTS.md`, `PLAN.md` and `DEVLOG.md` are on
   neither, since step PRs edit them. Changing that is a plan change.
+- **Steps 8a to 8d come before the tag, one at a time:** they all change `factory/bin/job` or the
+  factory skill, so running them in parallel would cause the conflicts 8b and 8c remove. The owner
+  starts each with `/factory run <n>` after the previous one merges, 8a first. Each adds its line to
+  `CHANGELOG.md` under v0.1.0. A step-sized task the owner adds later goes through `add-step` (8d),
+  which keeps the plan PR but skips the grill.
 
 ## Steps
 
@@ -59,6 +64,10 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 | 7a | **pr-tour on escalation** (#16): when the approver escalates a PR that changes more than `pr_tour.when_files_over` files, the factory runs pr-tour as it does on approval, and gives the owner the path. | `.claude/skills/factory/SKILL.md` says so under the ESCALATE branch | done |
 | 7b | **Dashboard status colors:** in `factory/dashboard.html`, an approved job's card says "MERGE IT" in green text with a green border; needs-info is yellow; needs-human stays red. | With one job in each stage, the dashboard shows green "MERGE IT", yellow needs-info and red needs-human | done 2026-12-06 (#36) |
 | 8 | **CHANGELOG:** `CHANGELOG.md` with v0.1.0, listing what steps 2 to 7b changed. | It names each step from 2 to 7b, lettered ones included | done 2026-12-06 (#40) |
+| 8a | **A missing review file doesn't stall a job:** when a reviewer returns without writing `round-<N>/review-<r>.md`, the factory skill resumes it once with `SendMessage` to write the file, then respawns that reviewer once, then sends the job to `needs-human`. The orchestrator never writes a review itself. Every `reviewer-*.md` says to write the file before replying. `job`'s missing-review refusal also prints the next action for each missing reviewer. | `.claude/skills/factory/SKILL.md` has the resume, respawn and `needs-human` fallbacks under **review**; `grep` finds the write-first rule in all five `reviewer-*.md`; a test shows the refusal prints the next action, which it doesn't today | todo |
+| 8b | **Plan, devlog and changelog conflicts resolve by script:** when the sync in `job merge`, or a new `job sync-base <n>` (the same sync without the merge, for a PR the owner merges by hand), conflicts only in `PLAN.md`, `DEVLOG.md` or `CHANGELOG.md`, `job` resolves each hunk without an agent: Steps-table rows from both sides, matched by step number, where the two sides changed different rows; both sides' DEVLOG and CHANGELOG entries, base first. Hunks git merged cleanly stay as git merged them, so no other plan edit is lost. It refuses, and goes on as today, when both sides changed the same row, a hunk is anything else, or the result has a line that neither side has. Then it gates and pushes; an approved job stays approved, since the result holds only lines already reviewed or on the base, and `job` posts the resolved hunks as a PR comment. | Tests show a two-row PLAN conflict, a DEVLOG and a CHANGELOG conflict resolved, gated and pushed with both sides kept and no reviewer spawned; a same-row conflict, a conflict in any other file, and a result with a new line each abort as today; the factory skill calls `job sync-base` instead of resuming the builder for a conflict | todo |
+| 8c | **Small conflicts skip the rebuild:** a conflict 8b can't resolve, in files on neither path list, with at most `conflicts.small_lines` conflicted lines (default 20), goes to one resolver agent on `conflicts.model` (default sonnet) told only to merge the base and keep both sides' intent, instead of a full builder round. `job` refuses the resolution when the merge commit changes a file that didn't conflict or more than `conflicts.small_lines` lines against either parent. The gate and every routed reviewer then review the merge commit only, and the approver decides as usual. A larger conflict, or a failed gate or review, goes back to the builder as today. `job` and `preflight` refuse a `conflicts` block that isn't a positive whole number and a model name, as for `concurrency`. | The factory skill describes the small path and its limits; tests show `job` counting conflicted lines, refusing a resolution that edits a file that didn't conflict or too many lines, and refusing a bad `conflicts` block; `templates/config.json` has the block; the PR names the `factory/config.json` edit for the owner | todo |
+| 8d | **add-step skill:** `.claude/skills/add-step/`, written by following `write-great-skill` (its interview answered from the issue, assumptions written down): adds one step to an existing epic without the grill. It asks at most one question (a testable "Done when", if missing), adds a lettered row to the plan's Steps table and a DEVLOG entry, opens the plan PR, and after the owner merges runs `sync-issues.py` (dry run, then `--yes` on approval). It never files an issue before the merge, never merges and never starts the factory. It is a core file in `manifest.json`. | A test in `tests/` checks the skill's frontmatter (name, a description under 1,024 characters) and that `manifest.json` lists it; given a sample task, a run produces a one-row plan diff and a DEVLOG entry, shown in the PR with the output of write-great-skill's check script; `planning-epic`'s **When the steps change** points to it for a single step | todo |
 | 9 | **Tag v0.1.0** on `main`. | `git ls-remote --tags origin v0.1.0` prints it | todo |
 | 10 | **Threat model:** `docs/threat-model.md`: agents with push rights reading untrusted issue text, and how each leg of the trifecta is cut. | The owner approves it in its PR | done 2026-12-06 (#10) |
 | 11 | **README:** prose, with the pipeline diagram, how to install, and links to this epic's factory PRs. | The owner approves it in its PR | done 2026-12-06 (#11) |
@@ -73,6 +82,7 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 - Step 13: pin the repo.
 - Steps 10 and 11: approve each doc in its PR; the approver always escalates public prose.
 - Step 4c: `auto_merge.enabled` is on in `factory/config.json` (a protected path, done by the owner in PR #34); approve the ADRs and GLOSSARY in its PR, which never auto-merges because it touches `factory/bin/`.
+- Steps 8a to 8d: each touches `.claude/*` or `factory/bin/*` on `escalate_paths`, so each PR waits for the owner; for 8c, add the `conflicts` block to `factory/config.json`.
 - Every merge, and starting the factory (`/factory run`).
 
 ### Docs to update
@@ -83,6 +93,9 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 | `docs/adr/0004-only-the-owner-merges.md`, new ADR 6, `GLOSSARY.md` | amend ADR 4; add auto-merge; change Owner and Recommendation | 4c |
 | `AGENTS.md` | the conventions, concurrency, auto-merge and installer, once they exist (the profile is done) | 3, 4b, 4c, 6 |
 | `README.md` | written | 11 |
+| `CHANGELOG.md` | a line per fix | 8a to 8d |
+| `templates/config.json`; the owner's `factory/config.json` | the `conflicts` block | 8c |
+| `manifest.json`, `GLOSSARY.md` (Add-step; Follow-up says how one is filed), `AGENTS.md` (Software factory names add-step) | the add-step skill | 8d |
 | ticket-bay-bot's `AGENTS.md` | the factory section points at this repo | 12 |
 
 ## Open
