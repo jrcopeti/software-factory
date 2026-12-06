@@ -25,6 +25,12 @@ class OrchestratorMergeSkillTest(unittest.TestCase):
         self.assertIn("auto_merge.enabled", passage)
         self.assertIn("issue number, not the PR number", approve)
 
+    def test_no_pr_tour_when_auto_merge_on(self):
+        bullet = self.approve[: self.approve.index("- `ESCALATE`")]
+        merge = bullet.index("job merge <issue>")
+        self.assertIn("spawn no pr-tour", bullet[merge : merge + 300])
+        self.assertLess(merge, bullet.index("pr_tour.when_files_over"))
+
     def test_retry_limit_and_watch(self):
         self.assertIn("at most 3", self.approve)
         self.assertIn("gh pr checks <pr> --watch", self.approve)
