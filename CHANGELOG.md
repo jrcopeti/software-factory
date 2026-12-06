@@ -5,6 +5,7 @@ entry links to the pull request that made the change.
 
 ## Unreleased
 
+- Step 16, install keeps runtime files out of git. `install` and `update` make sure the target has a `.gitignore` and append `/factory/jobs/` and `/.worktrees/` when missing (the unanchored forms count as present), and stop before writing if `.gitignore` is not a regular file. `doctor` flags a missing line and any file tracked under those paths, and prints `git rm -r --cached <path>` as the fix.
 - Step 15a, the pr-tour spawn does the whole skill. One named pr-tour prompt block in the factory skill, used by the APPROVE bullet, the ESCALATE bullet and the refused-`approved` paragraph, tells the agent to read the diff, write the notes file, run `annotate.mjs`, render, and check `whatItDoes` and `fileNotes` are filled. It replies with the HTML path first, then the item count and the high items.
 - Step 15, one-line installer. `install.sh` clones a release tag into a temporary directory, runs `bin/software-factory install` or `update` on the target with the arguments it was given, and deletes the clone. Set `SF_REF` to pick another tag. The README shows the `curl` command, the trust warning and the download-and-read form.
 
