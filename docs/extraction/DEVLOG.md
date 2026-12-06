@@ -232,3 +232,10 @@ symlinks are refused; `doctor` is read-only and runs the target's `preflight`. T
 `--no-factory`), the done skip, update, in sync, label removal, close for done and removed steps, the dry run against
 `--yes`, and both error exits. "Reopen" is tested as "warns and does not reopen", since the script has no reopen path.
 No bug found in the script (#37).
+
+## 2026-12-06: pr-tour on escalation (#23)
+
+Step 7a. The ESCALATE branch in `.claude/skills/factory/SKILL.md` now counts the PR's files after `advance <id> needs-human`
+and, over `pr_tour.when_files_over`, runs the same background pr-tour agent as on approval and gives the owner the path.
+A refused `approved` is an ESCALATE, so it gets the tour too. The flow diagram says the tour runs on APPROVE or ESCALATE.
+Prose only: no script, config or label changed.
