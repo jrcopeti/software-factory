@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The factory pipeline</title>
+<!-- Page: a 1280x720 frame that matches a ZazenCodes slide. -->
+<style>
+html, body { margin: 0; }
+.frame {
+  width: 1280px; height: 720px; box-sizing: border-box; padding: 56px 72px 84px;
+  display: flex; flex-direction: column; justify-content: center;
+  background: var(--zc-bg); color: var(--zc-body);
+  font-family: "Inter"; -webkit-font-smoothing: antialiased;
+}
+.frame h1 {
+  margin: 0 0 22px; padding-bottom: 19px; border-bottom: 1px solid var(--zc-border);
+  font-family: "JetBrainsMono Nerd Font"; font-feature-settings: "liga" 0, "calt" 0;
+  font-size: 46.5px; font-weight: 800; line-height: 1.2; letter-spacing: -0.035em;
+  color: var(--zc-heading);
+}
+</style>
+<!-- Diagram components and colours. On a Marp slide, paste this block as <style scoped>. -->
+<style>
+.frame, .dg {
+  --zc-bg: #1b2023;           /* page */
+  --zc-surface-code: #262c2f; /* box surface, one step lighter than the page */
+  --zc-border: #414a4f;       /* box and chip borders */
+  --zc-rule: #4e575c;         /* group outlines, spines, brackets, timeline axis */
+  --zc-heading: #ffffff;      /* box titles */
+  --zc-body: #f4f5f6;         /* chip text, sums */
+  --zc-muted: #c6cccf;        /* sublabels, captions, arrows */
+  --zc-h2: #C6AEFF;           /* accent 1, purple: the subject */
+  --zc-h4: #FFA557;           /* accent 2, orange: its counterpart */
+  --zc-pink: #FF2E88;         /* accent 3, pink: a third identity, rarely */
+}
+.dg { position: relative; width: 1136px; line-height: 1.3; font-size: 17px; color: var(--zc-body); text-wrap: balance; }
+.dg > div { position: absolute; box-sizing: border-box; }
+
+/* Boxes, labels and captions */
+.dg .box { border: 1px solid var(--zc-border); border-radius: 10px; background: var(--zc-surface-code); padding: 10px 16px; }
+.dg .box.a1 { border: 2px solid var(--zc-h2); }
+.dg .box.a2 { border: 2px solid var(--zc-h4); }
+.dg .box.a3 { border: 2px solid var(--zc-pink); }
+.dg .t { font-weight: 700; font-size: 21px; color: var(--zc-heading); }
+.dg .t.small { font-size: 19px; }
+.dg .s, .dg .cap { color: var(--zc-muted); font-size: 16px; }
+.dg .sum { color: var(--zc-body); font-size: 19px; text-align: center; }
+
+/* Chips: the parts inside a box */
+.dg .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.dg .chips span { border: 1px solid var(--zc-border); border-radius: 8px; background: var(--zc-bg); padding: 6px 12px; }
+
+/* Rows: a thing's parts, each with a description, stacked inside its box */
+.dg .rows { display: grid; grid-template-columns: max-content 1fr; gap: 10px 24px; margin-top: 14px; }
+.dg .rows > div { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; border: 1px solid var(--zc-border); border-radius: 8px; background: var(--zc-bg); padding: 10px 16px; }
+
+/* Group: a dashed outline around things that belong together */
+.dg .group { border: 1px dashed var(--zc-rule); border-radius: 14px; }
+
+/* Arrows: .arr is horizontal (heads .r .l), .varr is vertical (heads .d .u) */
+.dg .arr { height: 2px; background: var(--zc-muted); }
+.dg .varr { width: 2px; background: var(--zc-muted); }
+.dg .arr.r::after, .dg .arr.l::before, .dg .varr.d::after, .dg .varr.u::before { content: ""; position: absolute; border: 6px solid transparent; }
+.dg .arr.r::after { top: -5px; right: -2px; border-left-color: var(--zc-muted); border-right-width: 0; }
+.dg .arr.l::before { top: -5px; left: -2px; border-right-color: var(--zc-muted); border-left-width: 0; }
+.dg .varr.d::after { left: -5px; bottom: -2px; border-top-color: var(--zc-muted); border-bottom-width: 0; }
+.dg .varr.u::before { left: -5px; top: -2px; border-bottom-color: var(--zc-muted); border-top-width: 0; }
+
+/* Bracket: "A = B + C" under the parts it adds up */
+.dg .bracket { height: 12px; border: 2px solid var(--zc-rule); border-top: 0; }
+
+/* Spine list: a column of boxes on a vertical rule, each joined by a tick */
+.dg .spine { width: 2px; background: var(--zc-rule); }
+.dg .item { width: 224px; height: 42px; padding: 8px 14px; }
+.dg .item::before { content: ""; position: absolute; left: -13px; top: 19px; width: 12px; height: 2px; background: var(--zc-rule); }
+
+/* Timeline: an axis across the middle, events alternating above and below */
+.dg .axis { left: 0; right: 0; top: calc(50% - 1px); height: 2px; background: var(--zc-rule); }
+.dg .ev { width: 184px; margin-left: -92px; text-align: center; }
+.dg .ev.up { bottom: 50%; padding-bottom: 32px; }
+.dg .ev.down { top: 50%; padding-top: 32px; }
+.dg .ev::before { content: ""; position: absolute; left: 50%; margin-left: -0.5px; width: 1px; height: 20px; background: var(--zc-rule); }
+.dg .ev.up::before { bottom: 8px; }
+.dg .ev.down::before { top: 8px; }
+.dg .ev::after { content: ""; position: absolute; left: 50%; margin-left: -8px; width: 12px; height: 12px; border-radius: 50%; background: var(--zc-h2); border: 2px solid var(--zc-bg); }
+.dg .ev.up::after { bottom: -8px; }
+.dg .ev.down::after { top: -8px; }
+.dg .ev .d, .dg .ev .n { color: var(--zc-muted); font-size: 15px; }
+.dg .ev .m { color: var(--zc-heading); font-weight: 700; font-size: 19px; }
+</style>
+</head>
+<body>
+<div class="frame">
+<h1>The factory pipeline</h1>
+<div class="dg" style="height: 468px">
+<div class="group" style="left:0; top:0; width:560px; height:176px"></div>
+<div class="cap" style="left:20px; top:9px">Planning</div>
+<div class="box" style="left:20px; top:40px; width:200px; height:46px; text-align:center"><span class="t small">planning-epic</span></div>
+<div class="box" style="left:240px; top:40px; width:300px; height:46px"><span class="t small">add-step</span> &nbsp;<span class="s">one step, no grill</span></div>
+<div class="varr d" style="left:119px; top:92px; height:24px"></div>
+<div class="varr d" style="left:389px; top:92px; height:24px"></div>
+<div class="box" style="left:20px; top:122px; width:520px; height:46px"><span class="t small">Plan PR</span> &nbsp;<span class="s">a plan for the epic, or for the one step</span></div>
+<div class="varr d" style="left:60px; top:176px; height:22px"></div>
+<div class="cap" style="left:76px; top:180px">owner approves the plan PR and file issues</div>
+<div class="box" style="left:600px; top:96px; width:536px; height:70px"><div class="t small">Fix round</div><div class="s">gate or review fails: back to build, up to max_rounds</div></div>
+<div class="varr u" style="left:639px; top:172px; height:26px"></div>
+<div class="varr u" style="left:784px; top:172px; height:26px"></div>
+<div class="box" style="left:0px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">Issues</span></div>
+<div class="box" style="left:145px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">intake</span></div>
+<div class="box" style="left:290px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">spec</span></div>
+<div class="box" style="left:435px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">build</span></div>
+<div class="box" style="left:580px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">gate</span></div>
+<div class="box" style="left:725px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">review</span></div>
+<div class="box" style="left:870px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">approve</span></div>
+<div class="box" style="left:1015px; top:204px; width:118px; height:46px; text-align:center"><span class="t small">merged</span></div>
+<div class="arr r" style="left:124px; top:226px; width:15px"></div>
+<div class="arr r" style="left:269px; top:226px; width:15px"></div>
+<div class="arr r" style="left:414px; top:226px; width:15px"></div>
+<div class="arr r" style="left:559px; top:226px; width:15px"></div>
+<div class="arr r" style="left:704px; top:226px; width:15px"></div>
+<div class="arr r" style="left:849px; top:226px; width:15px"></div>
+<div class="arr r" style="left:994px; top:226px; width:15px"></div>
+<div class="cap" style="left:0; top:258px">/factory run</div>
+<div class="cap" style="left:960px; top:258px">owner merges or auto-merges</div>
+<div class="varr d" style="left:204px; top:256px; height:24px"></div>
+<div class="varr d" style="left:639px; top:256px; height:24px"></div>
+<div class="varr d" style="left:494px; top:256px; height:24px"></div>
+<div class="varr d" style="left:784px; top:256px; height:24px"></div>
+<div class="varr d" style="left:929px; top:256px; height:24px"></div>
+<div class="box" style="left:145px; top:286px; width:843px; height:181px"><div class="rows" style="margin-top:0"><div><span class="t small">needs-info</span><span class="s">from intake: waits for an answer on the issue</span></div><div><span class="t small">needs-human</span><span class="s">from build, gate, review or approve: waits for the owner</span></div><div><span class="t small">rejected</span><span class="s">from intake: ends the job</span></div></div></div>
+</div>
+</div>
+</body>
+</html>

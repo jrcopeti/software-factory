@@ -65,36 +65,7 @@ the queue label. The `add-step` skill does the same for a single new step, witho
 
 Then `/factory run` takes the issues one at a time:
 
-```
- PLAN                                        FACTORY
- ────                                        ───────
-
- planning-epic ──▶ plan PR ──▶ owner merges ──▶ one issue per step
- add-step ───────▶                                  │
-                                                    ▼
-   ┌────────┐   ┌──────┐   ┌───────┐   ┌──────┐   ┌────────┐   ┌─────────┐
-   │ intake │──▶│ spec │──▶│ build │──▶│ gate │──▶│ review │──▶│ approve │
-   └───┬────┘   └──┬───┘   └───┬───┘   └──────┘   └───┬────┘   └────┬────┘
-       │           │           │          ▲  fixes    │             │
-       │           │           │          └───────────┘             │
-       │           │           │       (up to max_rounds)           │
-       └───────────┴─────┬─────┴────────────────────────────────────┤
-                         ▼                                          ▼
-         needs-info, rejected, or needs-human         ┌──────────────────┐
-         (stuck, out of rounds, or escalated)         │ PR is "approved" │
-                                                      └────────┬─────────┘
-                                                               │
-                                     ┌─────────────────────────┴──────────┐
-                                     ▼                                    ▼
-                            auto_merge off (default)             auto_merge on
-                            the owner merges the PR     job merge, if checks are green
-                                     │                  and no protected or escalate
-                                     │                  path changed
-                                     │                                    │
-                                     └─────────────────┬──────────────────┘
-                                                       ▼
-                                                    merged
-```
+![The pipeline: planning feeds issues, which run through intake, spec, build, gate, review and approve to merged. A failed gate or review goes back to build. needs-info, needs-human and rejected are the parking states](docs/assets/pipeline.png)
 
 - `needs-info` waits for an answer on the issue. `needs-human` waits for the owner. `rejected` ends
   the job.
