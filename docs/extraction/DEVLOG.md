@@ -292,3 +292,4 @@ The factory skill now handles a reviewer that returns without `round-<N>/review-
 say to write the file before replying. `check_reviews_done` in `job` keeps its checks and transitions, and its refusal
 now prints the next action per missing reviewer; the retry count stays in the orchestrator's session, not in `job.json`.
 `review` already allowed `needs-human`, so no transition changed. A new test in `tests/test_reviews.py` covers the refusal (#44).
+Review found `advance needs-human` was refused while a review was missing, so `job` now allows it from `review` then and writes `decision.md`.
