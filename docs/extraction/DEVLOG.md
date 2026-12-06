@@ -324,3 +324,7 @@ The README's pipeline diagram and the sentence under it now show the `add-step` 
 ## 2026-12-06: smoke test 8f
 
 Smoke test 8f adds a throwaway file and one PLAN row, DEVLOG entry and CHANGELOG bullet. It exercises step 8b, the script-resolved bookkeeping conflicts.
+
+## 2026-12-06: Smoke test 8e
+
+Throwaway entry for the 8b smoke run (smoke test 8e): adds `docs/smoke/8e.md` and one row each in the PLAN, DEVLOG and CHANGELOG. The owner reverts or ignores it after the run.
