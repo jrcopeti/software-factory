@@ -25,10 +25,15 @@ _Avoid_: project, feature, initiative
 One numbered row of an epic's plan, small enough for one pull request, filed as one issue.
 _Avoid_: task, ticket, story
 
+**Add-step**:
+The skill that adds one lettered step to an existing epic without the grill, opens the plan PR, and
+after the owner merges files its issue. It never merges or starts the factory.
+_Avoid_: quick plan
+
 **Follow-up**:
-A change found while building a step that isn't part of that step. It becomes work only when the
-owner merges a plan PR that adds it as a step; agents and the factory may propose one but never
-file its issue.
+A change found while building a step that isn't part of that step. It is filed by adding it as a
+step with `add-step` (or the planning skill), and becomes work only when the owner merges that plan
+PR; agents and the factory may propose one but never file its issue.
 _Avoid_: spin-off, side task
 
 ## Factory

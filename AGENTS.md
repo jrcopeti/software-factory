@@ -43,7 +43,8 @@ unless `--yes`, and `update` refuses over an edited or missing core file.
 
 Two phases. **Planning:** the `planning-epic` skill grills the owner, writes
 `docs/<topic>/PLAN.md` and `DEVLOG.md`, opens the plan PR, and after the owner
-merges it files one issue per step labeled `factory`. **Factory:** when the
+merges it files one issue per step labeled `factory`. The `add-step` skill adds one step to an
+existing epic the same way, without the grill. **Factory:** when the
 owner says so, `/factory run` builds those issues one at a time through
 intake → spec → build → gate → review → approve, one PR per issue. The factory
 never merges by itself: an approved PR is labeled `factory:approved`, and the owner

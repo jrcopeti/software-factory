@@ -70,7 +70,7 @@ Then tell the owner the epic is ready for `/factory run`, and stop.
 
 ## When the steps change
 
-Change `PLAN.md` and add a DEVLOG entry on a new branch, then run steps 3 to 7.
+To add a single step, use the `add-step` skill. For other changes, change `PLAN.md` and add a DEVLOG entry on a new branch, then run steps 3 to 7.
 After the merge, run step 8 again: the script retitles, relabels, reopens and
 closes issues to match. The docs and the issues never differ after a merge.
 

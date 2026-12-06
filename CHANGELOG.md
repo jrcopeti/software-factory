@@ -33,3 +33,5 @@ Unreleased: the date is added when step 9 tags it.
   New `job sync-base <n>` runs that sync without merging the PR, and the factory skill uses it for a conflict.
 - **Step 8c, Small conflicts skip the rebuild** ([#53](https://github.com/jrcopeti/software-factory/pull/53)): a conflict the script can't resolve, in files on neither path list and within `conflicts.small_lines` lines (default 20), goes to one resolver agent; `job resolve-check` refuses a resolution that changes a file that didn't conflict or too many lines, then gates, pushes and reviews the merge commit only.
   `job` and `preflight` validate the new `conflicts` block, and `templates/config.json` has it.
+- **Step 8d, add-step skill** ([#54](https://github.com/jrcopeti/software-factory/pull/54)): `.claude/skills/add-step/` adds one lettered step to an existing epic without the grill: at most one question (a missing Done when), one Steps row and one DEVLOG entry, the plan PR, and after the owner merges, `sync-issues.py` (dry run, then `--yes`).
+  It never files before the merge, never merges and never starts the factory; `planning-epic` points to it for a single step.
