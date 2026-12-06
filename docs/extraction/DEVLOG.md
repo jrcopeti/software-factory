@@ -320,3 +320,7 @@ New core skill `.claude/skills/add-step/SKILL.md`, listed in `manifest.json`: it
 ## 2026-12-06: README names add-step
 
 The README's pipeline diagram and the sentence under it now show the `add-step` skill as a second way into a plan PR (#54 added the skill; its own PR left the README alone). Public prose, so the owner approves it in this PR.
+
+## 2026-12-06: smoke test 8f
+
+Smoke test 8f adds a throwaway file and one PLAN row, DEVLOG entry and CHANGELOG bullet. It exercises step 8b, the script-resolved bookkeeping conflicts.

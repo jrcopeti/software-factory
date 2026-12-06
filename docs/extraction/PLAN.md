@@ -74,6 +74,7 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 | 11 | **README:** prose, with the pipeline diagram, how to install, and links to this epic's factory PRs. | The owner approves it in its PR | done 2026-12-06 (#11) |
 | 12 | **Adopt in ticket-bay-bot:** install v0.1.0 there with the installer, and delete its `feat/software-factory` branch. | `doctor` in ticket-bay-bot prints `preflight: ready`; the branch is gone from origin | todo |
 | 13 | **Pin the repo** on the owner's GitHub profile. | It shows on the profile | todo |
+| S2 | **Smoke test 8f:** throwaway row for the 8b smoke run. | `docs/smoke/8f.md` exists | done |
 
 ### Needs the owner
 
