@@ -79,6 +79,7 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 | 12 | **Adopt in ticket-bay-bot:** install v0.1.1 there with the installer, adapt its three profile files (`factory/project.md`, `factory/config.json`, `factory/checks.sh`) to the project, and delete its `feat/software-factory` branch. | `doctor` in ticket-bay-bot prints `preflight: ready`; `project.md` holds the project's rules, `checks.sh` runs its tests; the branch is gone from origin | done 2026-12-06 (#12) |
 | 13 | **Pin the repo** on the owner's GitHub profile. | It shows on the profile | done 2026-12-06 |
 | 14 | **Dashboard shows the repo name:** a `name` setting in `factory/config.json` (empty in `templates/config.json`) is shown in the dashboard header, above the `jobs/` line; when it is empty the dashboard uses the `owner/name` in the jobs' issue URLs. The README's Configuration table lists it. | With `name` set the header shows it; with it empty and a job from `https://github.com/o/r/issues/1` it shows `o/r`; with neither it shows nothing; `CHANGELOG.md` has the line; `bash factory/checks.sh` passes | done 2026-12-06 (#81) |
+| 15 | **One-line installer:** `install.sh` at the repo root, kept out of `manifest.json` so it is never copied into a target. Run as `curl … | bash -s -- install <target> [--yes]` (or `update`), it clones a tag into a temp directory, runs `bin/software-factory` there with the arguments it was given, and deletes the clone on success and on failure. The tag is `SF_REF`, or a `DEFAULT_REF` constant in the script that each release PR sets next to the README's clone line (a piped script cannot read its own URL). A relative `<target>` is resolved against the caller's directory, and `--yes` is still needed to change anything. It checks for `git` and Python 3.10+ first. The README shows the one-line command, warns that piping a script into a shell is a trust decision and shows the download-and-read form too; `CHANGELOG.md` has the line. | `bash factory/checks.sh` passes, and a test runs `install.sh` with a fake `git` and a temp target: install and update reach `bin/software-factory`, `SF_REF` and `DEFAULT_REF` pick the tag, a relative target lands in the caller's directory, the temp clone is gone after a success and after a failing installer, a missing `git` stops it with a message, and `install.sh` is not in `manifest.json` | todo |
 
 ### Needs the owner
 
@@ -93,6 +94,7 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 - Step 8h: it edits `.claude/*` and `factory/project.md`, on `escalate_paths`, so its PR waits for the owner; it also edits public prose (`AGENTS.md`, `GLOSSARY.md`, `README.md`), which the owner approves doc by doc in the PR. It never edits `factory/config.json` (protected), so a key missing there stays optional.
 - Step 8i: it edits `.claude/*`, on `escalate_paths`, so its PR waits for the owner; it also edits public prose (`GLOSSARY.md`, and `README.md` or `AGENTS.md` if they name a pipeline step), which the owner approves doc by doc in the PR. It ships under Unreleased: whether to cut a `v0.1.1` tag, and so what ticket-bay-bot installs in step 12, is the owner's call.
 - Step 8j: it edits `.claude/*`, on `escalate_paths`, so its PR waits for the owner; it also edits `manifest.json` (the new script) and public prose (`GLOSSARY.md` and `AGENTS.md`), which the owner approves doc by doc in the PR; `README.md` and `CLAUDE.md` are not touched.
+- Step 15: it edits public prose (`README.md`), which the owner approves in the PR; it ships under Unreleased, and cutting a tag for it is the owner's call.
 - Every merge, and starting the factory (`/factory run`).
 
 ### Docs to update
@@ -101,9 +103,10 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 |---|---|---|
 | `factory/conventions.md` | the plan/devlog and follow-up rule | 4a |
 | `docs/adr/0004-only-the-owner-merges.md`, new ADR 6, `GLOSSARY.md` | amend ADR 4; add auto-merge; change Owner and Recommendation | 4c |
-| `AGENTS.md` | the conventions, concurrency, auto-merge and installer, once they exist (the profile is done) | 3, 4b, 4c, 6, 8h |
+| `AGENTS.md` | the conventions, concurrency, auto-merge and installer, once they exist, and that `install.sh` stays out of the copied core (the profile is done) | 3, 4b, 4c, 6, 8h, 15 |
 | `README.md` | written | 11 |
-| `CHANGELOG.md` | a line per fix | 8a to 8e, 8g, 8h, 8i, 8j, 14 (under Unreleased) |
+| `README.md` (install section) | the one-line installer command | 15 |
+| `CHANGELOG.md` | a line per fix | 8a to 8e, 8g, 8h, 8i, 8j, 14, 15 (under Unreleased) |
 | `templates/config.json`; the owner's `factory/config.json` (the owner adds the block) | the `conflicts` block | 8c |
 | `manifest.json`, `GLOSSARY.md` (Add-step; Follow-up says how one is filed), `AGENTS.md` (Software factory names add-step) | the add-step skill | 8d |
 | `GLOSSARY.md`, `README.md`, `AGENTS.md` | Step is a plan row; new Stage entry; no "step" for a pipeline phase | 8i |
