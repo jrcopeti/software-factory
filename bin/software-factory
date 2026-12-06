@@ -103,6 +103,12 @@ def drifted(target, rec):
 def check_writable(target, files, record=()):
     """Resolve every path first and refuse to overwrite a differing file the install did not write."""
     clash = []
+    for rel in [*files, *PROFILE, RECORD]:
+        for parent in inside(target, rel).parents:
+            if parent == target:
+                break
+            if parent.exists() and not parent.is_dir():
+                die(f"{parent.relative_to(target)} is not a directory; nothing changed")
     for rel in files:
         src, dst = inside(SOURCE, rel), inside(target, rel)
         if rel not in record and dst.exists() and (not dst.is_file() or sha(dst) != sha(src)):

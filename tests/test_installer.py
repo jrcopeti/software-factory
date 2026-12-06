@@ -173,6 +173,15 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual((self.target / "factory/conventions.md").read_text(), "mine\n")
         self.assertFalse((self.target / "factory/installed.json").exists())
 
+    def test_file_where_directory_needed_is_refused(self):
+        (self.target / "factory").write_text("hi\n")
+        for args in ([], ["--yes"]):
+            res = self.run_sf("install", self.target, *args)
+            self.assertNotEqual(res.returncode, 0)
+            self.assertNotIn("Traceback", res.stderr)
+        self.assertFalse((self.target / "conventions.md").exists())
+        self.assertFalse((self.target / ".claude").exists())
+
     def test_malformed_record(self):
         (self.target / "factory").mkdir()
         (self.target / "factory/installed.json").write_text("[]")
