@@ -444,3 +444,7 @@ ticket-bay-bot has no `.gitignore`, and install never touched one, so `factory/j
 ## 2026-12-07: step 16 keeps the two ignore lines the factory creates
 
 The owner first asked for all four lines of this repo's `.gitignore`, then decided to keep only the two the factory itself creates. Step 16 adds `/factory/jobs/` and `/.worktrees/`; `/.pr-review/` and `__pycache__/` stay out. `doctor` checks tracked files under those two paths, and `update` keeps refusing over a drifted core file before it touches `.gitignore`. This happened before the step 16 issue was filed, so the issue gets the final row.
+
+## 2026-12-07: step 16, install keeps runtime files out of git
+
+`install` and `update` in `bin/software-factory` now ensure the target's `.gitignore` has `/factory/jobs/` and `/.worktrees/`, appending only the missing ones (the unanchored forms count as present) and adding a final newline first when it is missing. A `.gitignore` that is not a regular file stops the command with the other pre-write checks, and `update` still refuses over a drifted core file before touching it. `doctor` reports a missing line and files tracked under `factory/jobs/` or `.worktrees/`, printing `git rm -r --cached <path>` with the warning. Tests in `tests/test_installer.py` cover each case; `bash factory/checks.sh` passes (#94).
