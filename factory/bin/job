@@ -382,7 +382,9 @@ def pr_state(job):
 def check_reviews_done(job):
     rd = round_dir(job)
     missing = [r for r in reviewers(job) if not (rd / f"review-{r}.md").exists()]
-    require(not missing, f"round {job['round']} is missing reviews from: {', '.join(missing)}")
+    steps = "".join(f"\n  {r}: resume it with SendMessage to write review-{r}.md; if still missing, respawn it once; "
+                    "then advance the job to needs-human" for r in missing)
+    require(not missing, f"round {job['round']} is missing reviews from: {', '.join(missing)}{steps}")
     bad = [r for r, v in job["reviews"].items() if v not in {"PASS", "CHANGES"}]
     require(not bad, f"first line isn't a verdict in review-{bad[0]}.md" if bad else "")
 
