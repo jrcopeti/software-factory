@@ -28,3 +28,4 @@ Unreleased: the date is added when step 9 tags it.
   Needs-human stays red.
 - **Step 8a, A missing review file doesn't stall a job** ([#48](https://github.com/jrcopeti/software-factory/pull/48)): when a reviewer returns without its `review-<r>.md`, the factory skill resumes it once, respawns it once, then sends the job to `needs-human`.
   Every `reviewer-*.md` says to write the file before replying, and `job`'s refusal prints the next action for each missing reviewer.
+- **Step 8e, A malformed review file has a way out** ([#51](https://github.com/jrcopeti/software-factory/pull/51)): a review file with no verdict on its first line no longer blocks `advance needs-human` from `review`; `decision.md` names each missing and malformed reviewer.

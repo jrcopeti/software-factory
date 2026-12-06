@@ -148,6 +148,12 @@ finished:
   `factory/bin/job advance <id> needs-human` and tell the user which review is
   missing. Count the resume and the respawn per reviewer per round. The
   orchestrator never writes or fills in a review itself.
+- a reviewer wrote the file but its first line isn't `VERDICT: PASS` or
+  `VERDICT: CHANGES` (malformed): treat it as missing. Resume that reviewer once
+  with `SendMessage`: `Rewrite round-<N>/review-<r>.md with the verdict on the first line.`
+  If it is still malformed, respawn a fresh `reviewer-<r>` once, then run
+  `factory/bin/job advance <id> needs-human`. Count per reviewer per round. The
+  orchestrator never fixes the file itself.
 - all PASS: `factory/bin/job advance <id> approve`, then spawn `approver` with
   `<header> PR: #<pr>. Final round: <N>.`
 - any CHANGES: `factory/bin/job advance <id> build` (or `needs-human` when it

@@ -300,3 +300,7 @@ Review found `advance needs-human` was refused while a review was missing, so `j
 still makes `check_reviews_done` refuse every `advance`, including `needs-human`, so the job stalls as a missing file did
 before 8a. Added step 8e to close it the same way, and set it to run right after 8a (#48) and before 8b, since it changes
 the same `factory/bin/job` code. Added by hand, without the epic skill or the grill, as the owner asked.
+
+## 2026-12-06: a malformed review file has a way out (step 8e)
+
+`job advance <id> needs-human` from `review` is now allowed when a review file is missing or malformed (first line isn't a verdict), via a new `malformed_reviews` helper; `decision.md` (ESCALATE) names each missing and each malformed reviewer. `approve` and `build` still refuse, and the malformed refusal prints the resume, respawn, `needs-human` next action per reviewer. The factory skill's **review** step treats a malformed file like a missing one. New tests in `tests/test_reviews.py` cover both paths and the mixed case (#51).
