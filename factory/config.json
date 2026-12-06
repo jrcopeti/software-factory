@@ -1,4 +1,5 @@
 {
+  "name": "jrcopeti/software-factory",
   "concurrency": 3,
   "auto_merge": {
     "enabled": true
