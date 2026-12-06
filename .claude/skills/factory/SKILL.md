@@ -195,7 +195,7 @@ respawn the `approver` to rewrite it.
 **pr-tour prompt.** The one prompt for every pr-tour spawn, with `<header>` as for other agents
 and `<pr>`, `<id>` filled in:
 
-> `<header> PR: #<pr>. Call the Skill tool with "pr-tour" for PR #<pr>, with --out <repo>/factory/jobs/<id>/pr-tour. Then, in order: (1) read the PR's diff; (2) write tour-<pr>.notes.json next to the tour JSON in the --out directory; (3) run annotate.mjs; (4) render the page; (5) confirm whatItDoes and fileNotes in the tour JSON are non-empty, with items only where something is worth checking. Reply with the path of the HTML page as the first line, then the item count and the high items as file:line.`
+> `<header> PR: #<pr>. Call the Skill tool with "pr-tour" for PR #<pr>, with --out <repo>/factory/jobs/<id>/pr-tour. Then, in order: a) read the PR's diff; b) write tour-<pr>.notes.json next to the tour JSON in the --out directory; c) run annotate.mjs; d) render the page; e) confirm whatItDoes and fileNotes in the tour JSON are non-empty, with items only where something is worth checking. Reply with the path of the HTML page as the first line, then the item count and the high items as file:line.`
 
 Never merge, even an approved PR, except by `factory/bin/job merge <n>`, and
 call that only when `auto_merge.enabled` is true in `config.json`: otherwise
