@@ -239,3 +239,7 @@ Step 7a. The ESCALATE branch in `.claude/skills/factory/SKILL.md` now counts the
 and, over `pr_tour.when_files_over`, runs the same background pr-tour agent as on approval and gives the owner the path.
 A refused `approved` is an ESCALATE, so it gets the tour too. The flow diagram says the tour runs on APPROVE or ESCALATE.
 Prose only: no script, config or label changed.
+
+## 2026-12-06: builder uses verify-in-browser (step 7)
+
+The builder's Test section in `.claude/agents/builder.md` now tells it to read `.claude/skills/verify-in-browser/SKILL.md` when the worktree has it and follow its steps instead of the dev server and `agent-browser` bullet, in the reviewers' words. The builder records what the skill shows in `build.md`. The existing bullet is unchanged for projects without the skill (#39).
