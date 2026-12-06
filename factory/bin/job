@@ -829,7 +829,7 @@ def resolve_conflicts(job, files):
         require(not (worktree / name).is_symlink(), f"{name} is a symlink")
         git(job, "checkout", "--conflict=diff3", "--", name)
         text, hunks = [], []
-        for part in conflict_hunks(name, (worktree / name).read_text(newline="")):
+        for part in conflict_hunks(name, (worktree / name).read_bytes().decode()):
             if part[0] == "text":
                 text += part[1]
                 continue
@@ -851,7 +851,7 @@ def resolve_conflicts(job, files):
                 raise Unresolvable(f"the result for {name} has a leftover conflict marker")
             if line.strip() and line.strip() not in known:
                 raise Unresolvable(f"the result for {name} has a line that neither side has: {line.strip()!r}")
-        (worktree / name).write_text("".join(text), newline="")
+        (worktree / name).write_bytes("".join(text).encode())
         git(job, "add", "--", name)
         resolved[name] = hunks
     return resolved
