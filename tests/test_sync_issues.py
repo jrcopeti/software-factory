@@ -106,6 +106,22 @@ class SyncIssuesTest(Env):
         self.assertEqual(self.writes(), [])
         self.assert_no_label_add_or_reopen()
 
+    def test_whole_and_lettered_numbers_round_trip(self):
+        self.set_plan(("14", "Beta", "todo"), ("8j", "Gamma", "todo"))
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        calls = self.writes()
+        self.assertEqual([c[c.index("--title") + 1] for c in calls], ["14 Beta", "8j Gamma"])
+        for call, num in zip(calls, ("14", "8j")):
+            self.assertEqual(call[call.index("--body") + 1].split("\n")[0], f"<!-- epic:{PLAN} step:{num} -->")
+        self.add_api_issue(7, "14", "Beta", "todo")
+        self.add_api_issue(8, "8j", "Gamma", "todo")
+        before = len(self.writes())
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("in sync: nothing to do", res.stdout)
+        self.assertEqual(len(self.writes()), before)
+
     # ---- label
 
     def test_no_factory_removes_label(self):
