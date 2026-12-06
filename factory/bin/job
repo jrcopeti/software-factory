@@ -877,7 +877,7 @@ def sync_with_base(job):
                 raise Unresolvable("git reports no conflicted file")
             resolved = resolve_conflicts(job, files)
             git(job, "commit", "--no-edit")
-        except (Unresolvable, Refused) as e:
+        except (Unresolvable, Refused, UnicodeDecodeError) as e:  # not UTF-8: a person must look
             git(job, "merge", "--abort", check=False)
             hand_to_owner(job, f"{why} It can't be resolved by script: {e}")
     if run([sys.executable, str(BIN / "gate"), job["id"]], check=False).returncode != 0:

@@ -116,6 +116,32 @@ class SyncBaseTest(Env):
         raw = subprocess.run(["git", "show", f"{BRANCH}:CHANGELOG.md"], cwd=self.origin, capture_output=True).stdout
         self.assertEqual(raw, b"# Changelog\r\n\r\n- one\r\n- base\r\n- job\r\n")
 
+    def assert_non_utf8_refuses(self, name, text, job_line, base_line):
+        wt = self.at_job({name: text + job_line})
+        (wt / name).write_bytes(text.encode() + job_line.encode().replace(b"job", b"caf\xe9"))
+        self.git("commit", "-q", "-am", "latin1", cwd=wt)
+        self.git("push", "-q", "origin", BRANCH, cwd=wt)
+        head, tip = self.git("rev-parse", "HEAD", cwd=wt), self.tip()
+        self.push_to_main({name: text + base_line})
+        res = self.assert_aborted(wt, head, tip)
+        self.assertNotIn("Traceback", res.stderr)
+
+    def test_non_utf8_changelog_refuses(self):
+        self.assert_non_utf8_refuses("CHANGELOG.md", CHANGELOG, "- job\n", "- base\n")
+
+    def test_non_utf8_devlog_refuses(self):
+        self.assert_non_utf8_refuses("docs/DEVLOG.md", DEVLOG, "\n## job\n", "\n## base\n")
+
+    def test_non_utf8_plan_refuses(self):
+        wt = self.at_job({"docs/PLAN.md": PLAN.replace("| 3 | three |", "| 3 | job three |")})
+        (wt / "docs/PLAN.md").write_bytes(PLAN.replace("| 3 | three |", "| 3 | caf\xe9 |").encode("latin-1"))
+        self.git("commit", "-q", "-am", "latin1", cwd=wt)
+        self.git("push", "-q", "origin", BRANCH, cwd=wt)
+        head, tip = self.git("rev-parse", "HEAD", cwd=wt), self.tip()
+        self.push_to_main({"docs/PLAN.md": PLAN.replace("| 2 | two |", "| 2 | base two |")})
+        res = self.assert_aborted(wt, head, tip)
+        self.assertNotIn("Traceback", res.stderr)
+
     def test_clean_hunks_stay(self):
         job_plan = PLAN.replace("Intro.", "Job intro.").replace("| 3 | three |", "| 3 | job three |")
         base_plan = PLAN.replace("Tail.", "Base tail.").replace("| 2 | two |", "| 2 | base two |")
