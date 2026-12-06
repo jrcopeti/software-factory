@@ -46,7 +46,7 @@ all three, and says below which limits are weak.
   and its prompt forbids `gh pr merge` (`.claude/agents/approver.md`). `factory/bin/job merge` is the only
   merge path, and it runs only when `auto_merge.enabled` is true in `factory/config.json`, which is off
   when the key is missing ([ADR 4](adr/0004-only-the-owner-merges.md),
-  [ADR 6](adr/0006-auto-merge-is-opt-in.md)). It pushes only the job branch, never to the base, never
+  [ADR 6](adr/0006-auto-merge-is-opt-in.md)). Its sync push goes only to the job branch, never to the base, never
   with force.
 - `factory/config.json` is in `protected_paths`, so no job can change `auto_merge`, `concurrency` or the
   path lists: `factory/bin/gate` fails a branch that modifies or deletes a protected file. The protected
