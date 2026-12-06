@@ -147,11 +147,12 @@ class MergeTest(Env):
     # ---- success
 
     def test_success_merges_once(self):
-        self.at_approved(checks=[GREEN, {"status": "COMPLETED", "conclusion": "SKIPPED"}, {"state": "SUCCESS"}])
+        wt = self.at_approved(checks=[GREEN, {"status": "COMPLETED", "conclusion": "SKIPPED"}, {"state": "SUCCESS"}])
         main_before = self.git("rev-parse", "origin/main")
+        head = self.git("rev-parse", "HEAD", cwd=wt)
         res = self.job("merge", JOB)
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(self.merge_calls(), [["pr", "merge", "5", "--merge"]])
+        self.assertEqual(self.merge_calls(), [["pr", "merge", "5", "--merge", "--match-head-commit", head]])
         self.assertTrue(any(c[:3] == ["pr", "comment", "5"] and "auto_merge" in c[-1] for c in self.gh_calls()))
         self.assertEqual(self.job_state()["merged_by"], "factory")
         self.assertEqual(self.job_state()["stage"], "merged")
@@ -180,7 +181,28 @@ class MergeTest(Env):
         self.assertIn("GATE: PASS", checks)
         self.assertIn(f"COMMIT: {parents[0]}", checks)
         self.assertEqual(len(self.merge_calls()), 1)
+        self.assertEqual(self.merge_calls()[0][-1], parents[0])
+        rechecks = [c for c in self.gh_calls() if c[:2] == ["pr", "view"] and "statusCheckRollup" in c]
+        self.assertEqual(len(rechecks), 2, "checks must be read again after the sync push")
         self.assertEqual(self.job_state()["stage"], "merged")
+
+    def test_remote_branch_ahead_of_local_refuses(self):
+        self.at_approved()
+        other = self.make_worktree("other", "test/other")
+        self.git("fetch", "-q", "origin", BRANCH, cwd=other)
+        self.git("checkout", "-q", "-B", "test/other", f"origin/{BRANCH}", cwd=other)
+        self.commit(other, {".githooks/pre-commit": "x\n"})
+        self.git("push", "-q", "origin", f"test/other:{BRANCH}", cwd=other)
+        self.assert_refused("isn't the local HEAD")
+
+    def test_sync_push_names_the_job_branch(self):
+        wt = self.at_approved()
+        self.git("branch", f"--set-upstream-to=origin/main", cwd=wt)
+        self.push_to_main({"other.txt": "theirs\n"})
+        main = self.git("rev-parse", "origin/main")
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.git("rev-parse", "main", cwd=self.origin), main)
 
     def test_conflict_goes_to_needs_human(self):
         wt = self.at_approved()

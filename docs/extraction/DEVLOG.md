@@ -199,3 +199,5 @@ refuses an added protected file (the gate only failed modified and deleted ones)
 guardrails, approver and profile reworded. `templates/config.json` has the `auto_merge` block and five new
 `escalate_paths`; `factory/config.json` is untouched, so the owner makes those two edits by hand. The no-merge test
 now asserts `pr merge` only inside `cmd_merge`. Skipped and neutral checks count as passing.
+
+Round 2 review changes: `job merge` now fetches the job branch and refuses when origin's differs from the local HEAD, pushes with an explicit `HEAD:refs/heads/<branch>`, reads the checks again after a sync push, and passes `--match-head-commit` to `gh pr merge`.

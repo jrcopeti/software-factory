@@ -696,17 +696,22 @@ def hand_to_owner(job, why):
 
 
 def sync_with_base(job):
-    """Bring the branch up to origin/<base> with a merge commit, gate it, push it."""
-    git(job, "fetch", "origin", BASE)
+    """Bring the branch up to origin/<base> with a merge commit, gate it, push it.
+    Returns True when it pushed. Refuses when the PR branch on origin isn't the local HEAD."""
+    git(job, "fetch", "origin", BASE, job["branch"])
+    head = git(job, "rev-parse", "HEAD").stdout.strip()
+    remote = git(job, "rev-parse", f"origin/{job['branch']}").stdout.strip()
+    require(head == remote, f"{job['branch']} on origin ({remote[:7]}) isn't the local HEAD ({head[:7]})")
     if git(job, "merge-base", "--is-ancestor", f"origin/{BASE}", "HEAD", check=False).returncode == 0:
-        return
+        return False
     if git(job, "merge", "--no-edit", f"origin/{BASE}", check=False).returncode != 0:
         git(job, "merge", "--abort", check=False)
         hand_to_owner(job, f"Merging origin/{BASE} into {job['branch']} conflicts.")
     if run([sys.executable, str(BIN / "gate"), job["id"]], check=False).returncode != 0:
         hand_to_owner(job, f"The gate failed after merging origin/{BASE} into {job['branch']}. "
                            f"See round-{job['round']}/checks.md.")
-    git(job, "push")
+    git(job, "push", "origin", f"HEAD:refs/heads/{job['branch']}")
+    return True
 
 
 def cmd_merge(job):
@@ -715,10 +720,11 @@ def cmd_merge(job):
     require((CONFIG.get("auto_merge") or {}).get("enabled") is True, "auto_merge.enabled isn't true in config.json")
     require(CONFIG.get("escalate_paths"), "escalate_paths is missing or empty in config.json")
     require(checks_green(job), f"PR #{job['pr']} has no checks, or one is pending or failing")
-    sync_with_base(job)
+    if sync_with_base(job):  # the pushed merge commit is a new PR head: its checks must pass too
+        require(checks_green(job), f"PR #{job['pr']} was synced with {BASE}; run `job merge` again when its checks are green")
     hits = path_matches(job)
     require(not hits, f"protected_paths or escalate_paths match {', '.join(hits)}: the owner merges this PR")
-    gh("pr", "merge", str(job["pr"]), "--merge")
+    gh("pr", "merge", str(job["pr"]), "--merge", "--match-head-commit", git(job, "rev-parse", "HEAD").stdout.strip())
     comment("pr", job["pr"], "### Factory: merged\n\nThe factory merged this PR under `auto_merge`.")
     job["merged_by"] = "factory"
     save(job)

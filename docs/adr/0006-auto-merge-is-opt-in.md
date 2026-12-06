@@ -20,6 +20,6 @@ scripts, the ADRs and the public prose, so a PR that changes how the factory mer
 Before it merges, `job merge` syncs the branch with the base by a merge commit, runs the gate again and
 pushes the job branch with a plain `git push`. It never rebases, never force-pushes and never pushes to
 the base. A conflict is aborted and a failing gate stops it; either way the job goes to `needs-human`
-and nothing merges. `job.json` records `merged_by`, `factory` or `owner`. The cost is that a merge
+and nothing merges. The push names the job branch, the PR branch on origin must equal the local HEAD, checks are read again after a sync push, and `gh pr merge` pins the head commit. `job.json` records `merged_by`, `factory` or `owner`. The cost is that a merge
 made without the owner reading the diff is a merge the owner did not review: the paths above and the
 green checks are what stand in for that.
