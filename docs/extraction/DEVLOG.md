@@ -250,3 +250,10 @@ Added `CHANGELOG.md` with one `## v0.1.0` section and an entry for each of steps
 7a and 7b, each linking the PR that built it (the plan's `(#N)` values are issue numbers and differ for some steps).
 The descriptions come from the PLAN rows and this DEVLOG. The heading has no date: the release date waits for step 9, which tags it.
 Docs only (#40).
+
+## 2026-12-06: README (step 11)
+
+`README.md` is now prose: what the factory is, a Mermaid pipeline diagram with the parking states and where the owner
+acts, the guardrails in short with ADR links, install and `doctor`/`update`, running and the dashboard, one PR link per merged
+step, and pointers. It names no release tag, since v0.1.0 is not tagged, and omits the threat model, which does not exist yet.
+Docs only (#11).
