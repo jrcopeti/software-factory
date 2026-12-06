@@ -58,10 +58,10 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 | 7 | **Builder uses verify-in-browser:** when the target project has `.claude/skills/verify-in-browser/`, the builder checks pages with it, as the UX and UI reviewers do. | `builder.md` says so, in the same words as the reviewers | done 2026-12-06 (#39) |
 | 7a | **pr-tour on escalation** (#16): when the approver escalates a PR that changes more than `pr_tour.when_files_over` files, the factory runs pr-tour as it does on approval, and gives the owner the path. | `.claude/skills/factory/SKILL.md` says so under the ESCALATE branch | done |
 | 7b | **Dashboard status colors:** in `factory/dashboard.html`, an approved job's card says "MERGE IT" in green text with a green border; needs-info is yellow; needs-human stays red. | With one job in each stage, the dashboard shows green "MERGE IT", yellow needs-info and red needs-human | done 2026-12-06 (#36) |
-| 8 | **CHANGELOG:** `CHANGELOG.md` with v0.1.0, listing what steps 2 to 7b changed. | It names each step from 2 to 7b, lettered ones included | todo |
+| 8 | **CHANGELOG:** `CHANGELOG.md` with v0.1.0, listing what steps 2 to 7b changed. | It names each step from 2 to 7b, lettered ones included | done 2026-12-06 (#40) |
 | 9 | **Tag v0.1.0** on `main`. | `git ls-remote --tags origin v0.1.0` prints it | todo |
 | 10 | **Threat model:** `docs/threat-model.md`: agents with push rights reading untrusted issue text, and how each leg of the trifecta is cut. | The owner approves it in its PR | done 2026-12-06 (#10) |
-| 11 | **README:** prose, with the pipeline diagram, how to install, and links to this epic's factory PRs. | The owner approves it in its PR | todo |
+| 11 | **README:** prose, with the pipeline diagram, how to install, and links to this epic's factory PRs. | The owner approves it in its PR | done 2026-12-06 (#11) |
 | 12 | **Adopt in ticket-bay-bot:** install v0.1.0 there with the installer, and delete its `feat/software-factory` branch. | `doctor` in ticket-bay-bot prints `preflight: ready`; the branch is gone from origin | todo |
 | 13 | **Pin the repo** on the owner's GitHub profile. | It shows on the profile | todo |
 
@@ -82,7 +82,7 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 | `factory/conventions.md` | the plan/devlog and follow-up rule | 4a |
 | `docs/adr/0004-only-the-owner-merges.md`, new ADR 6, `GLOSSARY.md` | amend ADR 4; add auto-merge; change Owner and Recommendation | 4c |
 | `AGENTS.md` | the conventions, concurrency, auto-merge and installer, once they exist (the profile is done) | 3, 4b, 4c, 6 |
-| `README.md` | written: it is a stub | 11 |
+| `README.md` | written | 11 |
 | ticket-bay-bot's `AGENTS.md` | the factory section points at this repo | 12 |
 
 ## Open
