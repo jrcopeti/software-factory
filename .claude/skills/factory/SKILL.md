@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Run the software factory on GitHub issues. Use when the user types /factory run, /factory run <n>, or /factory followed by anything else (a question, feedback on a job, or a new feature), usually after planning-epic filed an epic's steps as issues. The session that runs it becomes the one orchestrator. One job at a time; it never merges: the owner merges every PR.
+description: Run the software factory on GitHub issues. Use when the user types /factory run, /factory run <n>, or /factory followed by anything else (a question, feedback on a job, or a new feature), usually after planning-epic filed an epic's steps as issues. The session that runs it becomes the one orchestrator. One job at a time; it never merges unless the owner turns on auto-merge in `factory/config.json`: otherwise the owner merges every PR.
 ---
 
 # Factory
