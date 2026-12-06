@@ -369,3 +369,7 @@ The in-scope skills, agents and docs now name config keys instead of literals, o
 ## 2026-12-06: 9, tag v0.1.0
 
 Dated the v0.1.0 section of `CHANGELOG.md` and marked step 9 done. Steps 2 to 8h are merged and `bash factory/checks.sh` passes on `main`. After this PR merges, the owner's session tags the merge commit with an annotated `v0.1.0` and pushes it; the check is `git ls-remote --tags origin v0.1.0`.
+
+## 2026-12-06: add step 8i, stage vs step
+
+The owner noticed "step" names two things: a row of a `PLAN.md` and a phase of the pipeline ("Factory step 1" in the agent descriptions). Renaming plan rows to "task" would touch the skills, `sync-issues.py`, the plan layout and installed projects, and clashes with Claude Code's own tasks. So plan rows stay "step" and the pipeline phases become "stage". Added 8i for it. It edits `.claude/*`, on `escalate_paths`, so its PR waits for the owner.
