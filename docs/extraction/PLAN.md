@@ -78,6 +78,7 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 | 11 | **README:** prose, with the pipeline diagram, how to install, and links to this epic's factory PRs. | The owner approves it in its PR | done 2026-12-06 (#11) |
 | 12 | **Adopt in ticket-bay-bot:** install v0.1.1 there with the installer, adapt its three profile files (`factory/project.md`, `factory/config.json`, `factory/checks.sh`) to the project, and delete its `feat/software-factory` branch. | `doctor` in ticket-bay-bot prints `preflight: ready`; `project.md` holds the project's rules, `checks.sh` runs its tests; the branch is gone from origin | done 2026-12-06 (#12) |
 | 13 | **Pin the repo** on the owner's GitHub profile. | It shows on the profile | done 2026-12-06 |
+| 14 | **Dashboard shows the repo name:** a `name` setting in `factory/config.json` (empty in `templates/config.json`) is shown in the dashboard header, above the `jobs/` line; when it is empty the dashboard uses the `owner/name` in the jobs' issue URLs. The README's Configuration table lists it. | With `name` set the header shows it; with it empty and a job from `https://github.com/o/r/issues/1` it shows `o/r`; with neither it shows nothing; `CHANGELOG.md` has the line; `bash factory/checks.sh` passes | done 2026-12-06 (#81) |
 
 ### Needs the owner
 
@@ -102,11 +103,12 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 | `docs/adr/0004-only-the-owner-merges.md`, new ADR 6, `GLOSSARY.md` | amend ADR 4; add auto-merge; change Owner and Recommendation | 4c |
 | `AGENTS.md` | the conventions, concurrency, auto-merge and installer, once they exist (the profile is done) | 3, 4b, 4c, 6, 8h |
 | `README.md` | written | 11 |
-| `CHANGELOG.md` | a line per fix | 8a to 8e, 8g, 8h, 8i, 8j (under Unreleased) |
+| `CHANGELOG.md` | a line per fix | 8a to 8e, 8g, 8h, 8i, 8j, 14 (under Unreleased) |
 | `templates/config.json`; the owner's `factory/config.json` (the owner adds the block) | the `conflicts` block | 8c |
 | `manifest.json`, `GLOSSARY.md` (Add-step; Follow-up says how one is filed), `AGENTS.md` (Software factory names add-step) | the add-step skill | 8d |
 | `GLOSSARY.md`, `README.md`, `AGENTS.md` | Step is a plan row; new Stage entry; no "step" for a pipeline phase | 8i |
 | `manifest.json`, `GLOSSARY.md` (Add-step entry), `AGENTS.md` (Software factory names add-step) | the numbering script; add-step takes or picks a number, not only a letter | 8j |
+| `README.md` (Configuration table); `templates/config.json`; the owner's `factory/config.json` | the `name` setting | 14 |
 | ticket-bay-bot's `AGENTS.md` | the factory section points at this repo | 12 |
 
 ## Open
