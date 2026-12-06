@@ -1,7 +1,7 @@
 # software-factory
 
 A software factory for Claude Code: GitHub issues labeled `factory` go through intake → spec →
-build → gate → review → approve, one PR per issue, one job at a time, and only the owner merges.
+build → gate → review → approve, one PR per issue, one job at a time, and only the owner merges unless the owner turns on auto-merge.
 This repo is also the first project that runs it: it builds its own issues.
 
 - **Start here:** `docs/extraction/PLAN.md`, then `DEVLOG.md` beside it. Terms: `GLOSSARY.md`.
@@ -40,8 +40,10 @@ Two phases. **Planning:** the `planning-epic` skill grills the owner, writes
 merges it files one issue per step labeled `factory`. **Factory:** when the
 owner says so, `/factory run` builds those issues one at a time through
 intake → spec → build → gate → review → approve, one PR per issue. The factory
-never merges: an approved PR is labeled `factory:approved`, and the owner
-merges every PR. Models, routing and limits are in `factory/config.json`
+never merges by itself: an approved PR is labeled `factory:approved`, and the owner
+merges every PR unless the owner has turned on `auto_merge.enabled` in the protected
+`factory/config.json` (off by default): then `factory/bin/job merge <n>` merges an approved PR whose
+checks are green and that touches no protected or escalate path (ADR 6). Models, routing and limits are in `factory/config.json`
 (`concurrency` is 1 by default; the owner may raise it in the protected `factory/config.json`; `frontend: false` here, so no UX/UI review). State is in
 `factory/jobs/` (gitignored); `factory/bin/job` is its only writer. Checks:
 `factory/checks.sh`. Dashboard: `cd factory && python3 -m http.server`, then

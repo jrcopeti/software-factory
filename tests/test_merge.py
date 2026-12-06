@@ -1,0 +1,259 @@
+import json
+import unittest
+
+from tests.harness import Env
+
+JOB = "001-add-dark-mode"
+BRANCH = "feat/issue-1-add-dark-mode-to"
+GREEN = {"status": "COMPLETED", "conclusion": "SUCCESS"}
+
+
+class MergeTest(Env):
+    def at_approved(self, enabled=True, checks=(GREEN,), stage="approved", files=None, **config):
+        """An approved job with PR 5, its branch pushed with an upstream and one commit on it."""
+        if enabled is not None:
+            config["auto_merge"] = {"enabled": enabled}
+        if config:
+            self.set_config(**config)
+        self.add_issue(1, "Add dark mode to the app")
+        wt = self.make_worktree(JOB, BRANCH)
+        self.commit(wt, files or {"notes.txt": "mine\n"})
+        self.git("push", "-q", "-u", "origin", BRANCH, cwd=wt)
+        self.write_job(stage=stage, branch=BRANCH, round=1, pr=5, worktree=str(wt))
+        (self.job_dir(JOB) / "round-1").mkdir()
+        self.set_pr(5, checks=checks)
+        return wt
+
+    def push_to_main(self, files):
+        wt = self.make_worktree("seed", "test/seed")
+        self.commit(wt, files)
+        self.git("push", "-q", "origin", "test/seed:main", cwd=wt)
+        self.git("worktree", "remove", "--force", wt)
+        self.git("fetch", "-q", "origin")
+
+    def assert_refused(self, *words):
+        before = self.job_bytes()
+        res = self.job("merge", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        for word in words:
+            self.assertIn(word, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "approved")
+        self.assertEqual(self.job_bytes(), before)
+        self.assert_no_merge_call()
+
+    def merge_calls(self):
+        return [c for c in self.gh_calls() if c[:2] == ["pr", "merge"]]
+
+    # ---- refusals
+
+    def test_disabled_refuses(self):
+        self.at_approved(enabled=False)
+        self.assert_refused("auto_merge")
+
+    def test_missing_auto_merge_block_refuses(self):
+        self.at_approved(enabled=None)
+        self.assert_refused("auto_merge")
+
+    def test_missing_enabled_key_refuses(self):
+        self.at_approved(enabled=None, auto_merge={})
+        self.assert_refused("auto_merge")
+
+    def test_failing_check_refuses(self):
+        self.at_approved(checks=[GREEN, {"status": "COMPLETED", "conclusion": "FAILURE"}])
+        self.assert_refused("checks")
+
+    def test_failing_status_context_refuses(self):
+        self.at_approved(checks=[{"state": "FAILURE"}])
+        self.assert_refused("checks")
+
+    def test_pending_check_refuses(self):
+        self.at_approved(checks=[GREEN, {"status": "IN_PROGRESS", "conclusion": ""}])
+        self.assert_refused("checks")
+
+    def test_no_checks_refuses(self):
+        self.at_approved(checks=[])
+        self.assert_refused("checks")
+
+    def test_added_protected_file_refuses(self):
+        self.at_approved(files={".github/workflows/new.yml": "name: new\n"})
+        self.assert_refused(".github/workflows/new.yml")
+
+    def test_changed_protected_file_refuses(self):
+        self.at_approved(files={".githooks/pre-commit": "#!/bin/sh\nexit 0\n"})
+        self.assert_refused(".githooks/pre-commit")
+
+    def test_escalate_file_refuses(self):
+        self.at_approved(files={".claude/agents/x.md": "x\n"})
+        self.assert_refused(".claude/agents/x.md")
+
+    def test_empty_escalate_paths_refuses(self):
+        self.at_approved(escalate_paths=[])
+        self.assert_refused("escalate_paths")
+
+    def test_missing_escalate_paths_refuses(self):
+        self.at_approved()
+        path = self.repo / "factory" / "config.json"
+        config = json.loads(path.read_text())
+        del config["escalate_paths"]
+        path.write_text(json.dumps(config))
+        self.assert_refused("escalate_paths")
+
+    def test_not_approved_refuses(self):
+        for stage in ("review", "needs-human", "merged"):
+            with self.subTest(stage=stage):
+                self.write_job(stage=stage, pr=5)
+                self.set_config(auto_merge={"enabled": True})
+                self.set_pr(5, checks=[GREEN])
+                res = self.job("merge", JOB)
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn("not approved", res.stderr)
+                self.assertEqual(self.job_state()["stage"], stage)
+                self.assert_no_merge_call()
+
+    def seed_docs(self):
+        self.set_config(escalate_paths=["docs/*"], auto_merge={"enabled": True})
+        self.push_to_main({"docs/old.md": "some content\nmore\n"})
+
+    def test_deleted_match_refuses(self):
+        self.seed_docs()
+        wt = self.at_approved(enabled=None, files={"docs/old.md": None})
+        self.assertFalse((wt / "docs" / "old.md").exists())
+        self.assert_refused("docs/old.md")
+
+    def test_rename_out_of_match_refuses(self):
+        self.seed_docs()
+        wt = self.make_worktree(JOB, BRANCH)
+        self.git("mv", "docs/old.md", "moved.md", cwd=wt)
+        self.git("commit", "-q", "-m", "mv", cwd=wt)
+        self.git("push", "-q", "-u", "origin", BRANCH, cwd=wt)
+        self.write_job(stage="approved", branch=BRANCH, round=1, pr=5, worktree=str(wt))
+        self.add_issue(1, "Add dark mode to the app")
+        self.set_pr(5, checks=[GREEN])
+        self.assert_refused("docs/old.md")
+
+    def test_rename_into_match_refuses(self):
+        self.set_config(escalate_paths=["docs/*"], auto_merge={"enabled": True})
+        self.push_to_main({"old.md": "some content\nmore\n"})
+        wt = self.make_worktree(JOB, BRANCH)
+        (wt / "docs").mkdir()
+        self.git("mv", "old.md", "docs/new.md", cwd=wt)
+        self.git("commit", "-q", "-m", "mv", cwd=wt)
+        self.git("push", "-q", "-u", "origin", BRANCH, cwd=wt)
+        self.write_job(stage="approved", branch=BRANCH, round=1, pr=5, worktree=str(wt))
+        self.add_issue(1, "Add dark mode to the app")
+        self.set_pr(5, checks=[GREEN])
+        self.assert_refused("docs/new.md")
+
+    # ---- success
+
+    def test_success_merges_once(self):
+        wt = self.at_approved(checks=[GREEN, {"status": "COMPLETED", "conclusion": "SKIPPED"}, {"state": "SUCCESS"}])
+        main_before = self.git("rev-parse", "origin/main")
+        head = self.git("rev-parse", "HEAD", cwd=wt)
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.merge_calls(), [["pr", "merge", "5", "--merge", "--match-head-commit", head]])
+        self.assertTrue(any(c[:3] == ["pr", "comment", "5"] and "auto_merge" in c[-1] for c in self.gh_calls()))
+        self.assertEqual(self.job_state()["merged_by"], "factory")
+        self.assertEqual(self.job_state()["stage"], "merged")
+        self.assertEqual(self.git("rev-parse", "origin/main"), main_before)
+        queue = self.job("queue")
+        self.assertEqual(queue.returncode, 0, queue.stderr)
+        self.assertEqual(self.job_state()["merged_by"], "factory")
+        summary = self.job("summary")
+        self.assertIn("factory", summary.stdout)
+
+    def test_failed_comment_after_merge_still_records_the_merge(self):
+        self.at_approved()
+        gh = self.tmp / "fakebin" / "gh"
+        gh.write_text(gh.read_text().replace(
+            "fx = json.load", 'if args[:2] == ["pr", "comment"]:\n    sys.exit(1)\nfx = json.load', 1))
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(len(self.merge_calls()), 1)
+        self.assertEqual(self.job_state()["stage"], "merged")
+        self.assertEqual(self.job_state()["merged_by"], "factory")
+
+    def test_behind_branch_is_merged_gated_and_pushed(self):
+        wt = self.at_approved()
+        self.push_to_main({"other.txt": "theirs\n"})
+        main = self.git("rev-parse", "origin/main")
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        # the branch is deleted from origin once merged: read it as it was when gh was asked to merge
+        refs = dict(l.split() for l in (self.gh_dir / "origin-at-merge.txt").read_text().splitlines())
+        tip = refs[f"refs/heads/{BRANCH}"]
+        parents = self.git("rev-list", "--parents", "-n", "1", tip, cwd=self.origin).split()
+        self.assertEqual(len(parents), 3, "HEAD of the pushed branch isn't a merge commit")
+        self.assertIn(main, parents)
+        self.assertEqual(refs["refs/heads/main"], main)
+        self.assertEqual(self.git("rev-parse", "main", cwd=self.origin), main)
+        checks = (self.job_dir(JOB) / "round-1" / "checks.md").read_text()
+        self.assertIn("GATE: PASS", checks)
+        self.assertIn(f"COMMIT: {parents[0]}", checks)
+        self.assertEqual(len(self.merge_calls()), 1)
+        self.assertEqual(self.merge_calls()[0][-1], parents[0])
+        rechecks = [c for c in self.gh_calls() if c[:2] == ["pr", "view"] and "statusCheckRollup" in c]
+        self.assertEqual(len(rechecks), 2, "checks must be read again after the sync push")
+        self.assertEqual(self.job_state()["stage"], "merged")
+
+    def test_remote_branch_ahead_of_local_refuses(self):
+        self.at_approved()
+        other = self.make_worktree("other", "test/other")
+        self.git("fetch", "-q", "origin", BRANCH, cwd=other)
+        self.git("checkout", "-q", "-B", "test/other", f"origin/{BRANCH}", cwd=other)
+        self.commit(other, {".githooks/pre-commit": "x\n"})
+        self.git("push", "-q", "origin", f"test/other:{BRANCH}", cwd=other)
+        self.assert_refused("isn't the local HEAD")
+
+    def test_sync_push_names_the_job_branch(self):
+        wt = self.at_approved()
+        self.git("branch", f"--set-upstream-to=origin/main", cwd=wt)
+        self.push_to_main({"other.txt": "theirs\n"})
+        main = self.git("rev-parse", "origin/main")
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.git("rev-parse", "main", cwd=self.origin), main)
+
+    def test_conflict_goes_to_needs_human(self):
+        wt = self.at_approved()
+        self.push_to_main({"notes.txt": "theirs\n"})
+        res = self.job("merge", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
+        self.assertFalse((wt / ".git").is_dir() and (wt / ".git" / "MERGE_HEAD").exists())
+        self.assertEqual(self.git("rev-list", "--merges", "--count", "HEAD", cwd=wt), "0")
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        self.assertTrue((self.job_dir(JOB) / "decision.md").read_text().startswith("ESCALATE"))
+        self.assert_no_merge_call()
+
+    def test_failing_gate_after_sync_goes_to_needs_human(self):
+        wt = self.at_approved()
+        self.push_to_main({"other.txt": "theirs\n"})
+        self.set_checks(1)
+        tip = self.git("rev-parse", BRANCH, cwd=self.origin)
+        res = self.job("merge", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), tip)
+        self.assert_no_merge_call()
+
+
+class QueueMergedByTest(Env):
+    def test_queue_sets_owner(self):
+        self.add_issue(1, "Add dark mode to the app")
+        self.write_job(stage="approved", pr=5, branch=BRANCH)
+        self.set_pr(5, "MERGED")
+        res = self.job("queue")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["merged_by"], "owner")
+        self.assertIn("owner", self.job("summary").stdout)
+
+    def test_summary_without_merged_by(self):
+        self.write_job()
+        res = self.job("summary")
+        self.assertIn("merged_by", res.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

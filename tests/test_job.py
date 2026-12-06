@@ -58,11 +58,23 @@ class TransitionTest(Env):
 
 
 class NoMergeTest(Env):
-    def test_no_script_calls_pr_merge(self):
-        pattern = re.compile(r"""pr["',\s]+merge""")
+    def test_pr_merge_only_inside_job_merge(self):
+        pattern = re.compile(r"""pr["',\s]+merge\b""")
         for script in (SOURCE / "factory" / "bin").iterdir():
-            for n, line in enumerate(script.read_text().splitlines(), 1):
-                self.assertIsNone(pattern.search(line), f"{script.name}:{n} calls pr merge")
+            lines = script.read_text().splitlines()
+            for n, line in enumerate(lines, 1):
+                if not pattern.search(line):
+                    continue
+                self.assertEqual(script.name, "job", f"{script.name}:{n} calls pr merge")
+                owner = next(l for l in reversed(lines[:n]) if l.startswith("def "))
+                self.assertTrue(owner.startswith("def cmd_merge("), f"job:{n} calls pr merge in `{owner}`")
+
+    def test_job_never_forces_or_rebases(self):
+        text = (SOURCE / "factory" / "bin" / "job").read_text()
+        self.assertNotIn("rebase", text)
+        for line in text.splitlines():
+            if '"push"' in line:
+                self.assertNotRegex(line, r'--force|"-f"|"\+', line)
 
     def test_merged_only_when_github_says_merged(self):
         self.add_issue(1, "Add dark mode to the app")

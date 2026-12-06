@@ -58,8 +58,16 @@
   "escalate_paths": [
     ".claude/*",
     "factory/project.md",
-    "CLAUDE.md"
+    "CLAUDE.md",
+    "factory/bin/*",
+    "docs/adr/*",
+    "GLOSSARY.md",
+    "README.md",
+    "docs/threat-model.md"
   ],
+  "auto_merge": {
+    "enabled": false
+  },
   "ports": {
     "base": 5100,
     "step": 10

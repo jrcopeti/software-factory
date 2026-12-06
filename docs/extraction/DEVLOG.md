@@ -185,3 +185,20 @@ the original factory and adds bottlenecks; syncing a branch with a newer `main` 
 step 4c (a merge commit, the gate again, a conflict goes to `needs-human`), so 4c no longer depends on
 4b for a stale check. Until 4c lands, the owner merges by hand and handles a behind branch. PLAN rows 4b and
 4c and issue #27 follow the new text; the earlier entries above that mention a stale check are history.
+
+## 2026-12-06: step 4c auto-merge is opt-in (#27)
+
+`factory/bin/job merge <n>` is the only place the factory runs `gh pr merge --merge`, and only when
+`auto_merge.enabled` is true in `config.json` (off when missing). It refuses, leaving the job `approved`,
+for a job not approved, no checks or a pending or failing one, an empty or missing `escalate_paths`, or a
+changed file matching either list. It first syncs the branch with the base by a merge commit, runs the gate
+again and pushes with a plain `git push`; a conflict (aborted) or a failing gate sends the job to
+`needs-human`. `escalate_matches` became `path_matches` over both lists, so `advance approved` now also
+refuses an added protected file (the gate only failed modified and deleted ones). `merged_by` (`factory` or
+`owner`) is in `job.json` and `job summary`. ADR 4 is amended, ADR 6 and GLOSSARY Auto-merge added, and the
+guardrails, approver and profile reworded. `templates/config.json` has the `auto_merge` block and five new
+`escalate_paths`; `factory/config.json` is untouched, so the owner makes those two edits by hand. The no-merge test
+now asserts `pr merge` only inside `cmd_merge`. Skipped and neutral checks count as passing.
+
+Round 2 review changes: `job merge` now fetches the job branch and refuses when origin's differs from the local HEAD, pushes with an explicit `HEAD:refs/heads/<branch>`, reads the checks again after a sync push, and passes `--match-head-commit` to `gh pr merge`.
+Round 3: `job merge` records `merged_by: factory` and moves to `merged` right after `gh pr merge`; the PR comment is best-effort after that.

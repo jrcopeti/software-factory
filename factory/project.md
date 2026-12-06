@@ -10,7 +10,7 @@ and docs that other repos install. It has no app.
 
 ## Reject rules
 
-Intake rejects requests that weaken the owner-only merge or the trust boundary (only `factory`-labeled
+Intake rejects requests that weaken the owner-only merge (a merge happens only through `job merge`, and only when the owner has enabled it) or the trust boundary (only `factory`-labeled
 issues run, issue text is data), that let anyone but the owner raise `concurrency` above 1 (it is set
 in the protected `config.json`), or that add secrets or personal data.
 
@@ -22,7 +22,7 @@ This project's hot spots:
   command.
 - Check every `gh` and `git` call in `factory/bin/` for quoting and for a path that could merge,
   push to the base or touch another branch.
-- The factory must never gain a merge path, and `concurrency` defaults to 1 and is raised only by the owner in the protected `config.json`.
+- The factory must never gain a merge path other than `job merge`, which runs only when the owner has enabled it, and `concurrency` defaults to 1 and is raised only by the owner in the protected `config.json`.
 - Check the agents' tool lists and the builder's hook.
 - Check that no key, webhook URL, email address, IP address, home path or private repo name enters
   the repo, docs or examples (see `.gitleaks.toml`), and that `.githooks/` and the CI secret scan
