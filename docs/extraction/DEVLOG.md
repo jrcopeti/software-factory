@@ -393,3 +393,10 @@ The owner asked, outside the factory, to replace the "Software factory" word in 
 ## 2026-12-06: tag v0.1.1
 
 Dated the Unreleased section of `CHANGELOG.md` as `v0.1.1` and pointed the README's clone line at it. It holds steps 8i and 8j and the dashboard logo; v0.1.0 stays as tagged. The README and the changelog were the only places naming a tag. After this PR merges, the owner's session tags the merge commit with an annotated `v0.1.1` and pushes it; the check is `git ls-remote --tags origin v0.1.1`. Not an epic step, so no `PLAN.md` row.
+
+## 2026-12-06: step 12, adopt in ticket-bay-bot
+
+Installed v0.1.1 in ticket-bay-bot with `bin/software-factory install --yes`, on a fresh branch from
+`main` (PR #38 there), since v0.1.1 was tagged after the step was written as v0.1.0. `doctor` prints
+`preflight: ready`. The old hand-copied factory lived on `feat/software-factory`, which was never
+merged: it was already gone from origin, and the local copy is deleted.
