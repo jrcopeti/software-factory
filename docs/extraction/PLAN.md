@@ -89,7 +89,7 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 - Steps 8a to 8e: each touches `.claude/*` or `factory/bin/*` on `escalate_paths`, so each PR waits for the owner; for 8c, add the `conflicts` block to `factory/config.json`.
 - Step 8g: it edits `.claude/skills/factory/SKILL.md`, on `escalate_paths`, so its PR waits for the owner.
 - Step 8h: it edits `.claude/*` and `factory/project.md`, on `escalate_paths`, so its PR waits for the owner; it also edits public prose (`AGENTS.md`, `GLOSSARY.md`, `README.md`), which the owner approves doc by doc in the PR. It never edits `factory/config.json` (protected), so a key missing there stays optional.
-- Step 8i: it edits `.claude/*` and `factory/dashboard.html`, on `escalate_paths`, so its PR waits for the owner; it also edits public prose (`GLOSSARY.md`, and `README.md` or `AGENTS.md` if they name a pipeline step), which the owner approves doc by doc in the PR. It ships under Unreleased: whether to cut a `v0.1.1` tag, and so what ticket-bay-bot installs in step 12, is the owner's call.
+- Step 8i: it edits `.claude/*`, on `escalate_paths`, so its PR waits for the owner; it also edits public prose (`GLOSSARY.md`, and `README.md` or `AGENTS.md` if they name a pipeline step), which the owner approves doc by doc in the PR. It ships under Unreleased: whether to cut a `v0.1.1` tag, and so what ticket-bay-bot installs in step 12, is the owner's call.
 - Every merge, and starting the factory (`/factory run`).
 
 ### Docs to update
