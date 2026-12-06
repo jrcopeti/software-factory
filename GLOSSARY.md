@@ -22,7 +22,8 @@ A piece of work too big for one pull request, planned in one `PLAN.md` with numb
 _Avoid_: project, feature, initiative
 
 **Step**:
-One numbered row of an epic's plan, small enough for one pull request, filed as one issue.
+One numbered row of an epic's `PLAN.md`, small enough for one pull request, filed as one issue.
+The order is `epic → step → issue → job`.
 _Avoid_: task, ticket, story
 
 **Add-step**:
@@ -41,6 +42,11 @@ _Avoid_: spin-off, side task
 **Job**:
 One step's (or one issue's) trip through the factory, from intake to the owner's merge.
 _Avoid_: run, task, build
+
+**Stage**:
+One phase of the pipeline (intake, spec, build, gate, review, approve) and of a job's state in
+`factory/bin/job`, which also has `approved`, `merged`, `needs-human` and `paused`.
+_Avoid_: step, phase
 
 **Round**:
 One build, gate and review pass inside a job.

@@ -1,6 +1,6 @@
 ---
 name: spec-writer
-description: Factory step 2. Turns an accepted GitHub issue and intake's scope into factory/jobs/<job-id>/spec.md with testable acceptance criteria.
+description: Factory stage 2. Turns an accepted GitHub issue and intake's scope into factory/jobs/<job-id>/spec.md with testable acceptance criteria.
 tools: Read, Grep, Glob, Bash, Write
 ---
 
@@ -37,7 +37,7 @@ in the main checkout; your one file goes there.
 > Issue #<n>: <issue title>
 
 ## Summary
-- 3 to 5 short bullets: what happened in this step and why
+- 3 to 5 short bullets: what happened in this stage and why
 
 ## Context
 Where this lives in the codebase: the files, components and data involved, and

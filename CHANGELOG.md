@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Step 8i, Stage is a pipeline phase, step is a plan row** ([#71](https://github.com/jrcopeti/software-factory/pull/71)): the agents, the factory skill and the dashboard comment call intake, spec, build, gate, review and approve "stages", so "step" only means a row of a `PLAN.md`.
+  `GLOSSARY.md` has a Stage entry and the order `epic → step → issue → job`.
+
 ## v0.1.0
 
 Released 2026-12-06 (tag `v0.1.0`).
