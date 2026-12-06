@@ -225,6 +225,14 @@ class ResolveTest(Env):
         res = self.assert_refused_to_owner(wt)
         self.assertIn("conflict marker", res.stderr)
 
+    def test_equals_line_in_the_content_is_not_a_marker(self):
+        self.push_to_main({"notes.txt": "Title\n=======\nbody\nx\n"})
+        wt = self.at_small_conflict("Title\n=======\nbody\nmine\n", "Title\n=======\nbody\ntheirs\n")
+        self.resolve(wt, {"notes.txt": "Title\n=======\nbody\nmine and theirs\n"})
+        res = self.job("resolve-check", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "review")
+
     def test_symlink_is_refused(self):
         wt = self.at_small_conflict()
         merge = self.run_cmd(["git", "merge", "--no-edit", "origin/main"], cwd=wt)

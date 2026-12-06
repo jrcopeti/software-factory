@@ -1025,7 +1025,8 @@ def check_resolution(job, sc):
         path = worktree / name
         if path.is_symlink() or not path.is_file():
             return f"{name} is a symlink or missing"
-        if any(MARKER_LINE.match(l) for l in path.read_bytes().decode(errors="replace").splitlines()):
+        lines = path.read_bytes().decode(errors="replace").splitlines()
+        if any(m.match(l) for l in lines for m in (OPEN_MARKER, BASE_MARKER, CLOSE_MARKER)):  # a bare ======= can be content
             return f"{name} still has a conflict marker"
     for parent in parents:
         n = changed_lines(job, parent, files)
