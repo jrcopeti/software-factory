@@ -60,8 +60,8 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 | 7b | **Dashboard status colors:** in `factory/dashboard.html`, an approved job's card says "MERGE IT" in green text with a green border; needs-info is yellow; needs-human stays red. | With one job in each stage, the dashboard shows green "MERGE IT", yellow needs-info and red needs-human | done 2026-12-06 (#36) |
 | 8 | **CHANGELOG:** `CHANGELOG.md` with v0.1.0, listing what steps 2 to 7b changed. | It names each step from 2 to 7b, lettered ones included | todo |
 | 9 | **Tag v0.1.0** on `main`. | `git ls-remote --tags origin v0.1.0` prints it | todo |
-| 10 | **Threat model:** `docs/threat-model.md`: agents with push rights reading untrusted issue text, and how each leg of the trifecta is cut. | The owner approves it in its PR | todo |
-| 11 | **README:** prose, with the pipeline diagram, how to install, and links to this epic's factory PRs. | The owner approves it in its PR | todo |
+| 10 | **Threat model:** `docs/threat-model.md`: agents with push rights reading untrusted issue text, and how each leg of the trifecta is cut. | The owner approves it in its PR | done 2026-12-06 (#10) |
+| 11 | **README:** prose, with the pipeline diagram, how to install, and links to this epic's factory PRs. | The owner approves it in its PR | done 2026-12-06 (#10) |
 | 12 | **Adopt in ticket-bay-bot:** install v0.1.0 there with the installer, and delete its `feat/software-factory` branch. | `doctor` in ticket-bay-bot prints `preflight: ready`; the branch is gone from origin | todo |
 | 13 | **Pin the repo** on the owner's GitHub profile. | It shows on the profile | todo |
 

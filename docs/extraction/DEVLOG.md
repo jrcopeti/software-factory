@@ -232,3 +232,10 @@ symlinks are refused; `doctor` is read-only and runs the target's `preflight`. T
 `--no-factory`), the done skip, update, in sync, label removal, close for done and removed steps, the dry run against
 `--yes`, and both error exits. "Reopen" is tested as "warns and does not reopen", since the script has no reopen path.
 No bug found in the script (#37).
+
+## 2026-12-06: threat model (step 10)
+
+`docs/threat-model.md` names the lethal trifecta and, for each leg, the control and the file that enforces it, checked
+against `factory/bin/job`, `factory/bin/gate`, `factory/config.json`, the agents' `tools:` lists, `.githooks/` and CI. Eight
+residual risks are listed, among them unsandboxed `Bash`, `.claude/*` being escalate rather than protected, and auto-merge
+skipping the owner's reading. Follow-ups are proposals in the doc, not changes (#10).
