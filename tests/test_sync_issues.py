@@ -89,6 +89,14 @@ class SyncIssuesTest(Env):
         self.assertEqual(call[call.index("--body") + 1], self.body("1", "Alpha", "todo"))
         self.assert_no_label_add_or_reopen()
 
+    def test_update_title_only_and_body_only(self):
+        self.set_plan(("1", "Alpha", "todo"), ("2", "Beta", "todo"))
+        self.add_api_issue(7, "1", "Alpha", "todo", title="1 Old name", labels=())
+        self.add_api_issue(8, "2", "Beta", "todo", body=f"<!-- epic:{PLAN} step:2 -->\nstale\n", labels=())
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual([c[:3] for c in self.writes()], [["issue", "edit", "7"], ["issue", "edit", "8"]])
+
     def test_in_sync_makes_no_write_call(self):
         self.set_plan(("1", "Alpha", "todo"))
         self.add_api_issue(7, "1", "Alpha", "todo", labels=())
@@ -106,6 +114,13 @@ class SyncIssuesTest(Env):
         res = self.sync("--no-factory", "1", "--yes")
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.writes(), [["issue", "edit", "7", "--remove-label", "factory"]])
+
+    def test_no_factory_closed_issue_is_not_edited(self):
+        self.set_plan(("1", "Alpha", "todo"))
+        self.add_api_issue(7, "1", "Alpha", "todo", state="closed")
+        res = self.sync("--no-factory", "1", "--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.writes(), [])
 
     # ---- close
 
@@ -129,6 +144,14 @@ class SyncIssuesTest(Env):
         comment = call[call.index("--comment") + 1]
         self.assertIn("was removed from", comment)
         self.assertIn(PLAN, comment)
+
+    def test_closed_issue_of_removed_step_is_not_closed_again(self):
+        self.set_plan(("1", "Alpha", "todo"))
+        self.add_api_issue(7, "1", "Alpha", "todo", labels=())
+        self.add_api_issue(8, "2", "Beta", "todo", labels=(), state="closed")
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.writes(), [])
 
     # ---- reopen: the script warns and never reopens
 
