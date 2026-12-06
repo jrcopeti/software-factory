@@ -224,3 +224,7 @@ copies the manifest core, adds the `templates/` starters only where absent, and 
 per core file). `update` refuses over an edited or missing core file even with `--yes`, never touches the profile files, and lists
 files dropped from the manifest without deleting them. Both are dry runs unless `--yes`; paths with `..`, absolute paths and
 symlinks are refused; `doctor` is read-only and runs the target's `preflight`. Tests in `tests/test_installer.py` (#6).
+
+## 2026-12-06: builder uses verify-in-browser (step 7)
+
+The builder's Test section in `.claude/agents/builder.md` now tells it to read `.claude/skills/verify-in-browser/SKILL.md` when the worktree has it and follow its steps instead of the dev server and `agent-browser` bullet, in the reviewers' words. The builder records what the skill shows in `build.md`. The existing bullet is unchanged for projects without the skill (#39).
