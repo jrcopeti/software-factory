@@ -110,6 +110,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 
 | Setting | Default | What it does |
 |---|---|---|
+| `name` | empty | The `owner/name` shown on the dashboard; empty uses the repo of the jobs' issues |
 | `concurrency` | `1` | Jobs that run at the same time |
 | `auto_merge.enabled` | `false` | The factory merges approved PRs itself ([ADR 6](docs/adr/0006-auto-merge-is-opt-in.md)) |
 | `max_rounds` | `3` | Build rounds per job before it goes to `needs-human` |

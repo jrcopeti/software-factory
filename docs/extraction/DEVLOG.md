@@ -404,3 +404,7 @@ installer's starters (an empty `project.md`, a `checks.sh` that is `exit 0`), be
 old branch's agent lines and checks; the owner set `concurrency` 3 and `auto_merge.enabled` on. The
 row now says to adapt the profile. The old hand-copied factory lived on `feat/software-factory`, which was never
 merged: it was already gone from origin, and the local copy is deleted.
+
+## 2026-12-06: step 14, dashboard shows the repo name
+
+The owner asked for the repo's name in the dashboard's upper right corner, set per repo the way `factory/project.md` is. `factory/dashboard.html` is a core file, so the name went into the profile: a `name` key in `factory/config.json`, empty in `templates/config.json`. The installer copies the template byte for byte (`test_install_yes` checks it), so it can't fill the name in; instead an empty `name` makes the dashboard use the `owner/name` of its jobs' issue URLs, which `job create` already writes. Built by hand, without the factory, at the owner's request, so the PR is linked from the row. `factory/config.json` is protected, so the owner merges this PR.
