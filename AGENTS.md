@@ -24,6 +24,12 @@ rules there, not in the core files (`manifest.json` lists them). Starters are in
 `factory/conventions.md` holds the rules every agent follows: branches, commits, plan and devlog,
 code review.
 
+## Installer
+
+`bin/software-factory install|update|doctor <target>` copies the `manifest.json` core and the `templates/` starters into a git repo
+and records versions and hashes in `factory/installed.json`. Run it from the checkout at the version you want. It is a dry run
+unless `--yes`, and `update` refuses over an edited or missing core file.
+
 ## Checks and setup
 
 - Setup: the hook setup above, Python 3.10+ first on PATH, and `gh` logged in. There is no app, no
