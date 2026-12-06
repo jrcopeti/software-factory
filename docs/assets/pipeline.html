@@ -32,6 +32,8 @@ html, body { margin: 0; }
   --zc-h2: #C6AEFF;           /* accent 1, purple: the subject */
   --zc-h4: #FFA557;           /* accent 2, orange: its counterpart */
   --zc-pink: #FF2E88;         /* accent 3, pink: a third identity, rarely */
+  --zc-green: #4ADE80;        /* outcome: merged (outside the skill palette, the owner asked for it) */
+  --zc-red: #FF5F5F;          /* outcome: rejected (outside the skill palette, the owner asked for it) */
 }
 .dg { position: relative; width: 1136px; line-height: 1.3; font-size: 17px; color: var(--zc-body); text-wrap: balance; }
 .dg > div { position: absolute; box-sizing: border-box; }
@@ -40,6 +42,8 @@ html, body { margin: 0; }
 .dg .box { border: 1px solid var(--zc-border); border-radius: 10px; background: var(--zc-surface-code); padding: 10px 16px; }
 .dg .box.a1 { border: 2px solid var(--zc-h2); }
 .dg .box.a2 { border: 2px solid var(--zc-h4); }
+.dg .box.g { border: 2px solid var(--zc-green); }
+.dg .box.r { border: 2px solid var(--zc-red); }
 .dg .box.a3 { border: 2px solid var(--zc-pink); }
 .dg .t { font-weight: 700; font-size: 21px; color: var(--zc-heading); }
 .dg .t.small { font-size: 19px; }
@@ -114,7 +118,7 @@ html, body { margin: 0; }
 <div class="box" style="left:580px; top:312px; width:118px; height:46px; text-align:center"><span class="t small">review</span></div>
 <div class="box" style="left:725px; top:312px; width:118px; height:46px; text-align:center"><span class="t small">approve</span></div>
 <div class="box" style="left:870px; top:312px; width:118px; height:46px; text-align:center"><span class="t small">approved</span></div>
-<div class="box" style="left:1015px; top:312px; width:118px; height:46px; text-align:center"><span class="t small">merged</span></div>
+<div class="box g" style="left:1015px; top:312px; width:118px; height:46px; text-align:center"><span class="t small">merged</span></div>
 <div class="arr r" style="left:124px; top:334px; width:15px"></div>
 <div class="arr r" style="left:269px; top:334px; width:15px"></div>
 <div class="arr r" style="left:414px; top:334px; width:15px"></div>
@@ -133,12 +137,11 @@ html, body { margin: 0; }
 <div class="varr d" style="left:784px; top:364px; height:60px"></div>
 <div class="varr d" style="left:880px; top:364px; height:60px"></div>
 <div class="varr u" style="left:310px; top:364px; height:60px"></div>
-<div class="box" style="left:0px; top:560px; width:1136px; height:46px;"><span class="t small">rejected</span> &nbsp;<span class="s">ends the job</span></div>
+<div class="box r" style="left:0px; top:560px; width:320px; height:46px;"><span class="t small">rejected</span> &nbsp;<span class="s">ends the job</span></div>
 <div class="varr d" style="left:12px; top:364px; height:190px"></div>
 <div class="varr d" style="left:150px; top:482px; height:72px"></div>
-<div class="varr d" style="left:500px; top:482px; height:72px"></div>
-<div class="varr d" style="left:950px; top:364px; height:190px"></div>
-<div class="cap" style="left:0px; top:622px;">approved can also go back to build or gate</div>
+<div class="varr d" style="left:300px; top:482px; height:72px"></div>
+<div class="cap" style="left:0px; top:622px;">approved can also go back to build or gate, or be rejected</div>
 </div>
 </div>
 </body>
