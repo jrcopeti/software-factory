@@ -2,7 +2,7 @@
 
 ## v0.1.0
 
-Unreleased: the date is added when step 9 tags it.
+Released 2026-12-06 (tag `v0.1.0`).
 
 - **Step 2, Core vs profile** ([#14](https://github.com/jrcopeti/software-factory/pull/14)): every project-specific line moved out of the agents into `factory/project.md`, which each agent reads.
   `templates/` has starter profile files and `manifest.json` lists the core.

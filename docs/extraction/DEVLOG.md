@@ -365,3 +365,7 @@ The in-scope skills, agents and docs now name config keys instead of literals, o
 | `factory/project.md` | `.gitleaks.toml` (two places) | kept: file references (allowlisted) |
 | `GLOSSARY.md`, `factory/conventions.md`, `templates/*.md`, other agents | none | no hit, no text added |
 | dashboard `localhost:8000`, the 3-call merge limit | not config-owned | not config-owned |
+
+## 2026-12-06: 9, tag v0.1.0
+
+Dated the v0.1.0 section of `CHANGELOG.md` and marked step 9 done. Steps 2 to 8h are merged and `bash factory/checks.sh` passes on `main`. After this PR merges, the owner's session tags the merge commit with an annotated `v0.1.0` and pushes it; the check is `git ls-remote --tags origin v0.1.0`.
