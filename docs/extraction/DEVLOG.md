@@ -316,3 +316,7 @@ When 8b's script can't resolve a conflict, `sync_with_base` now counts the confl
 ## 2026-12-06: add-step skill (step 8d)
 
 New core skill `.claude/skills/add-step/SKILL.md`, listed in `manifest.json`: it adds one lettered Steps row and one DEVLOG entry to an existing epic on a branch off fresh `main`, asks at most one question (a missing testable Done when), reuses `planning-epic` steps 3 to 7 for review, commit and PR, and runs `sync-issues.py` (dry run, then `--yes`) only once `gh pr view` shows `MERGED`. It never files before the merge, merges or runs `/factory run`. `planning-epic`'s **When the steps change** points to it; GLOSSARY has an Add-step entry and Follow-up says how one is filed; AGENTS.md names it. `tests/test_add_step.py` checks the frontmatter and the manifest entry only. Written following `write-great-skill` with the interview answered from the issue; its check script passes (#54).
+
+## 2026-12-06: README names add-step
+
+The README's pipeline diagram and the sentence under it now show the `add-step` skill as a second way into a plan PR (#54 added the skill; its own PR left the README alone). Public prose, so the owner approves it in this PR.
