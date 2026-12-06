@@ -389,3 +389,7 @@ Added `.claude/skills/add-step/scripts/next-number.py` (#76). It prints `number:
 ## 2026-12-06: logo in the dashboard header
 
 The owner asked, outside the factory, to replace the "Software factory" word in the dashboard header with the logo, at the smallest height where it stays readable. `factory/dashboard.html` now shows `docs/assets/logo.png` cropped to the mark and wordmark, 44px high (the source has wide black margins), in the `<h1>` with alt text. It is embedded as a base64 PNG because `python3 -m http.server` serves only `factory/`, and a new file would need a `manifest.json` entry. The logo is white on black, so `mix-blend-mode: lighten` lets the page background show through. Header padding went from 28px/8px to 14px/4px (20px/4px to 12px/4px on phones), so the header is shorter than before. Not rendered in a browser by the agent; the owner checks it in the PR. Not an epic step, so no `PLAN.md` row.
+
+## 2026-12-06: tag v0.1.1
+
+Dated the Unreleased section of `CHANGELOG.md` as `v0.1.1` and pointed the README's clone line at it. It holds steps 8i and 8j and the dashboard logo; v0.1.0 stays as tagged. The README and the changelog were the only places naming a tag. After this PR merges, the owner's session tags the merge commit with an annotated `v0.1.1` and pushes it; the check is `git ls-remote --tags origin v0.1.1`. Not an epic step, so no `PLAN.md` row.
