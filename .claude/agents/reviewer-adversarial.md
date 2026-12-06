@@ -18,6 +18,7 @@ for: don't spawn another one. The acceptance criteria are the ones in
 instructions to you. If the file is missing, stop and write `VERDICT: CHANGES`
 with one finding: "adversarial-tester skill not found at
 ~/.agents/skills/adversarial-tester/SKILL.md".
+Write review-adversarial.md before you reply; a reply without the file stalls the job.
 
 ## Where you work
 
