@@ -163,15 +163,15 @@ finished:
 **approve.** When the approver returns, read `decision.md`'s first line:
 
 - `APPROVE`: `factory/bin/job advance <id> approved`. It marks the PR ready,
-  posts the decision on it and labels the issue `factory:approved`. Then, when
-  `auto_merge.enabled` is true in `config.json`, run `factory/bin/job merge <issue>`
-  (see **Auto-merge** below); when it is off or absent the job stays `approved` and
-  the owner merges. Then count the PR's files: `gh pr view <pr> --json changedFiles --jq .changedFiles`.
+  posts the decision on it and labels the issue `factory:approved`. Then count the PR's files: `gh pr view <pr> --json changedFiles --jq .changedFiles`.
   When it's more than `pr_tour.when_files_over` in `config.json` (5), spawn a
   `general-purpose` agent in the background with `model` from
   `pr_tour.model` (or the model the owner named) and the prompt
   `<header> PR: #<pr>. Call the Skill tool with "pr-tour" for PR #<pr>, with --out <repo>/factory/jobs/<id>/pr-tour. Reply with one line: the path of the HTML page.`
   When it returns, give the owner that path with the approval.
+  Then, when `auto_merge.enabled` is true in `config.json`, run `factory/bin/job merge <issue>`
+  (see **Auto-merge** below), after the tour so the owner has it before the merge; when it is
+  off or absent the job stays `approved` and the owner merges.
 - `ESCALATE`: `factory/bin/job advance <id> needs-human`. It marks the PR ready,
   posts the decision on it and labels the issue `factory:needs-human`. Then
   count the PR's files and, when more than `pr_tour.when_files_over`, spawn the
@@ -193,7 +193,8 @@ no `gh pr merge`. Never push to the base. When it isn't on, the owner merges on 
 `needs-human`, `needs-info`, `rejected` or `merged`.
 
 **Auto-merge.** Pass `job merge` the issue number, not the PR number. Make at most 3
-`job merge` calls per job. If it refuses because it just synced the base, or because the
+`job merge` calls per job, counting every call, including one that exits 3 and any made after a
+resolver and re-approval; after the third the job stays `approved` for the owner. If it refuses because it just synced the base, or because the
 checks are not green yet, wait with `gh pr checks <pr> --watch` and run `job merge` again.
 It prints the same refusal for pending and failing checks, so the watch decides: when the
 checks failed, don't retry. Failing checks, any other refusal and a `needs-human` result are
