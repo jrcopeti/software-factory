@@ -331,10 +331,6 @@ Two throwaway issues (#56, #57) each added a scratch file and a PLAN row, DEVLOG
 - Auto-merge is enabled here, but nothing in the factory loop calls `job merge`, so approved PRs wait for the owner. A follow-up step could have the orchestrator call it after approval.
 - The 8c small-conflict path is still untested; it needs two issues that change the same line of a file on neither path list.
 
-## 2026-12-06: Smoke test 8e
-
-Throwaway entry for the 8b smoke run (smoke test 8e): adds `docs/smoke/8e.md` and one row each in the PLAN, DEVLOG and CHANGELOG. The owner reverts or ignores it after the run.
-
 ## 2026-12-06: add step 8g, merge after approval
 
 Added because the 8b smoke run showed that `auto_merge.enabled` is on here, and the factory skill allows `job merge` and says to call it only then, but the **approve** step never tells the orchestrator to call it, so approved PRs wait for the owner anyway. 8g adds that call after `approved`: `job merge` does the safety checks, and the orchestrator re-runs it when it only synced the base or the checks were pending, at most 3 calls, and reports anything else. It builds on 4c (auto-merge is opt-in) and does not change who may merge. The id is 8g, not 8f, because a throwaway smoke issue already used 8f. Added with the `add-step` skill, no grill.
