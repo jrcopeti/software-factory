@@ -436,3 +436,7 @@ The pr-tour for PR #88 came back with no pointers: `items`, `whatItDoes` and `fi
 ## 2026-12-07: step 15a, the pr-tour spawn does the whole skill
 
 Added one named block, "pr-tour prompt", to the `approve` section of the factory skill. It holds the spawn prompt and the five steps: read the diff, write `tour-<pr>.notes.json`, run `annotate.mjs`, render, and check `whatItDoes` and `fileNotes` are non-empty. The reply is the HTML path first, then the item count and high items as `file:line`. The APPROVE bullet, the ESCALATE bullet and the refused-`approved` paragraph point at it and keep no copy. `tests/test_pr_tour_block.py` checks the text. The edit is on `escalate_paths`, so the owner decides the PR (#91).
+
+## 2026-12-07: add step 16, install keeps runtime files out of git
+
+ticket-bay-bot has no `.gitignore`, and install never touched one, so `factory/jobs/` got tracked there. Added step 16: `install` and `update` create the `.gitignore` if it is missing and append `/factory/jobs/` and `/.worktrees/`, and `doctor` flags a missing line or tracked jobs files. Only those two are added because the factory itself creates them. `.pr-review/` comes from the pr-tour skill and `__pycache__/` from a project's own Python, so they stay out.
