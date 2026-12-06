@@ -293,3 +293,10 @@ say to write the file before replying. `check_reviews_done` in `job` keeps its c
 now prints the next action per missing reviewer; the retry count stays in the orchestrator's session, not in `job.json`.
 `review` already allowed `needs-human`, so no transition changed. A new test in `tests/test_reviews.py` covers the refusal (#44).
 Review found `advance needs-human` was refused while a review was missing, so `job` now allows it from `review` then and writes `decision.md`.
+
+## 2026-12-06: step 8e, a malformed review file (found in 8a's review)
+
+8a's adversarial review proved a gap it did not cause: a review file that exists but whose first line isn't a verdict
+still makes `check_reviews_done` refuse every `advance`, including `needs-human`, so the job stalls as a missing file did
+before 8a. Added step 8e to close it the same way, and set it to run right after 8a (#48) and before 8b, since it changes
+the same `factory/bin/job` code. Added by hand, without the epic skill or the grill, as the owner asked.
