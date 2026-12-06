@@ -1,45 +1,50 @@
 # Changelog
 
+What changed in the software factory, release by release, in the order the steps were built. Each
+entry links to the pull request that made the change.
+
 ## Unreleased
 
-- **Step 8i, Stage is a pipeline phase, step is a plan row** ([#71](https://github.com/jrcopeti/software-factory/pull/71)): the agents, the factory skill and the dashboard comment call intake, spec, build, gate, review and approve "stages", so "step" only means a row of a `PLAN.md`.
-  `GLOSSARY.md` has a Stage entry and the order `epic → step → issue → job`.
+- Step 8i, stage is a pipeline phase, step is a plan row ([#71](https://github.com/jrcopeti/software-factory/pull/71)). The agents, the factory skill and the dashboard comment now call intake, spec, build, gate, review and approve "stages", so "step" only means a row of a `PLAN.md`. `GLOSSARY.md` has a Stage entry and the order `epic → step → issue → job`.
 
 ## v0.1.0
 
-Released 2026-12-06 (tag `v0.1.0`).
+Released 2026-12-06 (tag `v0.1.0`). This is the first release that can be installed into another
+project.
 
-- **Step 2, Core vs profile** ([#14](https://github.com/jrcopeti/software-factory/pull/14)): every project-specific line moved out of the agents into `factory/project.md`, which each agent reads.
-  `templates/` has starter profile files and `manifest.json` lists the core.
-- **Step 2a, Prices and escalate paths** ([#28](https://github.com/jrcopeti/software-factory/pull/28)): `prices_usd_per_mtok` was checked and the date is in `prices_checked`; `.claude/*`, `factory/project.md` and `CLAUDE.md` are on `escalate_paths`.
-  The factory may edit them, but only the owner can approve such a PR.
-- **Step 3, Conventions** ([#17](https://github.com/jrcopeti/software-factory/pull/17)): `factory/conventions.md` holds the branch, commit, plan and devlog, and code review rules.
-  Agents and skills point to it instead of `~/brain`.
-- **Step 4, Tests for the job scripts** ([#18](https://github.com/jrcopeti/software-factory/pull/18)): unit tests in `tests/` cover `job`, `route` and `gate` against a fake `gh`, with no network.
-  They check legal and illegal moves, no merge path, concurrency, branch names and the frontend setting.
-- **Step 4a, Plan and devlog move with the change** ([#25](https://github.com/jrcopeti/software-factory/pull/25)): every epic-step PR marks its PLAN row `done`, adds a DEVLOG entry and updates the docs and config it touches.
-  The spec writer lists those edits and the code reviewer fails a PR that skips them.
-- **Step 4b, Concurrency is a setting** ([#32](https://github.com/jrcopeti/software-factory/pull/32)): `concurrency` in `config.json` is a positive whole number, default 1, and `job` and `preflight` refuse anything else.
-  ADR 5 is rewritten around it.
-- **Step 4c, Auto-merge is opt-in** ([#33](https://github.com/jrcopeti/software-factory/pull/33)): `job merge <n>` merges an approved PR only when `auto_merge.enabled` is true, checks are green and no protected or escalate path changed.
-  It syncs with the base first; ADR 4 is amended and ADR 6 added.
-- **Step 5, Tests for sync-issues** ([#37](https://github.com/jrcopeti/software-factory/pull/37)): tests run `sync-issues.py` against a fake `gh` and cover create, update, labels, close and the dry run.
-  Reopen is tested as a warning, since the script has no reopen path.
-- **Step 6, Installer** ([#38](https://github.com/jrcopeti/software-factory/pull/38)): `bin/software-factory` has `install`, `update` and `doctor`, and writes `factory/installed.json`.
-  Each is a dry run unless `--yes`, and `update` refuses over an edited core file.
-- **Step 7, Builder uses verify-in-browser** ([#39](https://github.com/jrcopeti/software-factory/pull/39)): when the target project has `.claude/skills/verify-in-browser/`, the builder checks pages with it, as the UX and UI reviewers do.
-- **Step 7a, pr-tour on escalation** ([#35](https://github.com/jrcopeti/software-factory/pull/35)): when the approver escalates a PR that changes more than `pr_tour.when_files_over` files, the factory runs pr-tour and gives the owner the path.
-- **Step 7b, Dashboard status colors** ([#36](https://github.com/jrcopeti/software-factory/pull/36)): an approved job's card says "MERGE IT" in green with a green border, and needs-info is yellow.
-  Needs-human stays red.
-- **Step 8a, A missing review file doesn't stall a job** ([#48](https://github.com/jrcopeti/software-factory/pull/48)): when a reviewer returns without its `review-<r>.md`, the factory skill resumes it once, respawns it once, then sends the job to `needs-human`.
-  Every `reviewer-*.md` says to write the file before replying, and `job`'s refusal prints the next action for each missing reviewer.
-- **Step 8e, A malformed review file has a way out** ([#51](https://github.com/jrcopeti/software-factory/pull/51)): a review file with no verdict on its first line no longer blocks `advance needs-human` from `review`; `decision.md` names each missing and malformed reviewer.
-- **Step 8g, The orchestrator merges after approval when auto-merge is on** ([#64](https://github.com/jrcopeti/software-factory/pull/64)): when `auto_merge.enabled` is true, the factory skill runs `job merge <issue>` right after `approved`, calling it at most 3 times in all, with `gh pr checks <pr> --watch` between calls, and spawning no pr-tour for a PR it merged (an unmerged or `needs-human` PR gets one as usual); failing checks and other refusals are reported with no retry, and exit 3 follows the resolver path.
-- **Step 8b, Plan, devlog and changelog conflicts resolve by script** ([#52](https://github.com/jrcopeti/software-factory/pull/52)): a merge conflict only in `PLAN.md`, `DEVLOG.md` or `CHANGELOG.md` is resolved by `job`, keeping both sides, then gated and pushed with the hunks posted on the PR; an approved job stays approved.
-  New `job sync-base <n>` runs that sync without merging the PR, and the factory skill uses it for a conflict.
-- **Step 8c, Small conflicts skip the rebuild** ([#53](https://github.com/jrcopeti/software-factory/pull/53)): a conflict the script can't resolve, in files on neither path list and within `conflicts.small_lines` lines (default 20), goes to one resolver agent; `job resolve-check` refuses a resolution that changes a file that didn't conflict or too many lines, then gates, pushes and reviews the merge commit only.
-  `job` and `preflight` validate the new `conflicts` block, and `templates/config.json` has it.
-- **Step 8d, add-step skill** ([#54](https://github.com/jrcopeti/software-factory/pull/54)): `.claude/skills/add-step/` adds one lettered step to an existing epic without the grill: at most one question (a missing Done when), one Steps row and one DEVLOG entry, the plan PR, and after the owner merges, `sync-issues.py` (dry run, then `--yes`).
-  It never files before the merge, never merges and never starts the factory; `planning-epic` points to it for a single step.
-- **Step 8h, Values come from `factory/config.json`** ([#67](https://github.com/jrcopeti/software-factory/pull/67)): skills, agents and docs name config keys (`models.*`, `labels.*`, `ports.*`, `pr_tour.when_files_over`) instead of literals, and `conflicts` is named as optional.
-  `tests/test_config_literals.py` fails on a bare config-owned value, with `tests/config_literals.allow` for kept defaults.
+### Making it reusable
+
+- Step 2, core vs profile ([#14](https://github.com/jrcopeti/software-factory/pull/14)). Anything specific to this project now lives in one file, `factory/project.md`, and every agent reads it. The agents themselves stay generic. `templates/` has starter profile files, and `manifest.json` lists which files are the core.
+- Step 2a, prices and escalate paths ([#28](https://github.com/jrcopeti/software-factory/pull/28)). The model prices were checked, and `prices_checked` records the date. `.claude/*`, `factory/project.md` and `CLAUDE.md` are now escalate paths: the factory may edit them, but only the owner can approve a PR that does.
+- Step 3, conventions ([#17](https://github.com/jrcopeti/software-factory/pull/17)). The rules for branches, commits, plans, devlogs and code review sit in `factory/conventions.md`. Agents and skills point there instead of at the owner's private notes.
+- Step 6, installer ([#38](https://github.com/jrcopeti/software-factory/pull/38)). `bin/software-factory` can `install`, `update` and `doctor` another repo, and it records what it installed in `factory/installed.json`. Each command only shows what it would do unless you pass `--yes`, and `update` stops if you have edited a core file.
+
+### Tests
+
+- Step 4, tests for the job scripts ([#18](https://github.com/jrcopeti/software-factory/pull/18)). Unit tests in `tests/` run `job`, `route` and `gate` against a fake `gh`, with no network. They check which state moves are allowed, that nothing can merge by accident, the concurrency limit, branch names and the frontend setting.
+- Step 5, tests for sync-issues ([#37](https://github.com/jrcopeti/software-factory/pull/37)). The same approach for `sync-issues.py`: creating, updating, labeling and closing issues, and the dry run. Reopening is tested only as a warning, because the script has no way to reopen an issue.
+
+### Plans, settings and merging
+
+- Step 4a, the plan and devlog move with the change ([#25](https://github.com/jrcopeti/software-factory/pull/25)). Every PR for an epic step marks its row in `PLAN.md` as `done`, adds a `DEVLOG.md` entry, and updates any docs and config it touches. The spec writer lists those edits up front, and the code reviewer fails a PR that skips them.
+- Step 4b, concurrency is a setting ([#32](https://github.com/jrcopeti/software-factory/pull/32)). `concurrency` in `config.json` must be a positive whole number and defaults to 1. `job` and `preflight` refuse anything else. ADR 5 was rewritten around it.
+- Step 4c, auto-merge is opt-in ([#33](https://github.com/jrcopeti/software-factory/pull/33)). `job merge <n>` merges an approved PR only when `auto_merge.enabled` is true, the checks are green, and no protected or escalate path changed. It brings the branch up to date with the base first. ADR 4 was amended and ADR 6 added.
+
+### Reviewing and the dashboard
+
+- Step 7, the builder uses verify-in-browser ([#39](https://github.com/jrcopeti/software-factory/pull/39)). If the target project has `.claude/skills/verify-in-browser/`, the builder checks its own pages with it, as the UX and UI reviewers already did.
+- Step 7a, pr-tour on escalation ([#35](https://github.com/jrcopeti/software-factory/pull/35)). When the approver escalates a PR that changes more than `pr_tour.when_files_over` files, the factory builds a pr-tour and hands the owner the path to it.
+- Step 7b, dashboard status colors ([#36](https://github.com/jrcopeti/software-factory/pull/36)). An approved job now shows "MERGE IT" in green with a green border, and needs-info is yellow. Needs-human stays red.
+
+### Fewer stuck jobs
+
+- Step 8a, a missing review file no longer stalls a job ([#48](https://github.com/jrcopeti/software-factory/pull/48)). If a reviewer finishes without writing its `review-<r>.md`, the factory resumes it once, then respawns it once, then sends the job to `needs-human`. Every `reviewer-*.md` now says to write the file before replying, and when `job` refuses to continue it prints what to do for each missing reviewer.
+- Step 8b, plan, devlog and changelog conflicts resolve by script ([#52](https://github.com/jrcopeti/software-factory/pull/52)). When a merge conflict touches only `PLAN.md`, `DEVLOG.md` or `CHANGELOG.md`, `job` keeps both sides, runs the gate, pushes, and posts the changed hunks on the PR. An approved job stays approved. The new `job sync-base <n>` does this sync without merging the PR, and the factory skill uses it when a PR conflicts.
+- Step 8c, small conflicts skip the rebuild ([#53](https://github.com/jrcopeti/software-factory/pull/53)). A conflict the script can't resolve goes to one resolver agent, as long as it sits in files on neither path list and stays within `conflicts.small_lines` lines (20 by default). `job resolve-check` refuses a resolution that changes a file that didn't conflict, or too many lines. Otherwise the job gates, pushes, and reviews only the merge commit. `job` and `preflight` check the new `conflicts` block, and `templates/config.json` includes it.
+- Step 8e, a malformed review file has a way out ([#51](https://github.com/jrcopeti/software-factory/pull/51)). A review file with no verdict on its first line no longer blocks `advance needs-human` from `review`. `decision.md` names each reviewer whose file is missing or malformed.
+
+### Skills, auto-merge and config
+
+- Step 8d, the add-step skill ([#54](https://github.com/jrcopeti/software-factory/pull/54)). `.claude/skills/add-step/` adds one lettered step to an existing epic without the full grilling. It asks at most one question (a missing "Done when"), adds one row to the Steps table and one `DEVLOG.md` entry, and opens the plan PR. After the owner merges, it runs `sync-issues.py`, first as a dry run and then with `--yes`. It never files an issue before the merge, never merges, and never starts the factory. `planning-epic` points to it for a single step.
+- Step 8g, the orchestrator merges after approval when auto-merge is on ([#64](https://github.com/jrcopeti/software-factory/pull/64)). With `auto_merge.enabled` true, the factory skill runs `job merge <issue>` right after `approved`. It calls it at most 3 times, running `gh pr checks <pr> --watch` in between. A PR it merged gets no pr-tour, while an unmerged or `needs-human` PR gets one as usual. Failing checks and other refusals are reported without a retry, and exit code 3 follows the resolver path.
+- Step 8h, values come from `factory/config.json` ([#67](https://github.com/jrcopeti/software-factory/pull/67)). Skills, agents and docs now name config keys (`models.*`, `labels.*`, `ports.*`, `pr_tour.when_files_over`) instead of repeating their values, and `conflicts` is documented as optional. `tests/test_config_literals.py` fails on a bare value that the config owns, and `tests/config_literals.allow` lists the defaults kept on purpose.
