@@ -217,6 +217,14 @@ border, glow and flag from a new `--info` variable. Needs-human stays red, and r
 `human` class still drives the hint and the Owner column; the colours are stage-class overrides after `.card.human`.
 Only `factory/dashboard.html` changed (#36).
 
+## 2026-12-06: installer (step 6)
+
+`bin/software-factory` has `install`, `update` and `doctor`, in stdlib Python, copying from the checkout it lives in. `install`
+copies the manifest core, adds the `templates/` starters only where absent, and writes `factory/installed.json` (version, sha256
+per core file). `update` refuses over an edited or missing core file even with `--yes`, never touches the profile files, and lists
+files dropped from the manifest without deleting them. Both are dry runs unless `--yes`; paths with `..`, absolute paths and
+symlinks are refused; `doctor` is read-only and runs the target's `preflight`. Tests in `tests/test_installer.py` (#6).
+
 ## 2026-12-06: tests for sync-issues (step 5)
 
 `tests/test_sync_issues.py` runs a copy of `sync-issues.py` against a temp git repo and the fake `gh`, which gained an
