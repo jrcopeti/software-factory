@@ -2,7 +2,7 @@
 
 ## v0.1.0
 
-Unreleased: the date is added when step 9 tags it. Steps 7 and 7a link open PRs.
+Unreleased: the date is added when step 9 tags it.
 
 - **Step 2, Core vs profile** ([#14](https://github.com/jrcopeti/software-factory/pull/14)): every project-specific line moved out of the agents into `factory/project.md`, which each agent reads.
   `templates/` has starter profile files and `manifest.json` lists the core.
@@ -22,7 +22,7 @@ Unreleased: the date is added when step 9 tags it. Steps 7 and 7a link open PRs.
   Reopen is tested as a warning, since the script has no reopen path.
 - **Step 6, Installer** ([#38](https://github.com/jrcopeti/software-factory/pull/38)): `bin/software-factory` has `install`, `update` and `doctor`, and writes `factory/installed.json`.
   Each is a dry run unless `--yes`, and `update` refuses over an edited core file.
-- **Step 7, Builder uses verify-in-browser** ([#39](https://github.com/jrcopeti/software-factory/pull/39), open): when the target project has `.claude/skills/verify-in-browser/`, the builder checks pages with it, as the UX and UI reviewers do.
-- **Step 7a, pr-tour on escalation** ([#35](https://github.com/jrcopeti/software-factory/pull/35), open): when the approver escalates a PR that changes more than `pr_tour.when_files_over` files, the factory runs pr-tour and gives the owner the path.
+- **Step 7, Builder uses verify-in-browser** ([#39](https://github.com/jrcopeti/software-factory/pull/39)): when the target project has `.claude/skills/verify-in-browser/`, the builder checks pages with it, as the UX and UI reviewers do.
+- **Step 7a, pr-tour on escalation** ([#35](https://github.com/jrcopeti/software-factory/pull/35)): when the approver escalates a PR that changes more than `pr_tour.when_files_over` files, the factory runs pr-tour and gives the owner the path.
 - **Step 7b, Dashboard status colors** ([#36](https://github.com/jrcopeti/software-factory/pull/36)): an approved job's card says "MERGE IT" in green with a green border, and needs-info is yellow.
   Needs-human stays red.

@@ -70,6 +70,9 @@ command you ran and its result, or what the page showed.
 
 - Never run a command that rewrites files across the repo, such as a lint
   `--fix` over everything.
+- If the worktree has `.claude/skills/verify-in-browser/SKILL.md`, read it and
+  follow its steps to look at the page, instead of the dev server and
+  `agent-browser` steps below. Record what it shows as the evidence in build.md.
 - For criteria you can see on a page, start the dev server from AGENTS.md in the
   worktree on your port, then look at the page with the `agent-browser` CLI (run
   `agent-browser skills get core` first to learn it). Pass
