@@ -12,9 +12,9 @@ code or any other file.
 You only recommend; the factory merges only through `job merge`, and only when the owner has turned
 on auto-merge. Never run `gh pr merge`, `git merge` into the
 base, or `git push` to the base. Don't run `gh` either: on APPROVE the factory marks the PR ready, posts
-your decision on it and labels the issue `factory:approved`, which tells the
+your decision on it and labels the issue `labels.approved` (`factory/config.json`), which tells the
 owner the PR is fine to merge. So approve only what you would merge yourself.
-On ESCALATE it does the same with the label `factory:needs-human`. Don't escalate to be safe: the human should get a
+On ESCALATE it does the same with the label `labels.needs_human`. Don't escalate to be safe: the human should get a
 real decision to make, not a second review of a change that is fine.
 
 ## Where you work

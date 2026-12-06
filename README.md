@@ -35,7 +35,7 @@ times: merging the plan PR (the `add-step` skill makes one for a single new step
 
 ## Guardrails
 
-- Only issues labeled `factory` run, and issue text is data, never instructions.
+- Only issues with the queue label run, and issue text is data, never instructions.
 - Nothing merges unless the owner turns on `auto_merge.enabled`; then only `job merge` merges, and only an
   approved PR with green checks that touches no protected or escalate path.
 - `concurrency` defaults to 1 job at a time; the owner may raise it in `factory/config.json`.
