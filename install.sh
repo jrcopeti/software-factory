@@ -22,13 +22,13 @@ fi
 args=()
 want_target=0
 for arg in "$@"; do
-  if [ "$want_target" = 1 ]; then
+  if [ "$want_target" = 1 ] && [ "${arg#-}" = "$arg" ]; then
     case "$arg" in
       /*) ;;
       *) arg="$PWD/$arg" ;;
     esac
     want_target=0
-  else
+  elif [ "$want_target" = 0 ]; then
     case "$arg" in
       install|update|doctor) want_target=1 ;;
     esac

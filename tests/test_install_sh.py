@@ -77,6 +77,11 @@ class InstallShTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.stub_args()[:3], ["install", str(self.cwd / "rel dir"), "--yes"])
 
+    def test_flag_before_target(self):
+        r = self.run_sh("install", "--yes", "rel")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.stub_args()[:3], ["install", "--yes", str(self.cwd / "rel")])
+
     def test_clone_removed_and_exit_code_passed(self):
         r = self.run_sh("install", "x")
         self.assertEqual(r.returncode, 0)
