@@ -155,6 +155,33 @@ class InstallerTest(unittest.TestCase):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("factory/config.json", res.stdout)
 
+    def test_late_symlink_refused_before_any_write(self):
+        (self.target / "factory/bin").mkdir(parents=True)
+        (self.target / "factory/bin/preflight").symlink_to(self.target.parent / "o")
+        for args in ([], ["--yes"]):
+            res = self.run_sf("install", self.target, *args)
+            self.assertNotEqual(res.returncode, 0)
+        self.assertFalse((self.target / "factory/conventions.md").exists())
+        self.assertFalse((self.target / "factory/installed.json").exists())
+
+    def test_install_refuses_to_overwrite_differing_file(self):
+        (self.target / "factory").mkdir()
+        (self.target / "factory/conventions.md").write_text("mine\n")
+        res = self.run_sf("install", self.target, "--yes")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("factory/conventions.md", res.stdout)
+        self.assertEqual((self.target / "factory/conventions.md").read_text(), "mine\n")
+        self.assertFalse((self.target / "factory/installed.json").exists())
+
+    def test_malformed_record(self):
+        (self.target / "factory").mkdir()
+        (self.target / "factory/installed.json").write_text("[]")
+        self.assertNotEqual(self.run_sf("update", self.target, "--yes").returncode, 0)
+        res = self.run_sf("doctor", self.target)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertIn("not valid", res.stdout)
+
     def test_unsafe_manifest_path_is_refused(self):
         self.set_manifest(["../evil"])
         res = self.run_sf("install", self.target, "--yes")

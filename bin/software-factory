@@ -66,15 +66,17 @@ def version():
 
 
 def read_record(target):
+    """The parsed record, None when absent, or False when it is not valid."""
     p = inside(target, RECORD)
     if not p.is_file():
         return None
     try:
         rec = json.loads(p.read_text())
         files = rec["files"]
-        assert isinstance(files, dict)
-    except (ValueError, KeyError, AssertionError):
-        die(f"{RECORD} is not valid")
+        if not isinstance(files, dict) or not all(isinstance(h, str) for h in files.values()):
+            return False
+    except (ValueError, KeyError, TypeError):
+        return False
     for rel in files:
         safe_rel(rel)
     return rec
@@ -98,6 +100,22 @@ def drifted(target, rec):
             if not (f := inside(target, rel)).is_file() or sha(f) != h]
 
 
+def check_writable(target, files, record=()):
+    """Resolve every path first and refuse to overwrite a differing file the install did not write."""
+    clash = []
+    for rel in files:
+        src, dst = inside(SOURCE, rel), inside(target, rel)
+        if rel not in record and dst.exists() and (not dst.is_file() or sha(dst) != sha(src)):
+            clash.append(rel)
+    for rel in PROFILE:
+        inside(target, rel)
+    inside(target, RECORD)
+    for rel in clash:
+        print(f"exists and differs: {rel}")
+    if clash:
+        die("existing files would be overwritten; nothing changed")
+
+
 def finish(yes):
     if not yes:
         print("Nothing was written (dry run). Pass --yes to apply.")
@@ -112,6 +130,7 @@ def install(target, yes):
     if inside(target, RECORD).exists():
         die(f"{RECORD} exists in {target}; use update")
     files = manifest()
+    check_writable(target, files)
     for rel in files:
         print(f"copy {rel}")
         if yes:
@@ -134,12 +153,15 @@ def update(target, yes):
     rec = read_record(target)
     if rec is None:
         die(f"no {RECORD} in {target}; use install")
+    if rec is False:
+        die(f"{RECORD} is not valid")
     bad = drifted(target, rec)
     if bad:
         for rel in bad:
             print(f"edited or missing: {rel}")
         die("core files differ from the install record; nothing changed")
     files = manifest()
+    check_writable(target, files, rec["files"])
     for rel in files:
         dst = inside(target, rel)
         if rel not in rec["files"]:
@@ -162,8 +184,8 @@ def update(target, yes):
 def doctor(target):
     problems = 0
     rec = read_record(target) if target.is_dir() else None
-    if rec is None:
-        print(f"problem: {RECORD} is missing")
+    if rec is None or rec is False:
+        print(f"problem: {RECORD} is {'missing' if rec is None else 'not valid'}")
         problems += 1
     else:
         print(f"version: {rec.get('version', 'unknown')}")
