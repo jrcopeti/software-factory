@@ -216,8 +216,8 @@ class MergeTest(Env):
         self.assertEqual(self.git("rev-parse", "main", cwd=self.origin), main)
 
     def test_conflict_goes_to_needs_human(self):
-        wt = self.at_approved()
-        self.push_to_main({"notes.txt": "theirs\n"})
+        wt = self.at_approved(files={".claude/x.md": "mine\n"})  # an escalate path, so no resolver agent
+        self.push_to_main({".claude/x.md": "theirs\n"})
         res = self.job("merge", JOB)
         self.assertNotEqual(res.returncode, 0)
         self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
