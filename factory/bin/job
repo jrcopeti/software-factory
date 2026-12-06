@@ -15,7 +15,9 @@ Usage:
   job reject <job>               needs-info or needs-human → rejected, with your reason (stdin) as rejection.md
   job agents <job> <json>        record the routed agent set (called by factory/bin/route)
   job merge <job>                merge an approved PR, only when auto_merge.enabled and the PR is safe
-  job sync-base <job>            merge the base into an approved or needs-human job's branch, gate and push it, never merge the PR
+  job sync-base <job>            merge the base into an approved or needs-human job's branch, gate and push it, never merge the PR;
+                                 exits 3 with a SMALL-CONFLICT line when a small conflict goes to the resolver agent
+  job resolve-check <job>        check the resolver's merge commit of a small conflict, gate and push it, then review it
   job sync <job>                 refresh reviews, gate and cost from the job's files
   job summary [<job>...]         table of jobs: issue, stage, PR, cost, time
 
@@ -49,7 +51,7 @@ TRANSITIONS = {
     "gate": {"review", "build", "needs-human"},
     "review": {"approve", "build", "needs-human"},
     "approve": {"approved", "needs-human"},
-    "approved": {"build", "rejected", "needs-human"},
+    "approved": {"build", "rejected", "needs-human", "gate"},
     "needs-human": {"build", "rejected"},
 }
 TERMINAL = {"merged", "rejected"}
@@ -147,8 +149,21 @@ def check_concurrency():
             f"concurrency must be a positive whole number (1 or more) in factory/config.json, not {CONCURRENCY!r}")
 
 
+def check_conflicts():
+    """Validate the optional conflicts block; returns small_lines."""
+    block = CONFIG.get("conflicts", {})
+    require(isinstance(block, dict), f"conflicts must be an object in factory/config.json, not {block!r}")
+    small, model = block.get("small_lines", 20), block.get("model", "sonnet")
+    require(isinstance(small, int) and not isinstance(small, bool) and small >= 1,
+            f"conflicts.small_lines must be a positive whole number (1 or more) in factory/config.json, not {small!r}")
+    require(isinstance(model, str) and model.strip(),
+            f"conflicts.model must be a model name (a non-empty string) in factory/config.json, not {model!r}")
+    return small
+
+
 def require_slot(job_id):
     check_concurrency()
+    check_conflicts()
     busy = [j["id"] for j in running(all_jobs()) if j["id"] != job_id]
     require(len(busy) < CONCURRENCY,
             f"concurrency {CONCURRENCY} reached; running: {', '.join(busy)}")
@@ -558,6 +573,15 @@ def advance(job, stage, why=None):
             hits = path_matches(job)
             require(not hits, f"protected_paths or escalate_paths match {', '.join(hits)}: the owner decides, use needs-human")
 
+    elif old == "approved" and stage == "gate":
+        require((job.get("small_conflict") or {}).get("checked") == git(job, "rev-parse", "HEAD").stdout.strip(),
+                "only `job resolve-check` moves an approved job to the gate")
+        (d / "decision.md").rename(d / f"decision-{job['round']}.md")  # the approver writes a new one
+        job["small_conflict"].pop("checked")
+        job["round_limit"] = job["round"] + CONFIG["max_rounds"]
+        next_round(job)
+        label("issue", job["issue"], remove=LABELS["approved"])
+
     elif old in {"needs-human", "approved"}:
         feedback = sorted(d.glob("feedback-*.md"))
         require(feedback and feedback[-1].stat().st_mtime > (d / "decision.md").stat().st_mtime,
@@ -632,6 +656,7 @@ def cmd_queue():
     jobs = {j["issue"]: j for j in all_jobs()}
     # A job is done once its PR is merged on GitHub, which also closes the issue.
     check_concurrency()
+    check_conflicts()
     for j in jobs.values():
         if j["stage"] not in TERMINAL and j["pr"]:
             state = pr_state(j)
@@ -733,6 +758,10 @@ class Unresolvable(Exception):
     pass
 
 
+class SmallConflict(Exception):
+    """A conflict the script can't resolve but one resolver agent may; main exits 3."""
+
+
 def conflict_hunks(name, text):
     """Split a diff3-style file into ('text', lines) and ('hunk', ancestor, ours, theirs) parts."""
     parts, plain, section, hunk = [], [], None, None
@@ -815,6 +844,49 @@ def fence(lines):
     return f"{ticks}\n{text}{ticks}"
 
 
+OPEN_MARKER = re.compile(r"<{7}( |$)")
+BASE_MARKER = re.compile(r"\|{7}( |$)")
+MID_MARKER = re.compile(r"={7}$")
+CLOSE_MARKER = re.compile(r">{7}( |$)")
+
+
+def count_conflicted_lines(text):
+    """Lines between <<<<<<< and >>>>>>> on both sides, without the markers and any diff3 base lines."""
+    count, side = 0, None
+    for line in text.splitlines():
+        if OPEN_MARKER.match(line):
+            side = "ours"
+        elif side and BASE_MARKER.match(line):
+            side = "base"
+        elif side and MID_MARKER.match(line):
+            side = "theirs"
+        elif side and CLOSE_MARKER.match(line):
+            side = None
+        elif side in {"ours", "theirs"}:
+            count += 1
+    return count
+
+
+def conflicted_lines(job, files):
+    """{file: conflicted lines} for the files of a merge that stopped on conflicts."""
+    worktree = Path(job["worktree"])
+    return {name: count_conflicted_lines((worktree / name).read_bytes().decode(errors="replace"))
+            for name in files if (worktree / name).is_file() and not (worktree / name).is_symlink()}
+
+
+def is_small_conflict(job, files, counts, base):
+    """Whether one resolver agent may take this conflict instead of the owner."""
+    patterns = CONFIG.get("protected_paths", []) + CONFIG.get("escalate_paths", [])
+    if job["stage"] != "approved" or base in job.get("resolver_bases", []):
+        return False
+    if any(fnmatch.fnmatch(name, p) for name in files for p in patterns):
+        return False
+    if sorted(counts) != sorted(files) or not all(counts.values()) or sum(counts.values()) > check_conflicts():
+        return False
+    return all({"2", "3"} <= {l.split()[2] for l in git(job, "ls-files", "-u", "--", name).stdout.splitlines()}
+               for name in files)
+
+
 def resolve_conflicts(job, files):
     """Resolve each conflicted file in place and stage it. Returns {file: [resolved hunks]}.
     Raises Unresolvable, naming the cause, when any hunk or the result can't be trusted."""
@@ -871,15 +943,26 @@ def sync_with_base(job):
     resolved = {}
     if git(job, "merge", "--no-edit", f"origin/{BASE}", check=False).returncode != 0:
         why = f"Merging origin/{BASE} into {job['branch']} conflicts."
+        files, counts = [], {}
         try:
             files = [f for f in git(job, "diff", "--name-only", "-z", "--diff-filter=U").stdout.split("\0") if f]
             if not files:
                 raise Unresolvable("git reports no conflicted file")
+            counts = conflicted_lines(job, files)  # before the script rewrites the files
             resolved = resolve_conflicts(job, files)
             git(job, "commit", "--no-edit")
         except (Unresolvable, Refused, UnicodeDecodeError) as e:  # not UTF-8: a person must look
+            base = git(job, "rev-parse", f"origin/{BASE}").stdout.strip()
+            small = not isinstance(e, UnicodeDecodeError) and is_small_conflict(job, files, counts, base)
             git(job, "merge", "--abort", check=False)
-            hand_to_owner(job, f"{why} It can't be resolved by script: {e}")
+            if not small:
+                hand_to_owner(job, f"{why} It can't be resolved by script: {e}")
+            lines, limit = sum(counts.values()), check_conflicts()
+            job["small_conflict"] = {"base": base, "head": head, "files": files, "lines": lines, "small_lines": limit}
+            job["resolver_bases"] = job.get("resolver_bases", []) + [base]
+            save(job)
+            raise SmallConflict(f"SMALL-CONFLICT {job['id']} base={base} files={json.dumps(files)} "
+                                f"lines={lines} small_lines={limit}")
     if run([sys.executable, str(BIN / "gate"), job["id"]], check=False).returncode != 0:
         hand_to_owner(job, f"The gate failed after merging origin/{BASE} into {job['branch']}. "
                            f"See round-{job['round']}/checks.md.")
@@ -905,6 +988,79 @@ def cmd_sync_base(job):
         print(f"{job['id']}: pushed {git(job, 'rev-parse', '--short', 'HEAD').stdout.strip()} to {job['branch']}")
     else:
         print(f"{job['id']}: up to date with {BASE}")
+
+
+def resolve_refused(job, why):
+    """Reset the worktree to the pre-merge head and hand the job to the owner."""
+    head = job.pop("small_conflict")["head"]
+    git(job, "reset", "--hard", head)
+    hand_to_owner(job, f"The resolver's merge of origin/{BASE} was refused: {why}.")
+
+
+def changed_lines(job, parent, files):
+    """Lines added plus removed between a parent and HEAD in files; None when one is binary."""
+    total = 0
+    for line in git(job, "diff", "--numstat", parent, "HEAD", "--", *files).stdout.splitlines():
+        added, removed = line.split("\t")[:2]
+        if "-" in (added, removed):
+            return None
+        total += int(added) + int(removed)
+    return total
+
+
+def check_resolution(job, sc):
+    """Why the merge commit at HEAD can't be accepted, or None."""
+    parents = git(job, "rev-list", "--parents", "-n", "1", "HEAD").stdout.split()[1:]
+    if parents != [sc["head"], sc["base"]]:
+        return f"HEAD isn't a merge commit of {sc['base'][:7]} into {sc['head'][:7]}"
+    files, worktree = sc["files"], Path(job["worktree"])
+    # the merge git makes by itself, conflict markers included: the resolver may change only its conflicted files
+    auto = git(job, "merge-tree", "--write-tree", *parents, check=False)
+    require(auto.returncode in {0, 1}, f"git merge-tree failed: {auto.stderr.strip()}")
+    changed = git(job, "diff", "--name-only", "-z", auto.stdout.split("\n")[0], "HEAD").stdout.split("\0")
+    extra = [f for f in changed if f and f not in files]
+    if extra:
+        return f"it changes {', '.join(extra)}, which didn't conflict"
+    for name in files:
+        path = worktree / name
+        if path.is_symlink() or not path.is_file():
+            return f"{name} is a symlink or missing"
+        lines = path.read_bytes().decode(errors="replace").splitlines()
+        if any(m.match(l) for l in lines for m in (OPEN_MARKER, BASE_MARKER, CLOSE_MARKER)):  # a bare ======= can be content
+            return f"{name} still has a conflict marker"
+    for parent in parents:
+        n = changed_lines(job, parent, files)
+        if n is None or n > sc["small_lines"]:
+            what = "a binary file" if n is None else f"{n} lines"
+            return f"it differs from {parent[:7]} by {what} in the conflicted files, over {sc['small_lines']}"
+    return None
+
+
+def cmd_resolve_check(job):
+    """Accept or refuse the resolver agent's merge commit of a small conflict; an accepted one is gated, pushed and reviewed."""
+    sc = job.get("small_conflict")
+    require(job["stage"] == "approved" and sc, f"{job['id']} has no small conflict waiting for its resolver")
+    require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
+    why = check_resolution(job, sc)
+    if why:
+        resolve_refused(job, why)
+    git(job, "fetch", "origin", job["branch"])
+    remote = git(job, "rev-parse", f"origin/{job['branch']}").stdout.strip()
+    require(remote == sc["head"], f"{job['branch']} on origin ({remote[:7]}) isn't the head the conflict was found at ({sc['head'][:7]})")
+    merge = git(job, "rev-parse", "HEAD").stdout.strip()
+    sc["checked"] = merge
+    save(advance(sync(job), "gate"))
+    passed = run([sys.executable, str(BIN / "gate"), job["id"]], check=False).returncode == 0
+    job = sync(job)
+    if not passed:
+        last = job["round"] >= job["round_limit"]
+        job.pop("small_conflict")
+        save(advance(job, "needs-human" if last else "build"))
+        raise Refused(f"The gate failed on the merge commit {merge[:7]}; the job is {job['stage']}. See round-{job['round']}/checks.md.")
+    git(job, "push", "origin", f"HEAD:refs/heads/{job['branch']}")
+    sc["merge"] = merge
+    save(advance(job, "review"))
+    print(f"{job['id']}: pushed merge {merge[:7]} to {job['branch']}; review it, the merge commit only")
 
 
 def cmd_merge(job):
@@ -979,6 +1135,8 @@ def main(argv):
             cmd_merge(sync(resolve(args[0])))
         elif cmd == "sync-base" and len(args) == 1:
             cmd_sync_base(sync(resolve(args[0])))
+        elif cmd == "resolve-check" and len(args) == 1:
+            cmd_resolve_check(sync(resolve(args[0])))
         elif cmd == "sync" and len(args) == 1:
             job = sync(resolve(args[0]))
             save(job)
@@ -988,6 +1146,9 @@ def main(argv):
             cmd_summary(args)
         else:
             die(f"bad arguments: {' '.join(argv)}\n\n{__doc__.strip()}")
+    except SmallConflict as e:
+        print(e)
+        sys.exit(3)
     except Refused as e:
         die(str(e))
 

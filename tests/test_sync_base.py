@@ -202,7 +202,7 @@ class SyncBaseTest(Env):
     # ---- refused
 
     def test_same_row_refuses(self):
-        wt = self.at_job({"docs/PLAN.md": PLAN.replace("| 2 | two |", "| 2 | job two |")})
+        wt = self.at_job({"docs/PLAN.md": PLAN.replace("| 2 | two |", "| 2 | job two |")}, stage="needs-human")
         self.push_to_main({"docs/PLAN.md": PLAN.replace("| 2 | two |", "| 2 | base two |")})
         head, tip = self.git("rev-parse", "HEAD", cwd=wt), self.tip()
         res = self.assert_aborted(wt, head, tip)
@@ -214,7 +214,7 @@ class SyncBaseTest(Env):
         self.assertEqual(self.job("sync-base", JOB).returncode, 0)
 
     def test_other_file_refuses(self):
-        wt = self.at_job({"notes.txt": "mine\n"})
+        wt = self.at_job({"notes.txt": "mine\n"}, stage="needs-human")
         self.push_to_main({"notes.txt": "theirs\n"})
         self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
 
@@ -224,17 +224,17 @@ class SyncBaseTest(Env):
         self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
 
     def test_plan_prose_in_hunk_refuses(self):
-        wt = self.at_job({"docs/PLAN.md": PLAN.replace("| 3 | three |\n", "| 3 | three |\nJob prose.\n")})
+        wt = self.at_job({"docs/PLAN.md": PLAN.replace("| 3 | three |\n", "| 3 | three |\nJob prose.\n")}, stage="needs-human")
         self.push_to_main({"docs/PLAN.md": PLAN.replace("| 3 | three |\n", "| 3 | three |\nBase prose.\n")})
         self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
 
     def test_plan_row_edited_differently_refuses(self):
-        wt = self.at_job({"docs/PLAN.md": PLAN.replace("| 3 | three |", "| 3 | job |").replace("| 2 | two |", "| 2 | j |")})
+        wt = self.at_job({"docs/PLAN.md": PLAN.replace("| 3 | three |", "| 3 | job |").replace("| 2 | two |", "| 2 | j |")}, stage="needs-human")
         self.push_to_main({"docs/PLAN.md": PLAN.replace("| 3 | three |", "| 3 | base |")})
         self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
 
     def test_devlog_edit_of_old_entry_refuses(self):
-        wt = self.at_job({"docs/DEVLOG.md": DEVLOG.replace("first", "job first")})
+        wt = self.at_job({"docs/DEVLOG.md": DEVLOG.replace("first", "job first")}, stage="needs-human")
         self.push_to_main({"docs/DEVLOG.md": DEVLOG.replace("first", "base first")})
         self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
 
