@@ -1,6 +1,6 @@
 # software-factory
 
-A software factory for Claude Code: GitHub issues labeled `factory` go through intake → spec →
+A software factory for Claude Code: GitHub issues with the queue label go through intake → spec →
 build → gate → review → approve, one PR per issue, one job at a time, and only the owner merges unless the owner turns on auto-merge.
 This repo is also the first project that runs it: it builds its own issues.
 
@@ -43,15 +43,15 @@ unless `--yes`, and `update` refuses over an edited or missing core file.
 
 Two phases. **Planning:** the `planning-epic` skill grills the owner, writes
 `docs/<topic>/PLAN.md` and `DEVLOG.md`, opens the plan PR, and after the owner
-merges it files one issue per step labeled `factory`. The `add-step` skill adds one step to an
+merges it files one issue per step with the queue label. The `add-step` skill adds one step to an
 existing epic the same way, without the grill. **Factory:** when the
 owner says so, `/factory run` builds those issues one at a time through
 intake → spec → build → gate → review → approve, one PR per issue. The factory
-never merges by itself: an approved PR is labeled `factory:approved`, and the owner
+never merges by itself: an approved PR gets the `labels.approved` label, and the owner
 merges every PR unless the owner has turned on `auto_merge.enabled` in the protected
 `factory/config.json` (off by default): then `factory/bin/job merge <n>` merges an approved PR whose
-checks are green and that touches no protected or escalate path (ADR 6). Models, routing and limits are in `factory/config.json`
-(`concurrency` is 1 by default and the owner may raise it in the protected `factory/config.json`; this repo sets it to 3 and turns `auto_merge.enabled` on; `frontend: false` here, so no UX/UI review). State is in
+checks are green and that touches no protected or escalate path (ADR 6). Models, routing, labels, ports and limits live in `factory/config.json`
+(`concurrency` is 1 by default and the owner may raise it in the protected `factory/config.json`; this repo raises it and turns `auto_merge.enabled` on; `frontend: false` here, so no UX/UI review). State is in
 `factory/jobs/` (gitignored); `factory/bin/job` is its only writer. Checks:
 `factory/checks.sh`. Dashboard: `cd factory && python3 -m http.server`, then
 open http://localhost:8000/dashboard.html.

@@ -78,7 +78,7 @@ closes issues to match. The docs and the issues never differ after a merge.
 
 - The script finds issues by the marker on the body's first line
   (`<!-- epic:<plan path> step:<n> -->`). Never edit that line on GitHub.
-- Every open issue labeled `factory` is built. A step that needs the owner's
+- Every open issue with the queue label (`labels.queue` in `factory/config.json`) is built. A step that needs the owner's
   hands never gets the label: pass it to `--no-factory`.
 - The factory's builder sets the step's Status to `done <date> (#<pr>)` in its
   PR. Don't set it by hand for a factory step.

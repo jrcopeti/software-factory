@@ -342,3 +342,26 @@ The factory skill's **approve** step now runs `factory/bin/job merge <issue>` af
 ## 2026-12-06: add step 8h, values come from config.json
 
 Added after the owner reversed a direct edit of the factory skill that named config keys instead of literals (`opus`, `5`, `5100`, `factory:approved`): that cleanup belongs in a step of its own, across every skill, agent and doc, not in the 8g PR. 8h audits them for values `factory/config.json` owns, replaces each with its key, keeps a sensible literal as the stated default, and has every file say where the values live. A test keeps it from drifting. Added with the `add-step` skill, no grill.
+
+## 2026-12-06: 8h, values come from config.json
+
+The in-scope skills, agents and docs now name config keys instead of literals, or keep a literal written as the default. `tests/test_config_literals.py` reads the values from `factory/config.json` (models, labels, `ports.base`, the `pr_tour` count, the glob and dotfile path entries, and small numbers only in phrases) and fails on a bare one; `tests/config_literals.allow` lists the kept defaults and fails when an entry goes stale. A bare model name added to the real factory skill makes it fail. `conflicts` is named as optional with `small_lines` 20 and `model` `sonnet`, since this repo's `config.json` lacks it (protected, untouched). Guardrail wording (owner-only merge, auto-merge off by default, `concurrency` default 1, path lists) is unchanged. `escalate_paths` covers `.claude/*` and `factory/project.md`, so the owner decides this PR. With `concurrency` set to 3 here, the test's `concurrency ... is N` and `default N` phrases look for 3, so the prose "default 1" stays unflagged; `AGENTS.md` no longer says "3".
+
+| File | Literal | Decision |
+|---|---|---|
+| `.claude/skills/factory/SKILL.md` | model names in the pipeline diagram | replaced with `models.*`, `routing`, `surface_reviewers`, `pr_tour.model` |
+| `.claude/skills/factory/SKILL.md` | `factory:approved`, `factory:needs-human` | replaced with `labels.approved`, `labels.needs_human` |
+| `.claude/skills/factory/SKILL.md` | `` `factory` `` label, `--label factory` | replaced with `labels.queue` |
+| `.claude/skills/factory/SKILL.md` | "more than 5 files", `(5)` | replaced with `pr_tour.when_files_over` / removed |
+| `.claude/skills/factory/SKILL.md` | `5100 + 10n` ports | replaced with `ports.base`, `ports.step` |
+| `.claude/skills/factory/SKILL.md` | `conflicts.model (default sonnet)` | kept as the stated default, in one sentence naming `conflicts` as optional (allowlisted) |
+| `.claude/skills/factory/SKILL.md` | `concurrency` is 1, `max_rounds`, 3-call merge limit, `localhost:8000` | kept: default stated, key named, or not config-owned |
+| `.claude/agents/approver.md` | `factory:approved`, `factory:needs-human` | replaced with the label keys |
+| `.claude/skills/planning-epic/SKILL.md` | `` `factory` `` label | replaced with `labels.queue` |
+| `AGENTS.md` | `` `factory` `` label, `factory:approved`, `concurrency` 3 | replaced / removed; the values-live-in-`config.json` sentence added |
+| `AGENTS.md` | `.gitleaks.toml` | kept: ordinary file reference (allowlisted) |
+| `README.md` | `` `factory` `` label (first sentence) | kept as the default label (allowlisted); the guardrail bullet says "queue label" |
+| `factory/project.md` | `` `factory` ``-labeled issues | replaced with "queue label" |
+| `factory/project.md` | `.gitleaks.toml` (two places) | kept: file references (allowlisted) |
+| `GLOSSARY.md`, `factory/conventions.md`, `templates/*.md`, other agents | none | no hit, no text added |
+| dashboard `localhost:8000`, the 3-call merge limit | not config-owned | not config-owned |

@@ -36,3 +36,5 @@ Unreleased: the date is added when step 9 tags it.
   `job` and `preflight` validate the new `conflicts` block, and `templates/config.json` has it.
 - **Step 8d, add-step skill** ([#54](https://github.com/jrcopeti/software-factory/pull/54)): `.claude/skills/add-step/` adds one lettered step to an existing epic without the grill: at most one question (a missing Done when), one Steps row and one DEVLOG entry, the plan PR, and after the owner merges, `sync-issues.py` (dry run, then `--yes`).
   It never files before the merge, never merges and never starts the factory; `planning-epic` points to it for a single step.
+- **Step 8h, Values come from `factory/config.json`** ([#67](https://github.com/jrcopeti/software-factory/pull/67)): skills, agents and docs name config keys (`models.*`, `labels.*`, `ports.*`, `pr_tour.when_files_over`) instead of literals, and `conflicts` is named as optional.
+  `tests/test_config_literals.py` fails on a bare config-owned value, with `tests/config_literals.allow` for kept defaults.
