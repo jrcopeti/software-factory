@@ -26,5 +26,5 @@ Unreleased: the date is added when step 9 tags it.
 - **Step 7a, pr-tour on escalation** ([#35](https://github.com/jrcopeti/software-factory/pull/35)): when the approver escalates a PR that changes more than `pr_tour.when_files_over` files, the factory runs pr-tour and gives the owner the path.
 - **Step 7b, Dashboard status colors** ([#36](https://github.com/jrcopeti/software-factory/pull/36)): an approved job's card says "MERGE IT" in green with a green border, and needs-info is yellow.
   Needs-human stays red.
-- **Step 8a, A missing review file doesn't stall a job** ([#44](https://github.com/jrcopeti/software-factory/pull/44)): when a reviewer returns without its `review-<r>.md`, the factory skill resumes it once, respawns it once, then sends the job to `needs-human`.
+- **Step 8a, A missing review file doesn't stall a job** ([#48](https://github.com/jrcopeti/software-factory/pull/48)): when a reviewer returns without its `review-<r>.md`, the factory skill resumes it once, respawns it once, then sends the job to `needs-human`.
   Every `reviewer-*.md` says to write the file before replying, and `job`'s refusal prints the next action for each missing reviewer.
