@@ -1,0 +1,49 @@
+import unittest
+
+from tests.harness import SOURCE
+
+SKILL = ".claude/skills/factory/SKILL.md"
+
+
+class OrchestratorMergeSkillTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.text = (SOURCE / SKILL).read_text()
+        start = cls.text.index("**approve.**")
+        end = cls.text.index("## Before you start")
+        cls.approve = cls.text[start:end]
+        run = cls.text.index("## /factory run")
+        cls.run_section = cls.text[run:]
+
+    def test_merge_after_approved_when_enabled(self):
+        approve = self.approve
+        self.assertIn("job merge <issue>", approve)
+        after = approve.index("advance <id> approved")
+        at = approve.index("job merge <issue>")
+        self.assertGreater(at, after)
+        passage = approve[after : at + 400]
+        self.assertIn("auto_merge.enabled", passage)
+        self.assertIn("issue number, not the PR number", approve)
+
+    def test_retry_limit_and_watch(self):
+        self.assertIn("at most 3", self.approve)
+        self.assertIn("gh pr checks <pr> --watch", self.approve)
+
+    def test_no_retry_on_failure(self):
+        self.assertIn("no retry", self.approve)
+        self.assertIn("failing checks", self.approve)
+        self.assertNotIn("refuses\nor sends the job to `needs-human`, report it", self.approve)
+
+    def test_exit_3_follows_resolver_path(self):
+        self.assertRegex(
+            self.approve, r"(?is)exit 3.{0,200}SMALL-CONFLICT.{0,300}resolver"
+        )
+
+    def test_end_of_run_list_names_merged_prs(self):
+        step4 = self.run_section[self.run_section.index("4. When nothing is queued") :]
+        self.assertIn("merged", step4[:600])
+        self.assertIn("frees the slot", step4)
+
+
+if __name__ == "__main__":
+    unittest.main()

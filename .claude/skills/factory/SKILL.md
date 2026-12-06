@@ -163,8 +163,10 @@ finished:
 **approve.** When the approver returns, read `decision.md`'s first line:
 
 - `APPROVE`: `factory/bin/job advance <id> approved`. It marks the PR ready,
-  posts the decision on it and labels the issue `factory:approved`. Then
-  count the PR's files: `gh pr view <pr> --json changedFiles --jq .changedFiles`.
+  posts the decision on it and labels the issue `factory:approved`. Then, when
+  `auto_merge.enabled` is true in `config.json`, run `factory/bin/job merge <issue>`
+  (see **Auto-merge** below); when it is off or absent the job stays `approved` and
+  the owner merges. Then count the PR's files: `gh pr view <pr> --json changedFiles --jq .changedFiles`.
   When it's more than `pr_tour.when_files_over` in `config.json` (5), spawn a
   `general-purpose` agent in the background with `model` from
   `pr_tour.model` (or the model the owner named) and the prompt
@@ -187,9 +189,17 @@ respawn the `approver` to rewrite it.
 Never merge, even an approved PR, except by `factory/bin/job merge <n>`, and
 call that only when `auto_merge.enabled` is true in `config.json`: otherwise
 no `gh pr merge`. Never push to the base. When it isn't on, the owner merges on GitHub, and
-`factory/bin/job queue` then moves the job to `merged`. If `job merge` refuses
-or sends the job to `needs-human`, report it and don't retry. A job is finished for this run when it reaches `approved`,
+`factory/bin/job queue` then moves the job to `merged`. A job is finished for this run when it reaches `approved`,
 `needs-human`, `needs-info`, `rejected` or `merged`.
+
+**Auto-merge.** Pass `job merge` the issue number, not the PR number. Make at most 3
+`job merge` calls per job. If it refuses because it just synced the base, or because the
+checks are not green yet, wait with `gh pr checks <pr> --watch` and run `job merge` again.
+It prints the same refusal for pending and failing checks, so the watch decides: when the
+checks failed, don't retry. Failing checks, any other refusal and a `needs-human` result are
+reported once with no retry; the job stays where `job merge` left it (`approved`, or
+`needs-human` if it moved it). Exit 3 (`SMALL-CONFLICT`) from `job merge` is not a retry: it
+follows the resolver path below (spawn the resolver, then `job resolve-check`).
 
 When a PR conflicts with the base, run `factory/bin/job sync-base <n>` instead of
 resuming the builder. It merges the base into the branch and, when only `PLAN.md`,
@@ -242,11 +252,13 @@ the owner its output. Never start a job with a check failing.
 3. Each time a job finishes, run `factory/bin/job queue` again and start its
    `resume` lines you aren't already running and its `new` lines.
 4. When nothing is queued or running, print `factory/bin/job summary <ids>`
-   for the jobs this run touched, then list what waits on the owner: approved
-   PRs to merge, escalated PRs to decide (merge, or give feedback with
+   for the jobs this run touched, then list the PRs the factory merged, and what
+   waits on the owner: approved PRs that auto-merge is off for or that `job merge`
+   didn't merge, escalated PRs to decide (merge, or give feedback with
    `/factory`), and questions waiting on authors.
 
-An approved job holds the one slot until the owner merges its PR, so the next
+A job whose PR the factory merged frees the slot. An approved job that isn't merged
+holds the one slot until the owner merges its PR, so the next
 job branches from a base that has it. A `needs-human` or `needs-info` job frees
 the slot.
 
