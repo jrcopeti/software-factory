@@ -1,0 +1,189 @@
+import shutil
+import sys
+
+from tests.harness import SOURCE, Env
+
+SCRIPT = ".claude/skills/planning-epic/scripts/sync-issues.py"
+PLAN = "docs/topic/PLAN.md"
+
+
+class SyncIssuesTest(Env):
+    def setUp(self):
+        super().setUp()
+        dest = self.repo / SCRIPT
+        dest.parent.mkdir(parents=True)
+        shutil.copy2(SOURCE / SCRIPT, dest)
+        self.steps = []
+
+    def set_plan(self, *steps):
+        """steps are (number, name, status) tuples; the plan is committed to the temp repo."""
+        self.steps = steps
+        rows = "".join(f"| {n} | **{name}:** Do {name}. | {name} works | {status} |\n" for n, name, status in steps)
+        plan = self.repo / PLAN
+        plan.parent.mkdir(parents=True, exist_ok=True)
+        plan.write_text("# Plan\n\n## Steps\n\n| # | Step | Done when | Status |\n| - | - | - | - |\n" + rows)
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "plan")
+
+    def body(self, num, name, status):
+        return (f"<!-- epic:{PLAN} step:{num} -->\nEpic: {PLAN}, step {num}\n\n"
+                f"## Description\nDo {name}.\n\n## Done when\n{name} works\n\n## Status\n{status}\n")
+
+    def add_api_issue(self, number, num, name, status, title=None, body=None, labels=("factory",), state="open"):
+        self.fixtures.setdefault("api_issues", []).append({
+            "number": number, "title": title or f"{num} {name}",
+            "body": body if body is not None else self.body(num, name, status),
+            "state": state, "labels": list(labels)})
+        self.save_fixtures()
+
+    def sync(self, *args):
+        return self.run_cmd([sys.executable, self.repo / SCRIPT, PLAN, *args])
+
+    def writes(self):
+        return [c for c in self.gh_calls() if c[0] == "issue"]
+
+    def assert_no_label_add_or_reopen(self):
+        for call in self.gh_calls():
+            self.assertNotIn("--add-label", call)
+            self.assertNotIn("reopen", call)
+            self.assertNotIn("--state", call)
+
+    # ---- create
+
+    def test_create_missing_step(self):
+        self.set_plan(("1", "Alpha", "todo"))
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("create", res.stdout)
+        [call] = self.writes()
+        self.assertEqual(call[:2], ["issue", "create"])
+        self.assertEqual(call[call.index("--title") + 1], "1 Alpha")
+        self.assertEqual(call[call.index("--body") + 1].split("\n")[0], f"<!-- epic:{PLAN} step:1 -->")
+        self.assertEqual(call[call.index("--label") + 1], "factory")
+
+    def test_create_no_factory_has_no_label(self):
+        self.set_plan(("1", "Alpha", "todo"))
+        res = self.sync("--no-factory", "1", "--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        [call] = self.writes()
+        self.assertEqual(call[:2], ["issue", "create"])
+        self.assertNotIn("--label", call)
+
+    def test_done_step_without_issue_is_skipped(self):
+        self.set_plan(("1", "Alpha", "done 2026-01-01 (#9)"))
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("skip", res.stdout)
+        self.assertEqual(self.writes(), [])
+
+    # ---- update
+
+    def test_update_changed_title_and_body(self):
+        self.set_plan(("1", "Alpha", "todo"))
+        self.add_api_issue(7, "1", "Alpha", "todo", title="1 Old name", body=f"<!-- epic:{PLAN} step:1 -->\nstale\n")
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        [call] = self.writes()
+        self.assertEqual(call[:3], ["issue", "edit", "7"])
+        self.assertEqual(call[call.index("--title") + 1], "1 Alpha")
+        self.assertEqual(call[call.index("--body") + 1], self.body("1", "Alpha", "todo"))
+        self.assert_no_label_add_or_reopen()
+
+    def test_in_sync_makes_no_write_call(self):
+        self.set_plan(("1", "Alpha", "todo"))
+        self.add_api_issue(7, "1", "Alpha", "todo", labels=())
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("in sync: nothing to do", res.stdout)
+        self.assertEqual(self.writes(), [])
+        self.assert_no_label_add_or_reopen()
+
+    # ---- label
+
+    def test_no_factory_removes_label(self):
+        self.set_plan(("1", "Alpha", "todo"))
+        self.add_api_issue(7, "1", "Alpha", "todo")
+        res = self.sync("--no-factory", "1", "--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.writes(), [["issue", "edit", "7", "--remove-label", "factory"]])
+
+    # ---- close
+
+    def test_close_done_step(self):
+        self.set_plan(("1", "Alpha", "done 2026-01-01 (#9)"))
+        self.add_api_issue(7, "1", "Alpha", "done 2026-01-01 (#9)")
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        [call] = self.writes()
+        self.assertEqual(call[:3], ["issue", "close", "7"])
+        self.assertTrue(call[call.index("--comment") + 1].startswith("Done:"))
+
+    def test_close_issue_whose_step_was_removed(self):
+        self.set_plan(("1", "Alpha", "todo"))
+        self.add_api_issue(7, "1", "Alpha", "todo", labels=())
+        self.add_api_issue(8, "2", "Beta", "todo")
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        [call] = self.writes()
+        self.assertEqual(call[:3], ["issue", "close", "8"])
+        comment = call[call.index("--comment") + 1]
+        self.assertIn("was removed from", comment)
+        self.assertIn(PLAN, comment)
+
+    # ---- reopen: the script warns and never reopens
+
+    def test_closed_issue_of_open_step_warns_and_is_not_reopened(self):
+        self.set_plan(("1", "Alpha", "todo"))
+        self.add_api_issue(7, "1", "Alpha", "todo", labels=(), state="closed")
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertTrue(any(l.startswith("warn") for l in res.stdout.splitlines()), res.stdout)
+        self.assertEqual(self.writes(), [])
+        self.assert_no_label_add_or_reopen()
+
+    def test_matching_closed_issue_makes_no_write_call(self):
+        status = "done 2026-01-01 (#9)"
+        self.set_plan(("1", "Alpha", status))
+        self.add_api_issue(7, "1", "Alpha", status, labels=(), state="closed")
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.writes(), [])
+
+    # ---- dry run
+
+    def test_dry_run_only_reads(self):
+        self.set_plan(("1", "Alpha", "todo"), ("2", "Beta", "todo"))
+        res = self.sync()
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("create  step 1", res.stdout)
+        self.assertIn("create  step 2", res.stdout)
+        self.assertIn("dry run: 2 change(s)", res.stdout)
+        calls = self.gh_calls()
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][:2], ["api", "--paginate"])
+        self.assertEqual(self.writes(), [])
+
+    def test_yes_makes_the_write_calls(self):
+        self.set_plan(("1", "Alpha", "todo"), ("2", "Beta", "todo"))
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertNotIn("dry run", res.stdout)
+        self.assertEqual([c[:2] for c in self.writes()], [["issue", "create"], ["issue", "create"]])
+
+    # ---- errors
+
+    def test_two_issues_for_one_step_is_an_error(self):
+        self.set_plan(("1", "Alpha", "todo"))
+        self.add_api_issue(7, "1", "Alpha", "todo")
+        self.add_api_issue(8, "1", "Alpha", "todo")
+        res = self.sync("--yes")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("step 1 has two issues", res.stderr)
+        self.assertEqual(self.writes(), [])
+
+    def test_no_factory_unknown_step_is_an_error(self):
+        self.set_plan(("1", "Alpha", "todo"))
+        res = self.sync("--no-factory", "9", "--yes")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("--no-factory names steps not in the plan: 9", res.stderr)
+        self.assertEqual(self.gh_calls(), [])
