@@ -44,7 +44,7 @@ never merges by itself: an approved PR is labeled `factory:approved`, and the ow
 merges every PR unless the owner has turned on `auto_merge.enabled` in the protected
 `factory/config.json` (off by default): then `factory/bin/job merge <n>` merges an approved PR whose
 checks are green and that touches no protected or escalate path (ADR 6). Models, routing and limits are in `factory/config.json`
-(`concurrency` is 1 by default; the owner may raise it in the protected `factory/config.json`; `frontend: false` here, so no UX/UI review). State is in
+(`concurrency` is 1 by default and the owner may raise it in the protected `factory/config.json`; this repo sets it to 3 and turns `auto_merge.enabled` on; `frontend: false` here, so no UX/UI review). State is in
 `factory/jobs/` (gitignored); `factory/bin/job` is its only writer. Checks:
 `factory/checks.sh`. Dashboard: `cd factory && python3 -m http.server`, then
 open http://localhost:8000/dashboard.html.

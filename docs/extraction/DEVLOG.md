@@ -202,3 +202,10 @@ now asserts `pr merge` only inside `cmd_merge`. Skipped and neutral checks count
 
 Round 2 review changes: `job merge` now fetches the job branch and refuses when origin's differs from the local HEAD, pushes with an explicit `HEAD:refs/heads/<branch>`, reads the checks again after a sync push, and passes `--match-head-commit` to `gh pr merge`.
 Round 3: `job merge` records `merged_by: factory` and moves to `merged` right after `gh pr merge`; the PR comment is best-effort after that.
+
+## 2026-12-06: this repo turns auto-merge on and runs 3 jobs (#34)
+
+The owner set `concurrency` to 3 and `auto_merge.enabled` to true in `factory/config.json`, by hand because it is a
+protected path. The shipped defaults are unchanged (1, and off). The unit tests copy the real config, so the
+harness now pins `concurrency` to 1 and drops `auto_merge` after the copy; without that four tests failed in CI.
+AGENTS.md says what this repo sets.

@@ -72,7 +72,7 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 - Step 12: a session in ticket-bay-bot runs it; the owner merges that PR.
 - Step 13: pin the repo.
 - Steps 10 and 11: approve each doc in its PR; the approver always escalates public prose.
-- Step 4c: turn `auto_merge.enabled` on in `factory/config.json` (a protected path), if wanted; approve the ADRs and GLOSSARY in its PR, which never auto-merges because it touches `factory/bin/`.
+- Step 4c: `auto_merge.enabled` is on in `factory/config.json` (a protected path, done by the owner in PR #34); approve the ADRs and GLOSSARY in its PR, which never auto-merges because it touches `factory/bin/`.
 - Every merge, and starting the factory (`/factory run`).
 
 ### Docs to update
