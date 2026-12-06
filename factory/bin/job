@@ -379,10 +379,16 @@ def pr_state(job):
     return gh_json("pr", "view", str(job["pr"]), "--json", "state")["state"]
 
 
-def check_reviews_done(job):
+def missing_reviews(job):
     rd = round_dir(job)
-    missing = [r for r in reviewers(job) if not (rd / f"review-{r}.md").exists()]
-    require(not missing, f"round {job['round']} is missing reviews from: {', '.join(missing)}")
+    return [r for r in reviewers(job) if not (rd / f"review-{r}.md").exists()]
+
+
+def check_reviews_done(job):
+    missing = missing_reviews(job)
+    steps = "".join(f"\n  {r}: resume it with SendMessage to write review-{r}.md; if still missing, respawn it once; "
+                    "then advance the job to needs-human (it is allowed while the review is missing)" for r in missing)
+    require(not missing, f"round {job['round']} is missing reviews from: {', '.join(missing)}{steps}")
     bad = [r for r, v in job["reviews"].items() if v not in {"PASS", "CHANGES"}]
     require(not bad, f"first line isn't a verdict in review-{bad[0]}.md" if bad else "")
 
@@ -509,6 +515,10 @@ def advance(job, stage, why=None):
                               f"See round-{job['round']}/checks.md.")
             else:
                 next_round(job)
+
+    elif old == "review" and stage == "needs-human" and missing_reviews(job):
+        escalate(job, f"Round {job['round']} is missing reviews from: {', '.join(missing_reviews(job))}, "
+                      "after one resume and one respawn.")
 
     elif old == "review":
         check_reviews_done(job)

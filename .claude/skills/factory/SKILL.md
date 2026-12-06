@@ -141,6 +141,13 @@ the same map, prompt `<header> Review round <N>.` plus the port for `ux` and
 `factory/bin/job sync <id>` so the dashboard fills in. When every reviewer has
 finished:
 
+- a reviewer finished but `round-<N>/review-<r>.md` doesn't exist: resume that
+  reviewer once with `SendMessage`: `Write round-<N>/review-<r>.md now.` If it is
+  still missing, spawn a fresh `reviewer-<r>` once for the same round with the
+  same prompt. If it is still missing, run
+  `factory/bin/job advance <id> needs-human` and tell the user which review is
+  missing. Count the resume and the respawn per reviewer per round. The
+  orchestrator never writes or fills in a review itself.
 - all PASS: `factory/bin/job advance <id> approve`, then spawn `approver` with
   `<header> PR: #<pr>. Final round: <N>.`
 - any CHANGES: `factory/bin/job advance <id> build` (or `needs-human` when it
