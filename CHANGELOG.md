@@ -5,6 +5,7 @@ entry links to the pull request that made the change.
 
 ## Unreleased
 
+- New logo (PR_TBD). The README and the dashboard header show the new white-on-black wordmark, cropped to its text. The old `docs/assets/logo.png` is replaced and the copy embedded in `factory/dashboard.html` is updated.
 - Step 14, dashboard shows the repo name ([#81](https://github.com/jrcopeti/software-factory/pull/81)). The dashboard header shows the repo's name above the `jobs/` line. Set it with `name` in `factory/config.json`; when it is empty the dashboard uses the repo of its jobs' issues.
 
 ## v0.1.1
