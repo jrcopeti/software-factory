@@ -80,6 +80,7 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 | 13 | **Pin the repo** on the owner's GitHub profile. | It shows on the profile | done 2026-12-06 |
 | 14 | **Dashboard shows the repo name:** a `name` setting in `factory/config.json` (empty in `templates/config.json`) is shown in the dashboard header, above the `jobs/` line; when it is empty the dashboard uses the `owner/name` in the jobs' issue URLs. The README's Configuration table lists it. | With `name` set the header shows it; with it empty and a job from `https://github.com/o/r/issues/1` it shows `o/r`; with neither it shows nothing; `CHANGELOG.md` has the line; `bash factory/checks.sh` passes | done 2026-12-06 (#81) |
 | 15 | **One-line installer:** `install.sh` at the repo root, kept out of `manifest.json`, clones a tag (`SF_REF`, else `DEFAULT_REF`, which each release PR sets next to the README's clone line) into a temp directory, runs `bin/software-factory` from it with the caller's arguments and deletes the clone. | `bash factory/checks.sh` passes, and a test runs `install.sh` with a fake `git` and a temp target: install and update reach `bin/software-factory`, `SF_REF` and `DEFAULT_REF` pick the tag, a relative target lands in the caller's directory, the temp clone is gone after a success and after a failing installer, a missing `git` stops it with a message, and `install.sh` is not in `manifest.json` | done 2026-12-06 (#88) |
+| 15a | **The pr-tour spawn does the whole skill:** one named pr-tour prompt block in `.claude/skills/factory/SKILL.md`, used by the APPROVE bullet, the ESCALATE bullet and the refused-`approved` paragraph, tells the agent to read the diff, write `tour-<n>.notes.json` next to the tour JSON in the `--out` directory, run `annotate.mjs`, render, and confirm `whatItDoes` and `fileNotes` in the tour JSON are non-empty (`items` only where something is worth checking). The agent replies with the HTML path first, then the item count and the high items as `file:line`; the orchestrator lines that read the reply give the owner the path from the first line. | `bash factory/checks.sh` passes, and a test asserts the block appears once, names those steps and the `--out` directory, and that each of the three places points at it | todo |
 
 ### Needs the owner
 
@@ -95,6 +96,7 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 - Step 8i: it edits `.claude/*`, on `escalate_paths`, so its PR waits for the owner; it also edits public prose (`GLOSSARY.md`, and `README.md` or `AGENTS.md` if they name a pipeline step), which the owner approves doc by doc in the PR. It ships under Unreleased: whether to cut a `v0.1.1` tag, and so what ticket-bay-bot installs in step 12, is the owner's call.
 - Step 8j: it edits `.claude/*`, on `escalate_paths`, so its PR waits for the owner; it also edits `manifest.json` (the new script) and public prose (`GLOSSARY.md` and `AGENTS.md`), which the owner approves doc by doc in the PR; `README.md` and `CLAUDE.md` are not touched.
 - Step 15: it edits public prose (`README.md`), which the owner approves in the PR; it ships under Unreleased, and cutting a tag for it is the owner's call.
+- Step 15a: it edits `.claude/skills/factory/SKILL.md`, on `escalate_paths`, so its PR waits for the owner; it ships under Unreleased.
 - Every merge, and starting the factory (`/factory run`).
 
 ### Docs to update
@@ -106,7 +108,7 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 | `AGENTS.md` | the conventions, concurrency, auto-merge and installer, once they exist, and that `install.sh` stays out of the copied core (the profile is done) | 3, 4b, 4c, 6, 8h, 15 |
 | `README.md` | written | 11 |
 | `README.md` (install section) | the one-line installer command | 15 |
-| `CHANGELOG.md` | a line per fix | 8a to 8e, 8g, 8h, 8i, 8j, 14, 15 (under Unreleased) |
+| `CHANGELOG.md` | a line per fix | 8a to 8e, 8g, 8h, 8i, 8j, 14, 15, 15a (under Unreleased) |
 | `templates/config.json`; the owner's `factory/config.json` (the owner adds the block) | the `conflicts` block | 8c |
 | `manifest.json`, `GLOSSARY.md` (Add-step; Follow-up says how one is filed), `AGENTS.md` (Software factory names add-step) | the add-step skill | 8d |
 | `GLOSSARY.md`, `README.md`, `AGENTS.md` | Step is a plan row; new Stage entry; no "step" for a pipeline phase | 8i |
