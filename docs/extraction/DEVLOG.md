@@ -377,3 +377,7 @@ The owner noticed "step" names two things: a row of a `PLAN.md` and a phase of t
 ## 2026-12-06: 8i, stage vs step
 
 The pipeline phases are now "stages" in the agent descriptions and summary templates, the factory skill and one dashboard comment (#71). `GLOSSARY.md` has a Stage entry, a plain Step entry and `epic → step → issue → job`; `CHANGELOG.md` has an Unreleased section. Wording only: no state name, script or config changed. `README.md` and `AGENTS.md` had no "step" for a phase. The PR touches `.claude/*`, so the owner approves it.
+
+## 2026-12-06: add step 8j, add-step numbering
+
+The owner saw that `add-step` can only number a new row with a letter after the step it extends (8f, 4d), so it can't add a new whole-numbered step like 15, and letters run out at `z`. From reading it, `sync-issues.py` treats the number as an opaque string (it goes into the issue marker `step:<n>` and `--no-factory <n>`), so the limit looks to be only in the skill; that was read, not run, so 8j adds a sync test for a new whole number and a letter. Added 8j: a small script picks the number (next letter for a follow-up, next whole number for new work), the owner can pass a number to use directly (`/add-step <n> <task>`), and an unclear case costs one yes/no question. Interpretation to confirm in review: "`add-step <n>`" means the owner passes the step number to use. It edits `.claude/*`, on `escalate_paths`, so its PR waits for the owner.
