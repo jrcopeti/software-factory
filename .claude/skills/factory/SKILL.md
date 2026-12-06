@@ -101,7 +101,7 @@ Start every message to it with `<header>` too.
 
 ## Advancing a job
 
-Each step below runs when the previous agent or script finishes. Report one
+Each stage below runs when the previous agent or script finishes. Report one
 short line per transition, e.g. `004-dark-mode #12: gate PASS → reviewing (code, ux, ui)`.
 
 **intake.** Spawn `intake` with `<header>`. When it returns, read its
@@ -274,7 +274,7 @@ job branches from a base that has it. A `needs-human` or `needs-info` job frees
 the slot.
 
 **Resuming.** State lives in files, so a new session picks up where a dead one
-stopped. For a `resume` job, run its stage's step again: `intake` and `spec`
+stopped. For a `resume` job, run that stage again: `intake` and `spec`
 respawn their agent; `build` spawns a new builder told it is resuming (it reads
 `build.md` and `git log` to see how far the last one got); `gate` runs the
 gate; `review` spawns only the reviewers whose `review-<r>.md` is missing in
@@ -283,7 +283,7 @@ as `resume`: run `factory/bin/job advance <id> intake` and go to **intake**.
 
 ## /factory run <n>
 
-Run one issue with the same steps. If `factory/bin/job queue` shows a job for
+Run one issue with the same stages. If `factory/bin/job queue` shows a job for
 it, resume that job; otherwise `factory/bin/job create <n>`. Finish with the
 summary line for that job.
 

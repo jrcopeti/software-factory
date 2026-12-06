@@ -68,7 +68,7 @@ The project's additions to this list are in `factory/project.md`; escalate on th
 APPROVE | ESCALATE
 
 ## Summary
-- 3 to 5 short bullets: what happened in this step and why
+- 3 to 5 short bullets: what happened in this stage and why
 
 ## Why
 Two or three sentences.
