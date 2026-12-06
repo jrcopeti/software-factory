@@ -224,3 +224,11 @@ copies the manifest core, adds the `templates/` starters only where absent, and 
 per core file). `update` refuses over an edited or missing core file even with `--yes`, never touches the profile files, and lists
 files dropped from the manifest without deleting them. Both are dry runs unless `--yes`; paths with `..`, absolute paths and
 symlinks are refused; `doctor` is read-only and runs the target's `preflight`. Tests in `tests/test_installer.py` (#6).
+
+## 2026-12-06: tests for sync-issues (step 5)
+
+`tests/test_sync_issues.py` runs a copy of `sync-issues.py` against a temp git repo and the fake `gh`, which gained an
+`api --paginate` handler that prints `api_issues` fixtures one JSON object per line. It covers create (with and without
+`--no-factory`), the done skip, update, in sync, label removal, close for done and removed steps, the dry run against
+`--yes`, and both error exits. "Reopen" is tested as "warns and does not reopen", since the script has no reopen path.
+No bug found in the script (#37).
