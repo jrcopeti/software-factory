@@ -18,6 +18,7 @@
     --pass: #50fa7b;
     --changes: #ffb86c;
     --human: #ff5555;
+    --info: #f1fa8c;
     --merged: #bd93f9;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
@@ -87,9 +88,21 @@
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--human) 40%, transparent),
                 0 8px 24px -12px color-mix(in srgb, var(--human) 60%, transparent);
   }
+  .card.approved {
+    border-color: var(--pass);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--pass) 40%, transparent),
+                0 8px 24px -12px color-mix(in srgb, var(--pass) 60%, transparent);
+  }
+  .card.needs-info {
+    border-color: var(--info);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--info) 40%, transparent),
+                0 8px 24px -12px color-mix(in srgb, var(--info) 60%, transparent);
+  }
   .card.done { opacity: .72; }
   .card.rejected .feature { text-decoration: line-through; text-decoration-color: var(--faint); }
   .flag.wait { color: var(--changes); }
+  .flag.approved { color: var(--pass); }
+  .flag.info { color: var(--info); }
   .card-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
   .num { font-family: var(--mono); font-size: 12px; color: var(--muted); }
   .card-top .num { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -379,9 +392,9 @@ function card(job, rounds) {
   const human = job.stage === 'needs-human' || job.stage === 'approved'
   const done = job.stage === 'merged' || job.stage === 'rejected'
   const [num, ...slug] = job.id.split('-')
-  const flag = job.stage === 'approved' ? '<span class="flag">approved: merge it</span>'
+  const flag = job.stage === 'approved' ? '<span class="flag approved">MERGE IT</span>'
     : human ? '<span class="flag">your call</span>'
-    : job.stage === 'needs-info' ? '<span class="flag wait">asked author</span>'
+    : job.stage === 'needs-info' ? '<span class="flag info">asked author</span>'
     : job.stage === 'rejected' ? '<span class="flag wait">rejected</span>' : ''
   const risk = job.intake?.risk
   const meta = [

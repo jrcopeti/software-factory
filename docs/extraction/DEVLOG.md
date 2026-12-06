@@ -210,6 +210,29 @@ protected path. The shipped defaults are unchanged (1, and off). The unit tests 
 harness now pins `concurrency` to 1 and drops `auto_merge` after the copy; without that four tests failed in CI.
 AGENTS.md says what this repo sets.
 
+## 2026-12-06: dashboard status colors (step 7b)
+
+Approved cards now have a green border, glow and a green `MERGE IT` flag (`--pass`); needs-info cards have a yellow
+border, glow and flag from a new `--info` variable. Needs-human stays red, and rejected keeps its orange flag. The
+`human` class still drives the hint and the Owner column; the colours are stage-class overrides after `.card.human`.
+Only `factory/dashboard.html` changed (#36).
+
+## 2026-12-06: installer (step 6)
+
+`bin/software-factory` has `install`, `update` and `doctor`, in stdlib Python, copying from the checkout it lives in. `install`
+copies the manifest core, adds the `templates/` starters only where absent, and writes `factory/installed.json` (version, sha256
+per core file). `update` refuses over an edited or missing core file even with `--yes`, never touches the profile files, and lists
+files dropped from the manifest without deleting them. Both are dry runs unless `--yes`; paths with `..`, absolute paths and
+symlinks are refused; `doctor` is read-only and runs the target's `preflight`. Tests in `tests/test_installer.py` (#6).
+
+## 2026-12-06: tests for sync-issues (step 5)
+
+`tests/test_sync_issues.py` runs a copy of `sync-issues.py` against a temp git repo and the fake `gh`, which gained an
+`api --paginate` handler that prints `api_issues` fixtures one JSON object per line. It covers create (with and without
+`--no-factory`), the done skip, update, in sync, label removal, close for done and removed steps, the dry run against
+`--yes`, and both error exits. "Reopen" is tested as "warns and does not reopen", since the script has no reopen path.
+No bug found in the script (#37).
+
 ## 2026-12-06: pr-tour on escalation (#23)
 
 Step 7a. The ESCALATE branch in `.claude/skills/factory/SKILL.md` now counts the PR's files after `advance <id> needs-human`
