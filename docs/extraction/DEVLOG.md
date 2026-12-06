@@ -201,3 +201,4 @@ guardrails, approver and profile reworded. `templates/config.json` has the `auto
 now asserts `pr merge` only inside `cmd_merge`. Skipped and neutral checks count as passing.
 
 Round 2 review changes: `job merge` now fetches the job branch and refuses when origin's differs from the local HEAD, pushes with an explicit `HEAD:refs/heads/<branch>`, reads the checks again after a sync push, and passes `--match-head-commit` to `gh pr merge`.
+Round 3: `job merge` records `merged_by: factory` and moves to `merged` right after `gh pr merge`; the PR comment is best-effort after that.

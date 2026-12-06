@@ -163,6 +163,17 @@ class MergeTest(Env):
         summary = self.job("summary")
         self.assertIn("factory", summary.stdout)
 
+    def test_failed_comment_after_merge_still_records_the_merge(self):
+        self.at_approved()
+        gh = self.tmp / "fakebin" / "gh"
+        gh.write_text(gh.read_text().replace(
+            "fx = json.load", 'if args[:2] == ["pr", "comment"]:\n    sys.exit(1)\nfx = json.load', 1))
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(len(self.merge_calls()), 1)
+        self.assertEqual(self.job_state()["stage"], "merged")
+        self.assertEqual(self.job_state()["merged_by"], "factory")
+
     def test_behind_branch_is_merged_gated_and_pushed(self):
         wt = self.at_approved()
         self.push_to_main({"other.txt": "theirs\n"})

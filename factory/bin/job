@@ -725,10 +725,13 @@ def cmd_merge(job):
     hits = path_matches(job)
     require(not hits, f"protected_paths or escalate_paths match {', '.join(hits)}: the owner merges this PR")
     gh("pr", "merge", str(job["pr"]), "--merge", "--match-head-commit", git(job, "rev-parse", "HEAD").stdout.strip())
-    comment("pr", job["pr"], "### Factory: merged\n\nThe factory merged this PR under `auto_merge`.")
     job["merged_by"] = "factory"
     save(job)
     save(advance(sync(job), "merged"))
+    try:  # the merge is final: a failed comment must not undo the record of it
+        comment("pr", job["pr"], "### Factory: merged\n\nThe factory merged this PR under `auto_merge`.")
+    except Refused as e:
+        print(f"job: merged, but the PR comment failed: {e}", file=sys.stderr)
     print(f"{job['id']}: merged")
 
 
