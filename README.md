@@ -16,27 +16,17 @@ skills that live outside this repo: `adversarial-tester` and `pr-tour`, plus the
 domain-modeling skills from the `mattpocock-skills` plugin for planning. `doctor` checks the first
 two, and `factory/bin/preflight --planning` checks the planning ones.
 
-Clone this repo at the latest release tag (`v0.1.3`) and run the installer on the repo you want the
-factory in. It only shows what it would do until you add `--yes`:
-
-```sh
-git clone --branch v0.1.3 https://github.com/jrcopeti/software-factory
-cd software-factory
-python3 bin/software-factory install <target>          # dry run
-python3 bin/software-factory install <target> --yes    # copy the files
-```
-
-Or run the one-line installer. It clones the release tag into a temporary directory, runs the installer
-from it and deletes the clone. Like the commands above, it only shows what it would do until you add
-`--yes`:
+Run the one-line installer on the repo you want the factory in. It clones the latest release tag
+(`v0.1.3`) into a temporary directory, runs the installer from it and deletes the clone. It only shows
+what it would do until you add `--yes`:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.3/install.sh | bash -s -- install <target>          # dry run
 curl -fsSL https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.3/install.sh | bash -s -- install <target> --yes    # copy the files
 ```
 
-Piping a script into a shell is a trust decision: you run whatever the URL serves. To read it first,
-download it, read it, then run it:
+Piping a script into a shell means you run whatever the URL serves. The script is short and pinned to
+the release tag, and you can read it first: download it, read it, then run it from disk:
 
 ```sh
 curl -fsSL -o install.sh https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.3/install.sh
@@ -45,15 +35,15 @@ bash install.sh install <target> --yes
 ```
 
 The script clones the tag in its `DEFAULT_REF` (set `SF_REF` to use another). Each release PR updates
-`DEFAULT_REF` in `install.sh` together with the clone line above. Use `update` in place of `install`
-to update a target. Both add `/factory/jobs/` and `/.worktrees/` to the target's `.gitignore` when they are missing
-(creating the file if needed), so the factory's runtime files stay out of git.
+`DEFAULT_REF` in `install.sh` together with the version in the URLs above. `install` adds
+`/factory/jobs/` and `/.worktrees/` to the target's `.gitignore` when they are missing (creating the
+file if needed), so the factory's runtime files stay out of git.
 
 In the target, edit the three files that describe your project: `factory/project.md`,
 `factory/config.json` and `factory/checks.sh`. Then check the setup:
 
 ```sh
-python3 bin/software-factory doctor <target>
+curl -fsSL https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.3/install.sh | bash -s -- doctor <target>
 ```
 
 `doctor` changes nothing and runs the target's `factory/bin/preflight`. When it prints `preflight: ready` and `doctor: ok`, start
@@ -73,9 +63,11 @@ factory/bin/dashboard
 It prints the URL to open; each project gets its own port, so several dashboards can run at once. Cards turn green with "MERGE IT" when a PR is ready
 for you, and red when it needs your call.
 
-To move a target to a newer version, check out that version here and run
-`python3 bin/software-factory update <target>` (add `--yes` to apply it). `update` refuses to
-overwrite a core file you edited or deleted.
+To move a target to a newer version, run the installer again with `update` in place of `install`,
+using the URL of the newer release. A URL pinned to an old tag installs that old version, so change
+the tag in it. To pick a tag without editing the URL, set `SF_REF` on the `bash` side of the pipe:
+`curl -fsSL <url> | SF_REF=<tag> bash -s -- update <target>`. Add `--yes` to apply it. `update` refuses to
+overwrite a core file you edited or deleted, and adds the same `.gitignore` lines when they are missing.
 
 If you contribute to this repo itself, run `git config core.hooksPath .githooks` in your clone and
 `brew install gitleaks exiftool` once. The hooks block secrets, personal data and image metadata.
