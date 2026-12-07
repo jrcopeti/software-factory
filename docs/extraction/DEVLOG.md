@@ -504,3 +504,5 @@ Reviewed with `/code-review` (`--max-findings all`) and with adversarial-tester,
 - Two "Docs to update" rows now say the README install section moved to INSTALL.md, and `sync-issues.py` is formatted again.
 
 Left for the owner: INSTALL.md and `templates/README.md` exist on main but in no tag yet. Until a release that has them is cut, the guide's tag check stops every install.
+
+The owner set `claude-sonnet-5-5` `cache_read` to 0.2 in `factory/config.json`, the template's value, so the two price tables now match.
