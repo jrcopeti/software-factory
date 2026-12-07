@@ -460,3 +460,7 @@ The owner asked for an ADR with step 17. Added `docs/adr/0007-dashboard-port-per
 ## 2026-12-07: step 17, dashboard on its own port
 
 `factory/bin/dashboard` serves `factory/` with `http.server` through the handler's `directory=` argument, bound to `127.0.0.1`. The start port is 8000 plus a sha256 of the main worktree's path (from `git rev-parse --git-common-dir`) modulo 1000; it binds directly and moves to the next port on `EADDRINUSE`, wrapping 8999 to 8000, and exits non-zero when the range is full. Outside a git repo it hashes the given path. One optional path argument exists for tests. Tests in `tests/test_dashboard.py` cover each Done when; ADR 7 is unchanged. The README, `manifest.json` and `CHANGELOG.md` are updated (#97).
+
+## 2026-12-07: README keeps one install path
+
+The README had two ways to install: clone the tag and run `bin/software-factory`, or the one-line `install.sh` from step 15. Kept the one-liner, with the download-and-read option, and dropped the clone block. `doctor` and `update` run through the same script, which already passes `install`, `update` and `doctor` on. A release PR now bumps the tag in the README URLs and in `DEFAULT_REF`. Installing from a fork or a local checkout is no longer documented; `install.sh` has the repo URL fixed, and no one has asked for it. Not an epic step, so no new `PLAN.md` row; step 15's row now names the URLs.

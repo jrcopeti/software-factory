@@ -64,7 +64,9 @@ It prints the URL to open; each project gets its own port, so several dashboards
 for you, and red when it needs your call.
 
 To move a target to a newer version, run the installer again with `update` in place of `install`,
-using the URL of the newer release (or `SF_REF=<tag>`). Add `--yes` to apply it. `update` refuses to
+using the URL of the newer release. A URL pinned to an old tag installs that old version, so change
+the tag in it. To pick a tag without editing the URL, set `SF_REF` on the `bash` side of the pipe:
+`curl -fsSL <url> | SF_REF=<tag> bash -s -- update <target>`. Add `--yes` to apply it. `update` refuses to
 overwrite a core file you edited or deleted, and adds the same `.gitignore` lines when they are missing.
 
 If you contribute to this repo itself, run `git config core.hooksPath .githooks` in your clone and
