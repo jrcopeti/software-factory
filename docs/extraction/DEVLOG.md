@@ -448,3 +448,11 @@ The owner first asked for all four lines of this repo's `.gitignore`, then decid
 ## 2026-12-07: step 16, install keeps runtime files out of git
 
 `install` and `update` in `bin/software-factory` now ensure the target's `.gitignore` has `/factory/jobs/` and `/.worktrees/`, appending only the missing ones (the unanchored forms count as present) and adding a final newline first when it is missing. A `.gitignore` that is not a regular file stops the command with the other pre-write checks, and `update` still refuses over a drifted core file before touching it. `doctor` reports a missing line and files tracked under `factory/jobs/` or `.worktrees/`, printing `git rm -r --cached <path>` with the warning. Tests in `tests/test_installer.py` cover each case; `bash factory/checks.sh` passes (#94).
+
+## 2026-12-07: add step 17, dashboard on its own port
+
+The README's `cd factory && python3 -m http.server` always uses port 8000, so a second project's dashboard cannot start while another is running. Added step 17: a `factory/bin/dashboard` launcher that serves `factory/` on `127.0.0.1` only, picks a stable port in 8000-8999 from a sha256 of the main worktree's path, moves to the next port when binding fails, and prints the dashboard URL. It keeps `http.server`'s directory listing, which `dashboard.html` reads. The step also covers the `manifest.json` entry, tests, the README command and URL, and a `CHANGELOG.md` line. New work, not a follow-up.
+
+## 2026-12-07: step 17 gets an ADR
+
+The owner asked for an ADR with step 17. Added `docs/adr/0007-dashboard-port-per-project.md`: why the port is hashed per project with a sha256, why it binds to `127.0.0.1`, and why it keeps `http.server`. The step 17 row and its Done when now name it.
