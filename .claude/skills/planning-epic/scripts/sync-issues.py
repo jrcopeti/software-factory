@@ -8,8 +8,8 @@ One issue per step, titled "<#> <name>", with the step's description, Done
 when and Status in the body, in the repo that holds the plan. A new issue for a
 step that isn't done gets the queue label (`labels.queue` in the repo's
 factory/config.json) unless the step is in --no-factory (a step only the owner
-can do); a step in --no-factory loses the label. The script never adds the label to an existing issue, so a job the owner
-rejected stays out of the queue. A done step's open issue is closed; a done
+can do); a step in --no-factory loses the label. The script never adds the
+label to an existing issue, so a job the owner rejected stays out of the queue. A done step's open issue is closed; a done
 step with no issue gets none. An issue whose step left the plan is closed with
 a comment. A closed issue whose step isn't done is reported, never reopened.
 
@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
 
 def die(msg):
     print(f"sync-issues: {msg}", file=sys.stderr)
@@ -37,8 +38,8 @@ def queue_label(top):
         label = json.loads(path.read_text())["labels"]["queue"]
     except (OSError, ValueError, KeyError, TypeError):
         die(f"can't read labels.queue from {path}")
-    if not isinstance(label, str) or not label.strip():
-        die(f"labels.queue in {path} must be a label name")
+    if not isinstance(label, str) or not label.strip() or label != label.strip() or "," in label:
+        die(f"labels.queue in {path} must be a label name, with no comma or surrounding spaces")
     return label
 
 

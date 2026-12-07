@@ -112,9 +112,9 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 | `docs/adr/0004-only-the-owner-merges.md`, new ADR 6, `GLOSSARY.md` | amend ADR 4; add auto-merge; change Owner and Recommendation | 4c |
 | `AGENTS.md` | the conventions, concurrency, auto-merge and installer, once they exist, and that `install.sh` stays out of the copied core (the profile is done) | 3, 4b, 4c, 6, 8h, 15 |
 | `README.md` | written | 11 |
-| `README.md` (install section) | the one-line installer command | 15 |
+| `README.md` (install section; moved to `INSTALL.md` in step 18) | the one-line installer command | 15 |
 | `CHANGELOG.md` | a line per fix | 8a to 8e, 8g, 8h, 8i, 8j, 14, 15, 15a (under Unreleased) |
-| `CHANGELOG.md`, `README.md` (install section) | a line for the `.gitignore` entries; the README says install and update add them | 16 |
+| `CHANGELOG.md`, `README.md` (install section; moved to `INSTALL.md` in step 18) | a line for the `.gitignore` entries; the README says install and update add them | 16 |
 | `README.md` (Quick start, Guardrails, More), `AGENTS.md`, `docs/threat-model.md`, `CHANGELOG.md`; new `INSTALL.md` and `templates/README.md` | settings named by key; the agent install guide and the profile guide | 18 |
 | `manifest.json`, `CHANGELOG.md`, `README.md` (the dashboard command and URL), `docs/adr/0007-dashboard-port-per-project.md` (new; the port, localhost-only and `http.server` decision) | the dashboard launcher | 17 |
 | `templates/config.json`; the owner's `factory/config.json` (the owner adds the block) | the `conflicts` block | 8c |

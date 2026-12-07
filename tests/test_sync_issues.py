@@ -60,6 +60,16 @@ class SyncIssuesTest(Env):
         [call] = self.writes()
         self.assertEqual(call[call.index("--label") + 1], "build-me")
 
+    def test_a_label_gh_would_misread_stops(self):
+        labels = json.loads((self.repo / "factory" / "config.json").read_text())["labels"]
+        self.set_plan(("1", "Alpha", "todo"))
+        for bad in ("a,b", " padded ", ""):
+            self.set_config(labels={**labels, "queue": bad})
+            res = self.sync("--yes")
+            self.assertNotEqual(res.returncode, 0, bad)
+            self.assertIn("labels.queue", res.stderr)
+        self.assertEqual(self.writes(), [])
+
     def test_missing_config_stops(self):
         (self.repo / "factory" / "config.json").unlink()
         self.set_plan(("1", "Alpha", "todo"))

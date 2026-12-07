@@ -301,7 +301,7 @@ class ResolveTest(Env):
 
 class ConflictsConfigTest(Env):
     BAD = ({"small_lines": True}, {"small_lines": 0}, {"small_lines": -1}, {"small_lines": 2.5},
-           {"small_lines": "20"}, {"model": ""}, {"model": 3}, {"model": "  "}, 5)
+           {"small_lines": "20"}, {"model": ""}, {"model": 3}, {"model": "  "}, {"model": "my model"}, {"model": "a=b"}, 5)
 
     def test_templates_config_has_the_block(self):
         config = json.loads((SOURCE / "templates" / "config.json").read_text())

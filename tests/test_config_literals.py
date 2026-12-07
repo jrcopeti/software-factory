@@ -18,10 +18,26 @@ An entry that no longer matches anything fails the test.
 
 import json
 import re
+import types
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_preflight():
+    """factory/bin/preflight as a module, for its frontmatter_model (the one parser).
+
+    Exec'd from source, so no __pycache__ lands in factory/bin/ (the harness copies that folder).
+    """
+    path = ROOT / "factory" / "bin" / "preflight"
+    module = types.ModuleType("preflight")
+    module.__file__ = str(path)
+    exec(compile(path.read_text(), str(path), "exec"), module.__dict__)
+    return module
+
+
+frontmatter_model = load_preflight().frontmatter_model
 ALLOW = ROOT / "tests" / "config_literals.allow"
 GLOBS = [
     ".claude/skills/*/SKILL.md",
@@ -156,22 +172,16 @@ class ConfigLiteralsTest(unittest.TestCase):
                     allowed.setdefault(f"reviewer-{name}", set()).add(model)
         wrong = []
         for path in sorted((ROOT / ".claude/agents").glob("*.md")):
-            lines = path.read_text().splitlines()
-            front = lines[1:lines.index("---", 1)] if lines and lines[0] == "---" else []
-            for line in front:
-                if line.startswith("model:"):
-                    model = line.split(":", 1)[1].strip().strip("'\"")
-                    if model not in allowed.get(path.stem, set()):
-                        wrong.append(f"{path.name}: model {model}, config has {sorted(allowed.get(path.stem, []))}")
+            model = frontmatter_model(path)
+            if model is not None and model not in allowed.get(path.stem, set()):
+                wrong.append(f"{path.name}: model {model}, config has {sorted(allowed.get(path.stem, []))}")
         self.assertEqual([], wrong, "an agent's frontmatter model differs from factory/config.json")
 
     def test_skill_frontmatter_model_matches_both_configs(self):
         """The planning skills run on models.<name>; Claude Code reads only their frontmatter."""
         wrong = []
         for name in ("planning-epic", "add-step"):
-            lines = (ROOT / ".claude/skills" / name / "SKILL.md").read_text().splitlines()
-            front = lines[1:lines.index("---", 1)]
-            model = next((l.split(":", 1)[1].strip() for l in front if l.startswith("model:")), None)
+            model = frontmatter_model(ROOT / ".claude/skills" / name / "SKILL.md")
             for label, config in (("factory", self.config), ("templates", self.template)):
                 if model != config["models"].get(name):
                     wrong.append(f"{name}: frontmatter {model!r}, {label}/config.json {config['models'].get(name)!r}")

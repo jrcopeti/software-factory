@@ -80,8 +80,9 @@ Go through the keys in this order:
    `preflight` fails. Create them from the config:
 
    ```sh
+   have="$(gh label list --limit 500 --json name --jq '.[].name')"
    python3 -c 'import json; print("\n".join(json.load(open("factory/config.json"))["labels"].values()))' |
-     while read -r label; do gh label create "$label" || true; done
+     while read -r label; do grep -qxF -- "$label" <<<"$have" || gh label create "$label"; done
    ```
 
 5. **`branch_types`**: the Conventional Commits types a job branch may have. Intake picks one per

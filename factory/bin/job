@@ -156,8 +156,8 @@ def check_conflicts():
     small, model = block.get("small_lines", 20), block.get("model", "sonnet")
     require(isinstance(small, int) and not isinstance(small, bool) and small >= 1,
             f"conflicts.small_lines must be a positive whole number (1 or more) in factory/config.json, not {small!r}")
-    require(isinstance(model, str) and model.strip(),
-            f"conflicts.model must be a model name (a non-empty string) in factory/config.json, not {model!r}")
+    require(isinstance(model, str) and re.fullmatch(r"[A-Za-z0-9._\[\]-]+", model),
+            f"conflicts.model must be a model name (letters, digits, '.', '-', '_', '[', ']') in factory/config.json, not {model!r}")
     return small, model
 
 

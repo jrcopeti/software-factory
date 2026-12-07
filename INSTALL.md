@@ -32,11 +32,14 @@ All of these must hold before you change anything:
 Pick the release: the newest `v*` tag, unless the user names one.
 
 ```sh
-git ls-remote --tags --refs --sort=-v:refname https://github.com/jrcopeti/software-factory 'v*' | head -1
+git ls-remote --tags --refs --sort=-v:refname https://github.com/jrcopeti/software-factory 'v*' |
+  head -1 | sed 's#.*refs/tags/##'
 ```
 
 `<tag>` below means that tag, and `<raw>` means
-`https://raw.githubusercontent.com/jrcopeti/software-factory/<tag>`.
+`https://raw.githubusercontent.com/jrcopeti/software-factory/<tag>`. Check that the tag has this
+guide's profile guide: `curl -fsSIL <raw>/templates/README.md` must succeed. If it fails, the tag
+is older than this guide, so stop and tell the user to pick a newer release.
 
 Then make a branch off the fresh base branch for the install:
 
@@ -93,8 +96,9 @@ Leave `concurrency` and `auto_merge.enabled` at the template's values unless the
 Create every label named under `labels` in `factory/config.json`. Read the names from the file:
 
 ```sh
+have="$(gh label list --limit 500 --json name --jq '.[].name')"
 python3 -c 'import json; print("\n".join(json.load(open("factory/config.json"))["labels"].values()))' |
-  while read -r label; do gh label create "$label" || true; done
+  while read -r label; do grep -qxF -- "$label" <<<"$have" || gh label create "$label"; done
 ```
 
 Add this section to the target's `AGENTS.md`, or to `CLAUDE.md` if the project only has that one.
@@ -161,4 +165,6 @@ and refuses when a core file was edited or deleted. If the user changed `models.
 value before `update`, and set it to the config's value again after. Then run step 4 again and commit
 `factory/installed.json` with the new files. A newer `templates/config.json` may add keys: compare
 it with the target's `factory/config.json` and tell the user about any new key, since only they
-edit that file.
+edit that file. When `preflight` then fails with `add <keys> to models`, the release added models
+for the planning skills (`planning-epic` and `add-step`): copy those keys from the release's
+`templates/config.json`.
