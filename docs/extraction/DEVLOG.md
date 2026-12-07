@@ -456,3 +456,7 @@ The README's `cd factory && python3 -m http.server` always uses port 8000, so a 
 ## 2026-12-07: step 17 gets an ADR
 
 The owner asked for an ADR with step 17. Added `docs/adr/0007-dashboard-port-per-project.md`: why the port is hashed per project with a sha256, why it binds to `127.0.0.1`, and why it keeps `http.server`. The step 17 row and its Done when now name it.
+
+## 2026-12-07: step 17, dashboard on its own port
+
+`factory/bin/dashboard` serves `factory/` with `http.server` through the handler's `directory=` argument, bound to `127.0.0.1`. The start port is 8000 plus a sha256 of the main worktree's path (from `git rev-parse --git-common-dir`) modulo 1000; it binds directly and moves to the next port on `EADDRINUSE`, wrapping 8999 to 8000, and exits non-zero when the range is full. Outside a git repo it hashes the given path. One optional path argument exists for tests. Tests in `tests/test_dashboard.py` cover each Done when; ADR 7 is unchanged. The README, `manifest.json` and `CHANGELOG.md` are updated (#97).
