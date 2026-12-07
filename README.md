@@ -67,10 +67,10 @@ The factory builds every open issue with the queue label, one at a time (or a fe
 `concurrency`). Watch the jobs on the dashboard:
 
 ```sh
-cd factory && python3 -m http.server
+factory/bin/dashboard
 ```
 
-Then open http://localhost:8000/dashboard.html. Cards turn green with "MERGE IT" when a PR is ready
+It prints the URL to open; each project gets its own port, so several dashboards can run at once. Cards turn green with "MERGE IT" when a PR is ready
 for you, and red when it needs your call.
 
 To move a target to a newer version, check out that version here and run

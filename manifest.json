@@ -14,6 +14,7 @@
     ".claude/skills/factory/SKILL.md",
     ".claude/skills/planning-epic/SKILL.md",
     ".claude/skills/planning-epic/scripts/sync-issues.py",
+    "factory/bin/dashboard",
     "factory/bin/gate",
     "factory/bin/job",
     "factory/bin/preflight",

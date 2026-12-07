@@ -1,0 +1,156 @@
+"""factory/bin/dashboard: stable per-project port, localhost only, serves factory/."""
+
+import importlib.machinery
+import importlib.util
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import unittest
+import urllib.request
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parents[1]
+SCRIPT = SOURCE / "factory" / "bin" / "dashboard"
+URL_RE = re.compile(r"^http://127\.0\.0\.1:(\d+)/dashboard\.html$")
+
+
+def load():
+    sys.dont_write_bytecode = True
+    loader = importlib.machinery.SourceFileLoader("dashboard_script", str(SCRIPT))
+    spec = importlib.util.spec_from_loader("dashboard_script", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def git(cwd, *args):
+    subprocess.run(["git", "-C", str(cwd), "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+                   check=True, capture_output=True)
+
+
+class DashboardTest(unittest.TestCase):
+    def setUp(self):
+        self.mod = load()
+        self.tmp = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.factory = self.tmp / "project" / "factory"
+        (self.factory / "bin").mkdir(parents=True)
+        (self.factory / "jobs" / "job-a").mkdir(parents=True)
+        (self.factory / "dashboard.html").write_text("<title>fake dashboard</title>")
+        shutil.copy(SCRIPT, self.factory / "bin" / "dashboard")
+
+    def launch(self, *args):
+        proc = subprocess.Popen([sys.executable, str(self.factory / "bin" / "dashboard"), *args],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+        def stop():
+            proc.terminate()
+            proc.wait()
+            proc.stdout.close()
+            proc.stderr.close()
+
+        self.addCleanup(stop)
+        url = proc.stdout.readline().strip()
+        self.assertRegex(url, URL_RE)
+        return url
+
+    def free_ports(self, n):
+        """n consecutive ports that are free now, as (first, [sockets holding none])."""
+        for first in range(20000, 60000, 7):
+            socks = []
+            try:
+                for p in range(first, first + n):
+                    s = socket.socket()
+                    socks.append(s)
+                    s.bind(("127.0.0.1", p))
+            except OSError:
+                continue
+            finally:
+                for s in socks:
+                    s.close()
+            return first
+        self.fail("no free ports")
+
+    def test_same_path_same_port(self):
+        self.assertEqual(self.mod.port_for("/a/b"), self.mod.port_for("/a/b"))
+        code = ("import importlib.machinery as m, importlib.util as u, sys; sys.dont_write_bytecode = True; "
+                f"l = m.SourceFileLoader('d', {str(SCRIPT)!r}); mod = u.module_from_spec(u.spec_from_loader('d', l)); "
+                "l.exec_module(mod); print(mod.port_for('/a/b'))")
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        self.assertEqual(int(out.stdout), self.mod.port_for("/a/b"))
+
+    def test_port_in_range(self):
+        for i in range(500):
+            self.assertTrue(8000 <= self.mod.port_for(f"/some/path/{i}") <= 8999)
+
+    def test_worktree_gets_main_checkout_port(self):
+        repo = self.tmp / "repo"
+        repo.mkdir()
+        git(repo, "init", "-q")
+        git(repo, "commit", "-q", "--allow-empty", "-m", "init")
+        wt = repo / ".worktrees" / "job"
+        git(repo, "worktree", "add", "-q", str(wt), "-b", "job")
+        main = self.mod.main_worktree(repo)
+        self.assertEqual(main, repo)
+        self.assertEqual(self.mod.main_worktree(wt), main)
+        self.assertEqual(self.mod.port_for(self.mod.main_worktree(wt)), self.mod.port_for(main))
+
+    def test_taken_port_moves_to_next(self):
+        first = self.free_ports(2)
+        self.mod.LOW, self.mod.HIGH = first, first + 1
+        holder = socket.socket()
+        self.addCleanup(holder.close)
+        holder.bind(("127.0.0.1", first))
+        server = self.mod.bind(first, self.factory)
+        self.addCleanup(server.server_close)
+        self.assertEqual(server.server_address[1], first + 1)
+
+    def test_wraps_and_full_range_exits(self):
+        first = self.free_ports(3)
+        self.mod.LOW, self.mod.HIGH = first, first + 2
+        holder = socket.socket()
+        self.addCleanup(holder.close)
+        holder.bind(("127.0.0.1", first + 2))
+        server = self.mod.bind(first + 2, self.factory)
+        self.addCleanup(server.server_close)
+        self.assertEqual(server.server_address[1], first)
+        more = []
+        for p in (first + 1,):
+            s = socket.socket()
+            more.append(s)
+            self.addCleanup(s.close)
+            s.bind(("127.0.0.1", p))
+        with self.assertRaises(SystemExit) as cm:
+            self.mod.bind(first, self.factory)
+        self.assertNotEqual(cm.exception.code, 0)
+
+    def test_binds_loopback_only(self):
+        server = self.mod.bind(self.mod.port_for("/x"), self.factory)
+        self.addCleanup(server.server_close)
+        self.assertEqual(server.server_address[0], "127.0.0.1")
+
+    def test_serves_dashboard_and_jobs_listing(self):
+        url = self.launch()
+        with urllib.request.urlopen(url) as r:
+            self.assertEqual(r.status, 200)
+            self.assertIn("fake dashboard", r.read().decode())
+        with urllib.request.urlopen(url.rsplit("/", 1)[0] + "/jobs/") as r:
+            self.assertEqual(r.status, 200)
+            self.assertIn("job-a", r.read().decode())
+
+    def test_two_launchers_on_two_paths(self):
+        a, b = self.tmp / "pa", self.tmp / "pb"
+        a.mkdir()
+        b.mkdir()
+        url_a, url_b = self.launch(str(a)), self.launch(str(b))
+        self.assertNotEqual(url_a, url_b)
+        for url in (url_a, url_b):
+            with urllib.request.urlopen(url) as r:
+                self.assertEqual(r.status, 200)
+
+
+if __name__ == "__main__":
+    unittest.main()
