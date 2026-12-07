@@ -4,7 +4,7 @@
 set -euo pipefail
 
 # Each release PR sets this next to the README's clone line (a piped script cannot read its own URL).
-DEFAULT_REF="v0.1.2"
+DEFAULT_REF="v0.1.3"
 REPO_URL="https://github.com/jrcopeti/software-factory"
 ref="${SF_REF:-$DEFAULT_REF}"
 

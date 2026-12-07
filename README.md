@@ -16,11 +16,11 @@ skills that live outside this repo: `adversarial-tester` and `pr-tour`, plus the
 domain-modeling skills from the `mattpocock-skills` plugin for planning. `doctor` checks the first
 two, and `factory/bin/preflight --planning` checks the planning ones.
 
-Clone this repo at the latest release tag (`v0.1.2`) and run the installer on the repo you want the
+Clone this repo at the latest release tag (`v0.1.3`) and run the installer on the repo you want the
 factory in. It only shows what it would do until you add `--yes`:
 
 ```sh
-git clone --branch v0.1.2 https://github.com/jrcopeti/software-factory
+git clone --branch v0.1.3 https://github.com/jrcopeti/software-factory
 cd software-factory
 python3 bin/software-factory install <target>          # dry run
 python3 bin/software-factory install <target> --yes    # copy the files
@@ -31,15 +31,15 @@ from it and deletes the clone. Like the commands above, it only shows what it wo
 `--yes`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.2/install.sh | bash -s -- install <target>          # dry run
-curl -fsSL https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.2/install.sh | bash -s -- install <target> --yes    # copy the files
+curl -fsSL https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.3/install.sh | bash -s -- install <target>          # dry run
+curl -fsSL https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.3/install.sh | bash -s -- install <target> --yes    # copy the files
 ```
 
 Piping a script into a shell is a trust decision: you run whatever the URL serves. To read it first,
 download it, read it, then run it:
 
 ```sh
-curl -fsSL -o install.sh https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.2/install.sh
+curl -fsSL -o install.sh https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.3/install.sh
 less install.sh
 bash install.sh install <target> --yes
 ```
