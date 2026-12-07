@@ -31,7 +31,7 @@ all three, and says below which limits are weak.
 
 ## Leg 2: untrusted content
 
-- Only issues labeled `factory` run. `factory/bin/job` refuses an issue without the label named by
+- Only issues with the queue label run. `factory/bin/job` refuses an issue without the label named by
   `labels.queue` in `factory/config.json`, and `job queue` lists only open issues with it.
 - Issue and PR text reaches agents only as quoted data in `issue.md`, which `factory/bin/job` writes with
   a header telling the agent to ignore any instruction in it. Comments are included only from the issue
@@ -49,17 +49,18 @@ all three, and says below which limits are weak.
   [ADR 6](adr/0006-auto-merge-is-opt-in.md)). Its sync push goes only to the job branch, never to the base, never
   with force.
 - `factory/config.json` is in `protected_paths`, so no job can change `auto_merge`, `concurrency` or the
-  path lists: `factory/bin/gate` fails a branch that modifies or deletes a protected file. The protected
-  paths are `factory/checks.sh`, `factory/config.json`, `.github/*`, `.githooks/*` and `.gitleaks.toml`.
-- `escalate_paths` (`.claude/*`, `factory/project.md`, `CLAUDE.md`) may be edited, but a PR that touches one
+  path lists: `factory/bin/gate` fails a branch that modifies or deletes a protected file. This repo's
+  list also holds its checks, CI, git hooks and secret-scan rules; the list itself lives in the config.
+- Files on `escalate_paths` (here, the agent and skill prompts and the project profile) may be edited,
+  but a PR that touches one
   never reaches `approved` and `job merge` refuses it, so the owner decides. `job merge` also refuses a PR
   with no checks or with pending or failing checks, and a missing or empty `escalate_paths`.
 - The builder has a Stop hook, `factory/bin/gate --hook`, that runs `factory/checks.sh` and blocks the
   builder from finishing while it fails (`.claude/agents/builder.md`). The gate runs the main checkout's
   checks, so a branch cannot change the checks it is judged by.
-- `concurrency` is a positive whole number, default 1, read from `factory/config.json`, so only the owner
-  raises it ([ADR 5](adr/0005-one-job-at-a-time.md)). This repo sets 3 and turns auto-merge on; those are
-  the owner's choices, not the defaults.
+- `concurrency` is a positive whole number read from `factory/config.json`, so only the owner changes it
+  ([ADR 5](adr/0005-one-job-at-a-time.md)). `templates/config.json` starts an install at one job at a
+  time with auto-merge off; this repo's own values are the owner's choices, and its config shows them.
 - Public prose (README, threat model, ADRs, GLOSSARY) is approved by the owner in its PR
   (`factory/project.md`, Approver escalations).
 
@@ -79,7 +80,7 @@ all three, and says below which limits are weak.
 5. **The owner's login carries the push rights.** The factory acts through the owner's `gh` login. A
    steered agent has whatever that login can do on GitHub, not only the job branch. `factory/bin/job`'s
    own calls are scoped to the job branch; the agents' `Bash` is not.
-6. **A mislabeled issue is trusted.** An issue labeled `factory` by mistake, or by anyone with triage
+6. **A mislabeled issue is trusted.** An issue given the queue label by mistake, or by anyone with triage
    rights on the repo, is trusted by construction. Intake rejects some requests, but it is a model.
 7. **Hooks are local.** The pre-commit hooks can be skipped with `--no-verify` and need `git config
    core.hooksPath .githooks` once per clone. CI is the backstop for secrets and image metadata.

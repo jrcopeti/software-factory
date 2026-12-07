@@ -1,0 +1,164 @@
+# Install the software factory
+
+You are a coding agent installing the software factory into the user's project. Work from the
+root of that project, the **target**. The factory's source is a tagged release of
+`jrcopeti/software-factory`. The installer clones it into a temporary directory and deletes the
+clone afterwards, so don't clone or copy files by hand.
+
+Every setting the factory has lives in the target's `factory/config.json`. When this guide needs a
+value (a label, the base branch), read it from there. Never copy a value into another file.
+
+Stop and tell the user whenever a check below fails. Don't work around it.
+
+## 0. Check the project
+
+All of these must hold before you change anything:
+
+1. The target is a git repo with a GitHub `origin`: `git remote get-url origin`.
+2. `gh auth status` succeeds, and the account can push to the repo and create labels.
+3. `python3 --version` prints 3.10 or newer, and it is the first `python3` on PATH. The scripts
+   use the standard library only.
+4. The working tree is clean: `git status --porcelain` prints nothing. If it doesn't, ask the user
+   to commit or stash first.
+5. The target has no `factory/installed.json`. If it does, the factory is already installed: use
+   `update` (see the end of this guide), not `install`.
+6. The skills the agents read from outside the repo are installed, from
+   <https://github.com/dmoka/skills>: `adversarial-tester` and `pr-tour`, each in
+   `~/.agents/skills/<name>/` or `~/.claude/skills/<name>/`. Planning also needs the grilling and
+   domain-modeling skills from the `mattpocock-skills` plugin. If any is missing, ask the user
+   before you install it, since it goes into their home directory. Step 4 checks them with
+   `preflight`.
+
+Pick the release: the newest `v*` tag, unless the user names one.
+
+```sh
+git ls-remote --tags --refs --sort=-v:refname https://github.com/jrcopeti/software-factory 'v*' | head -1
+```
+
+`<tag>` below means that tag, and `<raw>` means
+`https://raw.githubusercontent.com/jrcopeti/software-factory/<tag>`.
+
+Then make a branch off the fresh base branch for the install:
+
+```sh
+git checkout <default branch> && git pull && git checkout -b chore/install-software-factory
+```
+
+## 1. Install
+
+Read `<raw>/install.sh` first: it is short, and piping a script into a shell runs whatever the URL
+serves. Then run the installer as a dry run. It prints every file it would copy and writes nothing:
+
+```sh
+curl -fsSL <raw>/install.sh | bash -s -- install .
+```
+
+Read the output. An `exists and differs: <path>` line means the target already has a file the
+factory would overwrite. Stop, show the user those lines and ask what to do. The installer
+refuses to overwrite them anyway.
+
+When the dry run is clean, install:
+
+```sh
+curl -fsSL <raw>/install.sh | bash -s -- install . --yes
+```
+
+This copies the core (the files in the release's `manifest.json`: agents, skills, scripts and the
+dashboard). It copies the three profile files from `templates/` when they are missing, writes
+`factory/installed.json` with the version and a hash of each core file, and adds `/factory/jobs/`
+and `/.worktrees/` to `.gitignore`.
+
+Don't edit the core files. `update` refuses to run over an edited core file. Everything
+project-specific goes in the profile.
+
+## 2. Adapt the profile
+
+Fill in `factory/project.md`, `factory/checks.sh` and `factory/config.json`. What each file needs,
+key by key, is in the release's `templates/README.md` (`<raw>/templates/README.md`). Read it and
+follow it.
+
+To learn the project, read its `AGENTS.md` or `CLAUDE.md`, its README, the package scripts,
+`Makefile` or `pyproject.toml`, and `.github/workflows/`. Ask the user only what the code can't
+tell you, most often:
+
+- whether to turn on `frontend` (does the project render pages people use?);
+- which files belong on `protected_paths` and which on `escalate_paths`;
+- the project's reject rules and security hot spots, if its docs don't say.
+
+Leave `concurrency` and `auto_merge.enabled` at the template's values unless the user asks.
+`factory/config.json` becomes owner-only once it is committed, so get it right now.
+
+## 3. Labels, the project's docs and the frontend skill
+
+Create every label named under `labels` in `factory/config.json`. Read the names from the file:
+
+```sh
+python3 -c 'import json; print("\n".join(json.load(open("factory/config.json"))["labels"].values()))' |
+  while read -r label; do gh label create "$label" || true; done
+```
+
+Add this section to the target's `AGENTS.md`, or to `CLAUDE.md` if the project only has that one.
+If it has neither, create `AGENTS.md`. Fill in the last line from the project.
+
+```markdown
+## Software factory
+
+- GitHub issues with the queue label (`labels.queue` in `factory/config.json`) are built by the
+  factory: `/factory run` in Claude Code. Plan work first with "plan an epic" (`planning-epic`) or
+  "add a step" (`add-step`).
+- `factory/config.json` holds every factory setting. Only the owner edits it; a job branch that
+  changes it fails the gate. `factory/project.md` holds this project's rules for the agents, and
+  `factory/checks.sh` its checks.
+- The core files in `factory/installed.json` come from the installer. Don't edit them here;
+  update them with the installer's `update`.
+- `factory/bin/job` is the only writer of `factory/jobs/` (gitignored). Each job works in its own
+  worktree at `.worktrees/<job-id>` (gitignored); exclude `.worktrees/` in any tool that doesn't
+  read `.gitignore`.
+- Setup for a fresh checkout (the builder runs it in each new worktree): <the commands>.
+```
+
+If you set `frontend` to `true`, write `.claude/skills/verify-in-browser/SKILL.md`: how to start the
+project's dev server on a given port and look at a page. The builder and the UX and UI reviewers
+follow it.
+
+## 4. Verify
+
+Each of these must pass. If one fails, fix the profile (never the core), or tell the user.
+
+1. `bash factory/checks.sh` exits 0 on this branch. If it fails because the project itself fails
+   its checks, tell the user: every job would fail the gate.
+2. `python3 -m json.tool factory/config.json` succeeds.
+3. `factory/bin/preflight` prints `preflight: ready`. Add `--planning` to check the planning
+   skills as well.
+4. `curl -fsSL <raw>/install.sh | bash -s -- doctor .` prints `doctor: ok`.
+5. `factory/bin/job queue` runs without an error.
+6. `git check-ignore factory/jobs/x .worktrees/x` prints both paths, and
+   `git status --porcelain --untracked-files=all` lists every installed file, `factory/installed.json`
+   included, as something to commit. Never ignore `.claude/` or `factory/`.
+
+## 5. Hand over
+
+Commit the install on the branch with a one-line Conventional Commits message, such as
+`chore: install the software factory <tag>`, and show the user the diff. Ask before you push and
+before you open a pull request: jobs branch from `origin/<base_branch>`, so the factory only works
+once the install is merged there. The user merges it.
+
+Then tell the user, in a few lines:
+
+- Start a new Claude Code session in the repo, so it loads the new agents and skills.
+- Plan work with "plan an epic", or put the queue label on one or two small issues.
+- Run `/factory run`. Each issue becomes one job and one pull request. Watch them with
+  `factory/bin/dashboard`.
+- The approver recommends a PR or escalates it. The user merges, unless they turn on
+  `auto_merge.enabled` in `factory/config.json` later.
+
+## Updating later
+
+Make a new branch, pick the newer tag as in step 0, and run the same commands with `update` in
+place of `install`: a dry run, then `--yes`. `update` replaces the core files, keeps the profile,
+and refuses when a core file was edited or deleted. If the user changed `models.planning-epic` or
+`models.add-step`, that skill's `model:` line was edited to match: set it back to the release's
+value before `update`, and set it to the config's value again after. Then run step 4 again and commit
+`factory/installed.json` with the new files. A newer `templates/config.json` may add keys: compare
+it with the target's `factory/config.json` and tell the user about any new key, since only they
+edit that file.

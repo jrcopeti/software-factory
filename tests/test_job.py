@@ -1,3 +1,4 @@
+import json
 import re
 import sys
 import unittest
@@ -184,6 +185,17 @@ class ConcurrencyTest(Env):
             self.assertIn("positive whole number", line)
             if not ok:
                 self.assertIn("positive whole number (1 or more)", line)
+
+    def test_preflight_checks_the_skill_models(self):
+        skill = self.repo / ".claude/skills/add-step/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        models = json.loads((self.repo / "factory" / "config.json").read_text())["models"]
+        for frontmatter, ok in ((models["add-step"], True), ("other-model", False)):
+            skill.write_text(f"---\nname: add-step\nmodel: {frontmatter}\n---\nbody\n")
+            res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight"])
+            line = next(l for l in res.stdout.splitlines() if "skill add-step model" in l)
+            self.assertEqual(line.startswith("ok"), ok, line)
+        self.assertIn("models.add-step", line)
 
     def test_guard_tests_fail_without_require_slot_check(self):
         self.patch_job("require(len(busy) < CONCURRENCY,", "require(True,")

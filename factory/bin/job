@@ -150,7 +150,7 @@ def check_concurrency():
 
 
 def check_conflicts():
-    """Validate the optional conflicts block; returns small_lines."""
+    """Validate the optional conflicts block; returns (small_lines, model), defaults filled in."""
     block = CONFIG.get("conflicts", {})
     require(isinstance(block, dict), f"conflicts must be an object in factory/config.json, not {block!r}")
     small, model = block.get("small_lines", 20), block.get("model", "sonnet")
@@ -158,7 +158,7 @@ def check_conflicts():
             f"conflicts.small_lines must be a positive whole number (1 or more) in factory/config.json, not {small!r}")
     require(isinstance(model, str) and model.strip(),
             f"conflicts.model must be a model name (a non-empty string) in factory/config.json, not {model!r}")
-    return small
+    return small, model
 
 
 def require_slot(job_id):
@@ -881,7 +881,7 @@ def is_small_conflict(job, files, counts, base):
         return False
     if any(fnmatch.fnmatch(name, p) for name in files for p in patterns):
         return False
-    if sorted(counts) != sorted(files) or not all(counts.values()) or sum(counts.values()) > check_conflicts():
+    if sorted(counts) != sorted(files) or not all(counts.values()) or sum(counts.values()) > check_conflicts()[0]:
         return False
     return all({"2", "3"} <= {l.split()[2] for l in git(job, "ls-files", "-u", "--", name).stdout.splitlines()}
                for name in files)
@@ -957,12 +957,12 @@ def sync_with_base(job):
             git(job, "merge", "--abort", check=False)
             if not small:
                 hand_to_owner(job, f"{why} It can't be resolved by script: {e}")
-            lines, limit = sum(counts.values()), check_conflicts()
+            lines, (limit, model) = sum(counts.values()), check_conflicts()
             job["small_conflict"] = {"base": base, "head": head, "files": files, "lines": lines, "small_lines": limit}
             job["resolver_bases"] = job.get("resolver_bases", []) + [base]
             save(job)
             raise SmallConflict(f"SMALL-CONFLICT {job['id']} base={base} files={json.dumps(files)} "
-                                f"lines={lines} small_lines={limit}")
+                                f"lines={lines} small_lines={limit} model={model}")
     if run([sys.executable, str(BIN / "gate"), job["id"]], check=False).returncode != 0:
         hand_to_owner(job, f"The gate failed after merging origin/{BASE} into {job['branch']}. "
                            f"See round-{job['round']}/checks.md.")

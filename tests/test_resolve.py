@@ -102,6 +102,15 @@ class ResolveTest(Env):
         self.assertIn("SMALL-CONFLICT", res.stdout)
         self.assertIn('["notes.txt"]', res.stdout)
 
+    def test_marker_line_names_the_resolver_model(self):
+        """The orchestrator takes the resolver's model from this line, default or configured."""
+        self.at_job({"notes.txt": "a\nmine\n"})
+        self.push_to_main({"notes.txt": "a\ntheirs\n"})
+        self.set_config(conflicts={"small_lines": 20, "model": "resolver-model"})
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 3)
+        self.assertIn("model=resolver-model", res.stdout)
+
     def test_merge_command_stops_at_a_small_conflict(self):
         self.set_config(auto_merge={"enabled": True})
         self.at_job({"notes.txt": "a\nmine\n"})

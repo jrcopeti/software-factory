@@ -7,8 +7,9 @@ model: opus
 # Adding one step to an epic
 
 Input: one step-sized task and its epic plan (`docs/<topic>/PLAN.md`). For a new
-epic or several steps, use `planning-epic` instead. Run on Opus unless the owner
-names another model.
+epic or several steps, use `planning-epic` instead. It runs on `models.add-step`
+in `factory/config.json`, which Claude Code takes from this file's frontmatter; `preflight` checks
+the two match.
 
 ## Steps
 
@@ -19,9 +20,10 @@ names another model.
    yes/no question ("Is this a follow-up to step <n>?"); never guess. Done when the
    task has a Done when and you know which of the three it is.
 
-2. **Edit on a new branch off fresh main.** Follow the Branches, Plan and devlog sections of
+2. **Edit on a new branch off the fresh base branch** (`<base>` is `base_branch` in
+   `factory/config.json`). Follow the Branches, Plan and devlog sections of
    `factory/conventions.md`:
-   `git checkout main && git pull && git checkout -b docs/<topic>-add-<slug>`.
+   `git checkout <base> && git pull && git checkout -b docs/<topic>-add-<slug>`.
    - **PLAN.md:** run the script, with `--extends <n>` for a follow-up, nothing for new
      work, or the owner's number:
 
@@ -42,12 +44,12 @@ names another model.
      owner line only when this step needs one.
    - **DEVLOG.md:** append one dated entry: what was added and why.
 
-   Done when `git diff main --stat` shows only the plan and devlog, and the plan diff
+   Done when `git diff <base> --stat` shows only the plan and devlog, and the plan diff
    has one new Steps row.
 
 3. **Review, fix, commit, open the PR.** Run `planning-epic` steps 3 to 5: `/code-review`
    with `--max-findings all` and every finding fixed, a one-line Conventional Commits
-   message (`docs(<topic>): add step <n>`), push, and `gh pr create --base main --title "docs: <topic> add step <n>"`.
+   message (`docs(<topic>): add step <n>`), push, and `gh pr create --base <base> --title "docs: <topic> add step <n>"`.
    Done when the PR URL is in the conversation.
 
 4. **Ask** the owner to review the PR. Stop and wait. On proposed fixes, apply them, go
@@ -55,7 +57,7 @@ names another model.
    Done when the owner approves; the owner merges.
 
 5. **File the issue, after the merge only.** Continue only when
-   `gh pr view <n> --json state --jq .state` prints `MERGED`. Then `git checkout main && git pull` and dry-run:
+   `gh pr view <n> --json state --jq .state` prints `MERGED`. Then `git checkout <base> && git pull` and dry-run:
 
    ```bash
    .claude/skills/planning-epic/scripts/sync-issues.py docs/<topic>/PLAN.md

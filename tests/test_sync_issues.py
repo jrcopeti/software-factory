@@ -1,3 +1,4 @@
+import json
 import shutil
 import sys
 
@@ -49,6 +50,23 @@ class SyncIssuesTest(Env):
             self.assertNotIn("--state", call)
 
     # ---- create
+
+    def test_label_comes_from_the_config(self):
+        labels = json.loads((self.repo / "factory" / "config.json").read_text())["labels"]
+        self.set_config(labels={**labels, "queue": "build-me"})
+        self.set_plan(("1", "Alpha", "todo"))
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        [call] = self.writes()
+        self.assertEqual(call[call.index("--label") + 1], "build-me")
+
+    def test_missing_config_stops(self):
+        (self.repo / "factory" / "config.json").unlink()
+        self.set_plan(("1", "Alpha", "todo"))
+        res = self.sync()
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("labels.queue", res.stderr)
+        self.assertEqual(self.writes(), [])
 
     def test_create_missing_step(self):
         self.set_plan(("1", "Alpha", "todo"))

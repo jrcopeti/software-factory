@@ -1,9 +1,10 @@
 """Fail on a config-owned value written bare in the in-scope prose and prompts.
 
-The checked values are read from factory/config.json, never hard-coded: model names, the
+The checked values are read from factory/config.json and templates/config.json (the defaults an
+install starts from), never hard-coded: model names, the
 label values, the first port, the path-list entries that are globs or dotfiles, and the small
 numbers only in phrases ("more than N files", "default N", "concurrency ... is N",
-"max_rounds N"). Scanned: skill bodies, agent prompts, AGENTS.md, factory/conventions.md,
+"max_rounds N"). Scanned: skill bodies, agent prompts, AGENTS.md, INSTALL.md, factory/conventions.md,
 factory/project.md, GLOSSARY.md, README.md and templates/*.md, without a leading YAML
 frontmatter block.
 
@@ -26,6 +27,7 @@ GLOBS = [
     ".claude/skills/*/SKILL.md",
     ".claude/agents/*.md",
     "AGENTS.md",
+    "INSTALL.md",
     "factory/conventions.md",
     "factory/project.md",
     "GLOSSARY.md",
@@ -93,11 +95,14 @@ def body_lines(text):
     return [(i + 1, lines[i]) for i in range(start, len(lines))]
 
 
-def scan(text, config):
-    """(line number, literal, line) for each bare literal in text."""
+def scan(text, *configs):
+    """(line number, literal, line) for each bare literal in text, from any of the configs."""
+    found = {}
+    for config in configs:
+        found.update(patterns(config))
     hits = []
     for number, line in body_lines(text):
-        for literal, regex in patterns(config):
+        for literal, regex in found.items():
             if regex.search(line):
                 hits.append((number, literal, line))
     return hits
@@ -123,6 +128,7 @@ class ConfigLiteralsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.config = json.loads((ROOT / "factory" / "config.json").read_text())
+        cls.template = json.loads((ROOT / "templates" / "config.json").read_text())
 
     def test_no_bare_literals(self):
         allowed = allowlist()
@@ -130,7 +136,7 @@ class ConfigLiteralsTest(unittest.TestCase):
         bare = []
         for path in files():
             rel = str(path.relative_to(ROOT))
-            for number, literal, line in scan(path.read_text(), self.config):
+            for number, literal, line in scan(path.read_text(), self.config, self.template):
                 ok = [
                     e for e in allowed
                     if e[0] == rel and e[1] == literal and e[2] in line
@@ -140,6 +146,36 @@ class ConfigLiteralsTest(unittest.TestCase):
                     bare.append(f"{rel}:{number}: {literal}")
         self.assertEqual([], bare, "bare config-owned literal; use the key or allowlist it")
         self.assertEqual([], [e for e in allowed if e not in used], "stale allowlist entry")
+
+    def test_agent_frontmatter_model_matches_the_config(self):
+        """Claude Code reads a frontmatter model at load time, never config.json; they must agree."""
+        allowed = {name: {model} for name, model in self.config["models"].items()}
+        for table in ("routing", "surface_reviewers"):
+            for reviewers in self.config[table].values():
+                for name, model in reviewers.items():
+                    allowed.setdefault(f"reviewer-{name}", set()).add(model)
+        wrong = []
+        for path in sorted((ROOT / ".claude/agents").glob("*.md")):
+            lines = path.read_text().splitlines()
+            front = lines[1:lines.index("---", 1)] if lines and lines[0] == "---" else []
+            for line in front:
+                if line.startswith("model:"):
+                    model = line.split(":", 1)[1].strip().strip("'\"")
+                    if model not in allowed.get(path.stem, set()):
+                        wrong.append(f"{path.name}: model {model}, config has {sorted(allowed.get(path.stem, []))}")
+        self.assertEqual([], wrong, "an agent's frontmatter model differs from factory/config.json")
+
+    def test_skill_frontmatter_model_matches_both_configs(self):
+        """The planning skills run on models.<name>; Claude Code reads only their frontmatter."""
+        wrong = []
+        for name in ("planning-epic", "add-step"):
+            lines = (ROOT / ".claude/skills" / name / "SKILL.md").read_text().splitlines()
+            front = lines[1:lines.index("---", 1)]
+            model = next((l.split(":", 1)[1].strip() for l in front if l.startswith("model:")), None)
+            for label, config in (("factory", self.config), ("templates", self.template)):
+                if model != config["models"].get(name):
+                    wrong.append(f"{name}: frontmatter {model!r}, {label}/config.json {config['models'].get(name)!r}")
+        self.assertEqual([], wrong)
 
     def test_scanner_flags_a_model_name_in_a_skill(self):
         skill = (ROOT / ".claude/skills/factory/SKILL.md").read_text()
