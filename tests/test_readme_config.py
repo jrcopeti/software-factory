@@ -67,6 +67,17 @@ class ReadmeConfigTest(unittest.TestCase):
         unknown = [k for keys, _ in rows for k in keys if k.split(".")[0] not in template]
         self.assertEqual([], unknown, "README table row for a key the template doesn't have")
 
+    def test_order_matches_factory_config(self):
+        factory = list(json.loads((ROOT / "factory" / "config.json").read_text()))
+        template = list(json.loads((ROOT / "templates" / "config.json").read_text()))
+        self.assertEqual(factory, template, "factory/config.json and templates/config.json keys differ")
+        order = []
+        for keys, _ in table_rows((ROOT / "README.md").read_text()):
+            top = keys[0].split(".")[0]
+            if top not in order:
+                order.append(top)
+        self.assertEqual(template, order, "README Configuration table is not in config key order")
+
 
 if __name__ == "__main__":
     unittest.main()
