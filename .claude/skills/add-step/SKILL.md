@@ -1,6 +1,6 @@
 ---
 name: add-step
-description: "Add one step to an existing epic plan. Use when the owner says add a step, one more step, add a task to the epic, add this to the plan, or hands over a single step-sized task for an epic that already has a PLAN.md. Skips the grill: asks at most two questions (a yes/no on follow-up vs new work when unclear, and a testable Done when if missing), picks the step number with next-number.py, adds one row to the Steps table and one DEVLOG entry, runs /code-review, opens the plan PR and loops on the owner's review. After the owner merges, runs sync-issues.py (dry run, then --yes on approval). Never files an issue before the merge, never merges and never runs /factory run: the owner does both."
+description: "Add one step to an existing epic plan. Use when the owner says add a step, one more step, add a task to the epic, add this to the plan, or hands over a single step-sized task for an epic that already has a PLAN.md. Skips the long grill but never guesses: asks up to five quick questions to understand the request, fewer when it is clear and more when it is vague or unclear, picks the step number with next-number.py, adds one row to the Steps table and one DEVLOG entry, runs /code-review, opens the plan PR and loops on the owner's review. After the owner merges, runs sync-issues.py (dry run, then --yes on approval). Never files an issue before the merge, never merges and never runs /factory run: the owner does both."
 model: opus
 ---
 
@@ -13,12 +13,20 @@ the two match.
 
 ## Steps
 
-1. **Check the task.** It needs a testable "Done when": a check someone else can run.
-   If not, **Ask** the owner for one. Decide whether it is a follow-up to a step `<n>`,
-   new work, or has a number the owner gave (`/add-step <number> <task>`). If the
-   owner's words don't make a follow-up clear and they gave no number, **Ask** one
-   yes/no question ("Is this a follow-up to step <n>?"); never guess. Done when the
-   task has a Done when and you know which of the three it is.
+1. **Check the task.** Never guess: **Ask** until you understand the request well
+   enough to plan the step. At most five questions in all, one at a time, each with your
+   recommended answer. A clear request needs few or none; a vague and unclear one needs
+   more. Cover only what you can't tell from the request and the plan:
+   - What the step is and what it should change.
+   - A testable "Done when" (a check someone else can run), when it is missing.
+   - Follow-up to a step `<n>` or new work ("Is this a follow-up to step <n>?"), when
+     it isn't clear and the owner gave no number (`/add-step <number> <task>`).
+   - Design, scope or alternatives, when the answer changes how the step is built.
+
+   Keep it fast: no question whose answer wouldn't change the row, and no walk through
+   the whole decision tree (that is `planning-epic`). Done when you understand the
+   step, it has a Done when and you know if it is a follow-up, new work or has the
+   owner's number.
 
 2. **Edit on a new branch off the fresh base branch** (`<base>` is `base_branch` in
    `factory/config.json`). Follow the Branches, Plan and devlog sections of
@@ -73,7 +81,7 @@ Then tell the owner the step is ready for `/factory run`, and stop.
 ## Gotchas
 
 - Never file an issue before the merge, never merge, never run `/factory run`.
-- At most two questions: the yes/no on follow-up vs new work, and a missing Done when. Don't grill.
+- Never guess. Ask more when the request is vague and unclear, less when it is clear, at most five questions, one at a time. Fast, not a long grill: that is `planning-epic`'s job.
 - One row and one DEVLOG entry; no renumbering, no other plan edits.
 - `/code-review` with no effort level reuses the last one typed. If the owner typed
   `high` or `max` earlier, say so before step 3.
