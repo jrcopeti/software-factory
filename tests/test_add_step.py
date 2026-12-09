@@ -40,6 +40,9 @@ class AddStepSkillTest(unittest.TestCase):
         text = (SOURCE / SKILL).read_text()
         self.assertIn("next-number.py", text)
         self.assertIn("at most five questions", text.lower())
+        self.assertNotIn("two questions", text.lower())
+        self.assertIn("never guess", text.lower())
+        self.assertIn("one at a time", text.lower())
         self.assertNotIn("lettered", text.lower())
 
     def test_manifest_lists_script(self):

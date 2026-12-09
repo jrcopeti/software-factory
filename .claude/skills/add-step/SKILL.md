@@ -24,7 +24,10 @@ the two match.
    - Design, scope or alternatives, when the answer changes how the step is built.
 
    Keep it fast: no question whose answer wouldn't change the row, and no walk through
-   the whole decision tree (that is `planning-epic`). Done when you understand the
+   the whole decision tree (that is `planning-epic`). The cap counts only these
+   questions, not the ask for a number in step 2. If five answers leave the request
+   unclear, stop and tell the owner what is still unclear and that it needs a clearer
+   request; don't guess and don't ask a sixth. Done when you understand the
    step, it has a Done when and you know if it is a follow-up, new work or has the
    owner's number.
 
