@@ -179,7 +179,7 @@ Start with a check, before any `update` command:
    Show the user every `problem:` line. A `problem: core file edited or missing: ...` line means
    `update` will refuse.
 
-Then make a new branch and run the same commands as in step 4 with `update` in
+Then make a new branch and run the same commands as in step 1 with `update` in
 place of `install`: a dry run, then `--yes`. `update` replaces the core files, keeps the profile,
 and refuses when a core file was edited or deleted. If the user changed `models.planning-epic` or
 `models.add-step`, that skill's `model:` line was edited to match: set it back to the release's
