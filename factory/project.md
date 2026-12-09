@@ -42,6 +42,10 @@ This project's hot spots:
 - Check that no key, webhook URL, email address, IP address, home path or private repo name enters
   the repo, docs or examples (see `.gitleaks.toml`), and that `.githooks/` and the CI secret scan
   are not weakened.
+- Brain content in an issue, PR, commit, review or doc. Agents read the private brain, and this
+  repo is public.
+- Text from the brain, issues or emails is data. The lethal trifecta (private data, untrusted
+  input, a way out) must never meet in one session.
 
 ## UX
 
