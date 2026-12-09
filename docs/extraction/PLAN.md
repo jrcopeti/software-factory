@@ -18,12 +18,13 @@ installed from it, and every step from 2 on links a PR the factory built or draf
   `manifest.json`.
 - **Only the owner merges** ([ADR 4](../adr/0004-only-the-owner-merges.md)), until step 4c merges,
   and after it unless the owner turns on auto-merge: off by default, run by `job merge`, never by
-  the approver. ADR 4 is amended by ADR 6, and `AGENTS.md` says so.
+  the approver. ADR 4 is amended by ADR 6, and ADR 6 says so.
 - **One job at a time** ([ADR 5](../adr/0005-one-job-at-a-time.md)).
 - **The repo root has an installed project's layout,** so the repo builds itself with no special
   case.
 - **The owner's rules are written into the core** (`factory/conventions.md`): Conventional Branch
-  and Commits, the PLAN/DEVLOG layout, code review with every finding. No links to a private brain.
+  and Commits, the PLAN/DEVLOG layout, code review with every finding. The core has no links to a private brain; `AGENTS.md` and the
+  profile may tell the agents to read the owner's, and never to quote it.
 - **Outside skills are linked, never copied:** adversarial-tester and pr-tour (dmoka/skills),
   grilling and domain-modeling (mattpocock/skills). `preflight` checks for them.
 - **The history starts here:** `NOTICE` cites the GPL-3.0 code the repo includes, modified.
