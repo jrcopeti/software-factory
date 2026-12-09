@@ -235,7 +235,7 @@ def update(target, yes):
 
 
 def semver(tag):
-    m = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", tag) if isinstance(tag, str) else None
+    m = re.fullmatch(r"v(\d{1,9})\.(\d{1,9})\.(\d{1,9})", tag) if isinstance(tag, str) else None
     return tuple(map(int, m.groups())) if m else None
 
 

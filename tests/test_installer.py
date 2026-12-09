@@ -401,6 +401,11 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("update available: v0.1.3 -> v0.2.0", res.stdout)
 
+    def test_huge_version_numbers(self):
+        out = "a\trefs/tags/v1.0." + "9" * 5000 + "\nb\trefs/tags/v0.2.0\n"
+        res = self.check("v1.0." + "9" * 5000, out)
+        self.assertIn("latest release: v0.2.0; cannot compare it with the installed version", res.stdout)
+
     def test_cannot_compare_commit_hash(self):
         res = self.check("abc1234")
         self.assertIn("latest release: v0.2.0; cannot compare it with the installed version", res.stdout)
