@@ -21,8 +21,6 @@ it builds its own issues.
   that `manifest.json` lists. Starters are in `templates/`.
 - `factory/config.json` is the one source of settings. Skills, agents and docs name a key and never
   copy its value; `tests/test_config_literals.py` fails on a copied one.
-- The factory never merges on its own unless `auto_merge.enabled` is on (ADR 6). The owner edits
-  `factory/config.json`; the gate fails a branch that changes it.
 - Each job works in its own worktree at `.worktrees/<job-id>` (gitignored). Exclude it in any tool
   that doesn't read `.gitignore`.
 
