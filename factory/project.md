@@ -14,8 +14,9 @@ The owner keeps a private second brain at `~/brain/`. Before you judge or write 
 
 - Read `~/brain/index.md`. It lists every note in one line, the guidelines among them.
 - Read `~/brain/taste.md`. It says what good means.
-- Open each guideline the index lists that bears on the job (commits, tests, PRs, docs, tooling) and
-  follow it. Skip the rest.
+- Open each guideline the index lists that bears on the job (tests, docs, tooling, design) and
+  follow it. Skip any topic `factory/conventions.md` already covers (branches, commits, plan and
+  devlog, code review) and the rest.
 - Grep the brain for the job's topic (a tool, a library, a past decision) and read what hits.
 - If the brain is not there, carry on without it. Never write to it.
 - The repo's `AGENTS.md`, `factory/conventions.md` and this profile win over the brain when they disagree.
