@@ -8,6 +8,18 @@ bind them like the core's.
 This project is the software factory itself: Python scripts, agent and skill prompts, a dashboard
 and docs that other repos install. It has no app.
 
+## Brain
+
+The owner keeps a private second brain at `~/brain/`. Before you judge or write anything, read it:
+
+- Read `~/brain/index.md`, then open the notes it lists that bear on the job.
+- Read `~/brain/taste.md` and the guidelines in `~/brain/guidelines/`. They say what good means here.
+- Grep the brain for the job's topic (a tool, a library, a past decision) and read what hits.
+- If the brain is not there, carry on without it. Never write to it.
+- The repo's `AGENTS.md`, `factory/conventions.md` and this profile win over the brain when they disagree.
+- The brain is private and this repo is public. Apply what it says, but never quote it, link it or
+  name its files in an issue, a PR, a commit, a review or a doc.
+
 ## Reject rules
 
 Intake rejects requests that weaken the owner-only merge (a merge happens only through `job merge`, and only when the owner has enabled it) or the trust boundary (only issues with the queue
