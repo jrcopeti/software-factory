@@ -5,6 +5,8 @@ entry links to the pull request that made the change.
 
 ## Unreleased
 
+- Step 20, the dashboard shows the installed version under the logo. It reads `installed.json` from the folder it is served from and shows `version` as recorded; a missing record, invalid JSON or a `version` that is not a non-empty string shows nothing ([#112](https://github.com/jrcopeti/software-factory/pull/112)).
+
 ## v0.1.4
 
 Released 2026-12-09 (tag `v0.1.4`).
