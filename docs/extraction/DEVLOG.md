@@ -538,3 +538,7 @@ The owner asked whether an installed repo shows its version and whether anything
 ## 2026-12-09: step 20, version under the logo on the dashboard
 
 The owner wants the dashboard to show the installed version just below the logo in v0.1.5. It reads `factory/installed.json` straight from the directory the dashboard serves, so it needs no factory command and no running job. The record is there in every installed repo, because `install` writes it and `doctor` flags a missing one; it can only vanish if someone deletes it or copies the files by hand. This repo has none, since it builds itself. The owner chose to show nothing in that case, and the same for a record that isn't valid JSON or has no string `version`. A commit hash or `unknown` is shown as recorded. New work, so a whole number (20), not a follow-up to a step.
+
+## 2026-12-09: step 20, built
+
+`factory/dashboard.html` wraps the logo `<h1>` and a new empty `#version` element in one `.brand` div. `showVersion()` fetches `installed.json` with `fetchText` once on load, with its own catch so the jobs view never waits on it, and sets `textContent` from `versionOf(text)`, a pure guard that returns the string `version` as recorded or `''` for invalid JSON, a non-object root, or a missing, empty or non-string `version`. The element is hidden when empty, so this repo (no record) shows nothing. Tests check the HTML text, since the repo has no JS runtime, and that `factory/bin/dashboard` serves an `installed.json` over HTTP.

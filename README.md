@@ -37,7 +37,7 @@ The factory builds every open issue with the queue label, as many at once as `co
 factory/bin/dashboard
 ```
 
-It prints the URL to open; each project gets its own port, so several dashboards can run at once. Cards turn green with "MERGE IT" when a PR is ready
+It prints the URL to open; each project gets its own port, so several dashboards can run at once. The installed version from `factory/installed.json` shows under the logo, and nothing shows when there is no such file. Cards turn green with "MERGE IT" when a PR is ready
 for you, and red when it needs your call.
 
 If you contribute to this repo itself, run `git config core.hooksPath .githooks` in your clone and
