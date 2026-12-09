@@ -9,9 +9,9 @@ it builds its own issues.
   Decisions: `docs/adr/`. Keep each plan and devlog current.
 - **Brain:** read `~/brain/` (`index.md`, `taste.md`, the guidelines) for context relevant to the job.
   Apply it; never quote it in public text.
-- **Hook setup, once per clone:** `git config core.hooksPath .githooks` and
-  `brew install gitleaks exiftool`. The hooks also block the values in `.git/info/private-values`
-  (one per line, never committed).
+- **Hook setup, once per clone:** `git config core.hooksPath .githooks`. The pre-commit hook runs
+  gitleaks, the owner's private values and an image-metadata check on staged changes; CI runs
+  gitleaks on the full history.
 - **No secrets or personal data:** no keys, webhook URLs, email addresses, IP addresses, home paths
   or private repo names.
 
