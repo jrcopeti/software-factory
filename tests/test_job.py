@@ -205,7 +205,8 @@ class ConcurrencyTest(Env):
         skill = self.repo / ".claude/skills/add-step/SKILL.md"
         skill.parent.mkdir(parents=True)
         model = json.loads((self.repo / "factory" / "config.json").read_text())["models"]["add-step"]
-        for line in (f'model: "{model}"', f"model: '{model}'", f"model: {model} # the planning model"):
+        for line in (f'model: "{model}"', f"model: '{model}'", f"model: {model} # the planning model",
+                     f"model: {model}\t# tab before the comment", f'model: "{model}" # quoted, then a comment'):
             skill.write_text(f"---\r\nname: add-step\r\n{line}\r\n---\r\nbody\r\n")
             [check] = [l for l in self.preflight_lines() if "skill add-step model" in l]
             self.assertTrue(check.startswith("ok"), f"{line}: {check}")

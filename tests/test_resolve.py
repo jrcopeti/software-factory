@@ -310,10 +310,15 @@ class ConflictsConfigTest(Env):
             return re.search(r'^MODEL_NAME = re\.compile\((r".*?")\)', text, re.M).group(1)
         self.assertEqual(rule("job"), rule("preflight"))
 
-    def test_preflight_accepts_real_model_ids(self):
-        for model in ("sonnet", "claude-opus-5-5[1m]", "us.anthropic.claude-sonnet-5-5-v1:0", "claude-haiku-5-5@20261201"):
+    def test_preflight_accepts_model_aliases(self):
+        for model in ("sonnet", "claude-opus-5-5[1m]", "opus[1m]"):
             self.set_config(conflicts={"small_lines": 20, "model": model})
             self.assertTrue(self.preflight_line().startswith("ok"), model)
+
+    def test_preflight_refuses_what_the_agent_tool_cannot_take(self):
+        for model in ("--x", "-", "[", "a:b", "a@b", "a/b"):
+            self.set_config(conflicts={"small_lines": 20, "model": model})
+            self.assertTrue(self.preflight_line().startswith("FAIL"), model)
 
     def test_templates_config_has_the_block(self):
         config = json.loads((SOURCE / "templates" / "config.json").read_text())

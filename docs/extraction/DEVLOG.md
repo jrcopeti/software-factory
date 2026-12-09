@@ -506,3 +506,9 @@ Reviewed with `/code-review` (`--max-findings all`) and with adversarial-tester,
 Left for the owner: INSTALL.md and `templates/README.md` exist on main but in no tag yet. Until a release that has them is cut, the guide's tag check stops every install.
 
 The owner set `claude-sonnet-5-5` `cache_read` to 0.2 in `factory/config.json`, the template's value, so the two price tables now match.
+
+Second review round, again code review and adversarial-tester on Sonnet. Neither found anything high or medium, and the adversarial verdict was merge. Fixed the lows:
+
+- `job` and `preflight` each had their own copy of the model-name rule. They now share one `MODEL_NAME` pattern, and a test pins the two equal. The rule only accepts an alias the Agent tool takes, since the factory skill passes `conflicts.model` straight to the resolver spawn. A full or provider model id, and a token that starts with `-` or `[`, are refused.
+- `frontmatter_model` now fails on two `model:` lines. It also reads a quoted value, and a comment after a tab, and returns None on a file that isn't UTF-8.
+- `sync-issues.py`'s docstring is rewrapped.

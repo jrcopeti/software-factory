@@ -149,7 +149,7 @@ def check_concurrency():
             f"concurrency must be a positive whole number (1 or more) in factory/config.json, not {CONCURRENCY!r}")
 
 
-MODEL_NAME = re.compile(r"[A-Za-z0-9._:@/\[\]-]+")  # one token, so `model=<name>` parses; same as preflight's
+MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\[\]-]*")  # an Agent-tool alias as one token, so `model=<name>` parses; same as preflight's
 
 
 def check_conflicts():
@@ -160,7 +160,7 @@ def check_conflicts():
     require(isinstance(small, int) and not isinstance(small, bool) and small >= 1,
             f"conflicts.small_lines must be a positive whole number (1 or more) in factory/config.json, not {small!r}")
     require(isinstance(model, str) and MODEL_NAME.fullmatch(model),
-            f"conflicts.model must be a model name (one word: letters, digits and . _ : @ / [ ] -) in factory/config.json, not {model!r}")
+            f"conflicts.model must be a model name (an alias the Agent tool takes: one word of letters, digits and . _ [ ] -, starting with a letter or digit) in factory/config.json, not {model!r}")
     return small, model
 
 
