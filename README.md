@@ -99,21 +99,22 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `concurrency` | `1` | Jobs that run at the same time |
 | `auto_merge.enabled` | `false` | The factory merges approved PRs itself ([ADR 6](docs/adr/0006-auto-merge-is-opt-in.md)) |
 | `max_rounds` | `3` | Build rounds per job before it goes to `needs-human` |
+| `conflicts.small_lines` | `20` | Optional `conflicts` block: largest conflict (in lines) `job sync-base` hands to a resolver agent |
+| `conflicts.model` | `sonnet` | Model for that resolver |
 | `base_branch` | `main` | The branch PRs target |
 | `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
 | `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
 | `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |
 | `models` | `intake`, `approver`, `planning-epic` and `add-step`: `opus`; `spec-writer` and `builder`: `sonnet` | Model per agent, and for the two planning skills |
-| `routing` | `code` and `adversarial` reviewers on `sonnet` for low, medium and high risk | Reviewers and models per risk |
-| `surface_reviewers` | `ui`: `ux` and `ui`; `security`: `security`; all `sonnet` | Extra reviewers for the surfaces a PR touches |
 | `pr_tour.when_files_over` | `5` | A PR for the owner with more files than this gets a pr-tour |
 | `pr_tour.model` | `sonnet` | Model for the pr-tour |
-| `conflicts.small_lines` | `20` | Largest conflict (in lines) `job sync-base` hands to a resolver agent |
-| `conflicts.model` | `sonnet` | Model for that resolver |
+| `routing` | `code` and `adversarial` reviewers on `sonnet` for low, medium and high risk | Reviewers and models per risk |
+| `surface_reviewers` | `ui`: `ux` and `ui`; `security`: `security`; all `sonnet` | Extra reviewers for the surfaces a PR touches |
 | `protected_paths` | `factory/checks.sh`, `factory/config.json` | Paths no job may change, or the gate fails |
 | `escalate_paths` | `.claude/*`, `factory/project.md`, `CLAUDE.md`, `factory/bin/*`, `docs/adr/*`, `GLOSSARY.md`, `README.md`, `docs/threat-model.md` | A PR that touches one goes to you |
 | `ports.base`, `ports.step` | `5100`, `10` | Port for a job's builder is `base + step * job number` |
 | `prices_usd_per_mtok` | a price per model | Per million tokens, used for job costs |
+| `prices_checked` | `2026-12-05` | When the prices above were last checked against Anthropic's published pricing |
 
 ## Guardrails
 

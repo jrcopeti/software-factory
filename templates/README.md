@@ -70,12 +70,20 @@ job branch that changes it. A job that needs a change to it says so in its PR, f
 Go through the keys in this order:
 
 1. **`name`**: your repo as `owner/name`, shown on the dashboard. You can leave it empty.
-2. **`base_branch`**: the branch PRs target and jobs branch from. Use the repo's default branch:
+2. **`concurrency`**: how many jobs run at once. Start with one. Parallel jobs branch from a base
+   that may be stale and meet at merge time ([ADR 5](../docs/adr/0005-one-job-at-a-time.md)).
+3. **`auto_merge.enabled`**: leave it off until you trust the factory on this repo. With it on,
+   `job merge` merges an approved PR with green checks that touches neither path list
+   ([ADR 6](../docs/adr/0006-auto-merge-is-opt-in.md)). Your repo needs CI checks on PRs for that.
+4. **`max_rounds`**: build rounds per job before it comes to you.
+5. **`conflicts.small_lines`** and **`conflicts.model`**: the largest merge conflict (in lines) one
+   resolver agent may fix, and the model that resolver runs on. The `conflicts` block is optional.
+6. **`base_branch`**: the branch PRs target and jobs branch from. Use the repo's default branch:
    `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`.
-3. **`frontend`**: `true` only when the project renders pages people use. It adds the UX and UI
+7. **`frontend`**: `true` only when the project renders pages people use. It adds the UX and UI
    reviewers and gives agents ports. With it on, add `.claude/skills/verify-in-browser/SKILL.md`
    to the repo, a skill that says how to start the app and look at a page. `preflight` checks it.
-4. **`labels`**: the four label names. The queue label is the trust boundary: only issues with it
+8. **`labels`**: the four label names. The queue label is the trust boundary: only issues with it
    run, so only people you trust should be able to add it. Each label must exist on GitHub, or
    `preflight` fails. Create them from the config:
 
@@ -85,27 +93,20 @@ Go through the keys in this order:
      while read -r label; do grep -qxF -- "$label" <<<"$have" || gh label create "$label"; done
    ```
 
-5. **`branch_types`**: the Conventional Commits types a job branch may have. Intake picks one per
+9. **`branch_types`**: the Conventional Commits types a job branch may have. Intake picks one per
    issue, and `job` refuses any other.
-6. **`protected_paths`**: files no job may change. Keep `factory/checks.sh` and
-   `factory/config.json` on it. Add your CI, git hooks and secret-scan rules. Don't add code or
-   tests the factory is meant to change: a job that must touch one can only stop.
-7. **`escalate_paths`**: files a job may change, but whose PR always goes to you and never merges
-   by itself: the agent and skill prompts, `factory/project.md`, `CLAUDE.md`, and any doc you want
-   to approve line by line. `job merge` refuses to run while this list is empty.
-8. **`concurrency`**: how many jobs run at once. Start with one. Parallel jobs branch from a base
-   that may be stale and meet at merge time ([ADR 5](../docs/adr/0005-one-job-at-a-time.md)).
-9. **`auto_merge.enabled`**: leave it off until you trust the factory on this repo. With it on,
-   `job merge` merges an approved PR with green checks that touches neither path list
-   ([ADR 6](../docs/adr/0006-auto-merge-is-opt-in.md)). Your repo needs CI checks on PRs for that.
-10. **`max_rounds`**: build rounds per job before it comes to you.
-11. **`models`, `routing`, `surface_reviewers`, `pr_tour.model`, `conflicts.model`**: the model for
-    each agent, as a model alias the Agent tool accepts. `models` also holds `planning-epic` and
-    `add-step`, the planning skills that run in your own session. `routing` has one entry per risk level
-    intake can give, and `surface_reviewers` one per surface. Each reviewer named in them must
-    have a `.claude/agents/reviewer-<name>.md`. Read the next section before you change a model.
-12. **`pr_tour.when_files_over`** and **`conflicts.small_lines`**: when a PR gets a reading tour,
-    and the largest merge conflict one resolver agent may fix. The `conflicts` block is optional.
+10. **`models`, `pr_tour`, `routing`, `surface_reviewers`**: the model for each agent, as a model
+    alias the Agent tool accepts. `models` also holds `planning-epic` and `add-step`, the planning
+    skills that run in your own session. `pr_tour.model` is the model for the reading tour, and
+    `pr_tour.when_files_over` is how many files a PR needs before it gets one. `routing` has one entry
+    per risk level intake can give, and `surface_reviewers` one per surface. Each reviewer named in
+    them must have a `.claude/agents/reviewer-<name>.md`. Read the next section before you change a model.
+11. **`protected_paths`**: files no job may change. Keep `factory/checks.sh` and
+    `factory/config.json` on it. Add your CI, git hooks and secret-scan rules. Don't add code or
+    tests the factory is meant to change: a job that must touch one can only stop.
+12. **`escalate_paths`**: files a job may change, but whose PR always goes to you and never merges
+    by itself: the agent and skill prompts, `factory/project.md`, `CLAUDE.md`, and any doc you want
+    to approve line by line. `job merge` refuses to run while this list is empty.
 13. **`ports`**: only used with `frontend` on. A job's builder gets `base + step * job number`,
     and its UX and UI reviewers the next two ports. Move `base` if that range is busy on your
     machine.
@@ -113,6 +114,8 @@ Go through the keys in this order:
     used for each job's cost. Every model id that shows up in a job needs a row, or
     `factory/bin/job` stops with `no price for model` when it updates the job. Check the prices against Anthropic's published
     pricing when you install.
+15. **`prices_checked`**: the date you last checked those prices, as `YYYY-MM-DD`. Nothing reads it:
+    it tells you when to check again.
 
 Check the file is valid JSON with `python3 -m json.tool factory/config.json`, then run `doctor`.
 

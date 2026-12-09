@@ -1,6 +1,9 @@
 {
   "name": "",
   "concurrency": 1,
+  "auto_merge": {
+    "enabled": false
+  },
   "max_rounds": 3,
   "conflicts": {
     "small_lines": 20,
@@ -72,9 +75,6 @@
     "README.md",
     "docs/threat-model.md"
   ],
-  "auto_merge": {
-    "enabled": false
-  },
   "ports": {
     "base": 5100,
     "step": 10
@@ -108,5 +108,6 @@
       "cache_write_1h": 0.2,
       "cache_read": 0.01
     }
-  }
+  },
+  "prices_checked": "2026-12-05"
 }
