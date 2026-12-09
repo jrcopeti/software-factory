@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -302,6 +303,17 @@ class ResolveTest(Env):
 class ConflictsConfigTest(Env):
     BAD = ({"small_lines": True}, {"small_lines": 0}, {"small_lines": -1}, {"small_lines": 2.5},
            {"small_lines": "20"}, {"model": ""}, {"model": 3}, {"model": "  "}, {"model": "my model"}, {"model": "a=b"}, 5)
+
+    def test_job_and_preflight_share_the_model_name_rule(self):
+        def rule(name):
+            text = (SOURCE / "factory" / "bin" / name).read_text()
+            return re.search(r'^MODEL_NAME = re\.compile\((r".*?")\)', text, re.M).group(1)
+        self.assertEqual(rule("job"), rule("preflight"))
+
+    def test_preflight_accepts_real_model_ids(self):
+        for model in ("sonnet", "claude-opus-5-5[1m]", "us.anthropic.claude-sonnet-5-5-v1:0", "claude-haiku-5-5@20261201"):
+            self.set_config(conflicts={"small_lines": 20, "model": model})
+            self.assertTrue(self.preflight_line().startswith("ok"), model)
 
     def test_templates_config_has_the_block(self):
         config = json.loads((SOURCE / "templates" / "config.json").read_text())

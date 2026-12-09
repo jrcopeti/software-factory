@@ -27,7 +27,7 @@ failed = []
 SKILLS = ("planning-epic", "add-step")  # skills that run in the owner's session, on models.<name>
 
 
-MODEL_NAME = re.compile(r"[A-Za-z0-9._\[\]-]+")  # one token, so `model=<name>` in job's output parses
+MODEL_NAME = re.compile(r"[A-Za-z0-9._:@/\[\]-]+")  # one token, so `model=<name>` in job's output parses; same as job's
 
 
 def frontmatter_model(path):
@@ -35,12 +35,12 @@ def frontmatter_model(path):
     lines = path.read_text(encoding="utf-8-sig").splitlines()
     if not lines or lines[0].strip() != "---":
         return None
-    model = None
+    models = []
     for line in lines[1:]:
         if line.strip() == "---":
-            return model
+            return models[0] if len(models) == 1 else None  # two model: lines: which one Claude Code uses is unclear
         if line.startswith("model:"):
-            model = line.split(":", 1)[1].split(" #", 1)[0].strip().strip("'\"") or None
+            models.append(line.split(":", 1)[1].split(" #", 1)[0].strip().strip("'\"") or None)
     return None  # never closed: Claude Code doesn't read it as frontmatter
 
 
@@ -81,7 +81,7 @@ def main(argv):
           isinstance(small, int) and not isinstance(small, bool) and small >= 1
           and isinstance(model, str) and bool(MODEL_NAME.fullmatch(model)),
           "set conflicts.small_lines to a positive whole number (1 or more) and conflicts.model to a model name "
-          "(letters, digits, '.', '-', '_', '[', ']') in factory/config.json")
+          "(one word: letters, digits and . _ : @ / [ ] -) in factory/config.json")
     agents = {p.stem for p in (REPO / ".claude/agents").glob("*.md")}
     missing = [k for k in ("intake", "spec-writer", "builder", "approver", *SKILLS) if k not in CONFIG["models"]]
     check("a model in config.json for each agent",

@@ -219,6 +219,14 @@ class ConcurrencyTest(Env):
         [check] = [l for l in self.preflight_lines() if "skill add-step model" in l]
         self.assertTrue(check.startswith("FAIL"), check)
 
+    def test_preflight_fails_two_model_lines(self):
+        skill = self.repo / ".claude/skills/add-step/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        model = json.loads((self.repo / "factory" / "config.json").read_text())["models"]["add-step"]
+        skill.write_text(f"---\nmodel: other\nmodel: {model}\n---\nbody\n")
+        [check] = [l for l in self.preflight_lines() if "skill add-step model" in l]
+        self.assertTrue(check.startswith("FAIL"), check)
+
     def test_preflight_ignores_unclosed_frontmatter(self):
         skill = self.repo / ".claude/skills/add-step/SKILL.md"
         skill.parent.mkdir(parents=True)

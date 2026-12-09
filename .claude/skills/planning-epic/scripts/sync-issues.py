@@ -9,9 +9,9 @@ when and Status in the body, in the repo that holds the plan. A new issue for a
 step that isn't done gets the queue label (`labels.queue` in the repo's
 factory/config.json) unless the step is in --no-factory (a step only the owner
 can do); a step in --no-factory loses the label. The script never adds the
-label to an existing issue, so a job the owner rejected stays out of the queue. A done step's open issue is closed; a done
-step with no issue gets none. An issue whose step left the plan is closed with
-a comment. A closed issue whose step isn't done is reported, never reopened.
+label to an existing issue, so a job the owner rejected stays out of the queue.
+A done step's open issue is closed; a done step with no issue gets none. An
+issue whose step left the plan is closed with a comment. A closed issue whose step isn't done is reported, never reopened.
 
 Without --yes it prints what it would do and changes nothing.
 """
