@@ -2,6 +2,7 @@
 
 import importlib.machinery
 import importlib.util
+import json
 import re
 import shutil
 import socket
@@ -141,6 +142,13 @@ class DashboardTest(unittest.TestCase):
             self.assertEqual(r.status, 200)
             self.assertIn("job-a", r.read().decode())
 
+    def test_serves_installed_json(self):
+        (self.factory / "installed.json").write_text('{"version": "v0.1.5"}')
+        url = self.launch()
+        with urllib.request.urlopen(url.rsplit("/", 1)[0] + "/installed.json") as r:
+            self.assertEqual(r.status, 200)
+            self.assertEqual(json.loads(r.read())["version"], "v0.1.5")
+
     def test_two_launchers_on_two_paths(self):
         a, b = self.tmp / "pa", self.tmp / "pb"
         a.mkdir()
@@ -150,6 +158,44 @@ class DashboardTest(unittest.TestCase):
         for url in (url_a, url_b):
             with urllib.request.urlopen(url) as r:
                 self.assertEqual(r.status, 200)
+
+
+HTML = SOURCE / "factory" / "dashboard.html"
+
+
+def js_function(src, name):
+    """The text of `function name(...) {...}` up to the next top-level closing brace."""
+    m = re.search(r"^(?:async )?function %s\(.*?^}" % name, src, re.S | re.M)
+    assert m, name
+    return m.group(0)
+
+
+class DashboardVersionTest(unittest.TestCase):
+    def setUp(self):
+        self.src = HTML.read_text()
+
+    def test_version_element_after_logo_set_by_text_content(self):
+        self.assertIn("fetchText('installed.json')", self.src)
+        self.assertLess(self.src.index('class="logo"'), self.src.index('id="version"'))
+        show = js_function(self.src, "showVersion")
+        self.assertIn("$('version').textContent = ", show)
+        self.assertNotIn("innerHTML", show)
+        self.assertNotIn("innerHTML", js_function(self.src, "versionOf"))
+        self.assertIn("showVersion().catch(", self.src)
+
+    def test_version_guard_covers_each_case(self):
+        guard = js_function(self.src, "versionOf")
+        # Missing record (fetch fails) is caught in showVersion; invalid JSON in the guard.
+        self.assertRegex(js_function(self.src, "showVersion"), r"try \{.*\} catch")
+        self.assertRegex(guard, r"try \{ rec = JSON\.parse\(text\) \} catch \{ return '' \}")
+        # null, array, number, string and boolean roots.
+        self.assertIn("typeof rec !== 'object'", guard)
+        self.assertIn("rec === null", guard)
+        self.assertIn("Array.isArray(rec)", guard)
+        # missing, empty and non-string version; the value is returned unchanged.
+        self.assertIn("typeof rec.version === 'string' && rec.version !== ''", guard)
+        self.assertIn("? rec.version : ''", guard)
+        self.assertNotIn("trim", guard)
 
 
 if __name__ == "__main__":
