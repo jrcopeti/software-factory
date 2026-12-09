@@ -1,5 +1,7 @@
 import hashlib
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -8,6 +10,17 @@ import unittest
 from pathlib import Path
 
 REAL = Path(__file__).resolve().parents[1]
+REPO_URL = "https://github.com/jrcopeti/software-factory"
+FAKE_GIT = """#!/bin/bash
+echo "$@" >> "$FAKE_LOG"
+if [ "$1" = "ls-remote" ]; then
+  [ -n "$FAKE_LS_FAIL" ] && exit 1
+  printf '%s' "$FAKE_LS_OUT"
+  exit 0
+fi
+exec "$REAL_GIT" "$@"
+"""
+TAGS = "a\trefs/tags/v0.1.3\nb\trefs/tags/v0.2.0\nc\trefs/tags/v0.2.0^{}\nd\trefs/tags/v1.0.0-rc1\ne\trefs/tags/latest\n"
 PREFLIGHT_STUB = "#!/usr/bin/env python3\nprint('preflight: ready')\n"
 
 
@@ -323,6 +336,106 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(res.returncode, 1)
         self.assertNotIn("Traceback", res.stderr)
         self.assertIn("not a regular file", res.stdout)
+
+    def fake_git(self):
+        bindir = self.src.parent / "fakebin"
+        bindir.mkdir()
+        (bindir / "git").write_text(FAKE_GIT)
+        (bindir / "git").chmod(0o755)
+        self.log = self.src.parent / "git.log"
+        self.log.write_text("")
+        self.env = {**os.environ, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}",
+                    "REAL_GIT": shutil.which("git"), "FAKE_LOG": str(self.log), "FAKE_LS_OUT": TAGS}
+
+    def run_fake(self, *args):
+        return subprocess.run([sys.executable, str(self.src / "bin/software-factory"), *map(str, args)],
+                              capture_output=True, text=True, env=self.env)
+
+    def set_version(self, version):
+        rec = self.record()
+        rec["version"] = version
+        (self.target / "factory/installed.json").write_text(json.dumps(rec))
+
+    def check(self, version, out=None, fail=False, record=True):
+        self.install()
+        self.fake_git()
+        if record:
+            self.set_version(version)
+        else:
+            (self.target / "factory/installed.json").unlink()
+        if out is not None:
+            self.env["FAKE_LS_OUT"] = out
+        if fail:
+            self.env["FAKE_LS_FAIL"] = "1"
+        plain = self.run_fake("doctor", self.target)
+        res = self.run_fake("doctor", self.target, "--check-update")
+        self.assertEqual(res.returncode, plain.returncode, res.stdout)
+        return res
+
+    def test_newer_tag(self):
+        self.assertIn("update available: v0.1.3 -> v0.2.0\n", self.check("v0.1.3").stdout)
+
+    def test_same_tag(self):
+        self.assertIn("up to date: v0.2.0\n", self.check("v0.2.0").stdout)
+
+    def test_installed_newer_than_latest(self):
+        self.assertIn("up to date: v0.3.0\n", self.check("v0.3.0").stdout)
+
+    def test_semver_not_string_order(self):
+        out = "a\trefs/tags/v0.10.0\nb\trefs/tags/v0.9.0\n"
+        self.assertIn("update available: v0.9.0 -> v0.10.0\n", self.check("v0.9.0", out).stdout)
+
+    def test_lookup_fails(self):
+        self.assertIn("could not check for an update", self.check("v0.1.3", fail=True).stdout)
+
+    def test_no_semver_tag(self):
+        out = "a\trefs/tags/v1.0.0-rc1\nb\trefs/tags/latest\nc\trefs/tags/v1.0.0^{}\n"
+        self.assertIn("could not check for an update", self.check("v0.1.3", out).stdout)
+
+    def test_cannot_compare_commit_hash(self):
+        res = self.check("abc1234")
+        self.assertIn("latest release: v0.2.0; cannot compare it with the installed version", res.stdout)
+
+    def test_cannot_compare_unknown(self):
+        res = self.check("unknown")
+        self.assertIn("latest release: v0.2.0; cannot compare it with the installed version", res.stdout)
+
+    def test_cannot_compare_missing_record(self):
+        res = self.check(None, record=False)
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("latest release: v0.2.0; cannot compare it with the installed version", res.stdout)
+
+    def test_flag_before_target(self):
+        self.install()
+        self.fake_git()
+        self.set_version("v0.2.0")
+        res = self.run_fake("doctor", "--check-update", self.target)
+        self.assertIn("up to date: v0.2.0", res.stdout)
+
+    def test_only_the_flag_goes_online(self):
+        self.install()
+        self.fake_git()
+        self.run_fake("doctor", self.target)
+        self.assertNotIn("ls-remote", self.log.read_text())
+        self.run_fake("doctor", self.target, "--check-update")
+        calls = [x for x in self.log.read_text().splitlines() if "ls-remote" in x]
+        self.assertEqual(len(calls), 1)
+        self.assertIn("--tags", calls[0])
+        self.assertIn(REPO_URL, calls[0])
+
+    def test_flag_only_for_doctor(self):
+        for cmd in ("install", "update"):
+            res = self.run_sf(cmd, self.target, "--check-update")
+            self.assertEqual(res.returncode, 2)
+            self.assertIn("Usage", res.stderr)
+            self.assertIn("--check-update", res.stderr)
+
+    def test_repo_url_matches_install_sh(self):
+        pat = r'^REPO_URL\s*=\s*"([^"]+)"'
+        urls = [re.search(pat, (REAL / f).read_text(), re.M).group(1)
+                for f in ("install.sh", "bin/software-factory")]
+        self.assertEqual(urls[0], urls[1])
+        self.assertEqual(urls[0], REPO_URL)
 
 
 if __name__ == "__main__":
