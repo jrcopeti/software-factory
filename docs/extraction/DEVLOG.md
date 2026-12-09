@@ -512,3 +512,9 @@ Second review round, again code review and adversarial-tester on Sonnet. Neither
 - `job` and `preflight` each had their own copy of the model-name rule. They now share one `MODEL_NAME` pattern, and a test pins the two equal. The rule only accepts an alias the Agent tool takes, since the factory skill passes `conflicts.model` straight to the resolver spawn. A full or provider model id, and a token that starts with `-` or `[`, are refused.
 - `frontmatter_model` now fails on two `model:` lines. It also reads a quoted value, and a comment after a tab, and returns None on a file that isn't UTF-8.
 - `sync-issues.py`'s docstring is rewrapped.
+
+## 2026-12-09: step 18a, config template in sync
+
+After #100 merged, the two configs were compared key by key. `templates/config.json` lacked `prices_checked`, and `auto_merge` sat after `escalate_paths` while `factory/config.json` has it after `concurrency`. The template now has the same keys in the same order. It carries the date `2026-12-05`, the day the prices were last checked. The values that differ stay: `name`, `concurrency`, `auto_merge.enabled`, `protected_paths` and `escalate_paths` are this repo's own choices, and the template keeps the safe defaults.
+
+The README Configuration table moved the two `conflicts` rows after `max_rounds` and got a `prices_checked` row; its Default cell holds the date because `test_readme_config.py` checks every config value against the table. The numbered list in `templates/README.md` follows the config order too (`conflicts` is one item after `max_rounds`, `pr_tour.when_files_over` is folded into the models item) and has a `prices_checked` item that says nothing reads the date.
