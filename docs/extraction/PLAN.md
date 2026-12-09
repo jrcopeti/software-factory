@@ -23,8 +23,9 @@ installed from it, and every step from 2 on links a PR the factory built or draf
 - **The repo root has an installed project's layout,** so the repo builds itself with no special
   case.
 - **The owner's rules are written into the core** (`factory/conventions.md`): Conventional Branch
-  and Commits, the PLAN/DEVLOG layout, code review with every finding. The core has no links to a private brain; `AGENTS.md` and the
-  profile may tell the agents to read the owner's, and never to quote it.
+  and Commits, the PLAN/DEVLOG layout, code review with every finding. The core has no links to a
+  private brain; `AGENTS.md` and the profile may tell the agents to read the owner's, and never to
+  quote it.
 - **Outside skills are linked, never copied:** adversarial-tester and pr-tour (dmoka/skills),
   grilling and domain-modeling (mattpocock/skills). `preflight` checks for them.
 - **The history starts here:** `NOTICE` cites the GPL-3.0 code the repo includes, modified.
