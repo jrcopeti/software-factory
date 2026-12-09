@@ -5,6 +5,10 @@
     "enabled": true
   },
   "max_rounds": 3,
+  "conflicts": {
+    "small_lines": 20,
+    "model": "sonnet"
+  },
   "base_branch": "main",
   "frontend": false,
   "labels": {
@@ -26,7 +30,9 @@
     "intake": "opus",
     "spec-writer": "sonnet",
     "builder": "sonnet",
-    "approver": "opus"
+    "approver": "opus",
+    "planning-epic": "opus",
+    "add-step": "opus"
   },
   "pr_tour": {
     "when_files_over": 5,
@@ -91,7 +97,7 @@
       "output": 10.0,
       "cache_write_5m": 2.5,
       "cache_write_1h": 4.0,
-      "cache_read": 0.1
+      "cache_read": 0.2
     },
     "claude-haiku-5-5": {
       "input": 0.1,

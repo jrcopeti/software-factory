@@ -3,7 +3,7 @@
 # Usage: curl -fsSL <raw url> | bash -s -- install <target> [--yes]
 set -euo pipefail
 
-# Each release PR sets this together with the version in the README's install URLs (a piped script cannot read its own URL).
+# Each release PR sets this to the new tag (a piped script cannot read its own URL).
 DEFAULT_REF="v0.1.3"
 REPO_URL="https://github.com/jrcopeti/software-factory"
 ref="${SF_REF:-$DEFAULT_REF}"

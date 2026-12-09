@@ -19,7 +19,10 @@ it builds its own issues.
 ## Rules that are easy to miss
 
 - The profile is `factory/project.md`, and every agent reads it. Put project-specific rules there,
-  not in the core files (`manifest.json` lists them). Starters are in `templates/`.
+  not in the core files (`manifest.json` lists them). Starters are in `templates/`, and
+  `templates/README.md` says how to fill them in.
+- `factory/config.json` is the one source of settings. Skills, agents and docs name a key and never
+  copy its value; `tests/test_config_literals.py` fails on a copied one.
 - `factory/conventions.md` holds the rules every agent follows.
 - The factory never merges on its own. The owner merges, unless `auto_merge.enabled` is on in
   `factory/config.json` (ADR 6). That file is protected, so only the owner edits it, and the gate fails a branch that changes it.
@@ -28,7 +31,8 @@ it builds its own issues.
 - `protected_paths` forbids edits, and the gate fails a branch that changes one. A PR that touches
   an `escalate_paths` match can never reach `approved`, so the owner always decides.
 - `bin/software-factory update` refuses over an edited or missing core file.
-- `install.sh` is the one-line installer. It stays out of the copied core (not in `manifest.json`).
+- `install.sh` is the one-line installer, and `INSTALL.md` walks an agent through an install. Both
+  stay out of the copied core (not in `manifest.json`), as does `templates/README.md`.
 - Each job works in its own worktree at `.worktrees/<job-id>` (gitignored). Exclude `.worktrees/`
   in any tool that doesn't read `.gitignore`.
 

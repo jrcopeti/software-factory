@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -101,6 +102,15 @@ class ResolveTest(Env):
         self.assertEqual(res.returncode, 3)
         self.assertIn("SMALL-CONFLICT", res.stdout)
         self.assertIn('["notes.txt"]', res.stdout)
+
+    def test_marker_line_names_the_resolver_model(self):
+        """The orchestrator takes the resolver's model from this line, default or configured."""
+        self.at_job({"notes.txt": "a\nmine\n"})
+        self.push_to_main({"notes.txt": "a\ntheirs\n"})
+        self.set_config(conflicts={"small_lines": 20, "model": "resolver-model"})
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 3)
+        self.assertIn("model=resolver-model", res.stdout)
 
     def test_merge_command_stops_at_a_small_conflict(self):
         self.set_config(auto_merge={"enabled": True})
@@ -292,7 +302,23 @@ class ResolveTest(Env):
 
 class ConflictsConfigTest(Env):
     BAD = ({"small_lines": True}, {"small_lines": 0}, {"small_lines": -1}, {"small_lines": 2.5},
-           {"small_lines": "20"}, {"model": ""}, {"model": 3}, {"model": "  "}, 5)
+           {"small_lines": "20"}, {"model": ""}, {"model": 3}, {"model": "  "}, {"model": "my model"}, {"model": "a=b"}, 5)
+
+    def test_job_and_preflight_share_the_model_name_rule(self):
+        def rule(name):
+            text = (SOURCE / "factory" / "bin" / name).read_text()
+            return re.search(r'^MODEL_NAME = re\.compile\((r".*?")\)', text, re.M).group(1)
+        self.assertEqual(rule("job"), rule("preflight"))
+
+    def test_preflight_accepts_model_aliases(self):
+        for model in ("sonnet", "claude-opus-5-5[1m]", "opus[1m]"):
+            self.set_config(conflicts={"small_lines": 20, "model": model})
+            self.assertTrue(self.preflight_line().startswith("ok"), model)
+
+    def test_preflight_refuses_what_the_agent_tool_cannot_take(self):
+        for model in ("--x", "-", "[", "a:b", "a@b", "a/b"):
+            self.set_config(conflicts={"small_lines": 20, "model": model})
+            self.assertTrue(self.preflight_line().startswith("FAIL"), model)
 
     def test_templates_config_has_the_block(self):
         config = json.loads((SOURCE / "templates" / "config.json").read_text())

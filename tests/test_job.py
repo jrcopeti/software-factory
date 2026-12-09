@@ -1,3 +1,4 @@
+import json
 import re
 import sys
 import unittest
@@ -184,6 +185,66 @@ class ConcurrencyTest(Env):
             self.assertIn("positive whole number", line)
             if not ok:
                 self.assertIn("positive whole number (1 or more)", line)
+
+    def test_preflight_checks_the_skill_models(self):
+        skill = self.repo / ".claude/skills/add-step/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        models = json.loads((self.repo / "factory" / "config.json").read_text())["models"]
+        for frontmatter, ok in ((models["add-step"], True), ("other-model", False)):
+            skill.write_text(f"---\nname: add-step\nmodel: {frontmatter}\n---\nbody\n")
+            res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight"])
+            line = next(l for l in res.stdout.splitlines() if "skill add-step model" in l)
+            self.assertEqual(line.startswith("ok"), ok, line)
+        self.assertIn("models.add-step", line)
+
+    def preflight_lines(self):
+        res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight"])
+        return res.stdout.splitlines()
+
+    def test_preflight_reads_quoted_and_commented_skill_models(self):
+        skill = self.repo / ".claude/skills/add-step/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        model = json.loads((self.repo / "factory" / "config.json").read_text())["models"]["add-step"]
+        for line in (f'model: "{model}"', f"model: '{model}'", f"model: {model} # the planning model",
+                     f"model: {model}\t# tab before the comment", f'model: "{model}" # quoted, then a comment'):
+            skill.write_text(f"---\r\nname: add-step\r\n{line}\r\n---\r\nbody\r\n")
+            [check] = [l for l in self.preflight_lines() if "skill add-step model" in l]
+            self.assertTrue(check.startswith("ok"), f"{line}: {check}")
+
+    def test_preflight_fails_a_missing_skill_or_model_line(self):
+        [check] = [l for l in self.preflight_lines() if "skill add-step model" in l]
+        self.assertTrue(check.startswith("FAIL") and "missing" in check, check)
+        skill = self.repo / ".claude/skills/add-step/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("---\nname: add-step\n---\nbody\n")
+        [check] = [l for l in self.preflight_lines() if "skill add-step model" in l]
+        self.assertTrue(check.startswith("FAIL"), check)
+
+    def test_preflight_fails_two_model_lines(self):
+        skill = self.repo / ".claude/skills/add-step/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        model = json.loads((self.repo / "factory" / "config.json").read_text())["models"]["add-step"]
+        skill.write_text(f"---\nmodel: other\nmodel: {model}\n---\nbody\n")
+        [check] = [l for l in self.preflight_lines() if "skill add-step model" in l]
+        self.assertTrue(check.startswith("FAIL"), check)
+
+    def test_preflight_ignores_unclosed_frontmatter(self):
+        skill = self.repo / ".claude/skills/add-step/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        model = json.loads((self.repo / "factory" / "config.json").read_text())["models"]["add-step"]
+        skill.write_text(f"---\nname: add-step\nmodel: {model}\nbody, no closing fence\n")
+        [check] = [l for l in self.preflight_lines() if "skill add-step model" in l]
+        self.assertTrue(check.startswith("FAIL"), check)
+
+    def test_preflight_names_the_models_keys_an_old_config_lacks(self):
+        config = json.loads((self.repo / "factory" / "config.json").read_text())
+        for key in ("planning-epic", "add-step"):
+            config["models"].pop(key)
+        config["models"]["extra-agent"] = "x"  # an extra key is fine
+        (self.repo / "factory" / "config.json").write_text(json.dumps(config))
+        [check] = [l for l in self.preflight_lines() if "a model in config.json" in l]
+        self.assertTrue(check.startswith("FAIL"), check)
+        self.assertIn("add planning-epic, add-step to models", check)
 
     def test_guard_tests_fail_without_require_slot_check(self):
         self.patch_job("require(len(busy) < CONCURRENCY,", "require(True,")

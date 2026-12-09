@@ -1,0 +1,137 @@
+# Profile templates
+
+These three files are the starting point for a project's **profile**: the part of the factory
+that describes your project. The core (agents, skills, scripts) is the same in every project and
+`update` replaces it. The profile is yours, and `update` never touches it.
+
+| Template | Installed as | Who reads it |
+|---|---|---|
+| `project.md` | `factory/project.md` | every agent, next to `AGENTS.md` |
+| `config.json` | `factory/config.json` | the factory skill, the scripts in `factory/bin/` and the agents |
+| `checks.sh` | `factory/checks.sh` | the gate, on every build round |
+
+`install` copies each one into the target only when the target doesn't have it yet. This README
+stays here: it is not copied. Read it from the release you installed. It is written for you or
+for the agent that installs the factory for you ([INSTALL.md](../INSTALL.md) walks an agent
+through the whole install).
+
+Fill in all three before the first `/factory run`. When you're done, `doctor` must print
+`preflight: ready` and `doctor: ok`.
+
+## factory/project.md
+
+The project's own rules. Agents read it on every job, so each line costs tokens and attention.
+Keep it short and specific. Keep all six headings, because agents look for them by name. Under a
+heading that doesn't apply, write `None.`
+
+- **Project.** What the project is and what it is for, in a few lines. Intake judges every issue
+  against this, so say what is out of scope too.
+- **Reject rules.** Requests intake must refuse, such as "anything that adds a paid dependency",
+  or "changes to the public API without a version bump".
+- **Security.** The places where the project is most exposed: auth, payments, user input that
+  reaches a query or a shell, secrets. The security reviewer checks each item on every PR that
+  touches the security surface.
+- **UX.** Who the users are and what to check for them. The UX reviewer runs only when
+  `frontend` is true in `config.json`.
+- **UI.** Where the design tokens live (the theme file, CSS variables) and what the rendered
+  output is. The UI reviewer runs only when `frontend` is true.
+- **Approver escalations.** What the approver must always hand to you, on top of its own list
+  (money, auth, CI, public prose, migrations, new dependencies, `escalate_paths`).
+
+Don't put settings here. A model, a label, a path or a limit goes in `config.json`, and the
+profile names the key if it needs to.
+
+## factory/checks.sh
+
+The project's tests, lint and build, as one script. The gate runs your **main checkout's** copy
+inside each job's worktree, so a branch can't change the checks it is judged by. The builder runs
+it too, before it says it is done.
+
+- Exit 0 only when the branch is good enough to review. Exit non-zero on any failure.
+- Keep `set -euo pipefail`. Make it non-interactive and deterministic: no watch modes, no prompts.
+- Never rewrite files: no `--fix`, no formatter in write mode. Check mode only.
+- Keep it fast. It runs at least once per round, and a job can have `max_rounds` rounds.
+- Take the commands from the project's own docs and CI: `AGENTS.md` or `CLAUDE.md`, the package
+  scripts, the `Makefile`, `pyproject.toml`, `.github/workflows/`. Use what CI runs.
+- If a fresh worktree needs dependencies installed first, write that setup in `AGENTS.md`. The
+  builder runs it in round 1. Install nothing in `checks.sh` itself.
+- It must pass on the base branch today. Run `bash factory/checks.sh` from the repo root before
+  the first job. A gate that fails on the base fails every job.
+
+## factory/config.json
+
+Every setting the factory has. Skills, agents and docs name these keys and read the values from
+this file, so this is the one place to change one. The README's
+[Configuration](../README.md#configuration) table lists every key and its default.
+
+After your first commit, **only you edit it**. It is on `protected_paths`, so the gate fails any
+job branch that changes it. A job that needs a change to it says so in its PR, for you to make.
+
+Go through the keys in this order:
+
+1. **`name`**: your repo as `owner/name`, shown on the dashboard. You can leave it empty.
+2. **`base_branch`**: the branch PRs target and jobs branch from. Use the repo's default branch:
+   `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`.
+3. **`frontend`**: `true` only when the project renders pages people use. It adds the UX and UI
+   reviewers and gives agents ports. With it on, add `.claude/skills/verify-in-browser/SKILL.md`
+   to the repo, a skill that says how to start the app and look at a page. `preflight` checks it.
+4. **`labels`**: the four label names. The queue label is the trust boundary: only issues with it
+   run, so only people you trust should be able to add it. Each label must exist on GitHub, or
+   `preflight` fails. Create them from the config:
+
+   ```sh
+   have="$(gh label list --limit 500 --json name --jq '.[].name')"
+   python3 -c 'import json; print("\n".join(json.load(open("factory/config.json"))["labels"].values()))' |
+     while read -r label; do grep -qxF -- "$label" <<<"$have" || gh label create "$label"; done
+   ```
+
+5. **`branch_types`**: the Conventional Commits types a job branch may have. Intake picks one per
+   issue, and `job` refuses any other.
+6. **`protected_paths`**: files no job may change. Keep `factory/checks.sh` and
+   `factory/config.json` on it. Add your CI, git hooks and secret-scan rules. Don't add code or
+   tests the factory is meant to change: a job that must touch one can only stop.
+7. **`escalate_paths`**: files a job may change, but whose PR always goes to you and never merges
+   by itself: the agent and skill prompts, `factory/project.md`, `CLAUDE.md`, and any doc you want
+   to approve line by line. `job merge` refuses to run while this list is empty.
+8. **`concurrency`**: how many jobs run at once. Start with one. Parallel jobs branch from a base
+   that may be stale and meet at merge time ([ADR 5](../docs/adr/0005-one-job-at-a-time.md)).
+9. **`auto_merge.enabled`**: leave it off until you trust the factory on this repo. With it on,
+   `job merge` merges an approved PR with green checks that touches neither path list
+   ([ADR 6](../docs/adr/0006-auto-merge-is-opt-in.md)). Your repo needs CI checks on PRs for that.
+10. **`max_rounds`**: build rounds per job before it comes to you.
+11. **`models`, `routing`, `surface_reviewers`, `pr_tour.model`, `conflicts.model`**: the model for
+    each agent, as a model alias the Agent tool accepts. `models` also holds `planning-epic` and
+    `add-step`, the planning skills that run in your own session. `routing` has one entry per risk level
+    intake can give, and `surface_reviewers` one per surface. Each reviewer named in them must
+    have a `.claude/agents/reviewer-<name>.md`. Read the next section before you change a model.
+12. **`pr_tour.when_files_over`** and **`conflicts.small_lines`**: when a PR gets a reading tour,
+    and the largest merge conflict one resolver agent may fix. The `conflicts` block is optional.
+13. **`ports`**: only used with `frontend` on. A job's builder gets `base + step * job number`,
+    and its UX and UI reviewers the next two ports. Move `base` if that range is busy on your
+    machine.
+14. **`prices_usd_per_mtok`**: the price per million tokens of each model id the agents run on,
+    used for each job's cost. Every model id that shows up in a job needs a row, or
+    `factory/bin/job` stops with `no price for model` when it updates the job. Check the prices against Anthropic's published
+    pricing when you install.
+
+Check the file is valid JSON with `python3 -m json.tool factory/config.json`, then run `doctor`.
+
+## Models in frontmatter
+
+Claude Code reads the `model:` line in an agent's or a skill's YAML frontmatter when it loads the
+file, at the start of a session or when the skill is called. It never reads `config.json`, so a
+frontmatter model and the config can disagree without any error. Keep them the same:
+
+- **The factory's agents** (`.claude/agents/*.md`) have no `model:` line. The factory skill passes
+  the model from `config.json` on every spawn, so the config is the one place their models are
+  set. Don't add a `model:` line to them. If one is ever there, it must be the same as the
+  config's value for that agent; `tests/test_config_literals.py` checks that in this repo.
+- **The planning skills** (`planning-epic` and `add-step`) run in your own session. The factory
+  doesn't spawn them, so Claude Code takes their model from the `model:` line in their
+  `SKILL.md`. Their values in `config.json` are `models.planning-epic` and `models.add-step`, and
+  `factory/bin/preflight` fails when a skill's frontmatter differs from its key.
+- To run an agent on another model, change `config.json`, never the agent's frontmatter.
+- To run a planning skill on another model, change its key in `config.json` **and** the `model:`
+  line in its `SKILL.md` to the same value. That frontmatter is part of the core, so `update` then
+  refuses to run over the edited file: before an update, set the line back to the release's
+  value, run `update`, and edit it again.

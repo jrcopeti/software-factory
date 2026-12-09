@@ -464,3 +464,51 @@ The owner asked for an ADR with step 17. Added `docs/adr/0007-dashboard-port-per
 ## 2026-12-07: README keeps one install path
 
 The README had two ways to install: clone the tag and run `bin/software-factory`, or the one-line `install.sh` from step 15. Kept the one-liner, with the download-and-read option, and dropped the clone block. `doctor` and `update` run through the same script, which already passes `install`, `update` and `doctor` on. A release PR now bumps the tag in the README URLs and in `DEFAULT_REF`. Installing from a fork or a local checkout is no longer documented; `install.sh` has the repo URL fixed, and no one has asked for it. Not an epic step, so no new `PLAN.md` row; step 15's row now names the URLs.
+
+## 2026-12-07: step 18, one source for settings, and install docs for an agent
+
+The owner asked for every agent, skill and doc to take settings from `factory/config.json` instead of repeating them, plus a guide to the profile templates and an `INSTALL.md` an agent can follow, like the one in the ZazenCodes factory this repo started from. New work, not a follow-up.
+
+The audit read every core file, the profile, the docs and the scripts. Step 8h's literal test had only checked this repo's own config values, so values that only `templates/config.json` holds got through. It now scans the values of both configs, plus `INSTALL.md`. What it found and what changed:
+
+| Where | Copied value | Now |
+|---|---|---|
+| `planning-epic/scripts/sync-issues.py` | the queue label hard-coded as a string | reads `labels.queue` from the plan's repo's config, and stops when it can't |
+| factory skill | `conflicts` defaults (lines and model), "this repo's has none" | `job` prints `model=` on the `SMALL-CONFLICT` line, and the resolver is spawned with that model |
+| factory skill, README, `factory/project.md`, threat model | "one at a time", "defaults to 1", "above 1", this repo's 3 | `concurrency` by name |
+| `intake.md` | the branch types, risk levels and surfaces as fixed lists | one of `branch_types`, a key of `routing`, keys of `surface_reviewers` |
+| `factory/conventions.md` | the branch types after naming `branch_types` | the key only, plus a Settings section that states the rule |
+| planning-epic, add-step | `main` in checkout, diff and `gh pr create --base` | `<base>` from `base_branch` |
+| planning-epic description, README, threat model | the queue label's value | the queue label (`labels.queue`) |
+| threat model | this repo's `protected_paths` and `escalate_paths`, entry by entry | described, with the lists left in the config |
+| `factory/project.md` | the CI, hook and gitleaks paths again under Approver escalations | "changes CI, the git hooks or the secret-scan rules" |
+
+Kept on purpose: the README Configuration table (it is the defaults table, and `test_readme_config.py` ties it to the template), ADR 4's label (a dated decision), and model names in skill frontmatter, which Claude Code reads before any config. Two things only the owner can change in `factory/config.json`, the protected file: it has no `conflicts` block (so `job`'s defaults apply), and its `claude-sonnet-5-5` `cache_read` price differs from `templates/config.json`. One of the two is wrong, to be checked against the published prices.
+
+`templates/README.md` covers each profile file and every config key in the order to decide them, and is not copied into targets. `INSTALL.md` is for a coding agent: check, install with `install.sh` from the newest tag, adapt the profile, create the labels from the config, add an AGENTS.md section, verify with `checks.sh`, `preflight`, `doctor` and `job queue`, and hand over without pushing until the user says so.
+
+## 2026-12-07: step 18, owner's review
+
+The owner added the missing `conflicts` block to `factory/config.json`, with the default values for now, and asked for three more changes. `templates/README.md` gets a Models in frontmatter section: Claude Code reads a `model:` line when it loads an agent or skill and never reads `config.json`, so the two must agree. The factory's agents keep no `model:` line, and `tests/test_config_literals.py` fails when one differs from the config. The planning skills' model lives only in their frontmatter. The README's manual install (the `curl` commands, the read-first form, `doctor` and `update`) is gone. Quick start now tells you to ask an agent to follow `INSTALL.md`, and `INSTALL.md` tells the agent to read `install.sh` before piping it. A release PR now bumps only `DEFAULT_REF`, because the README has no versioned URLs left.
+
+The owner then asked for the planning skills' model in the config too. `models.planning-epic` and `models.add-step` (default opus, as before) are now in both `factory/config.json` and `templates/config.json`. Claude Code still takes a skill's model from its frontmatter, so `preflight` fails when a skill's `model:` line differs from its key, and a test checks the frontmatter against both configs. The skills, the README table, `templates/README.md` and `INSTALL.md` name the keys. Changing one of these models means editing the core frontmatter as well, so `update` reports that file as edited. `templates/README.md` and `INSTALL.md` say to set the line back before an update.
+
+Reviewed with `/code-review` (`--max-findings all`) and with adversarial-tester, both on Sonnet. Fixed:
+
+- Every install from an older release failed `preflight` after `update`, and the message didn't say which key to add. It now checks that the required `models` keys are present (extra keys are fine) and says `add <keys> to models`. The CHANGELOG and INSTALL.md's "Updating later" section say to copy the two new keys from the template.
+- A missing `SKILL.md`, a missing `model:` line, or frontmatter with no closing `---` passed the skill-model check, or got a misleading message. Each now fails with its own message.
+- The `model:` parser was written three times, and the copies disagreed. `preflight`'s `frontmatter_model` is now the only parser. It drops quotes, a trailing comment and a BOM, and the tests exec it from source, so no `__pycache__` lands in `factory/bin/`.
+- A `conflicts.model` with a space or `=` broke the `SMALL-CONFLICT` line. `job` and `preflight` now only accept a single token.
+- `sync-issues.py` passed a queue label with a comma or surrounding spaces straight to `gh`. It now refuses one.
+- The label-creation loop hid every `gh` error. It now creates only the missing labels and lets errors show. The tag pick prints a bare tag, and INSTALL.md stops when the chosen tag predates `templates/README.md`.
+- Two "Docs to update" rows now say the README install section moved to INSTALL.md, and `sync-issues.py` is formatted again.
+
+Left for the owner: INSTALL.md and `templates/README.md` exist on main but in no tag yet. Until a release that has them is cut, the guide's tag check stops every install.
+
+The owner set `claude-sonnet-5-5` `cache_read` to 0.2 in `factory/config.json`, the template's value, so the two price tables now match.
+
+Second review round, again code review and adversarial-tester on Sonnet. Neither found anything high or medium, and the adversarial verdict was merge. Fixed the lows:
+
+- `job` and `preflight` each had their own copy of the model-name rule. They now share one `MODEL_NAME` pattern, and a test pins the two equal. The rule only accepts an alias the Agent tool takes, since the factory skill passes `conflicts.model` straight to the resolver spawn. A full or provider model id, and a token that starts with `-` or `[`, are refused.
+- `frontmatter_model` now fails on two `model:` lines. It also reads a quoted value, and a comment after a tab, and returns None on a file that isn't UTF-8.
+- `sync-issues.py`'s docstring is rewrapped.

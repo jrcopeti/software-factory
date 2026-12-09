@@ -5,6 +5,8 @@ entry links to the pull request that made the change.
 
 ## Unreleased
 
+- Step 18, one source for settings, and install docs for an agent. Skills, agents and docs name `factory/config.json` keys instead of copying values. `sync-issues.py` reads the queue label from the config, `job`'s `SMALL-CONFLICT` line names the resolver's model, and the literal test checks the template's values too. New `INSTALL.md` walks a coding agent through an install, and the README's Quick start points at it in place of the manual install. `templates/README.md` says what goes in each profile file, and that a frontmatter `model:` must match the config; a test checks the agents'. `models.planning-epic` and `models.add-step` set the planning skills' model, and `preflight` fails when a skill's frontmatter differs. **Upgrading:** after `update`, add `planning-epic` and `add-step` to `models` in your `factory/config.json` (copy them from `templates/config.json`), or `preflight` fails and says which keys to add.
+
 ## v0.1.3
 
 Released 2026-12-07 (tag `v0.1.3`).

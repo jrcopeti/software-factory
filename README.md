@@ -11,50 +11,26 @@ approved PRs itself. This repo is also the first project that runs it: it builds
 
 ## Quick start
 
-You need Python 3.10 or newer first on your PATH, and `gh` logged in. The factory also reads a few
-skills that live outside this repo: `adversarial-tester` and `pr-tour`, plus the grilling and
-domain-modeling skills from the `mattpocock-skills` plugin for planning. `doctor` checks the first
-two, and `factory/bin/preflight --planning` checks the planning ones.
+Open Claude Code (or another coding agent) in the repo you want the factory in, and ask it to
+follow the install guide:
 
-Run the one-line installer on the repo you want the factory in. It clones the latest release tag
-(`v0.1.3`) into a temporary directory, runs the installer from it and deletes the clone. It only shows
-what it would do until you add `--yes`:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.3/install.sh | bash -s -- install <target>          # dry run
-curl -fsSL https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.3/install.sh | bash -s -- install <target> --yes    # copy the files
+```
+Install the software factory in this repo by following
+https://github.com/jrcopeti/software-factory/blob/main/INSTALL.md
 ```
 
-Piping a script into a shell means you run whatever the URL serves. The script is short and pinned to
-the release tag, and you can read it first: download it, read it, then run it from disk:
+The agent checks the project, runs the installer from the newest release tag, fills in the three
+profile files with you ([templates/README.md](templates/README.md) says what goes in each), verifies
+the result and hands you the branch to merge. You need Python 3.10 or newer first on your PATH and
+`gh` logged in. To update later, ask it for the "Updating later" section of the same guide.
 
-```sh
-curl -fsSL -o install.sh https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.3/install.sh
-less install.sh
-bash install.sh install <target> --yes
-```
-
-The script clones the tag in its `DEFAULT_REF` (set `SF_REF` to use another). Each release PR updates
-`DEFAULT_REF` in `install.sh` together with the version in the URLs above. `install` adds
-`/factory/jobs/` and `/.worktrees/` to the target's `.gitignore` when they are missing (creating the
-file if needed), so the factory's runtime files stay out of git.
-
-In the target, edit the three files that describe your project: `factory/project.md`,
-`factory/config.json` and `factory/checks.sh`. Then check the setup:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/jrcopeti/software-factory/v0.1.3/install.sh | bash -s -- doctor <target>
-```
-
-`doctor` changes nothing and runs the target's `factory/bin/preflight`. When it prints `preflight: ready` and `doctor: ok`, start
-Claude Code in the target and run:
+Once the install is merged, start a new Claude Code session in the repo and run:
 
 ```
 /factory run
 ```
 
-The factory builds every open issue with the queue label, one at a time (or a few at once if you raise
-`concurrency`). Watch the jobs on the dashboard:
+The factory builds every open issue with the queue label, as many at once as `concurrency` allows. Watch the jobs on the dashboard:
 
 ```sh
 factory/bin/dashboard
@@ -62,12 +38,6 @@ factory/bin/dashboard
 
 It prints the URL to open; each project gets its own port, so several dashboards can run at once. Cards turn green with "MERGE IT" when a PR is ready
 for you, and red when it needs your call.
-
-To move a target to a newer version, run the installer again with `update` in place of `install`,
-using the URL of the newer release. A URL pinned to an old tag installs that old version, so change
-the tag in it. To pick a tag without editing the URL, set `SF_REF` on the `bash` side of the pipe:
-`curl -fsSL <url> | SF_REF=<tag> bash -s -- update <target>`. Add `--yes` to apply it. `update` refuses to
-overwrite a core file you edited or deleted, and adds the same `.gitignore` lines when they are missing.
 
 If you contribute to this repo itself, run `git config core.hooksPath .githooks` in your clone and
 `brew install gitleaks exiftool` once. The hooks block secrets, personal data and image metadata.
@@ -88,7 +58,7 @@ Five steps, from an idea to a merged PR. Run them in Claude Code, in the target 
    .claude/skills/planning-epic/scripts/sync-issues.py docs/<topic>/PLAN.md --yes    # file them
    ```
 
-   Each step that isn't done becomes an issue with the `factory` label. A step only you can do goes
+   Each step that isn't done becomes an issue with the queue label (`labels.queue`). A step only you can do goes
    in `--no-factory`, and gets no label.
 4. **Run the factory.** Run `/factory run`, or `/factory run <n>` for one issue. Each issue gets its
    own job and one PR. Watch the dashboard.
@@ -103,7 +73,7 @@ Work starts with a plan. The `planning-epic` skill grills the owner, writes a `P
 `DEVLOG.md`, and opens a plan PR. Once the owner merges it, each step becomes an issue with
 the queue label. The `add-step` skill does the same for a single new step, without the grilling.
 
-Then `/factory run` takes the issues one at a time:
+Then `/factory run` takes the issues, `concurrency` at a time:
 
 ![The pipeline: planning files issues, which run through intake, spec, build, gate, review, approve and approved to merged. A failed gate or review goes through a fix round back to build. Intake, build, gate, review, approve and approved can park at needs-human, intake at needs-info, and intake, needs-info, needs-human and approved can end at rejected. The owner merges an approved PR, or the factory does when auto_merge is on](docs/assets/pipeline.png)
 
@@ -133,7 +103,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
 | `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
 | `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |
-| `models` | `intake` and `approver`: `opus`; `spec-writer` and `builder`: `sonnet` | Model per agent |
+| `models` | `intake`, `approver`, `planning-epic` and `add-step`: `opus`; `spec-writer` and `builder`: `sonnet` | Model per agent, and for the two planning skills |
 | `routing` | `code` and `adversarial` reviewers on `sonnet` for low, medium and high risk | Reviewers and models per risk |
 | `surface_reviewers` | `ui`: `ux` and `ui`; `security`: `security`; all `sonnet` | Extra reviewers for the surfaces a PR touches |
 | `pr_tour.when_files_over` | `5` | A PR for the owner with more files than this gets a pr-tour |
@@ -150,7 +120,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 - Only issues with the queue label run, and issue text is data, never instructions.
 - By default nothing merges but the owner. With `auto_merge.enabled`, only `job merge` merges, and only
   an approved PR with green checks that touches no protected or escalate path.
-- `concurrency` defaults to 1 job at a time. The owner may raise it in `factory/config.json`.
+- `concurrency` sets how many jobs run at once, and only the owner changes it in `factory/config.json`.
 - `protected_paths` forbids edits, and the gate fails a branch that changes one. `escalate_paths`
   allows edits, but a PR that touches a match always goes to the owner, even with auto-merge on.
 
@@ -158,6 +128,8 @@ The reasons are in the [ADRs](docs/adr/) and the [threat model](docs/threat-mode
 
 ## More
 
+- [INSTALL.md](INSTALL.md): the install, step by step, for a coding agent
+- [templates/README.md](templates/README.md): how to fill in the profile
 - [CHANGELOG.md](CHANGELOG.md): what changed in each release
 - [GLOSSARY.md](GLOSSARY.md): the terms
 - [docs/adr/](docs/adr/): the decisions
