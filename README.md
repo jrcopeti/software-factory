@@ -22,7 +22,7 @@ https://github.com/jrcopeti/software-factory/blob/main/INSTALL.md
 The agent checks the project, runs the installer from the newest release tag, fills in the three
 profile files with you ([templates/README.md](templates/README.md) says what goes in each), verifies
 the result and hands you the branch to merge. You need Python 3.10 or newer first on your PATH and
-`gh` logged in. To update later, ask it for the "Updating later" section of the same guide.
+`gh` logged in. To update later, ask it for the "Updating later" section of the same guide. `install.sh … doctor . --check-update` checks the install and says whether a newer release exists.
 
 Once the install is merged, start a new Claude Code session in the repo and run:
 
