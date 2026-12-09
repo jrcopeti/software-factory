@@ -14,11 +14,10 @@ installed version; it is the only part of doctor that goes online, and it never
 changes the exit status.
 """
 
-import re
-
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -242,14 +241,17 @@ def semver(tag):
 
 def latest_tag():
     try:
-        r = subprocess.run(["git", "ls-remote", "--tags", REPO_URL], capture_output=True, text=True,
+        r = subprocess.run(["git", "ls-remote", "--tags", REPO_URL], capture_output=True, text=True, errors="replace",
                            timeout=15, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     except (OSError, subprocess.TimeoutExpired):
         return None
     if r.returncode != 0:
         return None
-    tags = [t for t in (line.split("\t")[-1].removeprefix("refs/tags/") for line in r.stdout.splitlines()
-                        if line.split("\t")[-1].startswith("refs/tags/")) if semver(t)]
+    tags = []
+    for line in r.stdout.splitlines():
+        ref = line.split("\t")[-1]
+        if ref.startswith("refs/tags/") and semver(ref[len("refs/tags/"):]):
+            tags.append(ref[len("refs/tags/"):])
     return max(tags, key=semver, default=None)
 
 

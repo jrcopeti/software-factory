@@ -392,6 +392,15 @@ class InstallerTest(unittest.TestCase):
         out = "a\trefs/tags/v1.0.0-rc1\nb\trefs/tags/latest\nc\trefs/tags/v1.0.0^{}\n"
         self.assertIn("could not check for an update", self.check("v0.1.3", out).stdout)
 
+    def test_undecodable_output(self):
+        self.install()
+        self.fake_git()
+        self.set_version("v0.1.3")
+        self.env["FAKE_LS_OUT"] = "a\trefs/tags/v0.2.0\nb\trefs/tags/\udcff\udcfe\n"
+        res = self.run_fake("doctor", self.target, "--check-update")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("update available: v0.1.3 -> v0.2.0", res.stdout)
+
     def test_cannot_compare_commit_hash(self):
         res = self.check("abc1234")
         self.assertIn("latest release: v0.2.0; cannot compare it with the installed version", res.stdout)
