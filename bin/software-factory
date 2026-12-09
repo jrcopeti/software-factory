@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 """Install, update or check the software factory in a git repo, by copying.
 
-Usage: software-factory {install|update|doctor} <target> [--yes]
+Usage: software-factory {install|update|doctor} <target> [--yes] [--check-update]
 
 Run it from the checkout at the version you want; the source is the repo that
 holds this script, never the network. install and update only print what they
 would do unless --yes, and add /factory/jobs/ and /.worktrees/ to the target's
 .gitignore when missing. update refuses over an edited or missing core file,
 even with --yes. doctor is read-only: it runs the target's factory/bin/preflight
-and flags a missing .gitignore line or a tracked runtime file.
+and flags a missing .gitignore line or a tracked runtime file. doctor --check-update
+asks GitHub for the newest release tag and says whether it is newer than the
+installed version; it is the only part of doctor that goes online, and it never
+changes the exit status.
 """
 
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -23,7 +27,8 @@ SOURCE = Path(__file__).resolve().parents[1]
 PROFILE = ["factory/project.md", "factory/config.json", "factory/checks.sh"]
 RECORD = "factory/installed.json"
 IGNORE = ["/factory/jobs/", "/.worktrees/"]
-USAGE = "Usage: software-factory {install|update|doctor} <target> [--yes]"
+REPO_URL = "https://github.com/jrcopeti/software-factory"
+USAGE = "Usage: software-factory {install|update|doctor} <target> [--yes] [--check-update]"
 
 
 def die(msg):
@@ -229,7 +234,42 @@ def update(target, yes):
     finish(yes)
 
 
-def doctor(target):
+def semver(tag):
+    m = re.fullmatch(r"v(\d{1,9})\.(\d{1,9})\.(\d{1,9})", tag) if isinstance(tag, str) else None
+    return tuple(map(int, m.groups())) if m else None
+
+
+def latest_tag():
+    try:
+        r = subprocess.run(["git", "ls-remote", "--tags", REPO_URL], capture_output=True, text=True, errors="replace",
+                           timeout=15, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    tags = []
+    for line in r.stdout.splitlines():
+        ref = line.split("\t")[-1]
+        if ref.startswith("refs/tags/") and semver(ref[len("refs/tags/"):]):
+            tags.append(ref[len("refs/tags/"):])
+    return max(tags, key=semver, default=None)
+
+
+def check_update(rec):
+    latest = latest_tag()
+    if latest is None:
+        print("could not check for an update")
+        return
+    installed = rec.get("version") if isinstance(rec, dict) else None
+    if semver(installed) is None:
+        print(f"latest release: {latest}; cannot compare it with the installed version")
+    elif semver(latest) > semver(installed):
+        print(f"update available: {installed} -> {latest}")
+    else:
+        print(f"up to date: {installed}")
+
+
+def doctor(target, update_check=False):
     problems = 0
     rec = read_record(target) if target.is_dir() else None
     if rec is None or rec is False:
@@ -271,6 +311,8 @@ def doctor(target):
         if r.returncode != 0:
             print("problem: preflight failed")
             problems += 1
+    if update_check:
+        check_update(rec)
     print("doctor: ok" if not problems else f"doctor: {problems} problem(s)")
     sys.exit(1 if problems else 0)
 
@@ -278,7 +320,11 @@ def doctor(target):
 def main(argv):
     args = [a for a in argv if a != "--yes"]
     yes = len(args) != len(argv)
-    if len(args) != 2 or args[0] not in ("install", "update", "doctor") or args[1].startswith("-"):
+    argv = args
+    args = [a for a in argv if a != "--check-update"]
+    check = len(args) != len(argv)
+    if (len(args) != 2 or args[0] not in ("install", "update", "doctor") or args[1].startswith("-")
+            or (check and args[0] != "doctor")):
         print(USAGE, file=sys.stderr)
         sys.exit(2)
     cmd, target = args[0], Path(args[1]).absolute()
@@ -287,7 +333,7 @@ def main(argv):
     elif cmd == "update":
         update(target, yes)
     else:
-        doctor(target)
+        doctor(target, check)
 
 
 if __name__ == "__main__":
