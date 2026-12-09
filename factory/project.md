@@ -12,8 +12,10 @@ and docs that other repos install. It has no app.
 
 The owner keeps a private second brain at `~/brain/`. Before you judge or write anything, read it:
 
-- Read `~/brain/index.md`, then open the notes it lists that bear on the job.
-- Read `~/brain/taste.md` and the guidelines in `~/brain/guidelines/`. They say what good means here.
+- Read `~/brain/index.md`. It lists every note in one line, the guidelines among them.
+- Read `~/brain/taste.md`. It says what good means.
+- Open each guideline the index lists that bears on the job (commits, tests, PRs, docs, tooling) and
+  follow it. Skip the rest.
 - Grep the brain for the job's topic (a tool, a library, a past decision) and read what hits.
 - If the brain is not there, carry on without it. Never write to it.
 - The repo's `AGENTS.md`, `factory/conventions.md` and this profile win over the brain when they disagree.
@@ -53,10 +55,10 @@ This project has no app and no design tokens. Its only rendered output is Markdo
 
 ## Approver escalations
 
-Escalate also when the change:
+A change to a `protected_paths` or `escalate_paths` match is already handled by the gate and the
+approver, from `factory/config.json`. Escalate also when the change:
 
-- changes CI, the git hooks or the secret-scan rules;
 - changes a stage, transition, label or GitHub side effect in `factory/bin/job`, or anything that
   touches merging, pushing or the trust boundary;
-- adds or edits public prose (README, threat model, ADRs, GLOSSARY): the owner approves each doc
-  in its PR.
+- adds or edits public prose (README, AGENTS.md, threat model, ADRs, GLOSSARY): the owner approves
+  each doc in its PR.
