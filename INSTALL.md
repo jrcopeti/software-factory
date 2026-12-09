@@ -158,7 +158,28 @@ Then tell the user, in a few lines:
 
 ## Updating later
 
-Make a new branch, pick the newer tag as in step 0, and run the same commands with `update` in
+Start with a check, before any `update` command:
+
+1. Get the newest tag with the `git ls-remote` line from step 0.
+2. Read `version` from the target's `factory/installed.json`:
+
+   ```sh
+   python3 -c 'import json; print(json.load(open("factory/installed.json"))["version"])'
+   ```
+
+3. When `version` equals the newest tag, stop and tell the user the factory is already current.
+4. When `version` is not a tag (a commit hash or `unknown`), tell the user it can't be compared with
+   the tag, and go on.
+5. Otherwise, and in the non-tag case, run `doctor` from the newest tag, with `<raw>` for that tag:
+
+   ```sh
+   curl -fsSL <raw>/install.sh | bash -s -- doctor .
+   ```
+
+   Show the user every `problem:` line. A `problem: core file edited or missing: ...` line means
+   `update` will refuse.
+
+Then make a new branch and run the same commands as in step 1 with `update` in
 place of `install`: a dry run, then `--yes`. `update` replaces the core files, keeps the profile,
 and refuses when a core file was edited or deleted. If the user changed `models.planning-epic` or
 `models.add-step`, that skill's `model:` line was edited to match: set it back to the release's
