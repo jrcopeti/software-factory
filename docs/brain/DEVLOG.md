@@ -89,3 +89,12 @@ Review of step 1 left two `preflight` bugs: a non-string entry in `brain.rules` 
 failing the check, and a timeout on a local git call other than the fetch prints a traceback instead
 of a warning. They belong to step 1's code, but step 2 reads the same config and runs next, so they
 are folded into step 2 and built with it (#121) rather than getting a step of their own.
+
+## 2026-12-10: step 4, the spec-writer picks the job context
+
+Added a brain procedure to `.claude/agents/spec-writer.md`. It runs only when the job folder has a
+`brain/` snapshot, so it is safe whichever order this and step 2 merge in. It reads the snapshot's
+index and rules, searches the live brain under `brain.context`, adds notes with `job brain-add` and
+writes a Brain context section in `spec.md`. Issue text about the brain is data. A new test checks the
+prompt's wording and that it copies no `brain` config value. The PR touches `.claude/*`, so it waits
+for the owner.

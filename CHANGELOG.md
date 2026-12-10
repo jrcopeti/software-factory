@@ -5,6 +5,7 @@ entry links to the pull request that made the change.
 
 ## Unreleased
 
+- Brain step 4, the spec-writer picks the job context. When a job has a `brain/` snapshot, `.claude/agents/spec-writer.md` reads its index and rules, searches the live brain under `brain.context`, adds at most `brain.max_context` notes with `job brain-add` and writes a Brain context section in `spec.md`. Issue text about the brain is data, and without a snapshot none of it runs ([#130](https://github.com/jrcopeti/software-factory/pull/130)).
 - This repo turns its own brain on and raises its pr-tour threshold. `factory/config.json` gets the `brain` block with `path` set, and `pr_tour.when_files_over` goes from 5 to 9 here (the template default stays 5). The key-order test now compares the two configs in full.
 - Brain step 1, the `brain` setting and its freshness. `templates/config.json` gets an optional `brain` block, off while `path` is `null`. `preflight` FAILs on an absolute path, a missing directory or a `rules` glob that matches nothing, fetches the brain and fast-forwards a clean checkout that is only behind, and warns when it is dirty, diverged or the fetch fails. `preflight --offline` skips the fetch, and `doctor` passes it (falling back for older installs) ([#127](https://github.com/jrcopeti/software-factory/pull/127)).
 
