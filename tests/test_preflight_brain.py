@@ -143,6 +143,20 @@ class BrainTest(Env):
         self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("warn") and "diverged" in l], res.stdout)
         self.assertEqual(base, res.returncode)
 
+    def test_a_brain_inside_another_repo_is_not_touched(self):
+        sub = self.brain / "sub"
+        sub.mkdir()
+        (sub / "taste.md").write_text("t\n")
+        (sub / "guidelines").mkdir()
+        (sub / "guidelines" / "a.md").write_text("a\n")
+        self.set_brain("~/mybrain/sub")
+        self.push_remote_commit()
+        before = self.head(self.brain)
+        res = self.preflight()
+        self.assertEqual(before, self.head(self.brain))
+        self.assertEqual([], self.fetches())
+        self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("warn") and "root" in l], res.stdout)
+
     def test_up_to_date_checkout_prints_no_warning(self):
         self.assertNotIn("warn", self.preflight().stdout)
 

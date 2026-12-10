@@ -80,6 +80,10 @@ def brain_git(brain, *args, timeout=30):
 
 def brain_refresh(brain):
     """Fetch, then fast-forward only a clean checkout that is behind; anything else warns."""
+    top = brain_git(brain, "rev-parse", "--show-toplevel")
+    if top.returncode != 0 or Path(top.stdout.strip()).resolve() != brain.resolve():
+        warn(f"brain: {brain} is not the root of a git checkout, so it is left as it is")
+        return
     try:
         fetch = brain_git(brain, "fetch")
     except subprocess.TimeoutExpired:
