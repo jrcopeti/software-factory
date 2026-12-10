@@ -35,8 +35,12 @@ class SpecWriterBrainTest(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.text)
 
+    def test_template_has_the_section_heading(self):
+        self.assertRegex(self.text, r"(?m)^## Brain context$")
+
     def test_no_number_next_to_a_key(self):
         self.assertIsNone(re.search(r"brain\.max_context\W{0,4}\d", self.text))
+        self.assertIsNone(re.search(r"\d\W{0,4}brain\.max_context", self.text))
 
     def test_copies_no_brain_config_value(self):
         for name in CONFIGS:
