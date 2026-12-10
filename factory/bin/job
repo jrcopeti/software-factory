@@ -13,6 +13,7 @@ Usage:
   job advance <job> <stage>      move a job to <stage>, or refuse
   job feedback <job>             needs-human → build, with your feedback (stdin) as feedback-<k>.md
   job reject <job>               needs-info or needs-human → rejected, with your reason (stdin) as rejection.md
+  job brain-add <job> <path>     copy one more note from the brain into the job's brain/ folder, with the commit it was copied at
   job agents <job> <json>        record the routed agent set (called by factory/bin/route)
   job merge <job>                merge an approved PR, only when auto_merge.enabled and the PR is safe
   job sync-base <job>            merge the base into an approved or needs-human job's branch, gate and push it, never merge the PR;
@@ -29,6 +30,7 @@ import fnmatch
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -622,6 +624,161 @@ def slugify(title):
     return "-".join(words) or "issue"
 
 
+BRAIN_TIMEOUT = 30
+
+
+def brain_warn(text):
+    print(f"warn brain: {text}", file=sys.stderr)
+
+
+def brain_root():
+    """The configured brain directory, or None when no brain is set. Raises Refused when it is set but unreadable."""
+    block = CONFIG.get("brain")
+    if not isinstance(block, dict) or block.get("path") is None:
+        return None
+    path = block["path"]
+    if not isinstance(path, str) or not path.startswith("~/"):
+        raise Refused("brain.path must be a string starting with ~/")
+    root = Path.home() / path[2:]
+    if not root.is_dir():
+        raise Refused(f"the brain {root} is not a directory")
+    try:
+        top = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"], capture_output=True,
+                             text=True, timeout=BRAIN_TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        raise Refused(f"git could not read the brain {root}")
+    if top.returncode != 0 or Path(top.stdout.strip()).resolve() != root.resolve():
+        raise Refused(f"the brain {root} is not the root of a git checkout")
+    return root
+
+
+def brain_commit(root):
+    try:
+        head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True,
+                              timeout=BRAIN_TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        raise Refused(f"git could not read the commit of the brain {root}")
+    if head.returncode != 0 or not head.stdout.strip():
+        raise Refused(f"git could not read the commit of the brain {root}")
+    return head.stdout.strip()
+
+
+def brain_file_problem(root, rel):
+    """Why `rel` (relative to the brain) may not be copied, or None: a symlink anywhere on the way, a path
+    that resolves outside the brain, or not a regular file."""
+    parts = Path(rel).parts
+    if ".." in parts or Path(rel).is_absolute():
+        return "is outside the brain"
+    path = root
+    for part in parts:
+        path = path / part
+        if path.is_symlink():
+            return "is a symlink"
+    if not path.resolve().is_relative_to(root.resolve()):
+        return "is outside the brain"
+    if not path.is_file():
+        return "is not a regular file"
+    return None
+
+
+def copy_brain_file(job_id, root, rel):
+    dest = job_dir(job_id) / "brain" / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(root / rel, dest)
+
+
+def snapshot_brain(job_id):
+    """Copy the brain's rules files and index into the job's brain/ folder, with the brain's commit.
+    A brain that is set but unreadable warns and leaves no folder, so a half snapshot never looks complete."""
+    try:
+        root = brain_root()
+        if root is None:
+            return
+        block = CONFIG["brain"]
+        rules, index = block.get("rules"), block.get("index")
+        if not isinstance(rules, list) or not all(isinstance(r, str) for r in rules) or not isinstance(index, str):
+            raise Refused("brain.rules must be a list of globs and brain.index a string")
+        commit = brain_commit(root)
+    except Refused as e:
+        brain_warn(f"{e}; the job has no brain snapshot")
+        return
+    try:
+        for pattern in [*rules, index]:
+            try:
+                matches = sorted(root.glob(pattern))
+            except (NotImplementedError, ValueError):
+                matches = []
+            if not matches:
+                brain_warn(f"nothing in {root} matches {pattern}; skipped")
+            for match in matches:
+                rel = match.relative_to(root).as_posix()
+                problem = brain_file_problem(root, rel)
+                if problem == "is not a regular file" and not match.is_symlink():
+                    continue  # a directory a glob matched
+                if problem:
+                    brain_warn(f"{rel} {problem}; skipped")
+                    continue
+                copy_brain_file(job_id, root, rel)
+        if (job_dir(job_id) / "brain").is_dir():
+            (job_dir(job_id) / "brain" / "commit").write_text(commit + "\n")
+    except OSError as e:
+        shutil.rmtree(job_dir(job_id) / "brain", ignore_errors=True)
+        brain_warn(f"{e}; the job has no brain snapshot")
+
+
+def segments_match(rel, pattern):
+    """fnmatch each path segment, so `*` never crosses a `/`."""
+    a, b = rel.split("/"), pattern.split("/")
+    return len(a) == len(b) and all(fnmatch.fnmatchcase(x, y) for x, y in zip(a, b))
+
+
+def cmd_brain_add(job, path):
+    try:
+        root = brain_root()
+    except Refused as e:
+        die(f"{e}; nothing copied")
+    if root is None:
+        die("no brain is set (brain.path in config.json is missing or null)")
+    block = CONFIG["brain"]
+    context, limit = block.get("context"), block.get("max_context")
+    if not isinstance(context, list) or not all(isinstance(c, str) for c in context) or type(limit) is not int:
+        die("brain.context must be a list of globs and brain.max_context an integer")
+    p = Path(path)
+    if p.is_absolute():
+        for base in (root, root.resolve()):
+            if p.is_relative_to(base):
+                p = p.relative_to(base)
+                break
+        else:
+            die(f"{path} is outside the brain")
+    rel = p.as_posix()
+    problem = brain_file_problem(root, rel)
+    if problem:
+        die(f"{path} {problem}; nothing copied")
+    if not any(segments_match(rel, c) for c in context):
+        die(f"{rel} matches no brain.context glob; nothing copied")
+    added_file = job_dir(job["id"]) / "brain" / "added.json"
+    try:
+        added = json.loads(added_file.read_text()) if added_file.exists() else {}
+    except (OSError, ValueError):
+        die(f"{added_file} is not readable JSON; nothing copied")
+    if not isinstance(added, dict):
+        die(f"{added_file} is not a JSON object; nothing copied")
+    if rel not in added and len(added) >= limit:
+        die(f"{rel} would make {len(added) + 1} added files, over brain.max_context ({limit}); nothing copied")
+    try:
+        commit = brain_commit(root)
+    except Refused as e:
+        die(f"{e}; nothing copied")
+    try:
+        copy_brain_file(job["id"], root, rel)
+    except OSError as e:
+        die(f"{e}; nothing recorded")
+    added[rel] = commit
+    added_file.write_text(json.dumps(added, indent=2) + "\n")
+    print(f"{job['id']}: added {rel} at {commit[:12]}")
+
+
 def cmd_create(number):
     existing = [j for j in all_jobs() if j["issue"] == int(number)]
     if existing:
@@ -650,6 +807,7 @@ def cmd_create(number):
     }
     write_issue_md(job)
     save(job)
+    snapshot_brain(job_id)
     print(job_id)
 
 
@@ -1124,6 +1282,8 @@ def main(argv):
             cmd_queue()
         elif cmd == "create" and len(args) == 1 and args[0].isdigit():
             cmd_create(args[0])
+        elif cmd == "brain-add" and len(args) == 2:
+            cmd_brain_add(resolve(args[0]), args[1])
         elif cmd == "advance" and len(args) == 2:
             job = advance(sync(resolve(args[0])), args[1])
             save(sync(job))

@@ -560,3 +560,7 @@ A safety audit of `main` (the agent-safety-audit skill) found that one factory s
 The decision that the core has no links to a private brain is amended by ADR 8: a profile reading
 list was followed by one job in three, and only as far as the index. The brain epic
 (`docs/brain/PLAN.md`) makes it an optional core feature, off unless `brain.path` is set.
+
+## 2026-12-10: brain step 2, the snapshot
+
+`job create` now copies the brain's rules files and index into the job's gitignored `brain/` folder with the brain's commit in `brain/commit`, and `job brain-add <job> <path>` copies one more allowed note and records its commit in `brain/added.json` (#131). Both refuse or skip a symlink, any symlinked parent and anything resolving outside `brain.path`; `brain-add` also refuses a path no `brain.context` glob matches (matched segment by segment, so `*` never crosses a `/`) and a file past `brain.max_context`. An unreadable brain warns on stderr and leaves no `brain/` folder, so a half snapshot never looks complete. The two step 1 follow-ups: the non-string `brain.rules` guard already existed, so it got a test; a timeout on a local brain git call other than the fetch is now caught once around `brain_refresh` and warns. The tests use a fake brain and remote under a temporary HOME.
