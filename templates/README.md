@@ -116,6 +116,11 @@ Go through the keys in this order:
     pricing when you install.
 15. **`prices_checked`**: the date you last checked those prices, as `YYYY-MM-DD`. Nothing reads it:
     it tells you when to check again.
+16. **`brain`**: optional, off while `path` is `null`. `path` is where your private second brain is
+    cloned and must start with `~/` (this file is public, so an absolute path fails `preflight`).
+    `rules`, `index` and `context` are globs and a file name inside it, `max_context` and
+    `leak_words` are numbers and `leak_allow` lists phrases to allow. `preflight` fetches the brain
+    and fast-forwards a clean checkout that is behind; the factory never writes to it otherwise.
 
 Check the file is valid JSON with `python3 -m json.tool factory/config.json`, then run `doctor`.
 
