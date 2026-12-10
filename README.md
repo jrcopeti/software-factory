@@ -116,6 +116,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `ports.base`, `ports.step` | `5100`, `10` | Port for a job's builder is `base + step * job number` |
 | `prices_usd_per_mtok` | a price per model | Per million tokens, used for job costs |
 | `prices_checked` | `2026-12-05` | When the prices above were last checked against Anthropic's published pricing |
+| `brain` | `path` `null`; `rules`: `taste.md`, `guidelines/*.md`; `index`: `index.md`; `context`: `notes/*.md`, `sources/*.md`, `decisions/*.md`, `projects/*.md`; `max_context`: `5`; `leak_words`: `12`; `leak_allow`: `[]` | Optional, off while `path` is `null`: a `~/` path to your private brain, which `preflight` checks, fetches and fast-forwards (read-only otherwise) |
 
 ## Guardrails
 

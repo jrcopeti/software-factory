@@ -93,6 +93,7 @@ class Env(unittest.TestCase):
         config = json.loads(path.read_text())
         config["concurrency"] = 1
         config.pop("auto_merge", None)
+        config.pop("brain", None)
         path.write_text(json.dumps(config, indent=2) + "\n")
         self.set_checks(0)
         (self.repo / ".githooks").mkdir()

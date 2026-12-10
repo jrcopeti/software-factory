@@ -109,5 +109,22 @@
       "cache_read": 0.01
     }
   },
-  "prices_checked": "2026-12-05"
+  "prices_checked": "2026-12-05",
+  "brain": {
+    "path": null,
+    "rules": [
+      "taste.md",
+      "guidelines/*.md"
+    ],
+    "index": "index.md",
+    "context": [
+      "notes/*.md",
+      "sources/*.md",
+      "decisions/*.md",
+      "projects/*.md"
+    ],
+    "max_context": 5,
+    "leak_words": 12,
+    "leak_allow": []
+  }
 }

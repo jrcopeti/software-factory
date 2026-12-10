@@ -62,3 +62,15 @@ The grill (planning-epic, step 1) settled:
 - Nits: extraction step 3's grep check notes ADR 8; preflight applies the fetched commit with
   `git merge --ff-only @{u}`, not a second fetch through `pull`; untracked files don't block the
   fast-forward; ADR 8 and the plan name the scripts that also read the live brain.
+
+## 2026-12-10: step 1, the brain setting and freshness (#127)
+
+Added the optional `brain` block to `templates/config.json` (off while `path` is `null`) and the
+README and `templates/README.md` rows. `preflight` now FAILs on an absolute path, a missing
+directory or a `rules` glob that matches nothing, then fetches the brain (30 second timeout, no
+password prompt) and runs `git merge --ff-only @{u}` only when no tracked file changed and HEAD is
+behind. Dirty, diverged, no-upstream and failed-fetch cases print `warn` lines and never fail.
+`preflight --offline` skips both; `doctor` passes it and re-runs a plain preflight when an older
+install answers with its usage text. The harness drops `brain` from the config it copies. The
+key-order test leaves `brain` out of the comparison until the owner adds it to the protected
+`factory/config.json`, which is the follow-up after this merge.
