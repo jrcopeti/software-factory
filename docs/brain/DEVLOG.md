@@ -82,3 +82,10 @@ brain, the follow-up step 1 left for the owner. The key-order test no longer lea
 `factory/config.json` and `templates/config.json` are compared in full. Also raised
 `pr_tour.when_files_over` here from 5 to 9, so only a PR over nine files gets a pr-tour. The template
 default stays 5.
+
+## 2026-12-10: step 2 also takes two preflight fixes from step 1
+
+Review of step 1 left two `preflight` bugs: a non-string entry in `brain.rules` crashes it instead of
+failing the check, and a timeout on a local git call other than the fetch prints a traceback instead
+of a warning. They belong to step 1's code, but step 2 reads the same config and runs next, so they
+are folded into step 2 and built with it (#121) rather than getting a step of their own.
