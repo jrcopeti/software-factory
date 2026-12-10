@@ -5,6 +5,7 @@ entry links to the pull request that made the change.
 
 ## Unreleased
 
+- Brain step 2, the brain snapshot. `job create` copies the files `brain.rules` matches and `brain.index` into the job's gitignored `brain/` folder, with the brain's commit in `brain/commit`, skipping a symlink or a path outside `brain.path` with a warning. `job brain-add <job> <path>` copies one more note that a `brain.context` glob allows, up to `brain.max_context`, and records its commit in `brain/added.json`. With no brain set, neither writes anything. Two `preflight` fixes: a non-string `brain.rules` entry FAILs cleanly, and a timeout on a local brain git call other than the fetch warns ([#PR](https://github.com/jrcopeti/software-factory/pull/PR)).
 - This repo turns its own brain on and raises its pr-tour threshold. `factory/config.json` gets the `brain` block with `path` set, and `pr_tour.when_files_over` goes from 5 to 9 here (the template default stays 5). The key-order test now compares the two configs in full.
 - Brain step 1, the `brain` setting and its freshness. `templates/config.json` gets an optional `brain` block, off while `path` is `null`. `preflight` FAILs on an absolute path, a missing directory or a `rules` glob that matches nothing, fetches the brain and fast-forwards a clean checkout that is only behind, and warns when it is dirty, diverged or the fetch fails. `preflight --offline` skips the fetch, and `doctor` passes it (falling back for older installs) ([#127](https://github.com/jrcopeti/software-factory/pull/127)).
 
