@@ -34,6 +34,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import leakcheck
+
 REPO = Path(__file__).resolve().parents[2]
 FACTORY = REPO / "factory"
 JOBS = FACTORY / "jobs"
@@ -263,6 +265,15 @@ def replied_since_question(issue):
 
 
 def comment(kind, number, body):
+    """Post a factory comment, unless the body copies the brain (config.json `brain`): then post nothing and refuse."""
+    try:
+        brain = leakcheck.load(CONFIG)
+        hits = brain.matches(body, brain.base_runs(REPO, BASE)) if brain else []
+    except leakcheck.LeakCheckError as e:
+        raise Refused(f"the leak check could not run, so nothing was posted: {e}")
+    if hits:
+        raise Refused("nothing was posted: the comment copies the brain: "
+                      + "; ".join(f'{rel} ("{run}")' for rel, run in hits))
     gh(kind, "comment", str(number), "--body", f"{MARKER}\n{body}")
 
 

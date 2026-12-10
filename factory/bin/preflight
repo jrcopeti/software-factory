@@ -14,6 +14,10 @@ that every `rules` glob matches in, fetches it, and fast-forwards a checkout wit
 changes that is only behind. A dirty, diverged or unfetchable brain prints a `warn` line and
 never fails. --offline skips the fetch and the fast-forward (doctor passes it). The brain is
 never changed beyond that fast-forward.
+
+It also warns about each brain run of `brain.leak_words` words that a file tracked on the base
+branch already holds and `brain.leak_allow` doesn't cover (see leakcheck.py). That reads local
+refs only, so --offline runs it too, and it never fails.
 """
 
 import glob
@@ -153,6 +157,22 @@ def brain_checks(offline):
         brain_refresh(brain)
 
 
+def brain_leaks():
+    """Warn about brain text already in the base branch's tracked files."""
+    import leakcheck  # here, not at the top: tests exec this file without its folder on sys.path
+    brain = leakcheck.load(CONFIG)
+    if not brain:
+        return
+    base = CONFIG["base_branch"]
+    try:
+        findings = brain.base_findings(REPO, base)
+    except leakcheck.LeakCheckError as e:
+        warn(f"brain leak check skipped: origin/{base} can't be read ({e})")
+        return
+    for path, line, rel, run in findings:
+        warn(f'brain leak: {path}:{line} copies brain file {rel}: "{run}"; remove it or add a phrase to brain.leak_allow')
+
+
 def main(argv):
     flags = set(argv)
     if len(flags) != len(argv) or not flags <= {"--planning", "--offline"}:
@@ -208,6 +228,7 @@ def main(argv):
             found = glob.glob(str(HOME / f".claude/plugins/cache/*/mattpocock-skills/*/skills/*/{name}/SKILL.md"))
             check(f"skill mattpocock-skills:{name}", bool(found), "install the mattpocock-skills plugin")
     brain_checks("--offline" in argv)
+    brain_leaks()
     if failed:
         print(f"\npreflight: {len(failed)} check(s) failed")
         sys.exit(1)
