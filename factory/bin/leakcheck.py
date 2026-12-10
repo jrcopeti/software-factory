@@ -91,13 +91,13 @@ class Brain:
 
 
 def load(config):
-    """The Brain for config.json's `brain` block, or None when no brain is set or it isn't there."""
+    """The Brain for config.json's `brain` block, or None when no brain is set. A path that isn't a directory raises."""
     block = config.get("brain")
     if not isinstance(block, dict) or not isinstance(block.get("path"), str):
         return None
     root = Path(block["path"]).expanduser()
     if not root.is_dir():
-        return None
+        raise LeakCheckError(f"brain.path is set but {root} is not a directory, so the leak check can't run")
     return Brain(root, block["leak_words"], block.get("leak_allow", []))
 
 

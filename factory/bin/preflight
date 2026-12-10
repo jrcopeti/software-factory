@@ -160,14 +160,14 @@ def brain_checks(offline):
 def brain_leaks():
     """Warn about brain text already in the base branch's tracked files."""
     import leakcheck  # here, not at the top: tests exec this file without its folder on sys.path
-    brain = leakcheck.load(CONFIG)
-    if not brain:
-        return
     base = CONFIG["base_branch"]
     try:
+        brain = leakcheck.load(CONFIG)
+        if not brain:
+            return
         findings = brain.base_findings(REPO, base)
     except leakcheck.LeakCheckError as e:
-        warn(f"brain leak check skipped: origin/{base} can't be read ({e})")
+        warn(f"brain leak check skipped: {e}")
         return
     for path, line, rel, run in findings:
         warn(f'brain leak: {path}:{line} copies brain file {rel}: "{run}"; remove it or add a phrase to brain.leak_allow')

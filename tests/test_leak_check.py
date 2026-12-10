@@ -210,3 +210,17 @@ class PreflightTest(LeakBase):
         self.track()
         self.set_brain(None)
         self.assertEqual([], [l for l in self.preflight().stdout.splitlines() if "leak" in l])
+
+
+class MissingBrainTest(LeakBase):
+    def test_missing_directory_fails_gate_and_refuses_comment(self):
+        self.set_brain("~/nowhere")
+        res, checks = self.run_gate({"a.txt": "clean\n"})
+        self.assertEqual(res.returncode, 1, checks)
+        self.assertIn("is not a directory", checks)
+        self.add_issue(1, "Add dark mode to the app")
+        self.write_job(JOB + "x", issue=1)
+        self.write_intake(JOB + "x", decision="NEEDS-INFO")
+        res = self.job("advance", JOB + "x", "needs-info")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual([], [c for c in self.gh_calls() if c[:2] == ["issue", "comment"]])

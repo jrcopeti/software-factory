@@ -78,7 +78,10 @@ def added_lines(worktree):
 def leak_check(worktree, job):
     """(findings, checked): findings are lines naming where and what leaked; checked is False with no brain set."""
     base = CONFIG["base_branch"]
-    brain = leakcheck.load(CONFIG)
+    try:
+        brain = leakcheck.load(CONFIG)
+    except leakcheck.LeakCheckError as e:
+        return [str(e)], True
     if not brain:
         return [], False
     findings = []
