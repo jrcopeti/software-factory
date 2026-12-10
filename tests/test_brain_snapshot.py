@@ -107,6 +107,16 @@ class SnapshotTest(Env):
             self.assertFalse(self.snap().exists())
             shutil.rmtree(self.job_dir(JOB))
 
+    def test_an_unreadable_rules_file_warns_and_leaves_no_snapshot(self):
+        locked = self.brain / "guidelines" / "tests.md"
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o644)
+        res = self.job("create", "1")
+        self.assertEqual(0, res.returncode, res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertIn("warn brain", res.stderr)
+        self.assertFalse(self.snap().exists())
+
     def test_brain_add_copies_and_records_the_commit(self):
         self.create()
         first = self.head()

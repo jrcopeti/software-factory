@@ -702,24 +702,28 @@ def snapshot_brain(job_id):
     except Refused as e:
         brain_warn(f"{e}; the job has no brain snapshot")
         return
-    for pattern in [*rules, index]:
-        try:
-            matches = sorted(root.glob(pattern))
-        except (NotImplementedError, ValueError):
-            matches = []
-        if not matches:
-            brain_warn(f"nothing in {root} matches {pattern}; skipped")
-        for match in matches:
-            rel = match.relative_to(root).as_posix()
-            problem = brain_file_problem(root, rel)
-            if problem == "is not a regular file" and not match.is_symlink():
-                continue  # a directory a glob matched
-            if problem:
-                brain_warn(f"{rel} {problem}; skipped")
-                continue
-            copy_brain_file(job_id, root, rel)
-    if (job_dir(job_id) / "brain").is_dir():
-        (job_dir(job_id) / "brain" / "commit").write_text(commit + "\n")
+    try:
+        for pattern in [*rules, index]:
+            try:
+                matches = sorted(root.glob(pattern))
+            except (NotImplementedError, ValueError):
+                matches = []
+            if not matches:
+                brain_warn(f"nothing in {root} matches {pattern}; skipped")
+            for match in matches:
+                rel = match.relative_to(root).as_posix()
+                problem = brain_file_problem(root, rel)
+                if problem == "is not a regular file" and not match.is_symlink():
+                    continue  # a directory a glob matched
+                if problem:
+                    brain_warn(f"{rel} {problem}; skipped")
+                    continue
+                copy_brain_file(job_id, root, rel)
+        if (job_dir(job_id) / "brain").is_dir():
+            (job_dir(job_id) / "brain" / "commit").write_text(commit + "\n")
+    except OSError as e:
+        shutil.rmtree(job_dir(job_id) / "brain", ignore_errors=True)
+        brain_warn(f"{e}; the job has no brain snapshot")
 
 
 def segments_match(rel, pattern):
@@ -754,14 +758,22 @@ def cmd_brain_add(job, path):
     if not any(segments_match(rel, c) for c in context):
         die(f"{rel} matches no brain.context glob; nothing copied")
     added_file = job_dir(job["id"]) / "brain" / "added.json"
-    added = json.loads(added_file.read_text()) if added_file.exists() else {}
+    try:
+        added = json.loads(added_file.read_text()) if added_file.exists() else {}
+    except (OSError, ValueError):
+        die(f"{added_file} is not readable JSON; nothing copied")
+    if not isinstance(added, dict):
+        die(f"{added_file} is not a JSON object; nothing copied")
     if rel not in added and len(added) >= limit:
         die(f"{rel} would make {len(added) + 1} added files, over brain.max_context ({limit}); nothing copied")
     try:
         commit = brain_commit(root)
     except Refused as e:
         die(f"{e}; nothing copied")
-    copy_brain_file(job["id"], root, rel)
+    try:
+        copy_brain_file(job["id"], root, rel)
+    except OSError as e:
+        die(f"{e}; nothing recorded")
     added[rel] = commit
     added_file.write_text(json.dumps(added, indent=2) + "\n")
     print(f"{job['id']}: added {rel} at {commit[:12]}")
