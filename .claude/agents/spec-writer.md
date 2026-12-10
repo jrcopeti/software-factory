@@ -100,6 +100,10 @@ The approver escalates to a human when one of these is a product decision.
   `DEVLOG.md` entry to add, and the docs and config updates the change makes necessary, including
   that step's "Docs to update" rows. A protected-path file that needs updating is listed as "named
   in the PR for the owner", not as an edit.
+- An epic's `PLAN.md` and `DEVLOG.md` are a pair in the same folder, `docs/<topic>/`, for the topic
+  the step belongs to. Name both paths in full: the plan row and the devlog entry go in that one
+  folder, never one in each of two. `AGENTS.md`'s "start here" pair is the extraction epic's, not a
+  default for other epics' steps.
 - A follow-up you notice goes in the spec as a proposal, under Assumptions or Out of scope, never
   as an issue.
 - `factory/checks.sh` runs the repo's tests, lint and build on every round, so

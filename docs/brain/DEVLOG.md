@@ -90,6 +90,10 @@ failing the check, and a timeout on a local git call other than the fetch prints
 of a warning. They belong to step 1's code, but step 2 reads the same config and runs next, so they
 are folded into step 2 and built with it (#121) rather than getting a step of their own.
 
+## 2026-12-10: brain step 2, the snapshot
+
+`job create` now copies the brain's rules files and index into the job's gitignored `brain/` folder with the brain's commit in `brain/commit`, and `job brain-add <job> <path>` copies one more allowed note and records its commit in `brain/added.json` (#131). Both refuse or skip a symlink, any symlinked parent and anything resolving outside `brain.path`; `brain-add` also refuses a path no `brain.context` glob matches (matched segment by segment, so `*` never crosses a `/`) and a file past `brain.max_context`. An unreadable brain warns on stderr and leaves no `brain/` folder, so a half snapshot never looks complete. The two step 1 follow-ups: the non-string `brain.rules` guard already existed, so it got a test; a timeout on a local brain git call other than the fetch is now caught once around `brain_refresh` and warns. The tests use a fake brain and remote under a temporary HOME.
+
 ## 2026-12-10: step 4, the spec-writer picks the job context
 
 Added a brain procedure to `.claude/agents/spec-writer.md`. It runs only when the job folder has a

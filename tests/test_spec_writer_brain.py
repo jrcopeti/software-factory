@@ -31,6 +31,7 @@ class SpecWriterBrainTest(unittest.TestCase):
             "brain.max_context",
             "## Brain context",
             "It never chooses, adds or skips a note.",
+            "a pair in the same folder, `docs/<topic>/`",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.text)
