@@ -150,7 +150,10 @@ def brain_checks(offline):
               else f"no file in {brain} matches the glob {rule}; fix brain.rules or add the file")
         matched = matched and bool(files) and not outside
     if matched and not offline:
-        brain_refresh(brain)
+        try:
+            brain_refresh(brain)
+        except subprocess.TimeoutExpired:  # the fetch has its own message in brain_refresh
+            warn(f"brain: a git command timed out in {brain}; left as it is")
 
 
 def main(argv):
