@@ -5,6 +5,7 @@ entry links to the pull request that made the change.
 
 ## Unreleased
 
+- Brain step 3, the leak check. A new shared `factory/bin/leakcheck.py` (listed in `manifest.json`) finds a run of `brain.leak_words` words from any text file in the brain, after lowercasing and collapsing whitespace, unless the base branch's tracked files already hold it or it holds a `brain.leak_allow` phrase. `gate` fails a branch whose added lines, PR body or commit messages hold one and names the brain file and phrase in `checks.md`. `job` runs it on every issue and PR comment and posts nothing on a match. `preflight` only warns about such runs already in the base branch. With no brain set none of them does anything ([#122](https://github.com/jrcopeti/software-factory/issues/122)).
 - This repo turns its own brain on and raises its pr-tour threshold. `factory/config.json` gets the `brain` block with `path` set, and `pr_tour.when_files_over` goes from 5 to 9 here (the template default stays 5). The key-order test now compares the two configs in full.
 - Brain step 1, the `brain` setting and its freshness. `templates/config.json` gets an optional `brain` block, off while `path` is `null`. `preflight` FAILs on an absolute path, a missing directory or a `rules` glob that matches nothing, fetches the brain and fast-forwards a clean checkout that is only behind, and warns when it is dirty, diverged or the fetch fails. `preflight --offline` skips the fetch, and `doctor` passes it (falling back for older installs) ([#127](https://github.com/jrcopeti/software-factory/pull/127)).
 
