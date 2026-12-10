@@ -12,7 +12,8 @@ config maps the brain's layout to two roles: the owner's rules (taste and guidel
 job) and the job context (notes, decisions, project notes and sources, picked per job). The core
 names those keys, never the brain's folders. Delivery is pushed, not pulled: a script copies the
 owner's rules into the job's folder when the job starts, and the spec-writer, the only agent that
-reads the live brain, adds the job context it picks. Every other stage reads that snapshot.
+reads the live brain, adds the job context it picks. Scripts read it too, never writing to it:
+`preflight` and `doctor` its git state, the leak check its text. Every other stage reads that snapshot.
 `preflight` fails when a configured brain is missing and brings a clean checkout up to date with its
 remote; the gate fails a branch, PR body or commit that copies brain text word for word, and the
 same check stops any issue or PR comment the factory would post.
