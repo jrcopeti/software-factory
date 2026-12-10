@@ -47,3 +47,18 @@ The grill (planning-epic, step 1) settled:
   the glossary's snapshot covers the index and the commit; "reads of the live brain", not "reads
   outside the worktree"; the five-file limit and the 12-word run are config keys
   (`brain.max_context`, `brain.leak_words`).
+
+## 2026-12-10: review of the merged plan (#118)
+
+/code-review on PR #118 after the merge found 7 more, all fixed in this follow-up:
+
+- Sources hold public pages, so a licence header or a library's setup line would fail the gate:
+  `brain.leak_allow` in the protected config excuses a phrase the owner allows. Sources stay in the
+  scan, since some are private captures.
+- "Already in the base branch" let a leak excuse itself once merged: `preflight` now warns about
+  every brain run in the base's tracked files that `leak_allow` does not cover.
+- `brain-add` copies from the live brain, which may have moved since `job create`: it records the
+  commit for each file it adds.
+- Nits: extraction step 3's grep check notes ADR 8; preflight applies the fetched commit with
+  `git merge --ff-only @{u}`, not a second fetch through `pull`; untracked files don't block the
+  fast-forward; ADR 8 and the plan name the scripts that also read the live brain.
