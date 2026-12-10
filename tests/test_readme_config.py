@@ -70,10 +70,9 @@ class ReadmeConfigTest(unittest.TestCase):
         self.assertEqual([], unknown, "README table row for a key the template doesn't have")
 
     def test_order_matches_factory_config(self):
-        # `brain` is optional and the owner adds it to the protected factory/config.json after step 1 merges
-        factory = [k for k in json.loads((ROOT / "factory" / "config.json").read_text()) if k != "brain"]
+        factory = list(json.loads((ROOT / "factory" / "config.json").read_text()))
         template = list(json.loads((ROOT / "templates" / "config.json").read_text()))
-        self.assertEqual(factory, [k for k in template if k != "brain"], "factory/config.json and templates/config.json keys differ")
+        self.assertEqual(factory, template, "factory/config.json and templates/config.json keys differ")
         order = []
         for keys, _ in table_rows((ROOT / "README.md").read_text()):
             top = keys[0].split(".")[0]

@@ -81,7 +81,7 @@ gate's leak check ran with no match. Other repos adopt it later, outside this ep
 
 ### Needs the owner
 
-- After step 1 merges: add the `brain` block to this repo's `factory/config.json` (a protected
+- After step 1 merges (done 2026-12-10): add the `brain` block to this repo's `factory/config.json` (a protected
   path), with `path` set, before step 2's job starts. Steps 6 and 7 need it to prove the feature.
 - Steps 4 and 5: each edits `.claude/*`, and step 5 edits `factory/project.md`, both on
   `escalate_paths`, so each PR waits for the owner.
