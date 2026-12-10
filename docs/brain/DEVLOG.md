@@ -74,3 +74,11 @@ behind. Dirty, diverged, no-upstream and failed-fetch cases print `warn` lines a
 install answers with its usage text. The harness drops `brain` from the config it copies. The
 key-order test leaves `brain` out of the comparison until the owner adds it to the protected
 `factory/config.json`, which is the follow-up after this merge.
+
+## 2026-12-10: the owner turns the brain on here
+
+Added the `brain` block to this repo's protected `factory/config.json` with `path` set to the owner's
+brain, the follow-up step 1 left for the owner. The key-order test no longer leaves `brain` out, so
+`factory/config.json` and `templates/config.json` are compared in full. Also raised
+`pr_tour.when_files_over` here from 5 to 9, so only a PR over nine files gets a pr-tour. The template
+default stays 5.
