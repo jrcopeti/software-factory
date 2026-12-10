@@ -5,7 +5,7 @@ entry links to the pull request that made the change.
 
 ## Unreleased
 
-- Brain step 1, the `brain` setting and its freshness. `templates/config.json` gets an optional `brain` block, off while `path` is `null`. `preflight` FAILs on an absolute path, a missing directory or a `rules` glob that matches nothing, fetches the brain and fast-forwards a clean checkout that is only behind, and warns when it is dirty, diverged or the fetch fails. `preflight --offline` skips the fetch, and `doctor` passes it (falling back for older installs) ([#121](https://github.com/jrcopeti/software-factory/pull/121)).
+- Brain step 1, the `brain` setting and its freshness. `templates/config.json` gets an optional `brain` block, off while `path` is `null`. `preflight` FAILs on an absolute path, a missing directory or a `rules` glob that matches nothing, fetches the brain and fast-forwards a clean checkout that is only behind, and warns when it is dirty, diverged or the fetch fails. `preflight --offline` skips the fetch, and `doctor` passes it (falling back for older installs) ([#121](https://github.com/jrcopeti/software-factory/pull/127)).
 
 ## v0.1.5
 

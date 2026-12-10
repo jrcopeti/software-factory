@@ -63,7 +63,7 @@ The grill (planning-epic, step 1) settled:
   `git merge --ff-only @{u}`, not a second fetch through `pull`; untracked files don't block the
   fast-forward; ADR 8 and the plan name the scripts that also read the live brain.
 
-## 2026-12-10: step 1, the brain setting and freshness (#121)
+## 2026-12-10: step 1, the brain setting and freshness (#127)
 
 Added the optional `brain` block to `templates/config.json` (off while `path` is `null`) and the
 README and `templates/README.md` rows. `preflight` now FAILs on an absolute path, a missing
