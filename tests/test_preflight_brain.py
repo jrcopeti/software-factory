@@ -103,6 +103,16 @@ class BrainTest(Env):
         res = self.preflight()
         self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("FAIL") and "nope/*.md" in l], res.stdout)
 
+    def test_rules_must_stay_inside_the_brain(self):
+        (self.tmp / "outside.md").write_text("x")
+        (self.brain / "link.md").symlink_to(self.tmp / "outside.md")
+        for rule in ("/etc/*", "~/x.md", "../outside.md", "guidelines/../../outside.md", "link.md"):
+            self.set_brain("~/mybrain", rules=["taste.md", rule])
+            res = self.preflight()
+            self.assertNotIn("Traceback", res.stderr)
+            self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("FAIL") and rule in l], (rule, res.stdout))
+            self.assertEqual([], self.fetches(), rule)
+
     def test_bad_types_fail_without_a_crash(self):
         for path, rules in ((5, ["taste.md"]), ("~/mybrain", "taste.md")):
             self.set_brain(path, rules=rules)
