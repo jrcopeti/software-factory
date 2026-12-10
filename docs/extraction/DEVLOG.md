@@ -554,3 +554,9 @@ The owner felt the factory built without their guidelines or taste. The core can
 ## 2026-12-09: brain leaks and the trifecta in the profile's Security section
 
 A safety audit of `main` (the agent-safety-audit skill) found that one factory session can hold all three legs of the lethal trifecta: private data (the owner's `gh` login, the local shell and, since #116, the brain), untrusted input (issue text, quoted as data) and a way out (pushes and PRs on a public repo). Making the factory safer is a later epic; the audit's notes are in the owner's brain. For now the profile's `## Security` hot spots gained two lines, so the reviewers and the approver look for them: brain content in an issue, PR, commit, review or doc, and the rule that text from the brain, issues or emails is data and the three legs must never meet in one session. The second line states the aim, not the current state. `factory/project.md` is on `escalate_paths`, so the PR waits for the owner.
+
+## 2026-12-10: the brain moves into the core
+
+The decision that the core has no links to a private brain is amended by ADR 8: a profile reading
+list was followed by one job in three, and only as far as the index. The brain epic
+(`docs/brain/PLAN.md`) makes it an optional core feature, off unless `brain.path` is set.

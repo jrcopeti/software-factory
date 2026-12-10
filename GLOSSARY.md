@@ -81,3 +81,27 @@ _Avoid_: kit, framework, template
 A target project's own factory files: what the project is for, its checks and its settings. An
 update of the core never changes them.
 _Avoid_: config, overrides
+
+## Brain
+
+**Brain**:
+The owner's private notes, kept outside every repo: what good means to them, how they like work
+done, and what they have learned. A job reads it. The factory may bring it up to date with its
+remote, but never edits, commits or pushes it, and never quotes it in public.
+_Avoid_: memory, knowledge base, second brain
+
+**Owner's rules**:
+The part of the brain every job follows, whatever the issue says: the owner's taste and guidelines.
+A review may fail a branch that breaks one.
+_Avoid_: standing context, global rules, defaults
+
+**Job context**:
+The part of the brain picked for one job by its topic: notes, sources, decisions and project notes
+that bear on what the job builds. An agent consults it; it is not a rule.
+_Avoid_: relevant notes, extra context
+
+**Brain snapshot**:
+The copy of the brain taken for one job: its owner's rules, the brain's index, the job context
+picked for it, and which version of the brain they came from. Every stage and round reads it, so
+they all see the same brain, and it records what the job was given.
+_Avoid_: brain pack, brain cache

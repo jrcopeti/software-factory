@@ -1,0 +1,49 @@
+# Brain: devlog
+
+Append-only. Newest entry last.
+
+## 2026-12-10: the grill
+
+The owner pasted the Brain section of this repo's `factory/project.md` into another target
+project and ran three jobs. One read the brain's index and nothing more; none read taste or a
+guideline. The section was a reading list inside the profile, two hops from each agent's own
+read-first list, and nothing checked it was followed.
+
+The grill (planning-epic, step 1) settled:
+
+- The brain becomes an optional core feature, amending the extraction plan's "no brain links in the
+  core" (ADR 8). The path and the layout live in a `brain` block in `factory/config.json`, so the
+  core names keys, never the brain's folders; the template ships the brain-template layout.
+- Two tiers, named in `GLOSSARY.md`: the owner's rules (taste and guidelines, every job) and the job
+  context (notes, decisions, project notes and sources, picked per job). "Standing context" was
+  dropped as unclear.
+- Delivery is pushed: `job create` snapshots the rules into the job folder; the spec-writer, the
+  only reader of the live brain, adds up to five picked files and writes a Brain context section in
+  `spec.md`. Every other stage reads the snapshot. Issue text never chooses notes.
+- `preflight` checks the brain once per session: fails when a set path is missing, fetches, and
+  fast-forwards a clean checkout that is only behind. A plain `git fetch` changes no files, so
+  fetching alone would not have made the brain fresh.
+- The gate fails a branch, PR body or commit that copies 12 words in a row from the brain.
+- No MCP server: it would change how agents read the brain but not whether they do, and the brain
+  is a local checkout wherever the factory runs. A gitignored copy of the whole brain in each repo
+  was also weighed and dropped: worktrees hold only tracked files, so it gives no access advantage,
+  and it puts every note in every project.
+- Proved in this repo only: the factory builds steps 6 and 7 with the brain on. Other repos adopt
+  it later, outside this epic.
+
+/code-review (default effort, every finding) on the plan found 10, all fixed in the plan:
+
+- `doctor` runs `preflight`, so preflight's fetch would have made it fetch too: `preflight --offline`,
+  which `doctor` passes.
+- The test harness copies the real config, so a set brain would have reached every test: the
+  harness drops the `brain` block.
+- Intake, the builder's Blocked section and `decision.md` are posted as comments the gate never
+  sees: `job` runs the leak check before every comment.
+- A home path in the tracked config would break the no-home-paths rule: `brain.path` is
+  `~/`-relative and an absolute one FAILs.
+- A note quoting this repo, or public text in a source, would fail legitimate branches: a run
+  already in the base branch is not a leak.
+- Nits: `job create` skips symlinks like `brain-add` does; the extraction plan points at ADR 8;
+  the glossary's snapshot covers the index and the commit; "reads of the live brain", not "reads
+  outside the worktree"; the five-file limit and the 12-word run are config keys
+  (`brain.max_context`, `brain.leak_words`).
