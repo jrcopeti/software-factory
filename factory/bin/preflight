@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
 """Check this machine can run the factory, before any job starts.
 
-Usage: preflight [--planning]
+Usage: preflight [--planning] [--offline]
 
 Checks Python 3.10+, gh logged in, the factory labels, concurrency, the conflicts block, and the
 skills the agents read outside this repo: adversarial-tester and pr-tour, and
 verify-in-browser when config.json `frontend` is true. --planning also checks
 the grilling and domain-modeling skills that planning-epic calls. Prints one
 line per check and exits 1 if any fails.
+
+When config.json `brain.path` is set (a `~/` path), it also checks the brain is a directory
+that every `rules` glob matches in, fetches it, and fast-forwards a checkout with no tracked
+changes that is only behind. A dirty, diverged or unfetchable brain prints a `warn` line and
+never fails. --offline skips the fetch and the fast-forward (doctor passes it). The brain is
+never changed beyond that fast-forward.
 """
 
 import glob
 import json
+import os
 import re
 import subprocess
 import sys
@@ -62,8 +69,81 @@ def skill(name, fix):
     check(f"skill {name}", any(p.exists() for p in paths), fix)
 
 
+def warn(text):
+    print(f"warn {text}")
+
+
+def brain_git(brain, *args, timeout=30):
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}  # a remote that asks for a password fails instead of hanging
+    return subprocess.run(["git", "-C", str(brain), *args], capture_output=True, text=True, timeout=timeout, env=env)
+
+
+def brain_refresh(brain):
+    """Fetch, then fast-forward only a clean checkout that is behind; anything else warns."""
+    try:
+        fetch = brain_git(brain, "fetch")
+    except subprocess.TimeoutExpired:
+        warn(f"brain: git fetch timed out in {brain}; using it as it is")
+        return
+    if fetch.returncode != 0:
+        warn(f"brain: git fetch failed in {brain} ({fetch.stderr.strip() or 'no output'}); using it as it is")
+        return
+    upstream = brain_git(brain, "rev-parse", "@{u}")
+    if upstream.returncode != 0:
+        warn(f"brain: {brain} has no upstream branch, so it can't be brought up to date")
+        return
+    head = brain_git(brain, "rev-parse", "HEAD").stdout.strip()
+    if head == upstream.stdout.strip():
+        return
+    if brain_git(brain, "merge-base", "--is-ancestor", "@{u}", "HEAD").returncode == 0:
+        return  # only ahead: nothing to fast-forward
+    if brain_git(brain, "merge-base", "--is-ancestor", "HEAD", "@{u}").returncode != 0:
+        warn(f"brain: {brain} has diverged from its upstream; left as it is")
+        return
+    if brain_git(brain, "status", "--porcelain", "--untracked-files=no").stdout.strip():
+        warn(f"brain: {brain} has uncommitted changes to tracked files, so it is behind its upstream; left as it is")
+        return
+    merge = brain_git(brain, "merge", "--ff-only", "@{u}")
+    if merge.returncode != 0:
+        warn(f"brain: fast-forward failed in {brain} ({merge.stderr.strip()}); left as it is")
+
+
+def brain_checks(offline):
+    block = CONFIG.get("brain")
+    if not isinstance(block, dict) or block.get("path") is None:
+        return
+    path = block["path"]
+    fix = "set brain.path in factory/config.json to a ~/ path, the clone of your brain"
+    if not isinstance(path, str):
+        check("brain path", False, f"brain.path must be a string; {fix}")
+        return
+    if not path.startswith("~/"):
+        check("brain path", False, f"brain.path must start with ~/ because config.json is public; {fix}")
+        return
+    brain = HOME / path[2:]
+    ok = brain.is_dir()
+    check(f"brain {brain}", ok, f"clone your brain to {brain} or fix brain.path in factory/config.json")
+    if not ok:
+        return
+    rules = block.get("rules")
+    if not isinstance(rules, list) or not all(isinstance(r, str) for r in rules):
+        check("brain rules", False, "brain.rules must be a list of globs")
+        return
+    matched = True
+    for rule in rules:
+        try:
+            found = any(brain.glob(rule))
+        except (NotImplementedError, ValueError):
+            found = False
+        check(f"brain rules {rule}", found, f"no file in {brain} matches the glob {rule}; fix brain.rules or add the file")
+        matched = matched and found
+    if matched and not offline:
+        brain_refresh(brain)
+
+
 def main(argv):
-    if argv not in ([], ["--planning"]):
+    flags = set(argv)
+    if len(flags) != len(argv) or not flags <= {"--planning", "--offline"}:
         sys.exit(__doc__.strip())
     v = sys.version_info
     check(f"python {v.major}.{v.minor} ({sys.executable})", v >= (3, 10),
@@ -111,10 +191,11 @@ def main(argv):
     skill("pr-tour", "install it in ~/.agents/skills/pr-tour/")
     if CONFIG["frontend"]:
         skill("verify-in-browser", "add .claude/skills/verify-in-browser/ to this repo")
-    if argv == ["--planning"]:
+    if "--planning" in argv:
         for name in ("grilling", "domain-modeling"):
             found = glob.glob(str(HOME / f".claude/plugins/cache/*/mattpocock-skills/*/skills/*/{name}/SKILL.md"))
             check(f"skill mattpocock-skills:{name}", bool(found), "install the mattpocock-skills plugin")
+    brain_checks("--offline" in argv)
     if failed:
         print(f"\npreflight: {len(failed)} check(s) failed")
         sys.exit(1)

@@ -1,0 +1,216 @@
+"""preflight's brain checks, on a fake brain (a clone of a bare fake remote) under a temporary HOME."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import unittest
+
+from tests.harness import SOURCE, Env
+
+GIT_LOG = '''#!/bin/sh
+echo "$@" >> "$GIT_LOG"
+exec "{git}" "$@"
+'''
+USAGE_ONLY_PREFLIGHT = "#!/usr/bin/env python3\nimport sys\nif sys.argv[1:]:\n    sys.exit('Usage: preflight [--planning]')\nprint('old preflight ran')\n"
+
+
+class BrainTest(Env):
+    def setUp(self):
+        super().setUp()
+        self.remote = self.tmp / "brain-remote.git"
+        self.brain = self.tmp / "mybrain"  # HOME is self.tmp, so this is ~/mybrain
+        self.run_cmd(["git", "init", "-q", "--bare", self.remote], cwd=self.tmp)
+        self.run_cmd(["git", "clone", "-q", self.remote, self.brain], cwd=self.tmp)
+        self.commit(self.brain, "taste.md", "taste\n")
+        (self.brain / "guidelines").mkdir()
+        self.commit(self.brain, "guidelines/tests.md", "tests\n")
+        self.git("push", "-q", "-u", "origin", "main", cwd=self.brain)
+        self.other = self.tmp / "other"
+        self.run_cmd(["git", "clone", "-q", self.remote, self.other], cwd=self.tmp)
+        self.git_log = self.tmp / "git.log"
+        shim = self.tmp / "fakebin" / "git"
+        real = shutil.which("git", path=os.environ["PATH"])
+        shim.write_text(GIT_LOG.format(git=real))
+        shim.chmod(0o755)
+        self.env["GIT_LOG"] = str(self.git_log)
+        self.set_brain("~/mybrain")
+
+    def commit(self, repo, name, text):
+        (repo / name).write_text(text)
+        self.git("add", name, cwd=repo)
+        self.git("commit", "-q", "-m", name, cwd=repo)
+
+    def set_brain(self, path, **changes):
+        block = json.loads((SOURCE / "templates" / "config.json").read_text())["brain"]
+        block.update(path=path, **changes)
+        self.set_config(brain=block)
+
+    def preflight(self, *args):
+        return self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight", *args])
+
+    def brain_lines(self, res):
+        return [l for l in res.stdout.splitlines() if "brain" in l]
+
+    def fetches(self):
+        log = self.git_log.read_text().splitlines() if self.git_log.exists() else []
+        return [l for l in log if " fetch" in l or l.startswith("fetch")]
+
+    def push_remote_commit(self, name="more.md"):
+        self.commit(self.other, name, "more\n")
+        self.git("push", "-q", cwd=self.other)
+
+    def head(self, repo):
+        return self.git("rev-parse", "HEAD", cwd=repo)
+
+    def test_no_block_or_null_path_prints_nothing(self):
+        path = self.repo / "factory" / "config.json"
+        config = json.loads(path.read_text())
+        del config["brain"]
+        path.write_text(json.dumps(config))
+        base = self.preflight()
+        self.assertEqual([], self.brain_lines(base))
+        self.set_brain(None)
+        res = self.preflight()
+        self.assertEqual([], self.brain_lines(res))
+        self.assertEqual(base.returncode, res.returncode)
+        self.assertEqual(base.stdout, res.stdout)
+        self.assertEqual([], self.fetches())
+
+    def test_home_path_is_expanded(self):
+        res = self.preflight()
+        self.assertFalse([l for l in self.brain_lines(res) if l.startswith("FAIL")], res.stdout)
+        self.assertEqual(1, len(self.fetches()))
+
+    def test_absolute_path_fails(self):
+        self.set_brain(str(self.brain))
+        res = self.preflight()
+        self.assertEqual(1, res.returncode)
+        self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("FAIL") and "~/" in l], res.stdout)
+        self.assertEqual([], self.fetches())
+
+    def test_missing_directory_and_plain_file_fail(self):
+        (self.tmp / "afile").write_text("x")
+        for path in ("~/nothing", "~/afile"):
+            self.set_brain(path)
+            res = self.preflight()
+            fails = [l for l in res.stdout.splitlines() if l.startswith("FAIL") and str(self.tmp / path[2:]) in l]
+            self.assertTrue(fails, res.stdout)
+
+    def test_a_rules_glob_matching_nothing_fails(self):
+        self.set_brain("~/mybrain", rules=["taste.md", "nope/*.md"])
+        res = self.preflight()
+        self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("FAIL") and "nope/*.md" in l], res.stdout)
+
+    def test_bad_types_fail_without_a_crash(self):
+        for path, rules in ((5, ["taste.md"]), ("~/mybrain", "taste.md")):
+            self.set_brain(path, rules=rules)
+            res = self.preflight()
+            self.assertNotIn("Traceback", res.stderr)
+            self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("FAIL") and "brain" in l], res.stdout)
+
+    def test_behind_checkout_is_fast_forwarded(self):
+        self.push_remote_commit()
+        self.preflight()
+        self.assertEqual(self.head(self.other), self.head(self.brain))
+
+    def test_untracked_file_does_not_block_the_fast_forward(self):
+        (self.brain / "scratch.txt").write_text("x")
+        self.push_remote_commit()
+        res = self.preflight()
+        self.assertEqual(self.head(self.other), self.head(self.brain))
+        self.assertNotIn("warn", res.stdout)
+
+    def test_tracked_change_is_left_alone_with_a_warning(self):
+        (self.brain / "taste.md").write_text("edited\n")
+        before = self.head(self.brain)
+        base = self.preflight("--offline").returncode
+        self.push_remote_commit()
+        res = self.preflight()
+        self.assertEqual(before, self.head(self.brain))
+        self.assertEqual("edited\n", (self.brain / "taste.md").read_text())
+        self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("warn")], res.stdout)
+        self.assertEqual(base, res.returncode)
+
+    def test_diverged_checkout_is_left_alone_with_a_warning(self):
+        self.commit(self.brain, "local.md", "local\n")
+        before = self.head(self.brain)
+        self.push_remote_commit()
+        base = self.preflight("--offline").returncode
+        res = self.preflight()
+        self.assertEqual(before, self.head(self.brain))
+        self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("warn") and "diverged" in l], res.stdout)
+        self.assertEqual(base, res.returncode)
+
+    def test_up_to_date_checkout_prints_no_warning(self):
+        self.assertNotIn("warn", self.preflight().stdout)
+
+    def test_failing_fetch_warns_and_passes(self):
+        base = self.preflight("--offline").returncode
+        shutil.rmtree(self.remote)
+        before = self.head(self.brain)
+        res = self.preflight()
+        self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("warn") and "fetch" in l], res.stdout)
+        self.assertEqual(base, res.returncode)
+        self.assertEqual(before, self.head(self.brain))
+
+    def test_offline_runs_no_fetch_and_moves_nothing(self):
+        self.push_remote_commit()
+        before = self.head(self.brain)
+        for args in (["--offline"], ["--offline", "--planning"], ["--planning", "--offline"]):
+            res = self.preflight(*args)
+            self.assertNotIn("Usage", res.stderr)
+        self.assertEqual([], self.fetches())
+        self.assertEqual(before, self.head(self.brain))
+        self.set_brain("~/mybrain", rules=["nope/*.md"])
+        self.assertIn("FAIL", self.preflight("--offline").stdout)
+
+    def test_usage_for_other_arguments(self):
+        for args in (["--bogus"], ["--offline", "--offline"], ["--planning", "x"]):
+            res = self.preflight(*args)
+            self.assertNotEqual(0, res.returncode)
+            self.assertIn("--offline", res.stderr)
+
+    def sf(self, *args):
+        return self.run_cmd([sys.executable, SOURCE / "bin" / "software-factory", *args])
+
+    def test_doctor_runs_no_fetch_and_moves_nothing(self):
+        self.push_remote_commit()
+        before = self.head(self.brain)
+        res = self.sf("doctor", self.repo)
+        self.assertIn("preflight", res.stdout)
+        self.assertEqual([], self.fetches())
+        self.assertEqual(before, self.head(self.brain))
+
+    def test_doctor_falls_back_for_an_older_preflight(self):
+        pre = self.repo / "factory" / "bin" / "preflight"
+        pre.write_text(USAGE_ONLY_PREFLIGHT)
+        res = self.sf("doctor", self.repo)
+        self.assertIn("old preflight ran", res.stdout)
+        self.assertNotIn("preflight failed", res.stdout)
+
+    def test_harness_drops_the_brain_block(self):
+        self.assertIn("brain", json.loads((SOURCE / "templates" / "config.json").read_text()))
+        source = json.loads((SOURCE / "factory" / "config.json").read_text())
+        source["brain"] = {"path": "~/x"}
+        # a second harness repo built from a source config that has `brain` set
+        import tests.harness as harness
+        real = harness.SOURCE
+        fake = self.tmp / "source"
+        shutil.copytree(real / "factory" / "bin", fake / "factory" / "bin")
+        (fake / "factory" / "config.json").write_text(json.dumps(source))
+        harness.SOURCE = fake
+        try:
+            self.addCleanup(setattr, harness, "SOURCE", real)
+            shutil.rmtree(self.repo)
+            self.run_cmd(["git", "init", "-q", "--bare", self.tmp / "o2.git"], cwd=self.tmp)
+            self.origin = self.tmp / "o2.git"
+            self.build_repo()
+        finally:
+            harness.SOURCE = real
+        self.assertNotIn("brain", json.loads((self.repo / "factory" / "config.json").read_text()))
+
+
+if __name__ == "__main__":
+    unittest.main()

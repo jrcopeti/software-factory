@@ -305,7 +305,9 @@ def doctor(target, update_check=False):
         print("problem: factory/bin/preflight is missing")
         problems += 1
     else:
-        r = subprocess.run([sys.executable, str(pre)], cwd=target, capture_output=True, text=True)
+        r = subprocess.run([sys.executable, str(pre), "--offline"], cwd=target, capture_output=True, text=True)
+        if r.returncode != 0 and "Usage: preflight" in r.stdout + r.stderr:  # an older preflight rejects --offline
+            r = subprocess.run([sys.executable, str(pre)], cwd=target, capture_output=True, text=True)
         print(r.stdout, end="")
         print(r.stderr, end="", file=sys.stderr)
         if r.returncode != 0:

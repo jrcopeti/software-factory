@@ -1,7 +1,7 @@
 """Fail when the README's Configuration table drifts from templates/config.json.
 
 Every top-level key of the template needs a row, and every value under it (strings, numbers,
-booleans and the names of nested keys) must appear in those rows. A new key, a changed default
+booleans, null and the names of nested keys) must appear in those rows. A new key, a changed default
 or a removed one fails here. The price table only needs a row, since it lists no model names.
 """
 
@@ -51,7 +51,9 @@ class ReadmeConfigTest(unittest.TestCase):
                 continue
             text = "\n".join(mine)
             for leaf in leaves(value):
-                if isinstance(leaf, bool):
+                if leaf is None:
+                    found = "`null`" in text
+                elif isinstance(leaf, bool):
                     found = str(leaf).lower() in text
                 elif isinstance(leaf, (int, float)):
                     found = f"`{leaf}`" in text
@@ -68,9 +70,10 @@ class ReadmeConfigTest(unittest.TestCase):
         self.assertEqual([], unknown, "README table row for a key the template doesn't have")
 
     def test_order_matches_factory_config(self):
-        factory = list(json.loads((ROOT / "factory" / "config.json").read_text()))
+        # `brain` is optional and the owner adds it to the protected factory/config.json after step 1 merges
+        factory = [k for k in json.loads((ROOT / "factory" / "config.json").read_text()) if k != "brain"]
         template = list(json.loads((ROOT / "templates" / "config.json").read_text()))
-        self.assertEqual(factory, template, "factory/config.json and templates/config.json keys differ")
+        self.assertEqual(factory, [k for k in template if k != "brain"], "factory/config.json and templates/config.json keys differ")
         order = []
         for keys, _ in table_rows((ROOT / "README.md").read_text()):
             top = keys[0].split(".")[0]
