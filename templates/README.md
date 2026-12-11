@@ -116,11 +116,19 @@ Go through the keys in this order:
     pricing when you install.
 15. **`prices_checked`**: the date you last checked those prices, as `YYYY-MM-DD`. Nothing reads it:
     it tells you when to check again.
-16. **`brain`**: optional, off while `path` is `null`. `path` is where your private second brain is
-    cloned and must start with `~/` (this file is public, so an absolute path fails `preflight`).
-    `rules`, `index` and `context` are globs and a file name inside it, `max_context` and
-    `leak_words` are numbers and `leak_allow` lists phrases to allow. `preflight` fetches the brain
-    and fast-forwards a clean checkout that is behind; the factory never writes to it otherwise.
+16. **`brain`**: optional, off while `path` is `null`. The factory never writes to the brain.
+    - `path` is where your private second brain is cloned. It must start with `~/`, because this
+      file is public and an absolute path fails `preflight`. `preflight` checks it, fetches it and
+      fast-forwards a clean checkout that is behind. `doctor` prints its state, `job create` pins
+      its commit, and the leak check reads its text.
+    - `rules` is a list of globs for the owner's rules, and `index` is the file that lists the
+      notes. `job create` records the files they match in the job's `job.json`. The spec-writer
+      reads them, and the builder and reviewer-code read the rules the spec says apply.
+    - `context` is a list of globs. The spec-writer may pick notes from them with `job brain-add`.
+    - `max_context` is how many notes `job brain-add` allows per job.
+    - `leak_words` is how many words in a row, copied from the brain, the leak check treats as a
+      leak. The check runs in `gate`, in `job` before every comment and in `preflight`.
+    - `leak_allow` lists phrases the leak check lets through. Only the owner edits it.
 
 Check the file is valid JSON with `python3 -m json.tool factory/config.json`, then run `doctor`.
 
