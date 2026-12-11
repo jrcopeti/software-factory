@@ -416,10 +416,13 @@ def path_matches(job):
 
 def round_prose_files(job):
     """Public prose files this round changed, from the round's first HEAD (the merge base for an older job).
-    A file that now equals origin/<base> came in with a base merge, so it isn't the round's."""
+    A file that equals what a merge in the round brought in from its other parent isn't the round's."""
     start = job.get("round_head") or git(job, "merge-base", "HEAD", f"origin/{BASE}").stdout.strip()
     paths = matching(changed_paths(job, f"{start}..HEAD"), CONFIG.get("public_prose_paths", []))
-    return [p for p in paths if git(job, "diff", "--quiet", f"origin/{BASE}", "HEAD", "--", p, check=False).returncode]
+    merges = git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()
+    merged = [sha for line in merges for sha in line.split()[2:]]
+    return [p for p in paths if all(git(job, "diff", "--quiet", sha, "HEAD", "--", p, check=False).returncode
+                                    for sha in merged)]
 
 
 def start_prose(job, files):

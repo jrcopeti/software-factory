@@ -114,6 +114,33 @@ class ProseTest(Env):
         res = self.advance("gate")
         self.assertEqual(res.returncode, 0, res.stderr)
 
+    def test_base_moving_on_after_the_merge_changes_nothing(self):
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"README.md": "# base change\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.commit(self.wt, {"app.py": "x = 1\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.push()
+        self.commit(seed, {"README.md": "# base change 2\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        (self.job_dir(JOB) / "build.md").write_text("STATUS: READY\n")
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_builder_edit_after_a_base_merge_still_counts(self):
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"README.md": "# base change\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.commit(self.wt, {"app.py": "x = 1\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.commit(self.wt, {"README.md": "# mine\n"})
+        self.push()
+        (self.job_dir(JOB) / "build.md").write_text("STATUS: READY\n")
+        self.assertNotEqual(self.advance("gate").returncode, 0)
+
     def test_prose_without_a_prose_change_is_refused(self):
         self.build({"notes.txt": "n\n"})
         res = self.advance("prose")
