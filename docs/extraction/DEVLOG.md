@@ -564,3 +564,7 @@ list was followed by one job in three, and only as far as the index. The brain e
 ## 2026-12-11: step 18c, the spec-writer on opus
 
 Added step 18c, a follow-up to step 18 (which set up the `models` block): `models.spec-writer` moves from `sonnet` to `opus` in the template config, with the README Configuration table and a `CHANGELOG.md` line to match. The spec-writer decides what a job builds and how it is checked, and since brain step 4 it also picks the job's brain notes, so the owner wants it on the same model as intake. `factory/config.json` is a protected path, so the owner changes it by hand, as in step 8c, and the job leaves it alone.
+
+## 2026-12-11: step 18c built
+
+`models.spec-writer` is now `opus` in `templates/config.json`, in the same place in the key order. The README Configuration table's `models` row lists `spec-writer` with the `opus` group and `builder` alone under `sonnet`, and `CHANGELOG.md` has the line under Unreleased. The config-literal allow entries still match, so no test changed. `factory/config.json` is a protected path, so the job left it alone and the owner changes `models.spec-writer` to `opus` there by hand.

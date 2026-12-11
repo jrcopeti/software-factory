@@ -28,7 +28,7 @@
   ],
   "models": {
     "intake": "opus",
-    "spec-writer": "sonnet",
+    "spec-writer": "opus",
     "builder": "sonnet",
     "approver": "opus",
     "planning-epic": "opus",
