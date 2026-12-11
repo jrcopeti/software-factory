@@ -120,6 +120,30 @@ class BrainTest(Env):
             self.assertNotIn("Traceback", res.stderr)
             self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("FAIL") and "brain" in l], res.stdout)
 
+    def test_a_non_string_rules_entry_fails_without_a_crash(self):
+        for rules in ([1], ["taste.md", None]):
+            self.set_brain("~/mybrain", rules=rules)
+            res = self.preflight()
+            self.assertNotEqual(0, res.returncode)
+            self.assertNotIn("Traceback", res.stdout + res.stderr)
+            self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("FAIL") and "rules" in l], res.stdout)
+
+    def test_a_timeout_on_a_local_git_call_warns(self):
+        # the shim hangs on every call but fetch, and the copied preflight's timeout is cut to a second
+        real = shutil.which("git", path=os.environ["PATH"])
+        shim = self.tmp / "fakebin" / "git"
+        shim.write_text(f'#!/bin/sh\ncase " $*" in *" rev-parse @{{u}}"*) sleep 5;; esac\nexec "{real}" "$@"\n')
+        path = self.repo / "factory" / "bin" / "preflight"
+        text = path.read_text()
+        self.assertIn("timeout=30", text)
+        path.write_text(text.replace("timeout=30", "timeout=1"))
+        base = self.preflight("--offline")
+        res = self.preflight()
+        self.assertNotIn("Traceback", res.stdout + res.stderr)
+        self.assertEqual(base.returncode, res.returncode)
+        self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("warn") and "brain" in l and "timed out" in l], res.stdout)
+        self.assertFalse([l for l in res.stdout.splitlines() if l.startswith("FAIL") and "brain" in l], res.stdout)
+
     def test_behind_checkout_is_fast_forwarded(self):
         self.push_remote_commit()
         self.preflight()
