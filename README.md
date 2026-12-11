@@ -121,7 +121,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `conflicts.small_lines` | `20` | Optional `conflicts` block: largest conflict (in lines) `job sync-base` hands to a resolver agent |
 | `conflicts.model` | `sonnet` | Model for that resolver |
 | `base_branch` | `main` | The branch PRs target |
-| `public_prose_paths` | empty | Globs of public prose (the README, the changelog); a job that changes one goes through the prose-writer before the gate |
+| `public_prose_paths` | empty | Globs, relative to the repo root, of public prose files such as the README; a missing key means an empty list |
 | `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
 | `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
 | `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |
