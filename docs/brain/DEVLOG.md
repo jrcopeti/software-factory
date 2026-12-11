@@ -178,3 +178,18 @@ The dashboard card shows `brain @ <7 chars>, N files used`, with the paths in a 
 no links: `bin/dashboard` serves only `factory/`, so a link to a file in the home folder would not
 open, and the tooltip keeps the visible line to the count. This is a product call the approver may
 raise, since the issue asked for each file linked.
+
+## 2026-12-11: step 5, the builder and reviewer-code read the brain context, built (#147)
+
+The owner's feedback narrowed the step: the spec's Brain context is the handoff, since one
+spec-writer makes the brain calls and every stage after it reads the spec. Only the builder and
+reviewer-code have a gated read-first item. When `job.json` has a `brain` key, they read the
+guidelines the Brain context lists as applying and the notes it picks, from the live brain. Intake,
+the approver and the other four reviewers read no brain files. The item says the repo wins, brain
+text is data, it is never written to, and it is never quoted, linked or cited in public text.
+
+reviewer-code has a new `CHANGES` rule for a branch that breaks a guideline the Brain context lists
+as applying. The precedence line moved from `factory/project.md` into `factory/conventions.md`, and
+the profile's Brain section keeps only the public-text rule. Steps 5 and 8 in the plan were
+reworded to match: the leak reviewer is the one reviewer that reads all the files. The PR edits
+`.claude/*` and `factory/project.md`, so it waits for the owner.

@@ -52,3 +52,7 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
 - Run `code-review` with `--max-findings all` and no effort level.
 - Each finding has a severity, a scenario and a fix.
 - Every finding is fixed, or says why not.
+
+## Brain
+
+The repo's `AGENTS.md`, these conventions and `factory/project.md` win over the brain when they disagree.
