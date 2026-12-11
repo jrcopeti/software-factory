@@ -108,7 +108,7 @@ all three, and says below which limits are weak.
 9. **A paraphrase gets past the leak check.** `factory/bin/leakcheck.py` matches only verbatim runs of
    words, so brain content put in other words is not caught.
 10. **The brain read limits are prompt rules.** That the agents read only the files listed above, and
-    never write to the brain, rests on their prompts, not on a mechanism. An agent with `Bash` can
+    never write to the brain, rests only on their prompts. An agent with `Bash` can
     still read any brain file and, per risk 2, reach the network, which the leak check does not see.
 
 ## Proposals for the owner
