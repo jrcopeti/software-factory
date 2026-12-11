@@ -28,6 +28,19 @@ all three, and says below which limits are weak.
   `.githooks/commit-msg` applies the same list to commit messages, and `.githooks/image-metadata` blocks
   image metadata. CI runs gitleaks and the image check over the full history
   (`.github/workflows/ci.yml`), because a hook can be skipped with `--no-verify`.
+- The brain is the owner's private notes, and it is off unless `brain.path` is set in
+  `factory/config.json`. `brain.path` must be a `~/` path, so the public config never holds a home
+  path (`factory/bin/preflight` fails an absolute one).
+- Which agents read brain files is set in their prompts. The spec-writer reads the live brain
+  (`.claude/agents/spec-writer.md`). The builder and reviewer-code read only the guidelines the spec
+  lists as applying and the notes it picked, through the files `job.json` lists
+  (`.claude/agents/builder.md`, `.claude/agents/reviewer-code.md`). Intake, the approver and the
+  other four reviewers read no brain files, and `tests/test_agents_brain.py` checks their prompts.
+- `job create` and `job brain-add` in `factory/bin/job` pin the brain: `job.json` records its commit
+  and the files the job uses. `preflight`, `doctor`, `gate` and `job` read the brain as scripts. Only
+  `preflight` changes it, by fast-forwarding a clean checkout that is behind
+  (`factory/bin/preflight`, `bin/software-factory`, `factory/bin/gate`, `factory/bin/job`,
+  `factory/bin/leakcheck.py`).
 
 ## Leg 2: untrusted content
 
@@ -61,6 +74,11 @@ all three, and says below which limits are weak.
 - `concurrency` is a positive whole number read from `factory/config.json`, so only the owner changes it
   ([ADR 5](adr/0005-one-job-at-a-time.md)). `templates/config.json` starts an install at one job at a
   time with auto-merge off; this repo's own values are the owner's choices, and its config shows them.
+- The leak check guards the way out for brain text. `factory/bin/gate` fails a branch whose added
+  lines, PR body or commit messages copy a run of `brain.leak_words` words from the brain.
+  `factory/bin/job` runs the same check before every issue or PR comment and posts nothing on a
+  match. Both use `factory/bin/leakcheck.py`. It sits there because the agents that read the brain
+  can also write public text, so the check watches where that text leaves.
 - Public prose (README, threat model, ADRs, GLOSSARY) is approved by the owner in its PR
   (`factory/project.md`, Approver escalations).
 
@@ -87,6 +105,12 @@ all three, and says below which limits are weak.
 8. **Parallel jobs.** Above `concurrency` 1, jobs build on a base that may be stale. `job` does not check
    for conflicts when starting them (ADR 5); a conflict is found when `job merge` syncs the branch.
 
+9. **A paraphrase gets past the leak check.** `factory/bin/leakcheck.py` matches only verbatim runs of
+   words, so brain content put in other words is not caught.
+10. **The brain read limits are prompt rules.** That the agents read only the files listed above, and
+    never write to the brain, rests only on their prompts. An agent with `Bash` can
+    still read any brain file and, per risk 2, reach the network, which the leak check does not see.
+
 ## Proposals for the owner
 
 Not done here, and not filed as issues:
@@ -99,5 +123,7 @@ Not done here, and not filed as issues:
 - [ADR 4: Only the owner merges](adr/0004-only-the-owner-merges.md)
 - [ADR 5: One job at a time by default](adr/0005-one-job-at-a-time.md)
 - [ADR 6: Auto-merge is opt-in](adr/0006-auto-merge-is-opt-in.md)
+- [ADR 8: The brain is an optional core feature](adr/0008-the-brain-is-an-optional-core-feature.md)
 - [Glossary](../GLOSSARY.md)
 - [Extraction plan](extraction/PLAN.md)
+- [Brain plan](brain/PLAN.md)

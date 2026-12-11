@@ -91,6 +91,30 @@ tell you, most often:
 Leave `concurrency` and `auto_merge.enabled` at the template's values unless the user asks.
 `factory/config.json` becomes owner-only once it is committed, so get it right now.
 
+### Optional: the brain
+
+The brain is the user's private notes repo. This step is optional. Ask the user whether they have
+one, and if they don't, skip it and leave `brain.path` as `null`.
+
+If they do, it must be a git clone on the machine that runs the factory, on a branch with an
+upstream so `preflight` can fast-forward it, and kept clean: no uncommitted changes to tracked
+files. If it isn't cloned yet, clone it outside the target repo:
+
+```sh
+git clone <your brain's git URL> ~/<folder>
+```
+
+Then edit `brain` in `factory/config.json`:
+
+- Set `brain.path` to the clone as a `~/` path. An absolute path fails `preflight`, because the
+  config is public.
+- Adjust `brain.rules`, `brain.index` and `brain.context` to the brain's layout. `preflight` fails
+  when a `rules` glob matches nothing.
+- Leave the other `brain` keys at the template's values unless the user asks.
+
+Item 16 in `templates/README.md` says what each key does. Step 4 confirms the setup: `preflight`
+passes, and the brain line from `doctor` shows a commit, not `missing`.
+
 ## 3. Labels, the project's docs and the frontend skill
 
 Create every label named under `labels` in `factory/config.json`. Read the names from the file:

@@ -206,3 +206,17 @@ a problem, since preflight already fails on a bad path.
 A missing brain counts twice: the new `problem: brain: missing` and the existing `problem: preflight
 failed`. Keeping it to one would mean parsing preflight's output, so the exit status (1 either way)
 is what stays fixed. Tests in `tests/test_preflight_brain.py` run `doctor` on the fake brain.
+
+## 2026-12-11: step 7, docs for the brain, built (#150)
+
+Four public docs now describe the brain as steps 1 to 6 built it. The README has a short section
+between the pipeline and the configuration table: what the brain is, the two tiers, the pin in
+`job.json`, the leak check, and how to turn it on, with the risks left to the threat model. `INSTALL.md`
+has an optional sub-step inside step 2, so steps 0 to 5 keep their numbers. `templates/README.md`
+item 16 now says what each key controls and who reads it.
+
+The threat model adds the brain to leg 1 (which agents read it, each claim naming the enforcing file,
+and the pin), the leak check to leg 3 as the guard on the way out, and two residual risks. The
+second one, that the read limits and the no-write rule are prompt rules, was not in the issue. The
+threat model claims only what the repo enforces, so leaving it out would overclaim. The approver may
+treat it as a product call. The docs say pin, never snapshot, and do not mention step 8.
