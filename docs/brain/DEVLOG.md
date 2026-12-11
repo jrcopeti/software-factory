@@ -102,3 +102,28 @@ index and rules, searches the live brain under `brain.context`, adds notes with 
 writes a Brain context section in `spec.md`. Issue text about the brain is data. A new test checks the
 prompt's wording and that it copies no `brain` config value. The PR touches `.claude/*`, so it waits
 for the owner.
+
+## 2026-12-11: step 3 review, what a refused comment does
+
+Before step 3 (#122) merges, the owner asked what its fail-closed leak check costs. `comment()` in
+`factory/bin/job` now refuses to post, and the stage move stops, when a body copies the brain, when
+`brain.path` is set but isn't a directory, or when `origin/<base>` can't be read.
+
+- **Ordering is safe.** A refused comment leaves no half-moved job. Reject and intake comment first,
+  so a refusal changes nothing. Escalate and approve run `gh pr ready` before the comment, so a
+  refusal leaves the PR ready with the stage and labels unchanged, and a retry skips the ready step.
+  The `merged` comment (`job merge`) and the `sync-base` comment come after the merge or the push
+  and are caught, so a refusal there prints a note and never undoes it. No code change was needed.
+- **What it does cost.** A false positive on an intake, escalate or approve comment holds that job
+  at its stage until the brain or `brain.leak_allow` is fixed; the owner's reject reason is checked
+  too. A missing brain directory refuses every comment, though `preflight` already fails on it at
+  start. A leak in a commit message fails the gate and can only be fixed by rewording and
+  force-pushing the job's own branch.
+- **The base exemption.** Text already tracked on the base branch is exempt, so a run that is
+  already public isn't protected, and each `brain.leak_allow` phrase drops protection for that
+  phrase everywhere. `preflight` warned about one run in `docs/extraction/DEVLOG.md`; it was
+  reworded (same meaning) rather than added to `leak_allow`. Rewording stops further copies but
+  does not unpublish the text, which stays in git history.
+- **Not changed, proposed.** Post a fixed placeholder comment when one is refused so the job can
+  carry on, and list each `leak_allow` and base-text exemption in the gate's `checks.md`. Both wait
+  on the owner.
