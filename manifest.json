@@ -17,6 +17,7 @@
     "factory/bin/dashboard",
     "factory/bin/gate",
     "factory/bin/job",
+    "factory/bin/leakcheck.py",
     "factory/bin/preflight",
     "factory/bin/route",
     "factory/conventions.md",

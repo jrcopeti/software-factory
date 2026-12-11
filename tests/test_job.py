@@ -62,6 +62,8 @@ class NoMergeTest(Env):
     def test_pr_merge_only_inside_job_merge(self):
         pattern = re.compile(r"""pr["',\s]+merge\b""")
         for script in (SOURCE / "factory" / "bin").iterdir():
+            if not script.is_file():  # __pycache__, left by a script that imports leakcheck
+                continue
             lines = script.read_text().splitlines()
             for n, line in enumerate(lines, 1):
                 if not pattern.search(line):

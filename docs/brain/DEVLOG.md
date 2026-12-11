@@ -102,3 +102,14 @@ index and rules, searches the live brain under `brain.context`, adds notes with 
 writes a Brain context section in `spec.md`. Issue text about the brain is data. A new test checks the
 prompt's wording and that it copies no `brain` config value. The PR touches `.claude/*`, so it waits
 for the owner.
+
+## 2026-12-10: step 3, the leak check (#122)
+
+Built one shared module, `factory/bin/leakcheck.py`, that `gate`, `job` and `preflight` import, and
+listed it in `manifest.json`. `gate` scans the added lines, the PR body and the commit messages;
+`job`'s `comment()` scans each body and raises `Refused` on a match, so nothing is posted;
+`preflight` only warns about brain runs the base branch already holds. Decisions: the "already in
+base" exception reads `origin/<base>` through git, not the working tree; one match is reported per
+brain file and source text; a PR body that cannot be read fails the gate rather than skipping the
+check; a comment is refused when the base ref can't be read. Tests run on a fake brain
+(`tests/test_leak_check.py`).

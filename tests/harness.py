@@ -86,6 +86,8 @@ class Env(unittest.TestCase):
         bin_dir = self.repo / "factory" / "bin"
         bin_dir.mkdir(parents=True)
         for src in (SOURCE / "factory" / "bin").iterdir():
+            if src.is_dir():  # __pycache__, left by running a script that imports leakcheck
+                continue
             shutil.copy2(src, bin_dir / src.name)
         shutil.copy2(SOURCE / "factory" / "config.json", self.repo / "factory" / "config.json")
         # the tests assume the shipped defaults, whatever the owner set in the real config
