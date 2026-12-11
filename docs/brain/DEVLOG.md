@@ -152,3 +152,15 @@ and step 3's script stays the only guard on the factory's own comments. Its tool
 builder, every reviewer and the approver read the snapshot, so step 7's docs row no longer says "only
 reader": it says which agents read the snapshot and why the leak check is the guard. It comes
 after steps 2 to 5 merge.
+
+## 2026-12-11: step 2a, pin the brain instead of copying it
+
+The first job through the factory showed a copy of the brain's rules and index in every job
+folder, and the dashboard listing it. The list grows with the brain, so step 2a replaces the copy
+with a pointer: `job.json` holds the brain's commit and the files the job uses, agents read them
+from the live brain, and the dashboard shows the short commit and a count. The owner chose this
+over keeping a hidden copy: the brain is a git repo, so the commit is a record of what the job started
+on. The cost is that the brain can move between stages: `preflight` stops fast-forwarding it while a
+job holds a pin (not while one waits for the owner), and `job advance` warns when the brain's HEAD or
+tracked files differ from the pin. A local commit to the brain is warned about, not blocked. Steps 5 and 8 are still todo and say "snapshot
+folder"; 2a's job rewords both rows, and the owner files their issues after 2a merges. Step 2a also edits `spec-writer.md`, so its PR waits for the owner.
