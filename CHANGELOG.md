@@ -1,99 +1,221 @@
 # Changelog
 
-What changed in the software factory, release by release, grouped by theme. Each
-entry links to the pull request that made the change.
+All notable changes to the software factory, newest first. A new feature or a change that needs an edit to your
+`factory/config.json` bumps the minor number, and a fix alone bumps the patch. A minor release that needs a config edit says so under Upgrading. Each entry links to
+the pull request that made the change.
 
 ## Unreleased
 
-- Step 22, the prose-writer stage. A new `prose-writer` agent (with the Skill tool) rewords the public prose a round changed with the `humanizer` skill, changing wording and never claims. `job` records HEAD when each round starts and refuses `build -> gate` when the round changed a `public_prose_paths` file, so the job goes through a new `prose` stage first. From `prose`, `job` refuses `gate` when the writer's commits touch any other file, and `needs-human` needs a `STATUS: BLOCKED` `prose.md`. A small-conflict fix on a prose path stops at `prose` after `resolve-check`. `preflight` checks `models.prose-writer` and, when `public_prose_paths` is not empty, the `humanizer` skill, and the dashboard shows `prose` in the Build column. **Upgrading:** add `prose-writer` to `models` in `factory/config.json` (copy it from `templates/config.json`) or `preflight` fails. `public_prose_paths` is optional ([#154](https://github.com/jrcopeti/software-factory/pull/154)).
-- Brain step 7, docs. The README has a section on the brain, `INSTALL.md` an optional sub-step in step 2 to set it up, and item 16 of `templates/README.md` says what each `brain` key does and who reads it. The threat model adds the brain to leg 1, the leak check to leg 3 and two residual risks: a paraphrase gets past the check, and the agent read limits are prompt rules ([#150](https://github.com/jrcopeti/software-factory/pull/150)).
-- Brain step 6, `doctor` reports the brain. It prints one line from local git state only: `brain: off`, `brain: <commit>` with how far it is behind its upstream as of the last fetch, or `problem: brain: missing` when the path is set but gone. It never fetches, and only `missing` changes the exit status ([#149](https://github.com/jrcopeti/software-factory/pull/149)).
-- Brain step 5, the builder and reviewer-code read the brain context. When `job.json` has a `brain` key, they read the guidelines the spec's Brain context lists as applying and the notes it picks. reviewer-code fails a branch that breaks a guideline listed as applying. The other agents read no brain files. The precedence line moves into `factory/conventions.md`, and the profile's Brain section keeps only the public-text rule ([#147](https://github.com/jrcopeti/software-factory/pull/147)).
-- Step 21, the builder keeps a step's description. When it builds an epic step, `.claude/agents/builder.md` now sets only the step's Status to `done <date> (#<pr>)`. It no longer shortens the description or touches another step's row, unless the issue or the owner's feedback asks ([#145](https://github.com/jrcopeti/software-factory/pull/145)).
-- Brain step 2a, pin the brain instead of copying it. `job create` saves the brain's commit and the files the job uses in `job.json` (`brain`) and writes no `brain/` folder, and `job brain-add` appends a note to that record under the same pin. `preflight` skips the brain's fast-forward while a running job holds a pin, and `job advance` warns when the brain's HEAD or tracked files differ from it. The dashboard card shows `brain @ <short commit>, N files used`, and the spec-writer reads the files from the live brain ([#144](https://github.com/jrcopeti/software-factory/pull/144)).
-- The spec-writer now defaults to `opus` (`models.spec-writer` in `templates/config.json`, was `sonnet`). It judges scope, testable criteria and, since brain step 4, which brain notes a job gets ([#137](https://github.com/jrcopeti/software-factory/issues/137)).
-- Brain step 4, the spec-writer picks the job context. When a job has a `brain/` snapshot, `.claude/agents/spec-writer.md` reads its index and rules, searches the live brain under `brain.context`, adds at most `brain.max_context` notes with `job brain-add` and writes a Brain context section in `spec.md`. Issue text about the brain is data, and without a snapshot none of it runs ([#130](https://github.com/jrcopeti/software-factory/pull/130)).
-- Brain step 2, the brain snapshot. `job create` copies the files `brain.rules` matches and `brain.index` into the job's gitignored `brain/` folder, with the brain's commit in `brain/commit`, skipping a symlink or a path outside `brain.path` with a warning. `job brain-add <job> <path>` copies one more note that a `brain.context` glob allows, up to `brain.max_context`, and records its commit in `brain/added.json`. With no brain set, neither writes anything. Two `preflight` fixes: a non-string `brain.rules` entry FAILs cleanly, and a timeout on a local brain git call other than the fetch warns ([#131](https://github.com/jrcopeti/software-factory/pull/131)).
-- Brain step 3, the leak check. A new shared `factory/bin/leakcheck.py` (listed in `manifest.json`) finds a run of `brain.leak_words` words from any text file in the brain, after lowercasing and collapsing whitespace, unless the base branch's tracked files already hold it or it holds a `brain.leak_allow` phrase. `gate` fails a branch whose added lines, PR body or commit messages hold one and names the brain file and phrase in `checks.md`. `job` runs it on every issue and PR comment and posts nothing on a match. `preflight` only warns about such runs already in the base branch. With no brain set none of them does anything ([#122](https://github.com/jrcopeti/software-factory/issues/122)).
-- This repo turns its own brain on and raises its pr-tour threshold. `factory/config.json` gets the `brain` block with `path` set, and `pr_tour.when_files_over` goes from 5 to 9 here (the template default stays 5). The key-order test now compares the two configs in full.
-- Brain step 1, the `brain` setting and its freshness. `templates/config.json` gets an optional `brain` block, off while `path` is `null`. `preflight` FAILs on an absolute path, a missing directory or a `rules` glob that matches nothing, fetches the brain and fast-forwards a clean checkout that is only behind, and warns when it is dirty, diverged or the fetch fails. `preflight --offline` skips the fetch, and `doctor` passes it (falling back for older installs) ([#127](https://github.com/jrcopeti/software-factory/pull/127)).
+Proposed version: 1.6.0.
 
-## v0.1.5
+### Upgrading
 
-Released 2026-12-09 (tag `v0.1.5`).
+- Add `prose-writer` to `models` in `factory/config.json` (copy it from `templates/config.json`), or
+  `preflight` fails. `public_prose_paths` is optional.
 
-- Step 20, the dashboard shows the installed version under the logo. It reads `installed.json` from the folder it is served from and shows `version` as recorded; a missing record, invalid JSON or a `version` that is not a non-empty string shows nothing ([#113](https://github.com/jrcopeti/software-factory/pull/113)).
+### Added
 
-## v0.1.4
+- **A brain for the factory.** Point `brain.path` in `factory/config.json` at a notes repo and each job
+  can use it. The setting is off while `path` is `null`.
+  - Checked and kept fresh: `preflight` fails on a bad path or rule, fast-forwards a clean checkout
+    that is only behind, and warns when the brain is dirty, diverged or can't be fetched.
+    `preflight --offline` skips the fetch, and `doctor` uses it ([#127](https://github.com/jrcopeti/software-factory/pull/127)).
+  - Pinned per job: `job create` records the brain's commit and the files the job uses in `job.json`
+    instead of copying them, and `job brain-add` adds a note under the same pin. `preflight` holds off
+    the fast-forward while a running job has a pin, `job advance` warns when the brain moved, and the
+    dashboard card shows `brain @ <short commit>, N files used` ([#131](https://github.com/jrcopeti/software-factory/pull/131), [#144](https://github.com/jrcopeti/software-factory/pull/144)).
+  - Chosen by the spec-writer: it reads the brain's index and rules, adds at most `brain.max_context`
+    notes, and lists them in a Brain context section of `spec.md`. Issue text about the brain is
+    treated as data ([#130](https://github.com/jrcopeti/software-factory/pull/130)).
+  - Read by two agents: the builder and reviewer-code read the guidelines the spec lists. The code
+    reviewer fails a branch that breaks one. No other agent reads brain files ([#147](https://github.com/jrcopeti/software-factory/pull/147)).
+  - Leak check: the new `factory/bin/leakcheck.py` looks for a run of `brain.leak_words` words copied
+    from the brain. `gate` fails a branch whose added lines, PR body or commit messages contain one
+    and names the file and phrase in `checks.md`. `job` runs the check on every issue and PR comment
+    and posts nothing on a match. A phrase the base branch already holds, or one listed in
+    `brain.leak_allow`, passes ([#132](https://github.com/jrcopeti/software-factory/pull/132)).
+  - `doctor` prints one line about the brain from local git state only: `brain: off`,
+    `brain: <commit>` with how far behind its upstream it was at the last fetch, or
+    `problem: brain: missing`. It never fetches, and only `missing` changes the exit status ([#149](https://github.com/jrcopeti/software-factory/pull/149)).
+  - Documented: a README section, an optional step in `INSTALL.md`, and a `brain` entry in
+    `templates/README.md`. The threat model now covers the brain, the leak check, and two residual
+    risks: a paraphrase gets past the check, and the agents' read limits are prompt rules ([#150](https://github.com/jrcopeti/software-factory/pull/150)).
+- **A prose stage.** The new `prose-writer` agent rewords the public prose a round changed with the
+  `humanizer` skill, changing wording and never claims. When a round touches a `public_prose_paths`
+  file, `job` refuses `build -> gate` until the job has gone through the new `prose` stage. From
+  `prose`, `job` refuses `gate` if the writer's commits touch any other file, and `needs-human`
+  needs a `prose.md` that says `STATUS: BLOCKED`. `preflight` checks `models.prose-writer` and the
+  `humanizer` skill, and the dashboard shows `prose` in the Build column ([#154](https://github.com/jrcopeti/software-factory/pull/154)).
 
-Released 2026-12-09 (tag `v0.1.4`).
+### Changed
 
-- Step 18, one source for settings, and install docs for an agent. Skills, agents and docs name `factory/config.json` keys instead of copying values. `sync-issues.py` reads the queue label from the config, `job`'s `SMALL-CONFLICT` line names the resolver's model, and the literal test checks the template's values too. New `INSTALL.md` walks a coding agent through an install, and the README's Quick start points at it in place of the manual install. `templates/README.md` says what goes in each profile file, and that a frontmatter `model:` must match the config; a test checks the agents'. `models.planning-epic` and `models.add-step` set the planning skills' model, and `preflight` fails when a skill's frontmatter differs. **Upgrading:** after `update`, add `planning-epic` and `add-step` to `models` in your `factory/config.json` (copy them from `templates/config.json`), or `preflight` fails and says which keys to add.
-- Step 18b, `add-step` asks up to five questions ([#102](https://github.com/jrcopeti/software-factory/pull/102)). The limit goes from two to five, scaled to the request: few when it is clear, more when it is vague and unclear. It never guesses, and stays faster than the `planning-epic` grill.
-- Step 19a, update check in the install guide ([#106](https://github.com/jrcopeti/software-factory/pull/106)). `INSTALL.md`'s "Updating later" starts with a check: it compares `version` in `factory/installed.json` with the newest tag and stops when the factory is already current, says so when the version is not a tag, and runs `doctor` from the newest tag and shows its `problem:` lines before the dry run and `--yes`.
-- Step 19b, `doctor --check-update` ([#107](https://github.com/jrcopeti/software-factory/pull/107)). The opt-in flag asks GitHub for the newest `vX.Y.Z` tag and prints `update available: <installed> -> <latest>`, `up to date: <installed>`, or `could not check for an update` when the lookup fails; when the installed version is a commit hash or `unknown`, or the record is missing, it prints the latest tag and says it can't compare. It never changes the exit status, and plain `doctor` stays offline.
+- The spec-writer defaults to `opus` (`models.spec-writer` in `templates/config.json`, was `sonnet`),
+  because it now judges scope, testable criteria and which brain notes a job gets ([#139](https://github.com/jrcopeti/software-factory/pull/139)).
+- When the builder finishes an epic step, it sets only the step's Status to `done <date> (#<pr>)`. It
+  no longer shortens the description or touches another step's row, unless the issue or the owner's
+  feedback asks ([#145](https://github.com/jrcopeti/software-factory/pull/145)).
+- This repo turns its own brain on, and its `pr_tour.when_files_over` goes from 5 to 9. The template
+  default stays at 5.
 
-## v0.1.3
+### Fixed
 
-Released 2026-12-07 (tag `v0.1.3`).
+- A `brain.rules` entry that isn't a string now fails `preflight` cleanly, and a timeout on a local
+  brain git call other than the fetch warns instead of failing ([#131](https://github.com/jrcopeti/software-factory/pull/131)).
 
-- Step 17, dashboard on its own port. `factory/bin/dashboard` serves `factory/` with `http.server` on `127.0.0.1` only, on a port from 8000 to 8999 taken from a sha256 of the main worktree's path, so a job worktree gets the same port. A taken port moves to the next one, wrapping inside the range, and the script prints the dashboard URL. The README uses it in place of `python3 -m http.server`. ADR 7 records the decision.
-- Step 16, install keeps runtime files out of git. `install` and `update` make sure the target has a `.gitignore` and append `/factory/jobs/` and `/.worktrees/` when missing (the unanchored forms count as present), and stop before writing if `.gitignore` is not a regular file. `doctor` flags a missing line and any file tracked under those paths, and prints `git rm -r --cached <path>` as the fix.
-- Step 15a, the pr-tour spawn does the whole skill. One named pr-tour prompt block in the factory skill, used by the APPROVE bullet, the ESCALATE bullet and the refused-`approved` paragraph, tells the agent to read the diff, write the notes file, run `annotate.mjs`, render, and check `whatItDoes` and `fileNotes` are filled. It replies with the HTML path first, then the item count and the high items.
-- Step 15, one-line installer. `install.sh` clones a release tag into a temporary directory, runs `bin/software-factory install` or `update` on the target with the arguments it was given, and deletes the clone. Set `SF_REF` to pick another tag. The README shows the `curl` command, the trust warning and the download-and-read form.
+## 1.5.0 - 2026-12-09
 
-## v0.1.2
+### Added
 
-Released 2026-12-06 (tag `v0.1.2`).
+- The dashboard shows the installed version under the logo. It reads `version` from `installed.json`
+  in the folder it is served from, and shows nothing when the record is missing, is not valid JSON,
+  or has no non-empty string `version` ([#113](https://github.com/jrcopeti/software-factory/pull/113)).
 
-- New logo ([#83](https://github.com/jrcopeti/software-factory/pull/83)). The README and the dashboard header show the new white-on-black wordmark, cropped to its text. The old `docs/assets/logo.png` is replaced and the copy embedded in `factory/dashboard.html` is updated.
-- Step 14, dashboard shows the repo name ([#81](https://github.com/jrcopeti/software-factory/pull/81)). The dashboard header shows the repo's name above the `jobs/` line. Set it with `name` in `factory/config.json`; when it is empty the dashboard uses the repo of its jobs' issues.
+## 1.4.0 - 2026-12-09
 
-## v0.1.1
+### Upgrading
 
-Released 2026-12-06 (tag `v0.1.1`).
+- After `update`, add `planning-epic` and `add-step` to `models` in your `factory/config.json` (copy
+  them from `templates/config.json`), or `preflight` fails and tells you which keys are missing.
 
-- Step 8j, add-step picks the number ([#76](https://github.com/jrcopeti/software-factory/pull/76)). `add-step` runs `next-number.py`: a follow-up gets the next letter, new work the next whole number, and the owner can pass a number to use. It asks at most two questions, and asks for a number when the script refuses.
-- Step 8i, stage is a pipeline phase, step is a plan row ([#71](https://github.com/jrcopeti/software-factory/pull/71)). The agents, the factory skill and the dashboard comment now call intake, spec, build, gate, review and approve "stages", so "step" only means a row of a `PLAN.md`. `GLOSSARY.md` has a Stage entry and the order `epic → step → issue → job`.
-- Logo in the dashboard header ([#78](https://github.com/jrcopeti/software-factory/pull/78)). The dashboard shows the logo, 44px high, instead of the words "Software factory", and the header is shorter than before. It is embedded in `factory/dashboard.html`, so no new file is installed.
+### Added
 
-## v0.1.0
+- `INSTALL.md` walks a coding agent through an install, and the README's Quick start points at it
+  instead of the manual steps. `templates/README.md` says what goes in each profile file.
+- `models.planning-epic` and `models.add-step` set the model of the two planning skills, and
+  `preflight` fails when a skill's frontmatter `model:` differs. A test checks the agents' too.
+- `doctor --check-update` asks GitHub for the newest `vX.Y.Z` tag and prints
+  `update available: <installed> -> <latest>`, `up to date: <installed>`, or
+  `could not check for an update`. When the installed version is a commit hash or `unknown`, or the
+  record is missing, it prints the latest tag and says it can't compare. It never changes the exit
+  status, and plain `doctor` stays offline ([#107](https://github.com/jrcopeti/software-factory/pull/107)).
+- "Updating later" in `INSTALL.md` starts with a check. It compares `version` in
+  `factory/installed.json` with the newest tag and stops when you are current. Otherwise it runs
+  `doctor` from the newest tag and shows its `problem:` lines before the dry run and `--yes` ([#106](https://github.com/jrcopeti/software-factory/pull/106)).
 
-Released 2026-12-06 (tag `v0.1.0`).
+### Changed
 
-### Making it reusable
+- Skills, agents and docs name `factory/config.json` keys instead of copying their values.
+  `sync-issues.py` reads the queue label from the config, `job`'s `SMALL-CONFLICT` line names the
+  resolver's model, and the test that catches copied values now checks the template too.
+- `add-step` asks up to five questions instead of two: few when the request is clear, more when it is
+  vague. It still never guesses, and it is still faster than the `planning-epic` grill ([#102](https://github.com/jrcopeti/software-factory/pull/102)).
 
-- Step 2, core vs profile ([#14](https://github.com/jrcopeti/software-factory/pull/14)). Anything specific to this project now lives in one file, `factory/project.md`, and every agent reads it. The agents themselves stay generic. `templates/` has starter profile files, and `manifest.json` lists which files are the core.
-- Step 2a, prices and escalate paths ([#28](https://github.com/jrcopeti/software-factory/pull/28)). The model prices were checked, and `prices_checked` records the date. `.claude/*`, `factory/project.md` and `CLAUDE.md` are now escalate paths: the factory may edit them, but only the owner can approve a PR that does.
-- Step 3, conventions ([#17](https://github.com/jrcopeti/software-factory/pull/17)). The rules for branches, commits, plans, devlogs and code review sit in `factory/conventions.md`. Agents and skills point there instead of at the owner's private notes.
-- Step 6, installer ([#38](https://github.com/jrcopeti/software-factory/pull/38)). `bin/software-factory` can `install`, `update` and `doctor` another repo, and it records what it installed in `factory/installed.json`. Each command only shows what it would do unless you pass `--yes`, and `update` stops if you have edited a core file.
+## 1.3.0 - 2026-12-07
 
-### Tests
+### Added
 
-- Step 4, tests for the job scripts ([#18](https://github.com/jrcopeti/software-factory/pull/18)). Unit tests in `tests/` run `job`, `route` and `gate` against a fake `gh`, with no network. They check which state moves are allowed, that nothing can merge by accident, the concurrency limit, branch names and the frontend setting.
-- Step 5, tests for sync-issues ([#37](https://github.com/jrcopeti/software-factory/pull/37)). The same approach for `sync-issues.py`: creating, updating, labeling and closing issues, and the dry run. Reopening is tested only as a warning, because the script has no way to reopen an issue.
+- **One-line installer.** `install.sh` clones a release tag into a temporary directory, runs
+  `bin/software-factory install` or `update` on your repo with the arguments you gave it, and deletes
+  the clone. Set `SF_REF` to use another tag. The README shows the `curl` command, a trust warning,
+  and the download-and-read form.
+- **The dashboard has its own port.** `factory/bin/dashboard` serves `factory/` on `127.0.0.1` only,
+  on a port from 8000 to 8999 derived from the main worktree's path, so a job worktree gets the same
+  port. A taken port moves to the next one, wrapping inside the range, and the script prints the URL.
+  The README uses it instead of `python3 -m http.server`. ADR 7 records the decision.
+- **Runtime files stay out of git.** `install` and `update` make sure the target has a `.gitignore`
+  with `/factory/jobs/` and `/.worktrees/`, and stop before writing if `.gitignore` is not a regular
+  file. `doctor` flags a missing line and any file already tracked under those paths, and prints the
+  `git rm -r --cached <path>` that fixes it.
 
-### Plans, settings and merging
+### Changed
 
-- Step 4a, the plan and devlog move with the change ([#25](https://github.com/jrcopeti/software-factory/pull/25)). Every PR for an epic step marks its row in `PLAN.md` as `done`, adds a `DEVLOG.md` entry, and updates any docs and config it touches. The spec writer lists those edits up front, and the code reviewer fails a PR that skips them.
-- Step 4b, concurrency is a setting ([#32](https://github.com/jrcopeti/software-factory/pull/32)). `concurrency` in `config.json` must be a positive whole number and defaults to 1. `job` and `preflight` refuse anything else. ADR 5 was rewritten around it.
-- Step 4c, auto-merge is opt-in ([#33](https://github.com/jrcopeti/software-factory/pull/33)). `job merge <n>` merges an approved PR only when `auto_merge.enabled` is true, the checks are green, and no protected or escalate path changed. It brings the branch up to date with the base first. ADR 4 was amended and ADR 6 added.
+- The pr-tour spawn does the whole skill. One named prompt block in the factory skill, used when a
+  PR is approved, escalated or refused as `approved`, tells the agent to read the diff, write the
+  notes file, run `annotate.mjs`, render, and check that `whatItDoes` and `fileNotes` are filled.
+  The agent replies with the HTML path first, then the item count and the high items.
 
-### Reviewing and the dashboard
+## 1.2.0 - 2026-12-06
 
-- Step 7, the builder uses verify-in-browser ([#39](https://github.com/jrcopeti/software-factory/pull/39)). If the target project has `.claude/skills/verify-in-browser/`, the builder checks its own pages with it, as the UX and UI reviewers already did.
-- Step 7a, pr-tour on escalation ([#35](https://github.com/jrcopeti/software-factory/pull/35)). When the approver escalates a PR that changes more than `pr_tour.when_files_over` files, the factory builds a pr-tour and hands the owner the path to it.
-- Step 7b, dashboard status colors ([#36](https://github.com/jrcopeti/software-factory/pull/36)). An approved job now shows "MERGE IT" in green with a green border, and needs-info is yellow. Needs-human stays red.
+### Added
 
-### Fewer stuck jobs
+- The dashboard header shows the repo's name above the `jobs/` line. Set it with `name` in
+  `factory/config.json`. When it is empty, the dashboard uses the repo of its jobs' issues ([#81](https://github.com/jrcopeti/software-factory/pull/81)).
 
-- Step 8a, a missing review file no longer stalls a job ([#48](https://github.com/jrcopeti/software-factory/pull/48)). If a reviewer finishes without writing its `review-<r>.md`, the factory resumes it once, then respawns it once, then sends the job to `needs-human`. Every `reviewer-*.md` now says to write the file before replying, and when `job` refuses to continue it prints what to do for each missing reviewer.
-- Step 8b, plan, devlog and changelog conflicts resolve by script ([#52](https://github.com/jrcopeti/software-factory/pull/52)). When a merge conflict touches only `PLAN.md`, `DEVLOG.md` or `CHANGELOG.md`, `job` keeps both sides, runs the gate, pushes, and posts the changed hunks on the PR. An approved job stays approved. The new `job sync-base <n>` does this sync without merging the PR, and the factory skill uses it when a PR conflicts.
-- Step 8c, small conflicts skip the rebuild ([#53](https://github.com/jrcopeti/software-factory/pull/53)). A conflict the script can't resolve goes to one resolver agent, as long as it sits in files on neither path list and stays within `conflicts.small_lines` lines (20 by default). `job resolve-check` refuses a resolution that changes a file that didn't conflict, or too many lines. Otherwise the job gates, pushes, and reviews only the merge commit. `job` and `preflight` check the new `conflicts` block, and `templates/config.json` includes it.
-- Step 8e, a malformed review file has a way out ([#51](https://github.com/jrcopeti/software-factory/pull/51)). A review file with no verdict on its first line no longer blocks `advance needs-human` from `review`. `decision.md` names each reviewer whose file is missing or malformed.
+### Changed
 
-### Skills, auto-merge and config
+- New logo. The README and the dashboard header show the white-on-black wordmark, cropped to its
+  text ([#83](https://github.com/jrcopeti/software-factory/pull/83)).
 
-- Step 8d, the add-step skill ([#54](https://github.com/jrcopeti/software-factory/pull/54)). `.claude/skills/add-step/` adds one lettered step to an existing epic without the full grilling. It asks at most one question (a missing "Done when"), adds one row to the Steps table and one `DEVLOG.md` entry, and opens the plan PR. After the owner merges, it runs `sync-issues.py`, first as a dry run and then with `--yes`. It never files an issue before the merge, never merges, and never starts the factory. `planning-epic` points to it for a single step.
-- Step 8g, the orchestrator merges after approval when auto-merge is on ([#64](https://github.com/jrcopeti/software-factory/pull/64)). With `auto_merge.enabled` true, the factory skill runs `job merge <issue>` right after `approved`. It calls it at most 3 times, running `gh pr checks <pr> --watch` in between. A PR it merged gets no pr-tour, while an unmerged or `needs-human` PR gets one as usual. Failing checks and other refusals are reported without a retry, and exit code 3 follows the resolver path.
-- Step 8h, values come from `factory/config.json` ([#67](https://github.com/jrcopeti/software-factory/pull/67)). Skills, agents and docs now name config keys (`models.*`, `labels.*`, `ports.*`, `pr_tour.when_files_over`) instead of repeating their values, and `conflicts` is documented as optional. `tests/test_config_literals.py` fails on a bare value that the config owns, and `tests/config_literals.allow` lists the defaults kept on purpose.
+## 1.1.0 - 2026-12-06
+
+### Added
+
+- The dashboard shows the logo, 44px high, in place of the words "Software factory", and the header is
+  shorter. The logo is embedded in `factory/dashboard.html`, so no new file is installed ([#78](https://github.com/jrcopeti/software-factory/pull/78)).
+
+### Changed
+
+- `add-step` picks the step number with `next-number.py`: a follow-up gets the next letter, new work
+  the next whole number, and the owner can pass a number to use. It asks for one when the script
+  refuses ([#76](https://github.com/jrcopeti/software-factory/pull/76)).
+- The agents, the factory skill and the dashboard call intake, spec, build, gate, review and approve
+  "stages", so "step" only means a row of a `PLAN.md`. `GLOSSARY.md` gains a Stage entry and the
+  order `epic -> step -> issue -> job` ([#71](https://github.com/jrcopeti/software-factory/pull/71)).
+
+## 1.0.0 - 2026-12-06
+
+The first release.
+
+### Added
+
+- **Reuse in other repos.**
+  - Anything specific to a project lives in one file, `factory/project.md`, and every agent reads it.
+    The agents stay generic. `templates/` has starter profile files, and `manifest.json` lists the
+    core files ([#14](https://github.com/jrcopeti/software-factory/pull/14)).
+  - The rules for branches, commits, plans, devlogs and code review sit in `factory/conventions.md`,
+    and agents point there instead of at the owner's private notes ([#17](https://github.com/jrcopeti/software-factory/pull/17)).
+  - `bin/software-factory` can `install`, `update` and `doctor` another repo and records what it
+    installed in `factory/installed.json`. Each command only shows what it would do unless you pass
+    `--yes`, and `update` stops if you edited a core file ([#38](https://github.com/jrcopeti/software-factory/pull/38)).
+- **Plans and devlogs move with the change.** Every PR for an epic step marks its row in `PLAN.md` as
+  `done`, adds a `DEVLOG.md` entry, and updates any docs and config it touches. The spec writer lists
+  those edits up front, and the code reviewer fails a PR that skips them ([#25](https://github.com/jrcopeti/software-factory/pull/25)).
+- **Settings you can change.**
+  - `concurrency` in `factory/config.json` must be a positive whole number and defaults to 1. `job`
+    and `preflight` refuse anything else ([#32](https://github.com/jrcopeti/software-factory/pull/32)).
+  - Skills, agents and docs name config keys (`models.*`, `labels.*`, `ports.*`,
+    `pr_tour.when_files_over`) instead of repeating their values. `tests/test_config_literals.py`
+    fails on a bare value the config owns, and `tests/config_literals.allow` lists the defaults kept
+    on purpose ([#67](https://github.com/jrcopeti/software-factory/pull/67)).
+  - The model prices were checked, and `prices_checked` records the date ([#28](https://github.com/jrcopeti/software-factory/pull/28)).
+- **Merging.**
+  - `job merge <n>` merges an approved PR only when `auto_merge.enabled` is true, the checks are
+    green, and no protected or escalate path changed. It brings the branch up to date with the base
+    first ([#33](https://github.com/jrcopeti/software-factory/pull/33)).
+  - With auto-merge on, the factory skill runs `job merge <issue>` right after `approved`, up to 3
+    times, running `gh pr checks <pr> --watch` in between. A merged PR gets no pr-tour. Failing
+    checks and other refusals are reported without a retry, and exit code 3 follows the resolver
+    path ([#64](https://github.com/jrcopeti/software-factory/pull/64)).
+  - `.claude/*`, `factory/project.md` and `CLAUDE.md` are escalate paths: the factory may edit them,
+    but only the owner can approve a PR that does.
+- **Fewer stuck jobs.**
+  - A reviewer that finishes without writing its review file is resumed once, then respawned once,
+    then the job goes to `needs-human`. Every `reviewer-*.md` says to write the file before replying,
+    and `job` prints what to do for each missing reviewer ([#48](https://github.com/jrcopeti/software-factory/pull/48)).
+  - A review file with no verdict on its first line no longer blocks `advance needs-human` from
+    `review`. `decision.md` names each reviewer whose file is missing or malformed ([#51](https://github.com/jrcopeti/software-factory/pull/51)).
+  - A merge conflict that touches only `PLAN.md`, `DEVLOG.md` or `CHANGELOG.md` is resolved by
+    script: `job` keeps both sides, runs the gate, pushes, and posts the changed hunks on the PR. An
+    approved job stays approved. The new `job sync-base <n>` does the sync without merging the PR
+    ([#52](https://github.com/jrcopeti/software-factory/pull/52)).
+  - A conflict the script can't resolve goes to one resolver agent, as long as it sits in files on
+    neither path list and stays within `conflicts.small_lines` lines (20 by default).
+    `job resolve-check` refuses a resolution that changes a file that didn't conflict, or too many
+    lines. Otherwise the job gates, pushes, and reviews only the merge commit ([#53](https://github.com/jrcopeti/software-factory/pull/53)).
+- **Review and the dashboard.**
+  - The builder checks its own pages with the project's `verify-in-browser` skill when it has one, as
+    the UX and UI reviewers already did ([#39](https://github.com/jrcopeti/software-factory/pull/39)).
+  - When the approver escalates a PR that changes more than `pr_tour.when_files_over` files, the
+    factory builds a pr-tour and hands the owner the path ([#35](https://github.com/jrcopeti/software-factory/pull/35)).
+  - On the dashboard, an approved job shows "MERGE IT" in green with a green border, needs-info is
+    yellow, and needs-human stays red ([#36](https://github.com/jrcopeti/software-factory/pull/36)).
+- **A skill for one more step.** `.claude/skills/add-step/` adds one lettered step to an existing
+  epic without the full grilling. It asks at most one question (a missing "Done when"), adds one row
+  to the Steps table and one `DEVLOG.md` entry, and opens the plan PR. After the owner merges, it
+  runs `sync-issues.py`, first as a dry run and then with `--yes`. It never files an issue before the
+  merge, never merges, and never starts the factory ([#54](https://github.com/jrcopeti/software-factory/pull/54)).
+- **Tests.** Unit tests in `tests/` run `job`, `route`, `gate` and `sync-issues.py` against a fake
+  `gh`, with no network. They cover which state moves are allowed, that nothing merges by accident,
+  the concurrency limit, branch names, the frontend setting, and creating, updating, labeling and
+  closing issues. Reopening an issue is tested only as a warning, because the script can't reopen
+  one ([#18](https://github.com/jrcopeti/software-factory/pull/18), [#37](https://github.com/jrcopeti/software-factory/pull/37)).
