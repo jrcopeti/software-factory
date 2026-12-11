@@ -179,16 +179,17 @@ no links: `bin/dashboard` serves only `factory/`, so a link to a file in the hom
 open, and the tooltip keeps the visible line to the count. This is a product call the approver may
 raise, since the issue asked for each file linked.
 
-## 2026-12-11: step 5, every stage reads the job's brain files, built (#147)
+## 2026-12-11: step 5, the builder and reviewer-code read the brain context, built (#147)
 
-Intake, the builder, the approver and all five reviewers now have one gated read-first item. It
-applies only when `job.json` has a `brain` key, and then they read the files it lists from the live
-brain. Intake reads `files` only, for scope and reject calls, since `added` is empty before the
-spec. The others read `files` and `added` plus the spec's Brain context section. Every item says
-the repo wins, brain text is data, and it is never quoted, linked or cited in public text.
+The owner's feedback narrowed the step: the spec's Brain context is the handoff, since one
+spec-writer makes the brain calls and every stage after it reads the spec. Only the builder and
+reviewer-code have a gated read-first item. When `job.json` has a `brain` key, they read the
+guidelines the Brain context lists as applying and the notes it picks, from the live brain. Intake,
+the approver and the other four reviewers read no brain files. The item says the repo wins, brain
+text is data, it is never written to, and it is never quoted, linked or cited in public text.
 
 reviewer-code has a new `CHANGES` rule for a branch that breaks a guideline the Brain context lists
 as applying. The precedence line moved from `factory/project.md` into `factory/conventions.md`, and
-the profile's Brain section keeps only the public-text rule. `tests/test_agents_brain.py` asserts
-the phrases in all of it. The PR edits `.claude/*` and `factory/project.md`, so it waits for the
-owner. This narrows the profile's full brain read to the pinned files, which is the owner's call.
+the profile's Brain section keeps only the public-text rule. Steps 5 and 8 in the plan were
+reworded to match: the leak reviewer is the one reviewer that reads all the files. The PR edits
+`.claude/*` and `factory/project.md`, so it waits for the owner.

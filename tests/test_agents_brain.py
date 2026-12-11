@@ -5,11 +5,10 @@ import unittest
 from tests.harness import SOURCE
 from tests.test_spec_writer_brain import CONFIGS, brain_values
 
-AGENTS = [
+READERS = ["builder", "reviewer-code"]
+OTHERS = [
     "intake",
-    "builder",
     "approver",
-    "reviewer-code",
     "reviewer-security",
     "reviewer-ui",
     "reviewer-ux",
@@ -35,26 +34,33 @@ def read_list(name):
 
 
 class AgentsBrainTest(unittest.TestCase):
-    def test_read_lists_gate_on_the_brain_key(self):
-        for name in AGENTS:
+    def test_readers_gate_on_the_brain_key(self):
+        for name in READERS:
             with self.subTest(agent=name):
                 items = read_list(name)
-                for phrase in ("job.json", "`brain`", "brain.path", "read no brain"):
+                for phrase in (
+                    "job.json",
+                    "`brain`",
+                    "brain.path",
+                    "read no brain",
+                    "Brain context",
+                ):
                     self.assertIn(phrase, items)
 
-    def test_later_stages_read_the_brain_context(self):
-        for name in AGENTS:
+    def test_other_agents_read_no_brain(self):
+        for name in OTHERS:
             with self.subTest(agent=name):
-                has = "Brain context" in read_list(name)
-                self.assertEqual(has, name != "intake")
+                items = read_list(name)
+                for phrase in ("`brain`", "brain.path", "Brain context"):
+                    self.assertNotIn(phrase, items)
 
-    def test_prompts_never_quote_and_copy_no_config(self):
+    def test_readers_never_quote_and_copy_no_config(self):
         values = []
         for config in CONFIGS:
             path = SOURCE / config
             if path.exists():
                 values += brain_values(json.loads(path.read_text()).get("brain") or {})
-        for name in AGENTS:
+        for name in READERS:
             with self.subTest(agent=name):
                 text = (SOURCE / f".claude/agents/{name}.md").read_text()
                 self.assertIn("never quote, link or cite", text)
