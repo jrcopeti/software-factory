@@ -595,3 +595,10 @@ that strict SemVer would make a config break a major bump after 1.0; the owner c
 `install.sh`'s `DEFAULT_REF` is `v1.5.0`. The old default, `v0.1.5`, no longer exists, so the
 one-line installer on `main` fails until this PR merges. Older entries in this devlog still name the
 v0.1.x tags, because it is append-only history.
+
+## 2026-12-12: release 1.6.0
+
+Dated the Unreleased section of `CHANGELOG.md` as 1.6.0, set `DEFAULT_REF` in `install.sh` to `v1.6.0`
+and `version` in `factory/installed.json` to match. The release holds the brain epic (steps 1 to 7) and
+the prose stage (step 22). Its upgrade needs `models.prose-writer` in `factory/config.json`. The owner
+tags `v1.6.0` on `main` after this PR merges, since the installer clones that tag.

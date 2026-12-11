@@ -4,9 +4,7 @@ All notable changes to the software factory, newest first. A new feature or a ch
 `factory/config.json` bumps the minor number, and a fix alone bumps the patch. A minor release that needs a config edit says so under Upgrading. Each entry links to
 the pull request that made the change.
 
-## Unreleased
-
-Proposed version: 1.6.0.
+## 1.6.0 - 2026-12-12
 
 ### Upgrading
 
