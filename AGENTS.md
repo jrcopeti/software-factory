@@ -6,8 +6,6 @@ it builds its own issues.
 
 - **Start here:** `docs/extraction/PLAN.md`, then `DEVLOG.md` beside it. Terms: `GLOSSARY.md`.
   Decisions: `docs/adr/`. Keep each plan and devlog current.
-- **Brain:** read `~/brain/` (`index.md`, `taste.md`, the guidelines) for context relevant to the job.
-  Apply it, never quote it in public text, and carry on if it isn't there.
 - **Hook setup, once per clone:** `git config core.hooksPath .githooks`. The pre-commit hook runs
   gitleaks, the owner's private values and an image-metadata check on staged changes; CI runs
   gitleaks on the full history.
