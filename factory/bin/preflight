@@ -4,10 +4,11 @@
 Usage: preflight [--planning] [--offline]
 
 Checks Python 3.10+, gh logged in, the factory labels, concurrency, the conflicts block, and the
-skills the agents read outside this repo: adversarial-tester and pr-tour, and
-verify-in-browser when config.json `frontend` is true. --planning also checks
-the grilling and domain-modeling skills that planning-epic calls. Prints one
-line per check and exits 1 if any fails.
+skills the agents read outside this repo: adversarial-tester and pr-tour,
+verify-in-browser when config.json `frontend` is true, and humanizer when
+`public_prose_paths` is not empty. --planning also checks the grilling and
+domain-modeling skills that planning-epic calls. Prints one line per check and
+exits 1 if any fails.
 
 When config.json `brain.path` is set (a `~/` path), it also checks the brain is a directory
 that every `rules` glob matches in, fetches it, and fast-forwards a checkout with no tracked
@@ -226,7 +227,7 @@ def main(argv):
           "set conflicts.small_lines to a positive whole number (1 or more) and conflicts.model to a model name "
           "(an alias the Agent tool takes: one word of letters, digits and . _ [ ] -, starting with a letter or digit) in factory/config.json")
     agents = {p.stem for p in (REPO / ".claude/agents").glob("*.md")}
-    missing = [k for k in ("intake", "spec-writer", "builder", "approver", *SKILLS) if k not in CONFIG["models"]]
+    missing = [k for k in ("intake", "spec-writer", "builder", "prose-writer", "approver", *SKILLS) if k not in CONFIG["models"]]
     check("a model in config.json for each agent",
           not missing and all(r in agents for t in [CONFIG["routing"], CONFIG["surface_reviewers"]]
                               for v in t.values() for r in (f"reviewer-{k}" for k in v)),
@@ -248,6 +249,9 @@ def main(argv):
     skill("pr-tour", "install it in ~/.agents/skills/pr-tour/")
     if CONFIG["frontend"]:
         skill("verify-in-browser", "add .claude/skills/verify-in-browser/ to this repo")
+    if CONFIG.get("public_prose_paths"):
+        skill("humanizer", "install it from https://github.com/blader/humanizer in ~/.agents/skills/humanizer/ "
+                           "or ~/.claude/skills/humanizer/")
     if "--planning" in argv:
         for name in ("grilling", "domain-modeling"):
             found = glob.glob(str(HOME / f".claude/plugins/cache/*/mattpocock-skills/*/skills/*/{name}/SKILL.md"))
