@@ -329,7 +329,7 @@ Two throwaway issues (#56, #57) each added a scratch file and a PLAN row, DEVLOG
 - A new Steps row needs a step-number id (`14`, `8g`). `S1` made 8b refuse and sent the job to `needs-human`; the message does not say which ids are accepted.
 - Owner feedback can leave the spec stale: renaming the row made the adversarial reviewer return `CHANGES` against the old spec. The factory skill has no step for this; it was settled by resuming that reviewer with the owner's decision.
 - Auto-merge is enabled here, but nothing in the factory loop calls `job merge`, so approved PRs wait for the owner. A follow-up step could have the orchestrator call it after approval.
-- The 8c small-conflict path is still untested; it needs two issues that change the same line of a file on neither path list.
+- The 8c small-conflict path is still untested: to reach it, two issues must edit one line of the same file, and that file must be on neither path list.
 
 ## 2026-12-06: add step 8g, merge after approval
 
