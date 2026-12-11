@@ -124,5 +124,6 @@ public-bound text could be talked out of a block, and its failures would open th
 review lens it can only add `CHANGES`, so a fooled reviewer makes the pipeline stricter, never looser,
 and step 3's script stays the only guard on the factory's own comments. Its tools are `Read` and
 `Write`. It adds one more reader of the brain: the spec-writer reads it, and step 5 makes intake, the
-builder, every reviewer and the approver read the snapshot, so step 7's "only reader" wording is
-already out of line. It comes after steps 2 to 5 merge.
+builder, every reviewer and the approver read the snapshot, so step 7's docs row no longer says "only
+reader": it says which agents read the snapshot and why the leak check is the guard. It comes
+after steps 2 to 5 merge.
