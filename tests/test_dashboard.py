@@ -170,6 +170,19 @@ def js_function(src, name):
     return m.group(0)
 
 
+class DashboardBrainLineTest(unittest.TestCase):
+    def setUp(self):
+        self.src = HTML.read_text()
+
+    def test_card_shows_the_short_commit_and_count_with_paths_only_in_the_title(self):
+        line = js_function(self.src, "brainLine")
+        self.assertIn("brain @ ${esc(brain.commit.slice(0, 7))}", line)
+        self.assertIn("files used", line)
+        self.assertIn("title=\"${esc(paths.join(", line)
+        self.assertNotIn("<a ", line)
+        self.assertIn("job.brain?.commit ? brainLine(job.brain) : ''", js_function(self.src, "card"))
+
+
 class DashboardVersionTest(unittest.TestCase):
     def setUp(self):
         self.src = HTML.read_text()
