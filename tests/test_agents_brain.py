@@ -39,7 +39,7 @@ class AgentsBrainTest(unittest.TestCase):
         for name in AGENTS:
             with self.subTest(agent=name):
                 items = read_list(name)
-                for phrase in ("job.json", "`brain`", "brain.path"):
+                for phrase in ("job.json", "`brain`", "brain.path", "read no brain"):
                     self.assertIn(phrase, items)
 
     def test_later_stages_read_the_brain_context(self):
