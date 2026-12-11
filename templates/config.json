@@ -10,6 +10,7 @@
     "model": "sonnet"
   },
   "base_branch": "main",
+  "public_prose_paths": [],
   "frontend": false,
   "labels": {
     "queue": "factory",
@@ -32,7 +33,8 @@
     "builder": "sonnet",
     "approver": "opus",
     "planning-epic": "opus",
-    "add-step": "opus"
+    "add-step": "opus",
+    "prose-writer": "sonnet"
   },
   "pr_tour": {
     "when_files_over": 5,
