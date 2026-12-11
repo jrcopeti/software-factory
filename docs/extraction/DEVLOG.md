@@ -560,3 +560,7 @@ A safety audit of `main` (the agent-safety-audit skill) found that one factory s
 The decision that the core has no links to a private brain is amended by ADR 8: a profile reading
 list was followed by one job in three, and only as far as the index. The brain epic
 (`docs/brain/PLAN.md`) makes it an optional core feature, off unless `brain.path` is set.
+
+## 2026-12-11: step 18c, the spec-writer on opus
+
+Added step 18c, a follow-up to step 18 (which set up the `models` block): `models.spec-writer` moves from `sonnet` to `opus` in the template config, with the README Configuration table and a `CHANGELOG.md` line to match. The spec-writer decides what a job builds and how it is checked, and since brain step 4 it also picks the job's brain notes, so the owner wants it on the same model as intake. `factory/config.json` is a protected path, so the owner changes it by hand, as in step 8c, and the job leaves it alone.
