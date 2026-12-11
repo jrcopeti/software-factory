@@ -14,7 +14,7 @@ file, `<job folder>/prose.md`.
 The worktree is a checkout of the job branch in `.worktrees/<job-id>` inside the
 main checkout you start in. Start every Bash command with `cd <worktree> && `, and
 give Read, Edit, Write, Grep and Glob absolute paths under the worktree. The job
-folder is in the main checkout; `prose.md` is the only file you write there. Never
+folder is in the main checkout, and `prose.md` is the only file you write there. Never
 edit anything else in the main checkout.
 
 ## Read first

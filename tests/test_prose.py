@@ -102,6 +102,18 @@ class ProseTest(Env):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.stage(), "gate")
 
+    def test_prose_merged_in_from_the_base_is_not_the_rounds(self):
+        wt = self.make_worktree("seed", "test/seed")
+        self.commit(wt, {"README.md": "# base change\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=wt)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.commit(self.wt, {"app.py": "x = 1\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.push()
+        (self.job_dir(JOB) / "build.md").write_text("STATUS: READY\n")
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
     def test_prose_without_a_prose_change_is_refused(self):
         self.build({"notes.txt": "n\n"})
         res = self.advance("prose")
@@ -110,13 +122,19 @@ class ProseTest(Env):
         self.assertEqual(self.stage(), "build")
 
     def test_a_rename_out_of_a_prose_path_counts(self):
-        self.build({"README.md": "# Hi\n"})
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"README.md": "# Hi\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.git("merge", "-q", "origin/main", cwd=self.wt)
+        self.push()
         state = self.job_state()
         state["round_head"] = self.head()
         (self.job_dir(JOB) / "job.json").write_text(json.dumps(state))
         self.git("mv", "README.md", "docs.md", cwd=self.wt)
         self.git("commit", "-q", "-m", "rename", cwd=self.wt)
         self.push()
+        (self.job_dir(JOB) / "build.md").write_text("STATUS: READY\n")
         self.assertEqual(self.advance("prose").returncode, 0)
         self.assertEqual(self.job_state()["prose"]["files"], ["README.md"])
 
