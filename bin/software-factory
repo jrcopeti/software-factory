@@ -11,7 +11,7 @@ even with --yes. doctor is read-only: it runs the target's factory/bin/preflight
 and flags a missing .gitignore line or a tracked runtime file. doctor --check-update
 asks GitHub for the newest release tag and says whether it is newer than the
 installed version; it is the only part of doctor that goes online, and it never
-changes the exit status.
+changes the exit status. doctor prints one brain line from local git state only.
 """
 
 import hashlib
@@ -269,6 +269,40 @@ def check_update(rec):
         print(f"up to date: {installed}")
 
 
+def brain_line(target):
+    """The brain line and whether it is a problem, from the config and local git reads only."""
+    try:
+        block = json.loads(inside(target, "factory/config.json").read_text()).get("brain")
+    except (OSError, ValueError, AttributeError):
+        block = None
+    if not isinstance(block, dict) or block.get("path") is None:
+        return "brain: off", False
+    path = block["path"]
+    if not isinstance(path, str) or not path.startswith("~/"):
+        return "brain: not checked (brain.path is not a ~/ path)", False
+    brain = Path.home() / path[2:]
+    if not brain.is_dir():
+        return f"problem: brain: missing ({path})", True
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+
+    def git(*args):
+        r = subprocess.run(["git", "-C", str(brain), *args], capture_output=True, text=True, timeout=30, env=env)
+        return r.stdout.strip() if r.returncode == 0 else None
+
+    try:
+        top = git("rev-parse", "--show-toplevel")
+        head = git("rev-parse", "--short", "HEAD") if top and Path(top).resolve() == brain.resolve() else None
+        if not head:
+            return "brain: no commit (not a git checkout)", False
+        upstream = git("rev-parse", "--abbrev-ref", "@{u}")
+        behind = git("rev-list", "--count", "HEAD..@{u}") if upstream else None
+    except (OSError, subprocess.TimeoutExpired):
+        return "brain: no commit (not a git checkout)", False
+    if behind is None:
+        return f"brain: {head}, no upstream", False
+    return f"brain: {head}, {behind} behind {upstream} as of the last fetch", False
+
+
 def doctor(target, update_check=False):
     problems = 0
     rec = read_record(target) if target.is_dir() else None
@@ -313,6 +347,9 @@ def doctor(target, update_check=False):
         if r.returncode != 0:
             print("problem: preflight failed")
             problems += 1
+    line, bad = brain_line(target)
+    print(line)
+    problems += bad
     if update_check:
         check_update(rec)
     print("doctor: ok" if not problems else f"doctor: {problems} problem(s)")
