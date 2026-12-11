@@ -113,3 +113,16 @@ base" exception reads `origin/<base>` through git, not the working tree; one mat
 brain file and source text; a PR body that cannot be read fails the gate rather than skipping the
 check; a comment is refused when the base ref can't be read. Tests run on a fake brain
 (`tests/test_leak_check.py`).
+
+## 2026-12-11: step 8, a leak-review lens
+
+Step 3's leak check catches only a verbatim run of `brain.leak_words` words, so a paraphrase of a
+private note passes. Step 8 adds a reviewer for that gap: `reviewer-leak`, routed on the security
+surface, reading the diff, PR body, commit messages and the job's brain snapshot. It was chosen over
+an agent that guards comments or releases blocks, because an agent holding the private brain and
+public-bound text could be talked out of a block, and its failures would open the pipeline. As a
+review lens it can only add `CHANGES`, so a fooled reviewer makes the pipeline stricter, never looser,
+and step 3's script stays the only guard on the factory's own comments. Its tools are `Read` and
+`Write`. It adds one more reader of the brain; the spec-writer already is one, so step 7's "only
+reader" wording changes with it. It comes after steps 3 and 4 merge.
+

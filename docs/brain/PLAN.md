@@ -78,6 +78,7 @@ gate's leak check ran with no match. Other repos adopt it later, outside this ep
 | 5 | **Every stage reads the snapshot:** intake reads the rules files in the snapshot for scope and reject calls; the builder, every reviewer and the approver read the snapshot and the spec's Brain context section; reviewer-code fails a branch that breaks a guideline listed as applying; `factory/conventions.md` says the repo's `AGENTS.md`, the conventions and the profile win over the brain; the Brain section of `factory/project.md` is removed, keeping only the rule that brain text never goes in an issue, PR, commit, review or doc. | `bash factory/checks.sh` passes, and a test asserts each agent file names the snapshot folder in its read-first list, reviewer-code names the Brain context section as a fail reason, the conventions have the precedence line, and `project.md` has no reading list for the brain; `CHANGELOG.md` has the line | todo |
 | 6 | **`doctor` reports the brain:** `bin/software-factory doctor` prints one line about the brain: `brain: off`, `brain: <commit>` with how far it is behind its remote as last fetched, or `brain: missing` as a `problem:` line when the path is set but gone. It never fetches (it runs `preflight --offline`, from step 1), so plain `doctor` stays offline. | `bash factory/checks.sh` passes, and tests on a fake brain show each of the three lines, that `doctor` runs no `git fetch`, and that its exit status changes only for `missing`; the job's snapshot and `spec.md` show the rules and a Brain context section; `CHANGELOG.md` has the line and the README `doctor` line mentions it | todo |
 | 7 | **Docs:** the README (what the brain feature does and how to turn it on), `INSTALL.md` (an optional step to set `brain`), `templates/README.md`, and the trifecta part of `docs/threat-model.md` (the brain as private data, the snapshot, the leak check, why the spec-writer is the only reader). | The owner approves each doc in its PR; links resolve; `bash factory/checks.sh` passes; the job's `spec.md` lists the prose guideline as applying and the review checks it | todo |
+| 8 | **A leak-review lens:** a new reviewer, `.claude/agents/reviewer-leak.md`, routed on the security surface, reads the PR diff, the PR body, the job's commit messages and the job's `brain/` snapshot, and writes `round-<N>/review-leak.md` with `VERDICT: CHANGES` when text paraphrases private brain content (step 3's check only catches a verbatim run of `brain.leak_words` words). Its tools are `Read` and `Write` only, with no `Bash` and no network. It can only add `CHANGES`: nothing it says releases a block that step 3's check made, so a fooled reviewer makes the pipeline stricter, never looser. It follows the existing reviewer rules and `max_rounds`, with no new mechanism. It does not cover the factory's own comments, which stay guarded by step 3's check alone. It is a dedicated version of the brain hot spot `reviewer-security` already has in `factory/project.md`. Runs after steps 3 and 4 merge. | `bash factory/checks.sh` passes, and tests on a fake brain show: `reviewer-leak` exists and its `tools:` line is `Read, Write`; the routing in `factory/config.json` adds it on the security surface and not otherwise; a paraphrased brain note in a diff gets `round-<N>/review-leak.md` with `VERDICT: CHANGES` on the first line; the step 3 gate still FAILs on a verbatim run when this review says `PASS`; `manifest.json` lists the agent; `tests/test_config_literals.py` passes; `CHANGELOG.md` has the line | todo |
 
 ### Needs the owner
 
@@ -86,6 +87,9 @@ gate's leak check ran with no match. Other repos adopt it later, outside this ep
 - Steps 4 and 5: each edits `.claude/*`, and step 5 edits `factory/project.md`, both on
   `escalate_paths`, so each PR waits for the owner.
 - Step 7: public prose, approved doc by doc in its PR.
+- Step 8: `.claude/agents/reviewer-leak.md` is on `escalate_paths` and the routing change is in `factory/config.json`, a
+  protected path, so its PR waits for the owner. Its text also amends step 7's "the spec-writer is the only reader" line in
+  `docs/threat-model.md`.
 - When a job escalates over a leak match on public text, or `preflight` warns about a brain run
   in the base: remove the text, or add the phrase to `brain.leak_allow` in `factory/config.json`.
 - Every merge, and starting the factory (`/factory run`).
@@ -99,7 +103,8 @@ gate's leak check ran with no match. Other repos adopt it later, outside this ep
 | `factory/conventions.md`, `factory/project.md` | the precedence line; the reading list removed | 5 |
 | `README.md` (`doctor` line) | the brain line | 6 |
 | `README.md`, `INSTALL.md`, `templates/README.md`, `docs/threat-model.md` | the brain feature | 7 |
-| `CHANGELOG.md` | a line per step, under Unreleased | 1 to 7 |
+| `docs/threat-model.md`, `README.md` | the leak-review reviewer as a second reader of the brain, and what it can and cannot do | 8 |
+| `CHANGELOG.md` | a line per step, under Unreleased | 1 to 8 |
 | `docs/extraction/PLAN.md`, `docs/extraction/DEVLOG.md` | the "no brain links" decision points at ADR 8 | written in this plan's PR |
 
 ## Open
