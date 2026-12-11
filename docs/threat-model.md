@@ -37,9 +37,10 @@ all three, and says below which limits are weak.
   (`.claude/agents/builder.md`, `.claude/agents/reviewer-code.md`). Intake, the approver and the
   other four reviewers read no brain files, and `tests/test_agents_brain.py` checks their prompts.
 - `job create` and `job brain-add` in `factory/bin/job` pin the brain: `job.json` records its commit
-  and the files the job uses. `preflight`, `doctor`, `gate` and `job` read the brain as scripts and
-  never write to it (`factory/bin/preflight`, `bin/software-factory`, `factory/bin/gate`,
-  `factory/bin/job`, `factory/bin/leakcheck.py`).
+  and the files the job uses. `preflight`, `doctor`, `gate` and `job` read the brain as scripts. Only
+  `preflight` changes it, by fast-forwarding a clean checkout that is behind
+  (`factory/bin/preflight`, `bin/software-factory`, `factory/bin/gate`, `factory/bin/job`,
+  `factory/bin/leakcheck.py`).
 
 ## Leg 2: untrusted content
 

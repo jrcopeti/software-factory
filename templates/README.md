@@ -116,7 +116,8 @@ Go through the keys in this order:
     pricing when you install.
 15. **`prices_checked`**: the date you last checked those prices, as `YYYY-MM-DD`. Nothing reads it:
     it tells you when to check again.
-16. **`brain`**: optional, off while `path` is `null`. The factory never writes to the brain.
+16. **`brain`**: optional, off while `path` is `null`. Apart from `preflight` fast-forwarding a clean
+    checkout, the factory never writes to the brain.
     - `path` is where your private second brain is cloned. It must start with `~/`, because this
       file is public and an absolute path fails `preflight`. `preflight` checks it, fetches it and
       fast-forwards a clean checkout that is behind. `doctor` prints its state, `job create` pins

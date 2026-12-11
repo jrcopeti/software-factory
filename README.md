@@ -99,7 +99,7 @@ topic. The spec lists which rules apply, and the builder and the code reviewer r
 Each job records in its `job.json` the brain commit it started on and the files it used, so you can
 see what a job was told. A leak check stops brain text from reaching the public repo. The gate runs
 it on the branch, the PR body and the commit messages, and the factory runs it before every comment
-it posts. The factory never writes to the brain.
+it posts. The factory only reads the brain, apart from `preflight` fast-forwarding a clean checkout.
 
 The brain is off until `brain.path` is set. The [Configuration](#configuration) table lists its
 settings, [INSTALL.md](INSTALL.md) has an optional step to turn it on, and item 16 in
