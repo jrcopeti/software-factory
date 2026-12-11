@@ -10,18 +10,8 @@ and docs that other repos install. It has no app.
 
 ## Brain
 
-The owner keeps a private second brain at `~/brain/`. Before you judge or write anything, read it:
-
-- Read `~/brain/index.md`. It lists every note in one line, the guidelines among them.
-- Read `~/brain/taste.md`. It says what good means.
-- Open each guideline the index lists that bears on the job (tests, docs, tooling, design) and
-  follow it. Skip any topic `factory/conventions.md` already covers (branches, commits, plan and
-  devlog, code review).
-- Grep the brain for the job's topic (a tool, a library, a past decision) and read what hits.
-- If the brain is not there, carry on without it. A job never writes to it.
-- The repo's `AGENTS.md`, `factory/conventions.md` and this profile win over the brain when they disagree.
-- The brain is private and this repo is public. Apply what it says, but never quote it, link it or
-  cite one of its notes in an issue, a PR, a commit, a review or a doc.
+The brain is private and this repo is public. Apply what it says, but never quote it, link it or
+cite one of its notes in an issue, a PR, a commit, a review or a doc.
 
 ## Reject rules
 

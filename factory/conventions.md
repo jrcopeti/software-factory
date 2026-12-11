@@ -47,6 +47,11 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
 - A follow-up (see Follow-up in `GLOSSARY.md`) is proposed in the PR description or in
   `decision.md`, never filed as an issue. It becomes work only through a merged plan PR.
 
+## Brain
+
+When a job's `job.json` has a `brain` key, the agents read the brain files it lists.
+The repo's `AGENTS.md`, these conventions and `factory/project.md` win over the brain when they disagree.
+
 ## Code review
 
 - Run `code-review` with `--max-findings all` and no effort level.
