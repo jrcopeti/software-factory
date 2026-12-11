@@ -39,7 +39,7 @@ factory/bin/dashboard
 ```
 
 It prints the URL to open; each project gets its own port, so several dashboards can run at once. The installed version from `factory/installed.json` shows under the logo, and nothing shows when there is no such file. Cards turn green with "MERGE IT" when a PR is ready
-for you, and red when it needs your call.
+for you, and red when it needs your call. The Build column also shows jobs in `prose`.
 
 If you contribute to this repo itself, run `git config core.hooksPath .githooks` in your clone and
 `brew install gitleaks exiftool` once. The hooks block secrets, personal data and image metadata.
@@ -81,6 +81,8 @@ Then `/factory run` takes the issues, `concurrency` at a time:
 
 - `needs-info` waits for an answer on the issue. `needs-human` waits for the owner. `rejected` ends
   the job.
+- When a round changes a file on `public_prose_paths`, the prose-writer rewords it with the humanizer skill
+  before the gate and changes no claim. `job` refuses its commits outside those paths.
 - The gate runs the project's checks. The review is a round of reviewers picked from the issue's
   risk and the surfaces it touches (code, adversarial, security, and UX and UI when `frontend` is
   on). If a reviewer fails the PR, the builder fixes it and a new round runs, up to `max_rounds`.
@@ -121,7 +123,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `conflicts.small_lines` | `20` | Optional `conflicts` block: largest conflict (in lines) `job sync-base` hands to a resolver agent |
 | `conflicts.model` | `sonnet` | Model for that resolver |
 | `base_branch` | `main` | The branch PRs target |
-| `public_prose_paths` | empty | Globs, relative to the repo root, of public prose files such as the README; a missing key means an empty list |
+| `public_prose_paths` | empty | Globs, relative to the repo root, of public prose files such as the README; a round that changes a matching file goes through the prose-writer before the gate; a missing key means an empty list |
 | `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
 | `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
 | `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |

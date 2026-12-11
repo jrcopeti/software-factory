@@ -44,9 +44,15 @@ One step's (or one issue's) trip through the factory, from intake to the owner's
 _Avoid_: run, task, build
 
 **Stage**:
-One phase of the pipeline (intake, spec, build, gate, review, approve) and of a job's state in
+One phase of the pipeline (intake, spec, build, prose, gate, review, approve) and of a job's state in
 `factory/bin/job`, which also has `approved`, `merged`, `needs-human` and `paused`.
 _Avoid_: step, phase
+
+**Prose-writer**:
+The agent that runs in the `prose` stage, between build and gate, when a round changed a file on
+`public_prose_paths`. It rewords what the branch added or changed in those files with the humanizer skill.
+It changes wording and never claims.
+_Avoid_: copy editor
 
 **Round**:
 One build, gate and review pass inside a job.

@@ -183,6 +183,14 @@ class DashboardBrainLineTest(unittest.TestCase):
         self.assertIn("job.brain?.commit ? brainLine(job.brain) : ''", js_function(self.src, "card"))
 
 
+class DashboardProseTest(unittest.TestCase):
+    def test_the_build_column_lists_prose(self):
+        src = HTML.read_text()
+        self.assertIn("stages: ['build', 'prose', 'gate']", src)
+        self.assertIn("'prose'", re.search(r"const LIVE = .*", src).group(0))
+        self.assertIn("'build.md', 'prose.md'", src)
+
+
 class DashboardVersionTest(unittest.TestCase):
     def setUp(self):
         self.src = HTML.read_text()

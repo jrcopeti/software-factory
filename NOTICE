@@ -10,3 +10,4 @@ Includes code from, modified since:
 Skills the agents use, not included here:
 - adversarial-tester and pr-tour, from https://github.com/dmoka/skills
 - grilling and domain-modeling, from https://github.com/mattpocock/skills
+- humanizer, from https://github.com/blader/humanizer

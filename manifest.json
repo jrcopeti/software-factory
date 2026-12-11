@@ -3,6 +3,7 @@
     ".claude/agents/approver.md",
     ".claude/agents/builder.md",
     ".claude/agents/intake.md",
+    ".claude/agents/prose-writer.md",
     ".claude/agents/reviewer-adversarial.md",
     ".claude/agents/reviewer-code.md",
     ".claude/agents/reviewer-security.md",

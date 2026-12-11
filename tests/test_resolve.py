@@ -71,6 +71,41 @@ class ResolveTest(Env):
         self.assertEqual(self.merge_calls(), [])
         return res
 
+    def at_prose_conflict(self):
+        self.set_config(public_prose_paths=["notes.txt"])
+        wt = self.at_small_conflict()
+        self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"})
+        return wt
+
+    def test_conflict_fix_on_a_prose_path_goes_through_prose(self):
+        wt = self.at_prose_conflict()
+        merge = self.git("rev-parse", "HEAD", cwd=wt)
+        res = self.job("resolve-check", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("prose", res.stdout)
+        state = self.job_state()
+        self.assertEqual(state["stage"], "prose")
+        self.assertEqual(state["small_conflict"]["merge"], merge)
+        self.assertNotIn("checked", state["small_conflict"])
+        self.assertEqual(state["prose"], {"head": merge, "files": ["notes.txt"]})
+        self.assertEqual(state["round_head"], merge)
+        self.assertEqual(state["round"], 2)
+        self.assertEqual(self.tip(), self.pushed_tip)
+        self.assertFalse((self.job_dir(JOB) / "round-2" / "checks.md").exists())
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=wt)
+        (self.job_dir(JOB) / "prose.md").write_text("STATUS: DONE\n\n## Summary\n- done\n")
+        res = self.job("advance", JOB, "gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "gate")
+
+    def test_conflict_fix_off_the_prose_paths_still_goes_to_review(self):
+        self.set_config(public_prose_paths=["README.md"])
+        wt = self.at_small_conflict()
+        self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"})
+        res = self.job("resolve-check", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "review")
+
     # ---- the hand-off
 
     def test_no_second_attempt_for_the_same_base(self):
