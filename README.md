@@ -106,7 +106,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
 | `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
 | `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |
-| `models` | `intake`, `approver`, `planning-epic` and `add-step`: `opus`; `spec-writer` and `builder`: `sonnet` | Model per agent, and for the two planning skills |
+| `models` | `intake`, `spec-writer`, `approver`, `planning-epic` and `add-step`: `opus`; `builder`: `sonnet` | Model per agent, and for the two planning skills |
 | `pr_tour.when_files_over` | `5` | A PR for the owner with more files than this gets a pr-tour |
 | `pr_tour.model` | `sonnet` | Model for the pr-tour |
 | `routing` | `code` and `adversarial` reviewers on `sonnet` for low, medium and high risk | Reviewers and models per risk |
