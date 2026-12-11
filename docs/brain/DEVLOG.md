@@ -207,7 +207,7 @@ A missing brain counts twice: the new `problem: brain: missing` and the existing
 failed`. Keeping it to one would mean parsing preflight's output, so the exit status (1 either way)
 is what stays fixed. Tests in `tests/test_preflight_brain.py` run `doctor` on the fake brain.
 
-## 2026-12-11: step 7, docs for the brain, built (#126)
+## 2026-12-11: step 7, docs for the brain, built (#150)
 
 Four public docs now describe the brain as steps 1 to 6 built it. The README has a short section
 between the pipeline and the configuration table: what the brain is, the two tiers, the pin in
