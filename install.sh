@@ -4,7 +4,7 @@
 set -euo pipefail
 
 # Each release PR sets this to the new tag (a piped script cannot read its own URL).
-DEFAULT_REF="v0.1.5"
+DEFAULT_REF="v1.5.0"
 REPO_URL="https://github.com/jrcopeti/software-factory"
 ref="${SF_REF:-$DEFAULT_REF}"
 

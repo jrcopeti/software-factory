@@ -580,3 +580,18 @@ Added step 22. Brain step 7 (PR #150) showed the gap: the prose guideline asks f
 ## 2026-12-11: step 22 built
 
 Built the `prose-writer` agent and the `prose` stage (#154). `job` records `round_head` whenever a round starts. `build -> gate` refuses when the round changed a `public_prose_paths` file, and `build -> prose` records `prose.head` and `prose.files`. `prose -> gate` needs `prose.md` to say `STATUS: DONE`, a pushed HEAD and writer commits only on prose paths, and `prose -> needs-human` needs `STATUS: BLOCKED`. A conflict fix whose conflicted files include a prose path stops at `prose` after `resolve-check`, with nothing gated or pushed, and the writer pushes the merge commit. Design choices: the writer's result is a status file like the builder's, a job from before this change falls back to the merge base for `round_head`, the humanizer preflight check runs only when `public_prose_paths` is not empty, and `models.prose-writer` is required for every install. The agent reads no brain. `factory/project.md` needed no change, since its approver-escalation rule for public prose still holds and the paths live in config. `factory/config.json` was left alone because the owner already added the keys in #153. Tests cover each case in the step's Done when, and `bash factory/checks.sh` passes. Review round 1 found that a base merge inside a round made a code-only round need `prose`, so `job` now ignores round-changed prose files that equal `origin/<base>`. Round 2 showed that comparing with the moving `origin/<base>` still failed after the base moved again, so the check now compares with the other parents of the merges inside the round. Round 3 showed that a merge of the builder's own side branch hid its prose edits, so only merge parents that are ancestors of `origin/<base>` count as brought in.
+
+## 2026-12-11: releases renumbered to 1.0.0 to 1.5.0
+
+Rewrote `CHANGELOG.md` and renumbered the releases. The 0.1.x tags had each carried a feature, and the
+owner wanted the first release to be 1.0.0, so v0.1.0 to v0.1.5 became v1.0.0 to v1.5.0 on the same
+commits, as annotated tags. The old tags were deleted locally and on the remote, and the changelog no
+longer names them. The next release is proposed as 1.6.0: it adds the brain and the prose stage, and
+its upgrade needs `models.prose-writer` in `factory/config.json`.
+
+The changelog now has Upgrading, Added, Changed and Fixed sections per release, and its intro says a
+feature or a config change bumps the minor number and a fix bumps the patch. It does not mention
+that strict SemVer would make a config break a major bump after 1.0; the owner chose this scheme.
+`install.sh`'s `DEFAULT_REF` is `v1.5.0`. The old default, `v0.1.5`, no longer exists, so the
+one-line installer on `main` fails until this PR merges. Older entries in this devlog still name the
+v0.1.x tags, because it is append-only history.
