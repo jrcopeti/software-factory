@@ -141,6 +141,18 @@ class ProseTest(Env):
         (self.job_dir(JOB) / "build.md").write_text("STATUS: READY\n")
         self.assertNotEqual(self.advance("gate").returncode, 0)
 
+    def test_builders_own_side_branch_merge_still_counts(self):
+        self.git("checkout", "-q", "-b", "side", cwd=self.wt)
+        self.commit(self.wt, {"README.md": "# mine\n"})
+        self.git("checkout", "-q", BRANCH, cwd=self.wt)
+        self.commit(self.wt, {"app.py": "x = 1\n"})
+        self.git("merge", "-q", "--no-ff", "--no-edit", "side", cwd=self.wt)
+        self.push()
+        (self.job_dir(JOB) / "build.md").write_text("STATUS: READY\n")
+        res = self.advance("gate")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("README.md", res.stderr)
+
     def test_prose_without_a_prose_change_is_refused(self):
         self.build({"notes.txt": "n\n"})
         res = self.advance("prose")
