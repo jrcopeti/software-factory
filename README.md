@@ -121,10 +121,11 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `conflicts.small_lines` | `20` | Optional `conflicts` block: largest conflict (in lines) `job sync-base` hands to a resolver agent |
 | `conflicts.model` | `sonnet` | Model for that resolver |
 | `base_branch` | `main` | The branch PRs target |
+| `public_prose_paths` | empty | Globs of public prose (the README, the changelog); a job that changes one goes through the prose-writer before the gate |
 | `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
 | `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
 | `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |
-| `models` | `intake`, `spec-writer`, `approver`, `planning-epic` and `add-step`: `opus`; `builder`: `sonnet` | Model per agent, and for the two planning skills |
+| `models` | `intake`, `spec-writer`, `approver`, `planning-epic` and `add-step`: `opus`; `builder` and `prose-writer`: `sonnet` | Model per agent, and for the two planning skills |
 | `pr_tour.when_files_over` | `5` | A PR for the owner with more files than this gets a pr-tour |
 | `pr_tour.model` | `sonnet` | Model for the pr-tour |
 | `routing` | `code` and `adversarial` reviewers on `sonnet` for low, medium and high risk | Reviewers and models per risk |
