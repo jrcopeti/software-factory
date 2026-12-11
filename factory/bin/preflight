@@ -12,8 +12,9 @@ line per check and exits 1 if any fails.
 When config.json `brain.path` is set (a `~/` path), it also checks the brain is a directory
 that every `rules` glob matches in, fetches it, and fast-forwards a checkout with no tracked
 changes that is only behind. A dirty, diverged or unfetchable brain prints a `warn` line and
-never fails. --offline skips the fetch and the fast-forward (doctor passes it). The brain is
-never changed beyond that fast-forward.
+never fails. The fast-forward is skipped while a running job holds a pin (its job.json has a `brain`
+commit, no `ended`, and a stage other than needs-human). --offline skips the fetch and the fast-forward
+(doctor passes it). The brain is never changed beyond that fast-forward.
 
 It also warns about each brain run of `brain.leak_words` words that a file tracked on the base
 branch already holds and `brain.leak_allow` doesn't cover (see leakcheck.py). That reads local
@@ -82,6 +83,22 @@ def brain_git(brain, *args, timeout=30):
     return subprocess.run(["git", "-C", str(brain), *args], capture_output=True, text=True, timeout=timeout, env=env)
 
 
+def pinning_jobs():
+    """Ids of the jobs that hold a brain pin: a `brain` commit, no `ended`, and not waiting on the owner."""
+    ids = []
+    for path in sorted((FACTORY / "jobs").glob("*/job.json")):
+        try:
+            job = json.loads(path.read_text())
+            held = (isinstance(job["brain"]["commit"], str) and not job.get("ended")
+                    and job["stage"] != "needs-human") if "brain" in job else False
+        except (OSError, ValueError, KeyError, TypeError):
+            warn(f"brain: could not read {path.parent.name}/job.json, so it is not counted as holding the brain")
+            continue
+        if held:
+            ids.append(path.parent.name)
+    return ids
+
+
 def brain_refresh(brain):
     """Fetch, then fast-forward only a clean checkout that is behind; anything else warns."""
     top = brain_git(brain, "rev-parse", "--show-toplevel")
@@ -110,6 +127,11 @@ def brain_refresh(brain):
         return
     if brain_git(brain, "status", "--porcelain", "--untracked-files=no").stdout.strip():
         warn(f"brain: {brain} has uncommitted changes to tracked files, so it is behind its upstream; left as it is")
+        return
+    holders = pinning_jobs()
+    if holders:
+        warn(f"brain: {brain} is behind its upstream and was not fast-forwarded, because a running job holds its pin: "
+             + ", ".join(holders))
         return
     merge = brain_git(brain, "merge", "--ff-only", "@{u}")
     if merge.returncode != 0:
