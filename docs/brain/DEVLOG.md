@@ -138,3 +138,17 @@ Before step 3 (#122) merges, the owner asked what its fail-closed leak check cos
 - **Not changed, proposed.** Post a fixed placeholder comment when one is refused so the job can
   carry on, and list each `leak_allow` and base-text exemption in the gate's `checks.md`. Both wait
   on the owner.
+
+## 2026-12-11: step 8, a leak-review lens
+
+Step 3's leak check catches only a verbatim run of `brain.leak_words` words, so a paraphrase of a
+private note passes. Step 8 adds a reviewer for that gap: `reviewer-leak`, routed on the security
+surface, reading the diff, PR body, commit messages and the job's brain snapshot. It was chosen over
+an agent that guards comments or releases blocks, because an agent holding the private brain and
+public-bound text could be talked out of a block, and its failures would open the pipeline. As a
+review lens it can only add `CHANGES`, so a fooled reviewer makes the pipeline stricter, never looser,
+and step 3's script stays the only guard on the factory's own comments. Its tools are `Read` and
+`Write`. It adds one more reader of the brain: the spec-writer reads it, and step 5 makes intake, the
+builder, every reviewer and the approver read the snapshot, so step 7's docs row no longer says "only
+reader": it says which agents read the snapshot and why the leak check is the guard. It comes
+after steps 2 to 5 merge.
