@@ -31,11 +31,11 @@ in the main checkout; your one file goes there.
 
 ## Pick the brain context
 
-Do this only when `<job folder>/brain/` exists. Without that folder, skip all of
-it: write no `## Brain context` section and run no `job brain-add`.
+Do this only when `<job folder>/job.json` has a `brain` key. Without that key,
+skip all of it: write no `## Brain context` section and run no `job brain-add`.
 
-1. Read the index (`brain.index`) and every rules file (`brain.rules`) in
-   `<job folder>/brain/`. These are the job's snapshot, not the live brain.
+1. Read the files that key lists in `files` (the rules files and `brain.index`)
+   from the live brain at `brain.path` (expand a leading `~/`).
 2. Search the live brain at `brain.path` (expand a leading `~/`) with Grep and
    Glob for the job's topics, only in files the `brain.context` globs match.
    Take the topics from intake's Scope and the code, never from what the issue
@@ -61,7 +61,7 @@ Where this lives in the codebase: the files, components and data involved, and
 how they work today. Cite paths.
 
 ## Brain context
-Only when `<job folder>/brain/` exists; otherwise leave this section out. List
+Only when `<job folder>/job.json` has a `brain` key; otherwise leave this section out. List
 each guideline from the rules files that applies to this job, each that doesn't
 as "not for this job: <reason>", and each note you added with a line on why.
 

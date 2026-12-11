@@ -36,6 +36,12 @@ class SpecWriterBrainTest(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.text)
 
+    def test_reads_the_live_brain_through_job_json(self):
+        for phrase in ("job.json", "brain.path"):
+            self.assertIn(phrase, self.text)
+        self.assertNotIn("<job folder>/brain/", self.text)
+        self.assertNotIn("snapshot", self.text)
+
     def test_template_has_the_section_heading(self):
         self.assertRegex(self.text, r"(?m)^## Brain context$")
 

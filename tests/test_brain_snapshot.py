@@ -1,4 +1,4 @@
-"""job create's brain snapshot and job brain-add, on a fake brain (a clone of a bare fake remote) under a temporary HOME."""
+"""job create's brain pin, job brain-add and job advance's drift warning, on a fake brain (a clone of a bare fake remote) under a temporary HOME."""
 
 import json
 import os
@@ -10,7 +10,7 @@ from tests.harness import SOURCE, Env
 JOB = "001-add-dark-mode-to"
 
 
-class SnapshotTest(Env):
+class PinTest(Env):
     def setUp(self):
         super().setUp()
         self.remote = self.tmp / "brain-remote.git"
@@ -42,27 +42,27 @@ class SnapshotTest(Env):
     def head(self):
         return self.git("rev-parse", "HEAD", cwd=self.brain)
 
-    def snap(self):
-        return self.job_dir(JOB) / "brain"
-
     def create(self):
         res = self.job("create", "1")
         self.assertEqual(0, res.returncode, res.stderr)
         self.assertEqual(JOB, res.stdout.strip())
         return res
 
-    def files(self):
-        return sorted(p.relative_to(self.snap()).as_posix() for p in self.snap().rglob("*") if p.is_file())
+    def pin(self):
+        return json.loads((self.job_dir(JOB) / "job.json").read_text()).get("brain")
+
+    def job_files(self):
+        return sorted(p.name for p in self.job_dir(JOB).rglob("*") if p.is_file() and p.name != ".lock")
 
     def brain_state(self):
         return self.git("status", "--porcelain", cwd=self.brain), self.head()
 
-    def test_create_copies_rules_index_and_commit(self):
+    def test_create_records_the_pin_and_copies_nothing(self):
         res = self.create()
         self.assertEqual("", res.stderr)
-        self.assertEqual(["commit", "guidelines/style.md", "guidelines/tests.md", "index.md", "taste.md"], self.files())
-        self.assertEqual("guidelines/tests.md\n", (self.snap() / "guidelines" / "tests.md").read_text())
-        self.assertEqual(self.head() + "\n", (self.snap() / "commit").read_text())
+        self.assertFalse((self.job_dir(JOB) / "brain").exists())
+        self.assertEqual({"commit": self.head(), "files": ["taste.md", "guidelines/style.md", "guidelines/tests.md", "index.md"],
+                          "added": []}, self.pin())
 
     def test_symlinked_rules_files_are_skipped_with_a_warning(self):
         os.symlink(self.brain / "notes" / "x.md", self.brain / "guidelines" / "link.md")
@@ -70,15 +70,15 @@ class SnapshotTest(Env):
         res = self.create()
         self.assertIn("guidelines/link.md", res.stderr)
         self.assertIn("guidelines/out.md", res.stderr)
-        self.assertEqual(["commit", "guidelines/style.md", "guidelines/tests.md", "index.md", "taste.md"], self.files())
+        self.assertEqual(["taste.md", "guidelines/style.md", "guidelines/tests.md", "index.md"], self.pin()["files"])
 
     def test_a_glob_with_no_match_warns_and_is_skipped(self):
         self.set_brain("~/mybrain", rules=["taste.md", "nope/*.md"])
         res = self.create()
         self.assertIn("nope/*.md", res.stderr)
-        self.assertEqual(["commit", "index.md", "taste.md"], self.files())
+        self.assertEqual(["taste.md", "index.md"], self.pin()["files"])
 
-    def test_no_brain_writes_nothing(self):
+    def test_no_brain_writes_no_brain_key(self):
         for brain in ("absent", None):
             with self.subTest(brain=brain):
                 if brain is None:
@@ -88,12 +88,13 @@ class SnapshotTest(Env):
                     config = json.loads(path.read_text())
                     config.pop("brain", None)
                     path.write_text(json.dumps(config))
-                self.create()
-                self.assertFalse(self.snap().exists())
+                res = self.create()
+                self.assertEqual("", res.stderr)
+                self.assertNotIn("brain", json.loads((self.job_dir(JOB) / "job.json").read_text()))
+                self.assertFalse((self.job_dir(JOB) / "brain").exists())
                 res = self.job("brain-add", JOB, "notes/x.md")
                 self.assertNotEqual(0, res.returncode)
                 self.assertIn("no brain", res.stderr)
-                self.assertFalse(self.snap().exists())
                 shutil.rmtree(self.job_dir(JOB))
 
     def test_a_non_git_or_missing_brain_warns_and_still_creates_the_job(self):
@@ -103,11 +104,12 @@ class SnapshotTest(Env):
             res = self.job("create", "1")
             self.assertEqual(0, res.returncode, res.stderr)
             self.assertIn("warn brain", res.stderr)
+            self.assertNotIn("Traceback", res.stderr)
             self.assertEqual(JOB, res.stdout.strip())
-            self.assertFalse(self.snap().exists())
+            self.assertIsNone(self.pin())
             shutil.rmtree(self.job_dir(JOB))
 
-    def test_an_unreadable_rules_file_warns_and_leaves_no_snapshot(self):
+    def test_an_unreadable_rules_file_warns_and_writes_no_pin(self):
         locked = self.brain / "guidelines" / "tests.md"
         locked.chmod(0)
         self.addCleanup(locked.chmod, 0o644)
@@ -115,25 +117,25 @@ class SnapshotTest(Env):
         self.assertEqual(0, res.returncode, res.stderr)
         self.assertNotIn("Traceback", res.stderr)
         self.assertIn("warn brain", res.stderr)
-        self.assertFalse(self.snap().exists())
+        self.assertIsNone(self.pin())
 
-    def test_brain_add_copies_and_records_the_commit(self):
+    def test_brain_add_records_under_the_same_pin(self):
         self.create()
         first = self.head()
         self.write("notes/z.md", "z\n")
         self.commit("second")
         res = self.job("brain-add", "1", "notes/x.md")
         self.assertEqual(0, res.returncode, res.stderr)
-        self.assertEqual("notes/x.md\n", (self.snap() / "notes" / "x.md").read_text())
-        added = json.loads((self.snap() / "added.json").read_text())
-        self.assertEqual({"notes/x.md": self.head()}, added)
-        self.assertNotEqual(first, added["notes/x.md"])
-        self.assertEqual(first + "\n", (self.snap() / "commit").read_text())
+        self.assertIn(first[:12], res.stdout)
+        self.assertEqual(["notes/x.md"], self.pin()["added"])
+        self.assertEqual(first, self.pin()["commit"])
+        self.assertFalse((self.job_dir(JOB) / "brain").exists())
+        self.assertEqual(["issue.md", "job.json"], self.job_files())
         # an absolute path inside the brain is its relative form
         self.assertEqual(0, self.job("brain-add", JOB, str(self.brain / "notes" / "y.md")).returncode)
-        self.assertEqual(["notes/x.md", "notes/y.md"], sorted(json.loads((self.snap() / "added.json").read_text())))
+        self.assertEqual(["notes/x.md", "notes/y.md"], self.pin()["added"])
 
-    def test_brain_add_refusals_copy_and_record_nothing(self):
+    def test_brain_add_refusals_record_nothing(self):
         self.set_brain("~/mybrain", max_context=2)
         self.create()
         self.assertEqual(0, self.job("brain-add", JOB, "notes/x.md").returncode)
@@ -142,34 +144,65 @@ class SnapshotTest(Env):
         os.symlink(self.outside, self.brain / "notes" / "out.md")
         os.symlink(self.brain / "guidelines", self.brain / "notes" / "dir")
         self.write("notes/sub/deep.md", "deep\n")
+        self.write("notes/w.md", "w\n")
         self.assertEqual(0, self.job("brain-add", JOB, "notes/y.md").returncode)  # now at the limit
-        added = (self.snap() / "added.json").read_text()
-        files = self.files()
+        before = self.job_bytes(JOB)
         for path in ("../outside.md", "notes/../../outside.md", str(self.outside), "notes/link.md", "notes/out.md",
                      "notes/dir/tests.md", "taste.md", "guidelines/tests.md", "notes/sub/deep.md", "notes/absent.md",
-                     "notes/sub", "notes/z.md"):
+                     "notes/sub", "notes/w.md"):
             with self.subTest(path=path):
                 res = self.job("brain-add", JOB, path)
                 self.assertNotEqual(0, res.returncode)
                 self.assertTrue(res.stderr.strip())
-                self.assertEqual(files, self.files())
-                self.assertEqual(added, (self.snap() / "added.json").read_text())
-        # the third distinct allowed file is over the limit; re-adding one is not
-        self.write("notes/w.md", "w\n")
-        self.commit("third")
-        res = self.job("brain-add", JOB, "notes/w.md")
-        self.assertNotEqual(0, res.returncode)
-        self.assertIn("max_context", res.stderr)
-        self.assertEqual(files, self.files())
-        self.assertEqual(added, (self.snap() / "added.json").read_text())
+                self.assertEqual(before, self.job_bytes(JOB))
+        self.assertIn("max_context", self.job("brain-add", JOB, "notes/w.md").stderr)
+        # re-adding one is not over the limit and adds no duplicate
         self.assertEqual(0, self.job("brain-add", JOB, "notes/x.md").returncode)
-        self.assertEqual(["notes/x.md", "notes/y.md"], sorted(json.loads((self.snap() / "added.json").read_text())))
+        self.assertEqual(before, self.job_bytes(JOB))
+
+    def test_brain_add_refuses_a_job_with_no_brain_key(self):
+        self.write_job(JOB)
+        before = self.job_bytes(JOB)
+        res = self.job("brain-add", JOB, "notes/x.md")
+        self.assertNotEqual(0, res.returncode)
+        self.assertTrue(res.stderr.strip())
+        self.assertEqual(before, self.job_bytes(JOB))
 
     def test_the_brain_is_never_written(self):
         before = self.brain_state()
         self.create()
         self.job("brain-add", JOB, "notes/x.md")
+        self.job("advance", JOB, "build")
         self.assertEqual(before, self.brain_state())
+
+    def advance(self):
+        return self.job("advance", JOB, "build")  # intake to build is illegal, the same with and without drift
+
+    def test_advance_warns_when_the_brain_moved_or_has_tracked_changes(self):
+        self.create()
+        quiet = self.advance()
+        self.assertNotEqual(0, quiet.returncode)
+        self.assertNotIn("warn brain", quiet.stderr)
+        (self.brain / "scratch.txt").write_text("x")  # untracked
+        self.assertNotIn("warn brain", self.advance().stderr)
+        (self.brain / "taste.md").write_text("edited\n")
+        res = self.advance()
+        self.assertEqual(quiet.returncode, res.returncode)
+        self.assertIn("warn brain", res.stderr)
+        self.assertIn("uncommitted", res.stderr)
+        self.commit("second")
+        res = self.advance()
+        self.assertEqual(quiet.returncode, res.returncode)
+        self.assertIn("warn brain", res.stderr)
+        self.assertIn(self.pin()["commit"][:7], res.stderr)
+        self.assertIn(self.head()[:7], res.stderr)
+
+    def test_advance_warns_once_for_an_unreadable_brain_and_never_for_none(self):
+        self.create()
+        self.set_brain("~/absent")
+        self.assertEqual(1, self.advance().stderr.count("warn brain"))
+        self.set_brain(None)
+        self.assertNotIn("warn brain", self.advance().stderr)
 
 
 if __name__ == "__main__":

@@ -163,3 +163,18 @@ over keeping a hidden copy: the brain is a git repo, so the commit is a record o
 on. The cost is that the brain can move between stages: `preflight` stops fast-forwarding it while a
 job holds a pin (not while one waits for the owner), and `job advance` warns when the brain's HEAD or
 tracked files differ from the pin. A local commit to the brain is warned about, not blocked. Steps 5 to 8 are still todo and say "snapshot"; 2a's job rewords all four rows, and the owner files their issues after 2a merges. Step 2a also edits `spec-writer.md`, so its PR waits for the owner.
+
+## 2026-12-11: step 2a, the pin, built
+
+`job create` no longer writes a `brain/` folder. It saves `brain: {commit, files, added}` in
+`job.json`: the brain's HEAD, the rules and index files it matched, and an empty list that
+`job brain-add` appends to under the same pin. `preflight` still fetches, but skips the fast-forward
+and warns, naming the job ids, while a job with a pin has no `ended` and is not `needs-human`. A
+`job.json` it can't read warns and is skipped. `job advance` warns on stderr when the brain's HEAD is
+not the pin or a tracked file changed, and never changes the transition. The spec-writer prompt now
+gates on the `brain` key and reads the files from `brain.path`. The leak check is untouched.
+
+The dashboard card shows `brain @ <7 chars>, N files used`, with the paths in a `title` tooltip and
+no links: `bin/dashboard` serves only `factory/`, so a link to a file in the home folder would not
+open, and the tooltip keeps the visible line to the count. This is a product call the approver may
+raise, since the issue asked for each file linked.

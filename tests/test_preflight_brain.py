@@ -149,6 +149,46 @@ class BrainTest(Env):
         self.preflight()
         self.assertEqual(self.head(self.other), self.head(self.brain))
 
+    def hold_setup(self, name="more.md", **fields):
+        self.push_remote_commit(name)
+        self.write_job("001-a-job", **fields)
+
+    def test_a_running_job_with_a_pin_holds_the_fast_forward(self):
+        before = self.head(self.brain)
+        self.hold_setup(brain={"commit": before, "files": [], "added": []}, stage="build")
+        res = self.preflight()
+        self.assertEqual(1, len(self.fetches()))
+        self.assertEqual(before, self.head(self.brain))
+        self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("warn") and "001-a-job" in l], res.stdout)
+
+    def test_no_hold_without_a_running_pinned_job(self):
+        pin = {"commit": self.head(self.brain), "files": [], "added": []}
+        cases = {"needs-human": dict(brain=pin, stage="needs-human"),
+                 "needs-human ended": dict(brain=pin, stage="needs-human", ended="2026-01-02T00:00:00Z"),
+                 "ended": dict(brain=pin, stage="merged", ended="2026-01-02T00:00:00Z"),
+                 "no brain key": dict(stage="build")}
+        for name, fields in cases.items():
+            with self.subTest(name):
+                self.hold_setup(name=f"{name}.md".replace(" ", "-"), **fields)
+                res = self.preflight()
+                self.assertEqual(self.head(self.other), self.head(self.brain), res.stdout)
+                self.assertNotIn("holds", res.stdout)
+                shutil.rmtree(self.job_dir("001-a-job"))
+
+    def test_a_bad_job_json_warns_and_does_not_fail(self):
+        (self.job_dir("001-a-job")).mkdir(parents=True)
+        (self.job_dir("001-a-job") / "job.json").write_text("{not json")
+        self.push_remote_commit()
+        res = self.preflight()
+        self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("warn") and "001-a-job" in l], res.stdout)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual(self.head(self.other), self.head(self.brain))
+
+    def test_offline_with_a_holding_job_runs_no_fetch(self):
+        self.hold_setup(brain={"commit": self.head(self.brain), "files": [], "added": []}, stage="build")
+        self.preflight("--offline")
+        self.assertEqual([], self.fetches())
+
     def test_untracked_file_does_not_block_the_fast_forward(self):
         (self.brain / "scratch.txt").write_text("x")
         self.push_remote_commit()
