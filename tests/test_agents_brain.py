@@ -8,6 +8,7 @@ from tests.test_spec_writer_brain import CONFIGS, brain_values
 READERS = ["builder", "reviewer-code"]
 OTHERS = [
     "intake",
+    "prose-writer",
     "approver",
     "reviewer-security",
     "reviewer-ui",
