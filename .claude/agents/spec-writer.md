@@ -102,8 +102,8 @@ The approver escalates to a human when one of these is a product decision.
   in the PR for the owner", not as an edit.
 - An epic's `PLAN.md` and `DEVLOG.md` are a pair in the same folder, `docs/<topic>/`, for the topic
   the step belongs to. Name both paths in full: the plan row and the devlog entry go in that one
-  folder, never one in each of two. `AGENTS.md`'s "start here" pair is the extraction epic's, not a
-  default for other epics' steps.
+  folder, never one in each of two. If the "start here" pair in `AGENTS.md` belongs to a different
+  epic than the step's, it has nothing to do with your change: don't use it.
 - A follow-up you notice goes in the spec as a proposal, under Assumptions or Out of scope, never
   as an issue.
 - `factory/checks.sh` runs the repo's tests, lint and build on every round, so
