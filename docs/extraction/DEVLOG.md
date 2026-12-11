@@ -568,3 +568,7 @@ Added step 18c, a follow-up to step 18 (which set up the `models` block): `model
 ## 2026-12-11: step 18c built
 
 `models.spec-writer` is now `opus` in `templates/config.json`, in the same place in the key order. The README Configuration table's `models` row lists `spec-writer` with the `opus` group and `builder` alone under `sonnet`, and `CHANGELOG.md` has the line under Unreleased. The config-literal allow entries still match, so no test changed. `factory/config.json` is a protected path, so the job left it alone and the owner changes `models.spec-writer` to `opus` there by hand.
+
+## 2026-12-11: step 21, the builder keeps the step's description
+
+Added step 21 and built it in the same PR (#145). The builder used to shrink a step's description to one line when it marked the step done, and a planning commit then had to restore it (brain step 3). `.claude/agents/builder.md` now says to set only the Status, to leave the description and every other step's row alone, and to change them only when the issue or the owner's feedback asks. Rewording a step stays with the planning-epic and add-step skills. `factory/conventions.md` already says the PLAN is what is true and needed no change. `bash factory/checks.sh` passes. The PR edits `.claude/agents/builder.md`, which is on `escalate_paths`, so it waits for the owner.
