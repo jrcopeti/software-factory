@@ -271,6 +271,67 @@ class BrainTest(Env):
         self.assertEqual([], self.fetches())
         self.assertEqual(before, self.head(self.brain))
 
+    def doctor_brain(self):
+        res = self.sf("doctor", self.repo)
+        self.assertEqual([], self.fetches())
+        self.assertFalse([l for l in self.git_log.read_text().splitlines() if l.startswith(("pull", "merge"))])
+        lines = [l for l in res.stdout.splitlines() if l.startswith(("brain:", "problem: brain:"))]
+        self.assertEqual(1, len(lines), res.stdout)
+        return res, lines[0]
+
+    def summary(self, res):
+        return res.returncode, [l for l in res.stdout.splitlines() if l.startswith("doctor:")]
+
+    def test_doctor_brain_off(self):
+        path = self.repo / "factory" / "config.json"
+        config = json.loads(path.read_text())
+        del config["brain"]
+        path.write_text(json.dumps(config))
+        self.assertEqual("brain: off", self.doctor_brain()[1])
+        self.set_brain(None)
+        self.assertEqual("brain: off", self.doctor_brain()[1])
+
+    def test_doctor_brain_reads_only_the_last_fetch(self):
+        short = self.git("rev-parse", "--short", "HEAD", cwd=self.brain)
+        self.set_brain(None)
+        off, _ = self.doctor_brain()
+        self.set_brain("~/mybrain")
+        res, line = self.doctor_brain()
+        self.assertEqual(f"brain: {short}, 0 behind origin/main as of the last fetch", line)
+        self.assertEqual(self.summary(off), self.summary(res))
+        before = self.head(self.brain)
+        self.push_remote_commit()
+        self.assertEqual(f"brain: {short}, 0 behind origin/main as of the last fetch", self.doctor_brain()[1])
+        self.git("fetch", "-q", cwd=self.brain)
+        self.git_log.write_text("")
+        self.assertEqual(f"brain: {short}, 1 behind origin/main as of the last fetch", self.doctor_brain()[1])
+        self.assertEqual(before, self.head(self.brain))
+
+    def test_doctor_brain_without_an_upstream(self):
+        short = self.git("rev-parse", "--short", "HEAD", cwd=self.brain)
+        self.git("branch", "--unset-upstream", cwd=self.brain)
+        self.assertEqual(f"brain: {short}, no upstream", self.doctor_brain()[1])
+
+    def test_doctor_brain_that_is_not_a_checkout(self):
+        shutil.rmtree(self.brain / ".git")
+        self.assertEqual("brain: no commit (not a git checkout)", self.doctor_brain()[1])
+
+    def test_doctor_brain_path_not_checked(self):
+        self.set_brain(str(self.brain))
+        self.assertEqual("brain: not checked (brain.path is not a ~/ path)", self.doctor_brain()[1])
+
+    def test_doctor_brain_missing_is_a_problem(self):
+        self.set_brain(None)
+        off, _ = self.doctor_brain()
+        self.set_brain("~/nothing")
+        res, line = self.doctor_brain()
+        self.assertEqual("problem: brain: missing (~/nothing)", line)
+        self.assertNotIn(str(self.tmp), line)
+        self.assertEqual(1, res.returncode)
+        self.assertEqual(1, len([l for l in res.stdout.splitlines() if l.startswith("problem: brain:")]))
+        count = lambda r: int(r.stdout.split("doctor: ")[-1].split(" ")[0]) if "problem(s)" in r.stdout else 0
+        self.assertGreater(count(res), count(off))
+
     def test_doctor_falls_back_for_an_older_preflight(self):
         pre = self.repo / "factory" / "bin" / "preflight"
         pre.write_text(USAGE_ONLY_PREFLIGHT)

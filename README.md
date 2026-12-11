@@ -24,6 +24,7 @@ profile files with you ([templates/README.md](templates/README.md) says what goe
 the result and hands you the branch to merge. You need Python 3.10 or newer first on your PATH and
 `gh` logged in. To update later, ask it for the "Updating later" section of the same guide.
 `install.sh … doctor . --check-update` checks the install and says whether a newer release exists.
+`doctor` also prints one line about the brain: off, its commit and how far behind it is as of the last fetch, or a problem when the path is gone.
 
 Once the install is merged, start a new Claude Code session in the repo and run:
 

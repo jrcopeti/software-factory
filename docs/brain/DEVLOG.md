@@ -193,3 +193,16 @@ as applying. The precedence line moved from `factory/project.md` into `factory/c
 the profile's Brain section keeps only the public-text rule. Steps 5 and 8 in the plan were
 reworded to match: the leak reviewer is the one reviewer that reads all the files. The PR edits
 `.claude/*` and `factory/project.md`, so it waits for the owner.
+
+## 2026-12-11: step 6, `doctor` reports the brain, built (#PR)
+
+`bin/software-factory doctor` now prints one brain line after the preflight output: `brain: off`,
+`brain: <commit>, N behind <upstream> as of the last fetch`, or `problem: brain: missing (<path>)`.
+It reads the target's `factory/config.json` and runs only local git reads (`rev-parse`, `rev-list`),
+so it never fetches and never writes to the brain. A path that is not a `~/` path prints
+`brain: not checked`, and a directory that is not a checkout root prints `no commit`. Neither adds
+a problem, since preflight already fails on a bad path.
+
+A missing brain counts twice: the new `problem: brain: missing` and the existing `problem: preflight
+failed`. Keeping it to one would mean parsing preflight's output, so the exit status (1 either way)
+is what stays fixed. Tests in `tests/test_preflight_brain.py` run `doctor` on the fake brain.
