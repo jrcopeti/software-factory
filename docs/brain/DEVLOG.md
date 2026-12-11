@@ -194,7 +194,7 @@ the profile's Brain section keeps only the public-text rule. Steps 5 and 8 in th
 reworded to match: the leak reviewer is the one reviewer that reads all the files. The PR edits
 `.claude/*` and `factory/project.md`, so it waits for the owner.
 
-## 2026-12-11: step 6, `doctor` reports the brain, built (#PR)
+## 2026-12-11: step 6, `doctor` reports the brain, built (#149)
 
 `bin/software-factory doctor` now prints one brain line after the preflight output: `brain: off`,
 `brain: <commit>, N behind <upstream> as of the last fetch`, or `problem: brain: missing (<path>)`.
