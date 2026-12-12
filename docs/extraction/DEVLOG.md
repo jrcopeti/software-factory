@@ -719,3 +719,18 @@ word diff shows only removed `**` and colons, added cell separators and an empty
 dry runs: the brain plan prints `in sync: nothing to do`. The extraction plan prints no `create` line,
 and its only `update` and `close` lines are for step 25, whose Status is now done. The owner's private
 notes on the plan layout are updated outside this plan.
+
+## 2026-12-12: step 25 follow-up (lettered lists, no intro)
+
+The owner changed the Steps table layout after the build. Description has no intro and starts with
+the list; Description and Done when use lettered bullets in the form `(a)`, `(b)` in place of numbered ones. Not
+done keeps its numbered list. `factory/conventions.md`, both skill row templates and step 25's own
+row say so.
+
+Both plans were rewritten again with a one-off script: each Description is split into one lettered
+bullet per clause of the old text, each with a short bold name, and each Done when into lettered
+checks, with the old words kept (a word check ran on every row). This is a second rewrite of done
+rows, with the same exception as the first. Because every row's text changed, the `sync-issues.py`
+dry run now prints an `update` line for each row that has an issue (10 in the brain plan, 39 in the
+extraction plan) and step 25's `close`. They are not applied: the owner decides whether to run it
+with `--yes`.

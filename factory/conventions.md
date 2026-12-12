@@ -32,15 +32,15 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
   ```markdown
   | # | Step | Description | Done when | Not done | Status |
   |---|---|---|---|---|---|
-  | 1 | Name | Short intro.<br>1. **name**: imperative text<br>2. **name**: imperative text | 1. a check someone else can run<br>2. another check | | todo |
+  | 1 | Name | (a) **name**: imperative text<br>(b) **name**: imperative text | (a) a check someone else can run<br>(b) another check | | todo |
   ```
 
 - Step is the step's name as plain text: no `**`, no trailing colon, one line.
-- Description is a short intro, then one numbered bullet per piece of work, counting up
-  (`1. **name**: imperative text`, `2. **name**: imperative text`, and so on). A cell is one line,
-  so the intro and every bullet are separated by `<br>`. No checkboxes.
-- Done when is numbered bullets too, `1. <a check someone else can run>`, one per check, separated
-  by `<br>`. Never one run-on sentence.
+- Description starts straight with the list: one lettered bullet per piece of work,
+  counting up (`(a) **name**: imperative text`, `(b) **name**: imperative text`, and so on). A cell
+  is one line, so the bullets are separated by `<br>`.
+- Done when  starts staright with its lettered bullets too, `(a) <a check someone else can run>`, one per check,
+  separated by `<br>`. Never one run-on sentence.
 - Not done is empty unless part of the step was left undone. Then it holds a numbered list
   `1. <what>: <why>; <the follow-up, proposed in the PR description>`. The builder fills it when
   it sets Status to done.
