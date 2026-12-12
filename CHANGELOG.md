@@ -33,7 +33,7 @@ the pull request that made the change.
 
 - A small-conflict resolution is now measured against git's own merge. A file the branch also changed
   elsewhere is no longer refused for those edits, and removing the conflict markers costs nothing
-  ([#<pr>](https://github.com/jrcopeti/software-factory/pull/<pr>)).
+  ([#177](https://github.com/jrcopeti/software-factory/pull/177)).
 
 ## 1.6.0 - 2026-12-12
 

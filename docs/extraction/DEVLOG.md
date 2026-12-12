@@ -854,7 +854,7 @@ the base reviewers from the config, and a preflight test shows the agent-file ch
 `spec` routed. The checks pass (412 tests). The owner must add `"spec": "sonnet"` to `routing.low`,
 `routing.medium` and `routing.high` in `factory/config.json`, a protected file.
 
-## 2026-12-13: step 26a built (small-conflict size, #<pr>)
+## 2026-12-13: step 26a built (small-conflict size, #177)
 
 `check_resolution` no longer diffs the resolver's merge against each parent, which charged the branch's
 own earlier edits in a conflicted file to the resolver. It now counts `git diff --numstat` from the tree
