@@ -794,3 +794,18 @@ resolver is reported as needing its worktree cleaned. `tests/test_resolve.py` pi
 `needs-human` outcomes, and `tests/test_conflict_resolver.py` checks each stage's action. Left for a
 follow-up: **Resuming** has no rule for an `approved` job with `small_conflict` recorded after a
 session dies mid-resolution.
+
+## 2026-12-12: add steps 26a and 26b (follow-ups to the conflict resolver)
+
+Two follow-ups left open at the end of step 26, added with `add-step` as 26a and 26b. 26a: the
+adversarial test of step 26's third round proved that `is_small_conflict` counts only the lines
+inside conflict markers while `check_resolution` counts each conflicted file's whole diff against
+each parent, so a file the branch also edited elsewhere is sent to a resolver and then refused. The
+fix measures the resolver's merge against git's own merge (`git merge-tree --write-tree`, already
+computed in `check_resolution`), ignores marker-only lines and keeps the cap at
+`conflicts.small_lines`; the other option, counting the whole-file diff in `is_small_conflict`,
+would make fewer conflicts small. 26b: **Resuming** had no rule for an `approved` job with
+`small_conflict` recorded, which `job queue` showed as waiting for the owner, so a new session never
+ran `resolve-check`. `job queue` now shows it as `resume`, and the skill says what to do; `job`
+never cleans a worktree itself, since a dirty tree may be the owner's. They are independent, but 26a
+is built first. The live smoke run of the small-conflict path comes after both merge and has no row.
