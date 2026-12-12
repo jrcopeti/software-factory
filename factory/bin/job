@@ -1234,15 +1234,19 @@ def resolve_refused(job, why):
     hand_to_owner(job, f"The resolver's merge of origin/{BASE} was refused: {why}.")
 
 
-def changed_lines(job, parent, files):
-    """Lines added plus removed between a parent and HEAD in files; None when one is binary."""
-    total = 0
-    for line in git(job, "diff", "--numstat", parent, "HEAD", "--", *files).stdout.splitlines():
-        added, removed = line.split("\t")[:2]
-        if "-" in (added, removed):
-            return None
-        total += int(added) + int(removed)
-    return total
+def count_marker_lines(text):
+    """Conflict marker lines: the <<<<<<< and >>>>>>> lines, and the ||||||| and ======= lines inside a region."""
+    count, inside = 0, False
+    for line in text.splitlines():
+        if OPEN_MARKER.match(line):
+            inside = True
+            count += 1
+        elif inside and (BASE_MARKER.match(line) or MID_MARKER.match(line)):
+            count += 1
+        elif CLOSE_MARKER.match(line):
+            inside = False
+            count += 1
+    return count
 
 
 def check_resolution(job, sc):
@@ -1252,9 +1256,10 @@ def check_resolution(job, sc):
         return f"HEAD isn't a merge commit of {sc['base'][:7]} into {sc['head'][:7]}"
     files, worktree = sc["files"], Path(job["worktree"])
     # the merge git makes by itself, conflict markers included: the resolver may change only its conflicted files
-    auto = git(job, "merge-tree", "--write-tree", *parents, check=False)
+    auto = git(job, "-c", "merge.conflictStyle=merge", "merge-tree", "--write-tree", *parents, check=False)
     require(auto.returncode in {0, 1}, f"git merge-tree failed: {auto.stderr.strip()}")
-    changed = git(job, "diff", "--name-only", "-z", auto.stdout.split("\n")[0], "HEAD").stdout.split("\0")
+    tree = auto.stdout.split("\n")[0]
+    changed = git(job, "diff", "--name-only", "-z", tree, "HEAD").stdout.split("\0")
     extra = [f for f in changed if f and f not in files]
     if extra:
         return f"it changes {', '.join(extra)}, which didn't conflict"
@@ -1265,11 +1270,15 @@ def check_resolution(job, sc):
         lines = path.read_bytes().decode(errors="replace").splitlines()
         if any(m.match(l) for l in lines for m in (OPEN_MARKER, BASE_MARKER, CLOSE_MARKER)):  # a bare ======= can be content
             return f"{name} still has a conflict marker"
-    for parent in parents:
-        n = changed_lines(job, parent, files)
-        if n is None or n > sc["small_lines"]:
-            what = "a binary file" if n is None else f"{n} lines"
-            return f"it differs from {parent[:7]} by {what} in the conflicted files, over {sc['small_lines']}"
+    n = 0  # lines the resolver changed beyond git's merge; removing its conflict markers is free
+    for name in files:
+        added, removed = git(job, "diff", "--numstat", "--no-renames", tree, "HEAD", "--", name).stdout.split("\t")[:2]
+        if "-" in (added, removed):
+            return f"{name} is a binary file"
+        markers = count_marker_lines(git(job, "show", f"{tree}:{name}").stdout)
+        n += int(added) + int(removed) - min(markers, int(removed))
+    if n > sc["small_lines"]:
+        return f"it changes {n} lines beyond git's merge in the conflicted files, over {sc['small_lines']}"
     return None
 
 
