@@ -30,11 +30,20 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
 - The Steps table has one row per step, each small enough for one PR:
 
   ```markdown
-  | # | Step | Done when | Status |
-  |---|---|---|---|
-  | 1 | **Name:** imperative description. | a check someone else can run | todo |
+  | # | Step | Description | Done when | Not done | Status |
+  |---|---|---|---|---|---|
+  | 1 | Name | Short intro.<br>1. **name**: imperative text | a check someone else can run | | todo |
   ```
 
+- Step is the step's name as plain text: no `**`, no trailing colon, one line.
+- Description is a short intro, then numbered bullets `1. **name**: imperative text`. A cell is
+  one line, so the bullets are separated by `<br>`. No checkboxes.
+- Done when holds the checks as `<br>`-separated bullets.
+- Not done is empty unless part of the step was left undone. Then it holds a numbered list
+  `1. <what>: <why>; <the follow-up, proposed in the PR description>`. The builder fills it when
+  it sets Status to done.
+- `sync-issues.py` still reads an older four-column table (no Description or Not done),
+  where the Step cell is `**Name:** description`.
 - Status is `todo` or `done <date> (#<pr>)`.
 - A `|` inside a cell, even inside backticks (`` `VERDICT: PASS \| CHANGES` ``), is written `\|`.
   Unescaped, it splits the cell and `sync-issues.py` rejects the row.

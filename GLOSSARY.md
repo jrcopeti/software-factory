@@ -23,6 +23,7 @@ _Avoid_: project, feature, initiative
 
 **Step**:
 One numbered row of an epic's `PLAN.md`, small enough for one pull request, filed as one issue.
+A row has a name, a description, a Done when, a Not done and a Status.
 The order is `epic → step → issue → job`.
 _Avoid_: task, ticket, story
 
