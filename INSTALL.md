@@ -22,9 +22,8 @@ All of these must hold before you change anything:
    to commit or stash first.
 5. The target has no `factory/installed.json`. If it does, the factory is already installed: use
    `update` (see the end of this guide), not `install`.
-6. The skills the agents read from outside the repo are installed, from
-   <https://github.com/dmoka/skills>: `adversarial-tester` and `pr-tour`, each in
-   `~/.agents/skills/<name>/` or `~/.claude/skills/<name>/`. Planning also needs the grilling and
+6. The skills the agents read from outside the repo are installed: `pr-tour`, from
+   <https://github.com/dmoka/skills>, in `~/.agents/skills/pr-tour/` or `~/.claude/skills/pr-tour/`. Planning also needs the grilling and
    domain-modeling skills from the `mattpocock-skills` plugin. A project with `public_prose_paths` set
    also needs the `humanizer` skill from <https://github.com/blader/humanizer>, in
    `~/.agents/skills/humanizer/` or `~/.claude/skills/humanizer/`. If any is missing, ask the user

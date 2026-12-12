@@ -621,3 +621,35 @@ in a table cell, so the row had 5 cells against the header's 4 and `sync-issues.
 row now reads `PASS \| CHANGES`, which the parser already unescapes. `factory/conventions.md` (Plan and
 devlog) gained a line saying a `|` inside a cell is written `\|`, so the next row doesn't repeat it. The
 owner's brain has a capture of the gotcha for triage.
+
+## 2026-12-12: step 23 built
+
+`.claude/agents/reviewer-adversarial.md` now holds the adversarial-tester brief in its own text, copied
+from `SKILL.md` in dmoka/skills as it stood on the day (commit `9d3f651`, last changed 2026-10-05). The
+opening, the scope paragraph, the six steps, the two-lists line, the Rules paragraph and the Gotchas are
+word for word. The skill's "How to run it" section is gone: the reviewer is the fresh agent, its inputs
+are the job folder's, and its report keeps the `VERDICT:` first line and the review-adversarial.md layout
+it had. One sentence was added after the two-lists line to point at that layout. The "skill not found"
+fallback is gone. `preflight` no longer checks for the skill, and the factory skill and `INSTALL.md` no
+longer ask for it. `NOTICE` lists the brief as included code, with the MIT license text and Daniel Moka's
+copyright line copied from the repo's LICENSE. `tests/test_reviewer_adversarial.py` pins the brief's key
+sentences and checks that the skill's name appears only in `NOTICE`, `CHANGELOG.md`, the plan and this
+devlog. The test spells the name in two halves so it doesn't match its own grep.
+
+Reviewed with `/code-review` (`--max-findings all`) and the `reviewer-adversarial` agent, both on Sonnet. The
+adversarial verdict was PASS with no findings: it diffed the copy against upstream sentence by sentence,
+matched `NOTICE` against the repo's license, and put the preflight check back to see the test fail. Fixed
+the code review's six: the preflight test now gives the fake HOME the other skills and asserts that the
+skill checks ran and none failed, where before it passed with preflight failing for any reason. "Where you work"
+is back above "Read", and a rerun of an old breaking test says it runs in the scratch worktree. The Gotchas
+moved above the report layout, so the one-line reply rule is the agent's last instruction. A spec with no
+acceptance criteria is now said in the Summary, as the skill's "If there are none, say so in the report"
+did. The tests pin a full sentence from each step and the opener, and the grep test fails on a git error
+instead of reading empty output as "not found".
+
+After the review, the owner asked for the Gotchas in the same person as the rest of the brief. They now
+say "you" and "your" where the skill says "the agent", and "the first run" became "an earlier run of this
+brief". This is the one wording change from the upstream text, beyond the added layout sentence; the
+claims are the same.
+The owner also changed "a human" to "the owner" in steps 4 and 5 and in the first Gotcha, since in the
+factory the owner is the human who decides a REASONED finding.

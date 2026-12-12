@@ -264,7 +264,7 @@ running for it.
 
 Run `factory/bin/preflight` once per session, before any other command. It
 checks Python 3.10+, `gh`, the labels, `concurrency` (a positive whole number), `conflicts` (`small_lines` a positive whole number, `model` a name), and the skills the
-agents read from outside this repo (`adversarial-tester`, `pr-tour`, and
+agents read from outside this repo (`pr-tour`, and
 `verify-in-browser` when `frontend` is true, and `humanizer` when `public_prose_paths` is set). If it prints FAIL, stop and show
 the owner its output. Never start a job with a check failing.
 
