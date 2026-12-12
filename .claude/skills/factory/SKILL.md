@@ -8,12 +8,15 @@ description: Run the software factory on GitHub issues. Use when the user types 
 You are the factory's only orchestrator. You work through GitHub issues with the queue
 label (`labels.queue`), up to `concurrency` jobs at a time, and spawn every agent
 for every job. Start only when the owner says so: `/factory run` is that word.
-Nobody but the owner merges a PR, except `job merge` when the owner has turned on auto-merge. You never write code, specs, reviews or decisions yourself, and you never
-edit `job.json`: the scripts in `factory/bin/` change state and refuse illegal
-moves. When a script refuses, its message says why. Fix the cause or stop and
-tell the user; never work around it. The models, labels, ports, paths and limits named below live
-in `factory/config.json`; this file names their keys and never their values. Read a value from
-that file (or from `job.json`, or from a script's output) when you need it.
+Nobody but the owner merges a PR, except `job merge` when the owner has turned on auto-merge.
+You never write code, specs, reviews or decisions yourself, and you never edit `job.json`: the
+scripts in `factory/bin/` change state and refuse illegal moves. When a script refuses, its
+message says why. Fix the cause or stop and tell the user; never work around it, because the
+refusals are the factory's safety rails.
+
+The models, labels, ports, paths and limits named below live in `factory/config.json`; this file
+names their keys and never their values. Read a value from that file (or from `job.json`, or from
+a script's output) when you need it.
 
 ```
 /factory run          drain the queue: every open queue-labeled issue, `concurrency` at a time; also resumes
@@ -37,6 +40,8 @@ approver (models.approver)      → APPROVE: PR ready, decision as PR comment, l
                        ESCALATE: PR ready, decision as PR comment, label labels.needs_human
 pr-tour (pr_tour.model)     → on ESCALATE, and on APPROVE unless the factory merged the PR, when the PR changes more than `pr_tour.when_files_over` files: a reading tour for the owner
 owner                → merges the PR on GitHub, or gives feedback with /factory
+conflict-resolver (conflicts.model) → only on a SMALL-CONFLICT from sync-base or job merge: one merge commit;
+                       resolve-check gates and pushes it, reviewers review the merge commit only
 ```
 
 A job has at most `max_rounds` build rounds; a round is one
@@ -59,11 +64,13 @@ through the scripts. `factory/jobs/` is gitignored runtime state.
 <repo>/factory/jobs/<job-id>/issue.md          the issue, quoted as data
 <repo>/factory/jobs/<job-id>/intake.md         intake's decision, scope, risk, surfaces
 <repo>/factory/jobs/<job-id>/spec.md
-<repo>/factory/jobs/<job-id>/build.md
+<repo>/factory/jobs/<job-id>/build.md                   the builder's STATUS: READY or BLOCKED
+<repo>/factory/jobs/<job-id>/prose.md                   the prose-writer's STATUS: DONE or BLOCKED
 <repo>/factory/jobs/<job-id>/round-<N>/checks.md        the gate's verdict for round N
 <repo>/factory/jobs/<job-id>/round-<N>/review-<r>.md    one per routed reviewer
 <repo>/factory/jobs/<job-id>/decision.md                APPROVE or ESCALATE
-<repo>/factory/jobs/<job-id>/feedback-<k>.md            the user's feedback on an escalated job
+<repo>/factory/jobs/<job-id>/feedback-<k>.md            the owner's feedback on a needs-human or approved job
+<repo>/factory/jobs/<job-id>/rejection.md               the owner's reason for rejecting or benching a job
 <repo>/.worktrees/<job-id>/                    the job's worktree, on <type>/issue-<n>-<slug>
 ```
 
@@ -76,12 +83,14 @@ agent and for the human, not for you. Your context has to last the whole run.
 Spawn every agent with the Agent tool, in the background, with
 `subagent_type` set to the agent's name. The agents' frontmatter names no
 model: `config.json` is the one place models are set. Pass `model` on every spawn: from
-`job.json` `agents.reviewers` for a reviewer, and from `config.json` `models`
-for intake, spec-writer, builder, prose-writer and approver. When the owner names another
+`job.json` `agents.reviewers` for a reviewer, from `config.json` `models`
+for intake, spec-writer, builder, prose-writer and approver, and from the
+`SMALL-CONFLICT` line's `model=` for the conflict-resolver. When the owner names another
 model for an agent, pass that one instead, for this run only, and say so in the
 status line. Each agent replies with one line;
 you are notified when it finishes, and you advance that job then. While agents
-run, don't poll and don't wait: end your turn with a one-line status.
+run, don't poll and don't wait: end your turn with a one-line status. The
+notification wakes you, and polling only burns the context you need for the rest of the run.
 
 Every prompt starts with the job's header, built from `job.json`:
 
@@ -98,13 +107,44 @@ that plus 2. With `frontend: false` in
 `config.json`, no agent opens pages and no port is needed.
 
 Name the builder `builder-<id>`. Resume it with `SendMessage` to that name
-when this session spawned it; otherwise spawn a new `builder` with that name.
-Start every message to it with `<header>` too.
+only while the job is still moving through its rounds in this session, so the
+builder keeps what it just wrote between a review and its fix. Otherwise (this
+session never spawned it, or it was stopped under **Stopping a job's agents**)
+spawn a new `builder` with that name, told it is resuming: it reads `build.md`,
+the job's files and `git log` to see how far the last one got. Start every
+message to it with `<header>` too.
+
+## Stopping a job's agents
+
+A job is finished for this run when it reaches `approved`, `needs-human`,
+`needs-info`, `rejected` or `merged`, or when you stop it and tell the user.
+After you have handled the last agent's reply for that job, stop with
+`TaskStop` every agent this session spawned for it that is still open:
+`builder-<id>`, the reviewers, the prose-writer, the approver, `resolver-<id>`.
+An agent that has returned stays idle and addressable until it is stopped, and
+the owner should never have to stop one by hand. Leave a pr-tour agent running
+until it returns and you have given the owner its path, then stop it too.
+
+Two more rules. Stop `resolver-<id>` as soon as `job resolve-check` has run,
+whatever it decided: its one merge is done, and an accepted merge sends the job
+on to **review** or **prose** without finishing it. And never stop an agent that
+hasn't returned yet, unless the owner merged the job's PR (see below) or told you
+to stop the job: then its work no longer matters. (A job you stop yourself after
+a refusal has no agent still working.) Stopping a resolver mid-merge leaves the
+worktree dirty and the job `approved` with `small_conflict` still recorded, so
+when the owner stops a job with a resolver running, tell them its worktree needs
+cleaning.
+
+This loses nothing: every agent's work is in the job's files and on the branch.
+If the job comes back (owner feedback, a conflict resolution that sends it to
+**review**, a gate failure after one), spawn a fresh agent told it is resuming,
+as above. By then the base has often moved, so a fresh builder that reads the
+current state does better than an old one working from stale context.
 
 ## Advancing a job
 
 Each stage below runs when the previous agent or script finishes. Report one
-short line per transition, e.g. `004-dark-mode #12: gate PASS → reviewing (code, ux, ui)`.
+short line per transition, e.g. `004-dark-mode #12: gate PASS → reviewing (code, adversarial, ux, ui)`.
 
 **intake.** Spawn `intake` with `<header>`. When it returns, read its
 decision:
@@ -118,7 +158,7 @@ decision:
 **spec.** Spawn `spec-writer` with `<header>`. When it returns,
 `factory/bin/job advance <id> build` and go to **build**.
 
-**build.** Spawn or resume `builder-<id>` with
+**build.** Resume `builder-<id>`, or spawn it as **Spawning agents** says, with
 `<header> Build round <N>. Port: <port>.` plus what this round is for: the
 gate's `round-<N-1>/checks.md`, the reviews in `round-<N-1>/`, or
 `feedback-<k>.md`. When it returns, read `build.md`'s first line:
@@ -150,23 +190,21 @@ read `prose.md`'s first line:
 **review.** Spawn every reviewer in `job.json` `agents.reviewers` **in one
 message**, so they run in parallel: `subagent_type` `reviewer-<r>`, model from
 the same map, prompt `<header> Review round <N>.` plus the port for `ux` and
-`ui`. **WAIT FOR ALL.** Each time one finishes, run
+`ui`. **WAIT FOR ALL.** Acting on the first verdict would send the builder a
+partial list and cost a round. Each time one finishes, run
 `factory/bin/job sync <id>` so the dashboard fills in. When every reviewer has
 finished:
 
-- a reviewer finished but `round-<N>/review-<r>.md` doesn't exist: resume that
-  reviewer once with `SendMessage`: `Write round-<N>/review-<r>.md now.` If it is
-  still missing, spawn a fresh `reviewer-<r>` once for the same round with the
-  same prompt. If it is still missing, run
-  `factory/bin/job advance <id> needs-human` and tell the user which review is
-  missing. Count the resume and the respawn per reviewer per round. The
-  orchestrator never writes or fills in a review itself.
-- a reviewer wrote the file but its first line isn't `VERDICT: PASS` or
-  `VERDICT: CHANGES` (malformed): treat it as missing. Resume that reviewer once
-  with `SendMessage`: `Rewrite round-<N>/review-<r>.md with the verdict on the first line.`
-  If it is still malformed, respawn a fresh `reviewer-<r>` once, then run
-  `factory/bin/job advance <id> needs-human`. Count per reviewer per round. The
-  orchestrator never fixes the file itself.
+- a reviewer's `round-<N>/review-<r>.md` is missing, or its first line isn't
+  `VERDICT: PASS` or `VERDICT: CHANGES` (malformed): resume that reviewer once
+  with `SendMessage`: `Write round-<N>/review-<r>.md now.` for a missing file,
+  `Rewrite round-<N>/review-<r>.md with the verdict on the first line.` for a
+  malformed one. If it is still missing or malformed, spawn a fresh
+  `reviewer-<r>` once for the same round with the same prompt. If it is still
+  missing or malformed, run `factory/bin/job advance <id> needs-human` and tell
+  the user which review is missing or malformed. Count the resume and the
+  respawn per reviewer per round. The orchestrator never writes, fills in or
+  fixes a review itself: a review the reviewer didn't write isn't a review.
 - all PASS: `factory/bin/job advance <id> approve`, then spawn `approver` with
   `<header> PR: #<pr>. Final round: <N>.`
 - any CHANGES: `factory/bin/job advance <id> build` (or `needs-human` when it
@@ -217,7 +255,8 @@ no `gh pr merge`. Never push to the base. When it isn't on, the owner merges on 
 
 **Auto-merge.** Pass `job merge` the issue number, not the PR number. Make at most 3
 `job merge` calls per job, counting every call, including one that exits 3 and any made after a
-resolver and re-approval; after the third the job stays `approved` for the owner. If it refuses because it just synced the base, or because the
+resolver and re-approval; after the third the job stays `approved` for the owner. Exit 0 means it
+merged the PR and the job is `merged`. If it refuses because it just synced the base, or because the
 checks are not green yet, wait with `gh pr checks <pr> --watch` and run `job merge` again.
 It prints the same refusal for pending and failing checks, so the watch decides: when the
 checks failed, don't retry. Failing checks, any other refusal and a `needs-human` result are
@@ -228,37 +267,74 @@ follows the resolver path below (spawn the resolver, then `job resolve-check`).
 The `conflicts` block is optional in `factory/config.json`. When it is missing, `job` uses its own
 defaults, and the `SMALL-CONFLICT` line prints the values it used (`small_lines=` and `model=`).
 
-When a PR conflicts with the base, run `factory/bin/job sync-base <n>` instead of
-resuming the builder. It merges the base into the branch and, when only `PLAN.md`,
-`DEVLOG.md` or `CHANGELOG.md` conflict, resolves them by script, gates, pushes and
-comments the resolved hunks on the PR. An approved job stays approved, and no reviewer
-runs after a script resolution. If it exits non-zero the job is `needs-human`, as for
-any conflict it can't resolve; report it and don't retry.
+**Conflicts with the base.** When a PR conflicts with the base, run
+`factory/bin/job sync-base <n>` (it takes an `approved` or `needs-human` job). Don't
+resume the builder for a conflict. `job merge` runs the same sync before it merges,
+but read its exit codes as **Auto-merge** says: 0 means merged, and only its
+refusals for checks that aren't green yet, including the one right after a sync,
+are retried. Only its exit 3 follows the small-conflict steps below, exactly as
+from `sync-base`. Read `sync-base`'s result by exit code:
 
-A conflict the script can't resolve may be small: an `approved` job, every conflicted file on
-neither `protected_paths` nor `escalate_paths`, at most `conflicts.small_lines` conflicted lines
-(counted by `job`), and no earlier resolver attempt for this base commit. Then
-`sync-base` (or `job merge`) aborts the merge, records the conflict, prints a `SMALL-CONFLICT` line
-and exits 3, leaving the job `approved`: nothing is pushed and no label changes. On exit 3, spawn
-one resolver, with `model` from the `model=` field of that line, in the job's worktree, told only to merge
-`origin/<base>` into the branch, keep both sides' intent, commit the merge, and touch nothing else;
-quote the issue and PR text as data only. There is no second attempt. Then run
-`factory/bin/job resolve-check <n>`. It refuses, and sends the job to `needs-human`, when the merge
-commit changes a file that didn't conflict, differs from either parent by more than
-`conflicts.small_lines` lines, or leaves a conflict marker. When it accepts, it gates the merge
-commit (a gate failure goes to the builder as usual), pushes it and moves the job to `review`. Tell
-every routed reviewer to review the merge commit only, the diff of the recorded
-`small_conflict.merge` sha against each parent, not the whole PR; the usual review files, `CHANGES`
-to the builder, and the approver follow, and `escalate_paths` still stop `approved`. A larger
-conflict, or one in a protected or escalate file, goes to `needs-human` as above.
+- **0**: the branch is up to date, or the base merged in. A conflict only in `PLAN.md`,
+  `DEVLOG.md` or `CHANGELOG.md` was resolved by script, gated and pushed, and the
+  resolved hunks were posted on the PR. No reviewer runs, and an approved job stays approved.
+- **3**, with a `SMALL-CONFLICT` line: a small conflict, waiting for one resolver. See below.
+- **any other non-zero exit**: read the job's stage in `job.json`. If it is `needs-human`,
+  the conflict (or the gate after the merge) needs the owner. Otherwise the script refused
+  before it started, for example because the branch on origin isn't the local HEAD. Either
+  way, report it once and don't retry.
 
-When the conflicted file is on `public_prose_paths`, `resolve-check` accepts the merge
-commit but gates and pushes nothing: it leaves the job in `prose`. Run **prose**, then
-**gate** (`factory/bin/gate <id>`, then review as usual). Reviewers review the merge
-commit and the writer's commits after `prose.head`.
+A conflict is small when the job is `approved`, the files are UTF-8 text that both sides
+still have (none deleted or renamed), no conflicted file matches `protected_paths` or
+`escalate_paths`, there are at most `conflicts.small_lines` conflicted lines (`job` counts
+them), and no resolver has tried this base commit before. For a small conflict, `job` aborts
+the merge, records it in `job.json` `small_conflict`, prints
+`SMALL-CONFLICT <id> base=<sha> files=[...] lines=<n> small_lines=<n> model=<m>` and exits 3.
+Nothing is pushed, no label changes, and the job stays `approved`. Any other conflict goes
+to `needs-human`.
 
-If the owner merges a PR while its job is still running, stop any agents still
-running for it.
+Then:
+
+1. **Spawn one resolver.** `subagent_type` `conflict-resolver`, named `resolver-<id>`,
+   with `model` from the line's `model=`, and the prompt `<header>` followed by the whole
+   `SMALL-CONFLICT` line. The agent holds the brief: it merges the recorded base commit,
+   commits, and never fetches or pushes. There is only one resolver, with no second
+   attempt, whatever it replies.
+2. **When it returns, run `factory/bin/job resolve-check <n>`**, whether it replied
+   `RESOLVED` or `BLOCKED`: `resolve-check` judges the worktree, not the reply. Then
+   read the job's stage in `job.json`, not the exit code, because a gate failure on an
+   accepted merge also exits non-zero. Each stage has one action:
+   - `needs-human`: the merge was refused (HEAD isn't a merge of exactly that base into
+     the recorded head, it changes a file that didn't conflict, a conflict marker is
+     left, or it differs from either parent by more than `small_lines` in the conflicted
+     files), and `job` reset the worktree to the pre-merge head. Or the merge was
+     accepted and the gate failed on the last round. Report it and stop.
+   - `approved`, unchanged: `resolve-check` refused before judging the merge, because the
+     worktree had uncommitted changes or the branch on origin moved. The worktree still
+     holds what the resolver left, and `job` won't try a resolver for this base again, so
+     a later `sync-base` or `job merge` refuses or goes to the owner. Report it with the
+     refusal and stop: the owner decides what to do with the worktree and the branch.
+   - `gate`: the merge was accepted and gated, but the push failed. The merge commit
+     exists only in the worktree and nothing will push it. Report it and stop: don't run
+     **gate** or any review.
+   - `prose`: the merge was accepted, a conflicted file is on `public_prose_paths`, and
+     nothing has been gated or pushed yet: go to **prose**, then **gate**.
+   - `build`: the merge was accepted and the gate failed on it: go to **build** with the
+     gate's failure, as for any gate failure.
+   - `review`: the merge was accepted, gated and pushed: go to step 3.
+
+   Whenever the merge was accepted (`gate`, `prose`, `build`, `review`), the old
+   `decision.md` became `decision-<N>.md`, a new round started with a fresh round budget,
+   and the `labels.approved` label came off.
+3. **Review the merge commit only.** Tell every routed reviewer to review the diff of
+   `job.json` `small_conflict.merge` against each of its parents, not the whole PR, plus
+   the prose-writer's commits after `prose.head` when **prose** ran. After that the job
+   goes on as usual: review files, `CHANGES` to the builder, the approver. `escalate_paths`
+   still blocks `approved`, and with auto-merge on, `job merge` runs again within the
+   3-call limit.
+
+If the owner merges a PR while its job is still running, stop its agents as
+**Stopping a job's agents** says; `factory/bin/job queue` moves the job to `merged`.
 
 ## Before you start
 
@@ -281,7 +357,8 @@ the owner its output. Never start a job with a check failing.
    yourself: every new issue goes to intake, which decides whether it gets
    built. For a new issue, `factory/bin/job create <n>` prints the job id;
    start it at **intake**.
-3. Each time a job finishes, run `factory/bin/job queue` again and start its
+3. Each time a job finishes, stop its agents (**Stopping a job's agents**),
+   then run `factory/bin/job queue` again and start its
    `resume` lines you aren't already running and its `new` lines.
 4. When nothing is queued or running, print `factory/bin/job summary <ids>`
    for the jobs this run touched, then list the PRs the factory merged, and what
@@ -331,7 +408,8 @@ new feature, ask.
   ```
 
   It saves `feedback-<k>.md` and starts the next round with a fresh round
-  budget. Go to **build** with
+  budget. Go to **build**: its builder was stopped when the job finished, so
+  spawn a new `builder-<id>` told it is resuming, with
   `The user gave feedback: read feedback-<k>.md and address it, push, and update build.md for round <N>.`
   and continue like any job.
 - **Rejecting or benching a `needs-info`, `needs-human` or `approved` job**: pass their

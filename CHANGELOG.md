@@ -8,6 +8,11 @@ the pull request that made the change.
 
 ### Changed
 
+- A small conflict is resolved by a new `conflict-resolver` agent with only the tools it needs,
+  instead of an unnamed agent briefed inside the factory skill. It merges the base commit `job` recorded, never `origin/<base>`,
+  and never pushes. The factory now stops a job's agents when the job finishes, so an idle builder
+  no longer waits to be stopped by hand ([#167](https://github.com/jrcopeti/software-factory/pull/167)).
+
 - The Steps table of a plan has six columns: `#`, Step, Description, Done when, Not done and Status.
   `sync-issues.py` reads both the six-column and the older four-column table ([#166](https://github.com/jrcopeti/software-factory/pull/166)).
 
