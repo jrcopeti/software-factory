@@ -764,3 +764,12 @@ orchestrator picked while it read issue and PR text; the agent has only `Read, G
 `tests/test_conflict_resolver.py` pins the brief and the skill's spawn, and `test_agents_brain.py`
 lists the agent among those that read no brain. Written with `skill-creator`, by hand; no live
 smoke run of the small-conflict path yet, since it needs real issues and merges on GitHub.
+
+A code review and an adversarial test, both on Sonnet, found that nothing stopped the resolver
+after `resolve-check` sent the job on to review, and that the cleanup could stop a resolver
+mid-merge. The skill now stops `resolver-<id>` right after `resolve-check` and never stops an agent
+that hasn't returned, unless the owner merged the PR. The agent runs `git merge --abort` only when
+`MERGE_HEAD` exists, and the tests find their sections by heading. The adversarial test also proved
+an older bug in `job`, kept out of this step: `is_small_conflict` counts only the conflicted lines,
+but `check_resolution` counts each conflicted file's whole diff against each parent, so a file the
+branch also edited elsewhere passes as small and is then refused.

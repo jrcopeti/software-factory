@@ -14,14 +14,21 @@ def frontmatter(text):
     return dict(line.split(": ", 1) for line in match.group(1).splitlines() if ": " in line)
 
 
+def between(text, start, end):
+    """The text from `start` up to `end`; fails naming the missing anchor."""
+    for anchor in (start, end):
+        assert anchor in text, f"{SKILL} has no {anchor!r}"
+    return text[text.index(start) : text.index(end, text.index(start))]
+
+
 class ConflictResolverAgentTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.text = (SOURCE / AGENT).read_text()
         cls.meta = frontmatter(cls.text)
         skill = (SOURCE / SKILL).read_text()
-        start = skill.index("**Conflicts with the base.**")
-        cls.conflicts = skill[start : skill.index("If the owner merges a PR while")]
+        cls.conflicts = between(skill, "**Conflicts with the base.**", "## Before you start")
+        cls.stopping = between(skill, "## Stopping a job's agents", "## Advancing a job")
         cls.skill = skill
 
     def test_shipped_in_the_core(self):
@@ -55,6 +62,7 @@ class ConflictResolverAgentTest(unittest.TestCase):
 
     def test_has_a_way_out_and_a_one_line_reply(self):
         self.assertIn("git merge --abort", self.text)
+        self.assertIn("git rev-parse -q --verify MERGE_HEAD", self.text)
         self.assertIn("`RESOLVED <short sha of the merge commit>`", self.text)
         self.assertIn("`BLOCKED: <why>`", self.text)
 
@@ -71,9 +79,13 @@ class ConflictResolverAgentTest(unittest.TestCase):
         self.assertLess(c.index("conflict-resolver"), c.index("factory/bin/job resolve-check <n>"))
 
     def test_skill_names_the_agent_where_models_and_stopping_are(self):
-        spawning = self.skill[self.skill.index("## Spawning agents") : self.skill.index("## Advancing a job")]
+        spawning = between(self.skill, "## Spawning agents", "## Stopping a job's agents")
         self.assertIn("for the conflict-resolver", spawning)
-        self.assertIn("`resolver-<id>`", spawning)
+        self.assertIn("`resolver-<id>`", self.stopping)
+
+    def test_resolver_stopped_after_resolve_check_never_mid_merge(self):
+        self.assertIn("Stop `resolver-<id>` as soon as `job resolve-check` has run", self.stopping)
+        self.assertIn("never stop an agent that\nhasn't returned yet", self.stopping)
 
 
 if __name__ == "__main__":

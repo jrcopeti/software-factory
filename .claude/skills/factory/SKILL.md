@@ -125,6 +125,13 @@ An agent that has returned stays idle and addressable until it is stopped, and
 the owner should never have to stop one by hand. Leave a pr-tour agent running
 until it returns and you have given the owner its path, then stop it too.
 
+Two more rules. Stop `resolver-<id>` as soon as `job resolve-check` has run,
+whatever it decided: its one merge is done, and an accepted merge sends the job
+on to **review** or **prose** without finishing it. And never stop an agent that
+hasn't returned yet, unless the owner merged the job's PR (see below), when its
+work no longer matters. Stopping a resolver mid-merge leaves the worktree dirty,
+and `resolve-check` then refuses with the job stuck in `approved`.
+
 This loses nothing: every agent's work is in the job's files and on the branch.
 If the job comes back (owner feedback, a conflict resolution that sends it to
 **review**, a gate failure after one), spawn a fresh agent told it is resuming,
