@@ -36,6 +36,8 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
   ```
 
 - Status is `todo` or `done <date> (#<pr>)`.
+- A `|` inside a cell, even inside backticks (`` `VERDICT: PASS \| CHANGES` ``), is written `\|`.
+  Unescaped, it splits the cell and `sync-issues.py` rejects the row.
 - `docs/<topic>/DEVLOG.md` is append-only: dated entries, newest last. Never rewrite an old
   entry.
 - Every PR that builds an epic step marks that step's row `done <date> (#<pr>)` in the epic's
