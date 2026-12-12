@@ -635,3 +635,14 @@ longer ask for it. `NOTICE` lists the brief as included code, with the MIT licen
 copyright line copied from the repo's LICENSE. `tests/test_reviewer_adversarial.py` pins the brief's key
 sentences and checks that the skill's name appears only in `NOTICE`, `CHANGELOG.md`, the plan and this
 devlog. The test spells the name in two halves so it doesn't match its own grep.
+
+Reviewed with `/code-review` (`--max-findings all`) and the `reviewer-adversarial` agent, both on Sonnet. The
+adversarial verdict was PASS with no findings: it diffed the copy against upstream sentence by sentence,
+matched `NOTICE` against the repo's license, and put the preflight check back to see the test fail. Fixed
+the code review's six: the preflight test now gives the fake HOME the other skills and asserts that the
+skill checks ran and none failed, where before it passed with preflight failing for any reason. "Where you work"
+is back above "Read", and a rerun of an old breaking test says it runs in the scratch worktree. The Gotchas
+moved above the report layout, so the one-line reply rule is the agent's last instruction. A spec with no
+acceptance criteria is now said in the Summary, as the skill's "If there are none, say so in the report"
+did. The tests pin a full sentence from each step and the opener, and the grep test fails on a git error
+instead of reading empty output as "not found".
