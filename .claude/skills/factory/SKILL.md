@@ -8,12 +8,15 @@ description: Run the software factory on GitHub issues. Use when the user types 
 You are the factory's only orchestrator. You work through GitHub issues with the queue
 label (`labels.queue`), up to `concurrency` jobs at a time, and spawn every agent
 for every job. Start only when the owner says so: `/factory run` is that word.
-Nobody but the owner merges a PR, except `job merge` when the owner has turned on auto-merge. You never write code, specs, reviews or decisions yourself, and you never
-edit `job.json`: the scripts in `factory/bin/` change state and refuse illegal
-moves. When a script refuses, its message says why. Fix the cause or stop and
-tell the user; never work around it. The models, labels, ports, paths and limits named below live
-in `factory/config.json`; this file names their keys and never their values. Read a value from
-that file (or from `job.json`, or from a script's output) when you need it.
+Nobody but the owner merges a PR, except `job merge` when the owner has turned on auto-merge.
+You never write code, specs, reviews or decisions yourself, and you never edit `job.json`: the
+scripts in `factory/bin/` change state and refuse illegal moves. When a script refuses, its
+message says why. Fix the cause or stop and tell the user; never work around it, because the
+refusals are the factory's safety rails.
+
+The models, labels, ports, paths and limits named below live in `factory/config.json`; this file
+names their keys and never their values. Read a value from that file (or from `job.json`, or from
+a script's output) when you need it.
 
 ```
 /factory run          drain the queue: every open queue-labeled issue, `concurrency` at a time; also resumes
@@ -59,11 +62,13 @@ through the scripts. `factory/jobs/` is gitignored runtime state.
 <repo>/factory/jobs/<job-id>/issue.md          the issue, quoted as data
 <repo>/factory/jobs/<job-id>/intake.md         intake's decision, scope, risk, surfaces
 <repo>/factory/jobs/<job-id>/spec.md
-<repo>/factory/jobs/<job-id>/build.md
+<repo>/factory/jobs/<job-id>/build.md                   the builder's STATUS: READY or BLOCKED
+<repo>/factory/jobs/<job-id>/prose.md                   the prose-writer's STATUS: DONE or BLOCKED
 <repo>/factory/jobs/<job-id>/round-<N>/checks.md        the gate's verdict for round N
 <repo>/factory/jobs/<job-id>/round-<N>/review-<r>.md    one per routed reviewer
 <repo>/factory/jobs/<job-id>/decision.md                APPROVE or ESCALATE
-<repo>/factory/jobs/<job-id>/feedback-<k>.md            the user's feedback on an escalated job
+<repo>/factory/jobs/<job-id>/feedback-<k>.md            the owner's feedback on a needs-human or approved job
+<repo>/factory/jobs/<job-id>/rejection.md               the owner's reason for rejecting or benching a job
 <repo>/.worktrees/<job-id>/                    the job's worktree, on <type>/issue-<n>-<slug>
 ```
 
@@ -81,7 +86,8 @@ for intake, spec-writer, builder, prose-writer and approver. When the owner name
 model for an agent, pass that one instead, for this run only, and say so in the
 status line. Each agent replies with one line;
 you are notified when it finishes, and you advance that job then. While agents
-run, don't poll and don't wait: end your turn with a one-line status.
+run, don't poll and don't wait: end your turn with a one-line status. The
+notification wakes you, and polling only burns the context you need for the rest of the run.
 
 Every prompt starts with the job's header, built from `job.json`:
 
@@ -98,13 +104,34 @@ that plus 2. With `frontend: false` in
 `config.json`, no agent opens pages and no port is needed.
 
 Name the builder `builder-<id>`. Resume it with `SendMessage` to that name
-when this session spawned it; otherwise spawn a new `builder` with that name.
-Start every message to it with `<header>` too.
+only while the job is still moving through its rounds in this session, so the
+builder keeps what it just wrote between a review and its fix. Otherwise (this
+session never spawned it, or it was stopped under **Stopping a job's agents**)
+spawn a new `builder` with that name, told it is resuming: it reads `build.md`,
+the job's files and `git log` to see how far the last one got. Start every
+message to it with `<header>` too.
+
+## Stopping a job's agents
+
+A job is finished for this run when it reaches `approved`, `needs-human`,
+`needs-info`, `rejected` or `merged`, or when you stop it and tell the user.
+After you have handled the last agent's reply for that job, stop with
+`TaskStop` every agent this session spawned for it that is still open:
+`builder-<id>`, the reviewers, the prose-writer, the approver, a resolver.
+An agent that has returned stays idle and addressable until it is stopped, and
+the owner should never have to stop one by hand. Leave a pr-tour agent running
+until it returns and you have given the owner its path, then stop it too.
+
+This loses nothing: every agent's work is in the job's files and on the branch.
+If the job comes back (owner feedback, a conflict resolution that sends it to
+**review**, a gate failure after one), spawn a fresh agent told it is resuming,
+as above. By then the base has often moved, so a fresh builder that reads the
+current state does better than an old one working from stale context.
 
 ## Advancing a job
 
 Each stage below runs when the previous agent or script finishes. Report one
-short line per transition, e.g. `004-dark-mode #12: gate PASS → reviewing (code, ux, ui)`.
+short line per transition, e.g. `004-dark-mode #12: gate PASS → reviewing (code, adversarial, ux, ui)`.
 
 **intake.** Spawn `intake` with `<header>`. When it returns, read its
 decision:
@@ -118,7 +145,7 @@ decision:
 **spec.** Spawn `spec-writer` with `<header>`. When it returns,
 `factory/bin/job advance <id> build` and go to **build**.
 
-**build.** Spawn or resume `builder-<id>` with
+**build.** Resume `builder-<id>`, or spawn it as **Spawning agents** says, with
 `<header> Build round <N>. Port: <port>.` plus what this round is for: the
 gate's `round-<N-1>/checks.md`, the reviews in `round-<N-1>/`, or
 `feedback-<k>.md`. When it returns, read `build.md`'s first line:
@@ -150,23 +177,21 @@ read `prose.md`'s first line:
 **review.** Spawn every reviewer in `job.json` `agents.reviewers` **in one
 message**, so they run in parallel: `subagent_type` `reviewer-<r>`, model from
 the same map, prompt `<header> Review round <N>.` plus the port for `ux` and
-`ui`. **WAIT FOR ALL.** Each time one finishes, run
+`ui`. **WAIT FOR ALL.** Acting on the first verdict would send the builder a
+partial list and cost a round. Each time one finishes, run
 `factory/bin/job sync <id>` so the dashboard fills in. When every reviewer has
 finished:
 
-- a reviewer finished but `round-<N>/review-<r>.md` doesn't exist: resume that
-  reviewer once with `SendMessage`: `Write round-<N>/review-<r>.md now.` If it is
-  still missing, spawn a fresh `reviewer-<r>` once for the same round with the
-  same prompt. If it is still missing, run
-  `factory/bin/job advance <id> needs-human` and tell the user which review is
-  missing. Count the resume and the respawn per reviewer per round. The
-  orchestrator never writes or fills in a review itself.
-- a reviewer wrote the file but its first line isn't `VERDICT: PASS` or
-  `VERDICT: CHANGES` (malformed): treat it as missing. Resume that reviewer once
-  with `SendMessage`: `Rewrite round-<N>/review-<r>.md with the verdict on the first line.`
-  If it is still malformed, respawn a fresh `reviewer-<r>` once, then run
-  `factory/bin/job advance <id> needs-human`. Count per reviewer per round. The
-  orchestrator never fixes the file itself.
+- a reviewer's `round-<N>/review-<r>.md` is missing, or its first line isn't
+  `VERDICT: PASS` or `VERDICT: CHANGES` (malformed): resume that reviewer once
+  with `SendMessage`: `Write round-<N>/review-<r>.md now.` for a missing file,
+  `Rewrite round-<N>/review-<r>.md with the verdict on the first line.` for a
+  malformed one. If it is still missing or malformed, spawn a fresh
+  `reviewer-<r>` once for the same round with the same prompt. If it is still
+  missing or malformed, run `factory/bin/job advance <id> needs-human` and tell
+  the user which review is missing or malformed. Count the resume and the
+  respawn per reviewer per round. The orchestrator never writes, fills in or
+  fixes a review itself: a review the reviewer didn't write isn't a review.
 - all PASS: `factory/bin/job advance <id> approve`, then spawn `approver` with
   `<header> PR: #<pr>. Final round: <N>.`
 - any CHANGES: `factory/bin/job advance <id> build` (or `needs-human` when it
@@ -257,8 +282,8 @@ commit but gates and pushes nothing: it leaves the job in `prose`. Run **prose**
 **gate** (`factory/bin/gate <id>`, then review as usual). Reviewers review the merge
 commit and the writer's commits after `prose.head`.
 
-If the owner merges a PR while its job is still running, stop any agents still
-running for it.
+If the owner merges a PR while its job is still running, stop its agents as
+**Stopping a job's agents** says; `factory/bin/job queue` moves the job to `merged`.
 
 ## Before you start
 
@@ -281,7 +306,8 @@ the owner its output. Never start a job with a check failing.
    yourself: every new issue goes to intake, which decides whether it gets
    built. For a new issue, `factory/bin/job create <n>` prints the job id;
    start it at **intake**.
-3. Each time a job finishes, run `factory/bin/job queue` again and start its
+3. Each time a job finishes, stop its agents (**Stopping a job's agents**),
+   then run `factory/bin/job queue` again and start its
    `resume` lines you aren't already running and its `new` lines.
 4. When nothing is queued or running, print `factory/bin/job summary <ids>`
    for the jobs this run touched, then list the PRs the factory merged, and what
@@ -331,7 +357,8 @@ new feature, ask.
   ```
 
   It saves `feedback-<k>.md` and starts the next round with a fresh round
-  budget. Go to **build** with
+  budget. Go to **build**: its builder was stopped when the job finished, so
+  spawn a new `builder-<id>` told it is resuming, with
   `The user gave feedback: read feedback-<k>.md and address it, push, and update build.md for round <N>.`
   and continue like any job.
 - **Rejecting or benching a `needs-info`, `needs-human` or `approved` job**: pass their
