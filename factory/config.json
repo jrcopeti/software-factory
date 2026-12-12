@@ -47,14 +47,17 @@
   "routing": {
     "low": {
       "code": "sonnet",
+      "spec": "sonnet",
       "adversarial": "sonnet"
     },
     "medium": {
       "code": "sonnet",
+      "spec": "sonnet",
       "adversarial": "sonnet"
     },
     "high": {
       "code": "sonnet",
+      "spec": "sonnet",
       "adversarial": "sonnet"
     }
   },
