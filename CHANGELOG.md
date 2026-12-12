@@ -10,7 +10,7 @@ the pull request that made the change.
 
 - `reviewer-adversarial` now holds the adversarial-tester brief (dmoka/skills, MIT) in its own text
   instead of reading the skill from `~/.agents/skills/`, so `preflight` and `INSTALL.md` no longer ask
-  for that skill. `NOTICE` credits it with its license ([#0](https://github.com/jrcopeti/software-factory/pull/0)).
+  for that skill. `NOTICE` credits it with its license ([#162](https://github.com/jrcopeti/software-factory/pull/162)).
 
 ## 1.6.0 - 2026-12-12
 
