@@ -734,3 +734,33 @@ rows, with the same exception as the first. Because every row's text changed, th
 dry run now prints an `update` line for each row that has an issue (10 in the brain plan, 39 in the
 extraction plan) and step 25's `close`. They are not applied: the owner decides whether to run it
 with `--yes`.
+
+## 2026-12-12: step 26 (small conflicts get their own agent)
+
+An idle builder stayed open after its job finished, and the owner had to stop it by hand. This
+was by design: the skill resumed `builder-<id>` with `SendMessage` across rounds, but nothing ever
+stopped it, and the only stop rule covered a PR the owner merged mid-run. The factory skill now has
+a **Stopping a job's agents** section: when a job is finished for the run, the orchestrator stops
+every agent it spawned for that job with `TaskStop`, after the pr-tour has returned. The builder is
+resumed only within a run. Owner feedback, or a conflict that sends the job back to review,
+spawns a fresh builder told it is resuming, the path a new session already uses. The same pass
+added `prose.md` and `rejection.md` to the Files list and merged the review step's missing-file
+and malformed-file fallbacks into one bullet with the same counts.
+
+Checking the small-conflict passage against `job` found four errors. The resolver was told to
+merge `origin/<base>`, but `resolve-check` accepts only a merge of the recorded `small_conflict.base`,
+and every worktree shares the repo's refs, so another job's fetch could move `origin/<base>` and get
+a correct merge refused. Nothing told the resolver not to push, and a push makes `resolve-check`
+refuse with the job stuck in `approved`. "Non-zero means `needs-human`" was wrong for exit 3 and for
+refusals that happen before the merge. "resolve-check refuses to `needs-human`" was wrong for a
+dirty worktree or a moved branch, which leave the job `approved`. The passage is now a list of exit
+codes and three numbered steps.
+
+The resolver's brief moved out of the skill into `.claude/agents/conflict-resolver.md`, shipped in
+`manifest.json`. Before, the skill named no agent type for the resolver, so it ran with whatever tools the
+orchestrator picked while it read issue and PR text; the agent has only `Read, Grep, Glob, Bash, Edit`. The skill keeps the orchestration: spawn
+`resolver-<id>` with the line's `model=`, then run `resolve-check` whatever it replies, since
+`resolve-check` judges the worktree. The agent writes no status file, so the mechanism is unchanged.
+`tests/test_conflict_resolver.py` pins the brief and the skill's spawn, and `test_agents_brain.py`
+lists the agent among those that read no brain. Written with `skill-creator`, by hand; no live
+smoke run of the small-conflict path yet, since it needs real issues and merges on GitHub.
