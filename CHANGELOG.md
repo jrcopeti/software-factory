@@ -8,6 +8,11 @@ the pull request that made the change.
 
 ### Changed
 
+- Code review now has two axes. `reviewer-code` is the Standards axis: it checks the diff against the
+  repo's documented standards and lists 12 code smells as judgement calls that never block alone. A new
+  `reviewer-spec` is the Spec axis: it finds requirements that are missing, not asked for or wrong. An
+  installed project turns the spec lens on by adding `spec` to `routing` in its `factory/config.json`
+  ([#175](https://github.com/jrcopeti/software-factory/pull/175)).
 - A small conflict is resolved by a new `conflict-resolver` agent with only the tools it needs,
   instead of an unnamed agent briefed inside the factory skill. It merges the base commit `job` recorded, never `origin/<base>`,
   and never pushes. The factory now stops a job's agents when the job finishes, so an idle builder
