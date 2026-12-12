@@ -602,3 +602,14 @@ Dated the Unreleased section of `CHANGELOG.md` as 1.6.0, set `DEFAULT_REF` in `i
 and `version` in `factory/installed.json` to match. The release holds the brain epic (steps 1 to 7) and
 the prose stage (step 22). Its upgrade needs `models.prose-writer` in `factory/config.json`. The owner
 tags `v1.6.0` on `main` after this PR merges, since the installer clones that tag.
+
+## 2026-12-12: add step 23 (adversarial brief copied)
+
+`reviewer-adversarial.md` told the agent to read `adversarial-tester`'s `SKILL.md` and follow its brief
+from there, and its own text kept only a short summary. The owner read the agent's file, saw it only pointed to the skill with a short summary, and judged the
+brief it ran looser than the skill's, which could miss bugs it should catch (no single job or PR; a
+reading of the agent file). Step 23 copies the whole brief into the agent and
+adapts only the factory parts. The skill is MIT licensed, so copying and changing it is allowed; the
+repo is GPL-3.0, which accepts MIT code, and `NOTICE` carries the MIT notice. This reverses the
+decision to link adversarial-tester; the other outside skills stay linked. The Decisions line in the plan
+now names the exception, and `NOTICE` moves the skill out of "not included here".
