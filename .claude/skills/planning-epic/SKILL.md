@@ -29,9 +29,9 @@ frontmatter; `preflight` checks the two match. The factory starts only when the 
    shape, one row per step, each step small enough for one PR:
 
    ```markdown
-   | # | Step | Done when | Status |
-   |---|---|---|---|
-   | 1 | **Name:** imperative description. | a check someone else can run | todo |
+   | # | Step | Description | Done when | Not done | Status |
+   |---|---|---|---|---|---|
+   | 1 | Name | (a) **name**: imperative text<br>(b) **name**: imperative text | (a) a check someone else can run<br>(b) another check | | todo |
    ```
 
    The DEVLOG starts with one dated entry: the grill and the decisions it made.

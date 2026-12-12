@@ -701,3 +701,36 @@ Fixed the `/code-review` findings: the Step cell is a plain name and the parser 
 titles don't change; the Done when's dry run runs in the PR and names its expected `update` and `close`
 lines; the owner starts the step only with no job on either plan in flight, since it rewrites every row;
 `next-number.py` needs only a test; the Docs to update row names every file the step changes.
+
+## 2026-12-12: step 25 built (plan table in six columns)
+
+The Steps table now has six columns: `#`, Step, Description, Done when, Not done, Status. The rule is in
+`factory/conventions.md`, and the row template is in both planning skills. `sync-issues.py` switches on a
+`description` header: six columns need all six names, and it takes the title from the Step cell with
+`**` and a trailing colon or full stop removed. It turns each `<br>` outside backticks into a newline in
+Description and Done when, and adds `## Not done` only when that cell has text. A header without
+`description` is parsed as before, so every old test passes unedited. `next-number.py` is unchanged and
+has a six-column test. The builder fills Not done when it leaves part of a step undone, and intake and
+the spec-writer read Description as the scope.
+
+Both plans (`docs/extraction/PLAN.md`, `docs/brain/PLAN.md`) were migrated by hand with a one-off
+script, words kept: this is the one allowed rewrite of done rows (layout changed, words kept). The
+word diff shows only removed `**` and colons, added cell separators and an empty Not done cell. The
+dry runs: the brain plan prints `in sync: nothing to do`. The extraction plan prints no `create` line,
+and its only `update` and `close` lines are for step 25, whose Status is now done. The owner's private
+notes on the plan layout are updated outside this plan.
+
+## 2026-12-12: step 25 follow-up (lettered lists, no intro)
+
+The owner changed the Steps table layout after the build. Description has no intro and starts with
+the list; Description and Done when use lettered bullets in the form `(a)`, `(b)` in place of numbered ones, and so does Not done.
+`factory/conventions.md`, both skill row templates and step 25's own
+row say so.
+
+Both plans were rewritten again with a one-off script: each Description is split into one lettered
+bullet per clause of the old text, each with a short bold name, and each Done when into lettered
+checks, with the old words kept (a word check ran on every row). This is a second rewrite of done
+rows, with the same exception as the first. Because every row's text changed, the `sync-issues.py`
+dry run now prints an `update` line for each row that has an issue (10 in the brain plan, 39 in the
+extraction plan) and step 25's `close`. They are not applied: the owner decides whether to run it
+with `--yes`.

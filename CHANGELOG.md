@@ -8,6 +8,9 @@ the pull request that made the change.
 
 ### Changed
 
+- The Steps table of a plan has six columns: `#`, Step, Description, Done when, Not done and Status.
+  `sync-issues.py` reads both the six-column and the older four-column table ([#166](https://github.com/jrcopeti/software-factory/pull/166)).
+
 - `add-step` grills in one round: it reads the plan and the code itself, then asks five to ten
   questions at once, each with a recommended answer, and shows the row for you to confirm. It runs
   `preflight --offline` first and stops only on the checks it needs ([#163](https://github.com/jrcopeti/software-factory/pull/163)).

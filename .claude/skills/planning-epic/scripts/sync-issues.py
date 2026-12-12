@@ -5,7 +5,9 @@ Usage:
   sync-issues.py <docs/<topic>/PLAN.md> [--no-factory 6c,6d] [--yes]
 
 One issue per step, titled "<#> <name>", with the step's description, Done
-when and Status in the body, in the repo that holds the plan. A new issue for a
+when and Status in the body, in the repo that holds the plan. The table has six
+columns (# | Step | Description | Done when | Not done | Status), or the older
+four (# | Step | Done when | Status), where the Step cell holds `**Name:** text`. A new issue for a
 step that isn't done gets the queue label (`labels.queue` in the repo's
 factory/config.json) unless the step is in --no-factory (a step only the owner
 can do); a step in --no-factory loses the label. The script never adds the
@@ -72,6 +74,8 @@ def parse_steps(plan):
     if len(table) < 3:
         die(f"{plan} has no Steps table under '## Steps'")
     head = [h.lower() for h in cells(table[0])]
+    if "description" in head:
+        return parse_six(table, head)
     for col in ("#", "done when", "status"):
         if col not in head:
             die(f"the Steps table needs a '{col}' column; it has: {', '.join(head)}")
@@ -91,6 +95,29 @@ def parse_steps(plan):
     return steps
 
 
+def br(text):
+    """Turn each <br> outside a backtick code span into a newline."""
+    parts = re.split(r"(`[^`]*`)", text)
+    return "".join(p if p.startswith("`") else re.sub(r"<br>", "\n", p) for p in parts)
+
+
+def parse_six(table, head):
+    for col in ("#", "step", "description", "done when", "not done", "status"):
+        if col not in head:
+            die(f"the Steps table needs a '{col}' column; it has: {', '.join(head)}")
+    idx = {h: head.index(h) for h in head}
+    steps = []
+    for row in table[2:]:
+        c = cells(row)
+        if len(c) != len(head):
+            die(f"row has {len(c)} cells, the header {len(head)}: {row}")
+        name = c[idx["step"]].replace("**", "").rstrip(":").rstrip(".").strip()
+        steps.append({"num": c[idx["#"]], "name": name, "desc": br(c[idx["description"]]).strip(),
+                      "done_when": br(c[idx["done when"]]), "not_done": br(c[idx["not done"]]),
+                      "status": c[idx["status"]]})
+    return steps
+
+
 def is_done(status):
     return re.match(r"[^a-z]*done\b", status.lower()) is not None
 
@@ -100,10 +127,12 @@ def marker(plan_rel, num):
 
 
 def body(plan_rel, s):
+    not_done = f"## Not done\n{s['not_done']}\n\n" if s.get("not_done") else ""
     return (f"{marker(plan_rel, s['num'])}\n"
             f"Epic: {plan_rel}, step {s['num']}\n\n"
             f"## Description\n{s['desc']}\n\n"
             f"## Done when\n{s['done_when']}\n\n"
+            f"{not_done}"
             f"## Status\n{s['status']}\n")
 
 

@@ -100,6 +100,8 @@ The approver escalates to a human when one of these is a product decision.
   `DEVLOG.md` entry to add, and the docs and config updates the change makes necessary, including
   that step's "Docs to update" rows. A protected-path file that needs updating is listed as "named
   in the PR for the owner", not as an edit.
+- The step's Description column and Done when are the scope. In a four-column plan, the Step cell's
+  text is the description.
 - An epic's `PLAN.md` and `DEVLOG.md` are a pair in the same folder, `docs/<topic>/`, for the topic
   the step belongs to. Name both paths in full: the plan row and the devlog entry go in that one
   folder, never one in each of two. If the "start here" pair in `AGENTS.md` belongs to a different

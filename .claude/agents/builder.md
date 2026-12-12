@@ -96,7 +96,9 @@ When `issue.md` names an epic step (`Epic: docs/<topic>/PLAN.md, step <n>`),
 the PR also updates that folder, as the last commit of round 1:
 
 - `PLAN.md`: set the step's Status to `done <today> (#<pr>)` and change nothing
-  else in the row. Never shorten or reword its description unless the issue or the
+  else in the row, except that when you leave part of the step undone you also fill its Not done
+  cell in the format of `factory/conventions.md` and propose the follow-up in the PR description.
+  Never shorten or reword its description unless the issue or the
   owner's feedback explicitly asks, and never touch another step's row: the owner
   rewrites steps through the planning-epic and add-step skills.
 - `DEVLOG.md`: append one dated entry at the end, tied to the step and the PR:

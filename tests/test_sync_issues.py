@@ -254,3 +254,81 @@ class SyncIssuesTest(Env):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("--no-factory names steps not in the plan: 9", res.stderr)
         self.assertEqual(self.gh_calls(), [])
+
+    # ---- six-column table
+
+    SIX_HEAD = "| # | Step | Description | Done when | Not done | Status |\n| - | - | - | - | - | - |\n"
+
+    def set_plan6(self, *rows, head=SIX_HEAD):
+        """rows are (number, step, description, done when, not done, status) tuples."""
+        text = "".join("| " + " | ".join(r) + " |\n" for r in rows)
+        plan = self.repo / PLAN
+        plan.parent.mkdir(parents=True, exist_ok=True)
+        plan.write_text("# Plan\n\n## Steps\n\n" + head + text)
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "plan")
+
+    def created(self):
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        [call] = self.writes()
+        return call[call.index("--title") + 1], call[call.index("--body") + 1]
+
+    def test_six_columns_title_comes_from_the_step_cell(self):
+        for cell in ("Alpha", "**Alpha:**", "Alpha."):
+            self.set_plan6(("1", cell, "Intro.", "it works", "", "todo"))
+            title, _ = self.created()
+            self.assertEqual(title, "1 Alpha")
+            (self.gh_dir / "calls.jsonl").unlink(missing_ok=True)
+
+    def test_six_columns_br_becomes_newline_but_not_in_backticks(self):
+        self.set_plan6(("1", "Alpha", "(a) **a**: do a<br>(b) **b**: see `<br>`",
+                        "x<br>y", "", "todo"))
+        _, body = self.created()
+        self.assertIn("## Description\n(a) **a**: do a\n(b) **b**: see `<br>`\n\n", body)
+        self.assertIn("## Done when\nx\ny\n\n## Status", body)
+
+    def test_six_columns_lettered_done_when_becomes_a_numbered_list(self):
+        done = "(a) runs `a \\| b`<br>(b) prints `<br>` as typed<br>(c) exits 0"
+        self.set_plan6(("1", "Alpha", "Intro.", done, "", "todo"))
+        _, body = self.created()
+        self.assertIn("## Done when\n(a) runs `a | b`\n(b) prints `<br>` as typed\n(c) exits 0\n\n## Status", body)
+
+    def test_six_columns_lettered_done_when_row_in_sync_prints_nothing_to_do(self):
+        self.set_plan6(("1", "Alpha", "Intro.", "(a) one<br>(b) two", "", "todo"))
+        self.sync("--yes")
+        body = self.writes()[0]
+        body = body[body.index("--body") + 1]
+        (self.gh_dir / "calls.jsonl").unlink(missing_ok=True)
+        self.add_api_issue(7, "1", "Alpha", "todo", body=body)
+        res = self.sync()
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("in sync: nothing to do", res.stdout)
+
+    def test_six_columns_not_done_section_only_when_set(self):
+        self.set_plan6(("1", "Alpha", "Intro.", "it works", "", "todo"))
+        _, body = self.created()
+        self.assertNotIn("## Not done", body)
+        (self.gh_dir / "calls.jsonl").unlink(missing_ok=True)
+        self.set_plan6(("1", "Alpha", "Intro.", "it works", "(a) a: b<br>(b) c: d", "done 2026-01-01 (#2)"))
+        self.add_api_issue(7, "1", "Alpha", "todo")
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        edit = next(c for c in self.writes() if c[:2] == ["issue", "edit"])
+        want = edit[edit.index("--body") + 1]
+        self.assertIn("## Done when\nit works\n\n## Not done\n(a) a: b\n(b) c: d\n\n## Status\n", want)
+
+    def test_six_columns_row_in_sync_prints_nothing_to_do(self):
+        self.set_plan6(("1", "Alpha", "Do Alpha.", "Alpha works", "", "todo"))
+        self.add_api_issue(7, "1", "Alpha", "todo")
+        res = self.sync()
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("in sync: nothing to do", res.stdout)
+
+    def test_six_columns_missing_column_is_an_error(self):
+        head = "| # | Step | Description | Done when | Status |\n| - | - | - | - | - |\n"
+        self.set_plan6(("1", "Alpha", "Intro.", "it works", "todo"), head=head)
+        res = self.sync()
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("not done", res.stderr)
+        self.assertEqual(self.writes(), [])

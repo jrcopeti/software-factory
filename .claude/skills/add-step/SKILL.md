@@ -72,8 +72,8 @@ instead of a long grill one question at a time.
    question that depends on another one last, and give it a recommendation for each
    answer to the first. Done when the owner has answered every question.
 
-3. **Confirm the row.** Show the exact Steps row you will add (number, name, description,
-   Done when), plus any Docs to update row and Needs the owner line. If an answer opened
+3. **Confirm the row.** Show the exact Steps row you will add (number, Step, Description,
+   Done when; Not done empty, Status `todo`), plus any Docs to update row and Needs the owner line. If an answer opened
    a branch the round didn't cover, ask only that follow-up here, in the same message;
    never a second round. **Ask** the owner to confirm. Done when the owner says yes. If
    the request is still unclear, say what is missing and stop: never guess.
@@ -95,7 +95,9 @@ instead of a long grill one question at a time.
      the `after` row, Status `todo`:
 
      ```markdown
-     | 8f | **Name:** imperative description. | a check someone else can run | todo |
+     | # | Step | Description | Done when | Not done | Status |
+     |---|---|---|---|---|---|
+     | 8f | Name | (a) **name**: imperative text<br>(b) **name**: imperative text | (a) a check someone else can run<br>(b) another check | | todo |
      ```
 
      Write a `|` inside a cell as `\|`. Never renumber or edit other rows. Add the
