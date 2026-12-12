@@ -10,7 +10,7 @@ the pull request that made the change.
 
 - `add-step` grills in one round: it reads the plan and the code itself, then asks five to ten
   questions at once, each with a recommended answer, and shows the row for you to confirm. It runs
-  `preflight` first, like `planning-epic`.
+  `preflight --offline` first and stops only on the checks it needs.
 
 - `reviewer-adversarial` now holds the adversarial-tester brief (dmoka/skills, MIT) in its own text
   instead of reading the skill from `~/.agents/skills/`, so `preflight` and `INSTALL.md` no longer ask

@@ -19,8 +19,11 @@ instead of a long grill one question at a time.
 
 ## Steps
 
-0. **Preflight.** Run `factory/bin/preflight`. If it prints FAIL, stop and show the owner
-   its output. Done when it prints `preflight: ready`.
+0. **Preflight.** Run `factory/bin/preflight --offline`. Stop and show the owner its
+   output only when a FAIL line is one this skill needs: the Python version, `gh`, or
+   `skill add-step model`. Show any other FAIL (a missing reviewer skill, a label) as a
+   warning and go on: adding a plan row doesn't use them. Done when none of those three
+   fails.
 
 1. **Look up the facts.** Facts are your job; decisions are the owner's. Before asking
    anything, read:
@@ -76,7 +79,8 @@ instead of a long grill one question at a time.
    the request is still unclear, say what is missing and stop: never guess.
 
 4. **Edit on a new branch off the fresh base branch** (`<base>` is `base_branch` in
-   `factory/config.json`; the Branches section of `factory/conventions.md`):
+   `factory/config.json`). Follow the Branches, Plan and devlog sections of
+   `factory/conventions.md`:
    `git checkout <base> && git pull && git checkout -b docs/<topic>-add-<slug>`.
    - **PLAN.md:** run the script, with `--extends <n>` for a follow-up, nothing for new
      work, or the owner's number:

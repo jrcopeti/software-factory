@@ -56,11 +56,12 @@ class AddStepSkillTest(unittest.TestCase):
 
     def test_steps_are_self_contained_and_in_order(self):
         text = (SOURCE / SKILL).read_text()
-        self.assertNotRegex(text, r"planning-epic.? steps? \d", "a step sends the agent to planning-epic")
+        self.assertNotRegex(text, r"planning-epic\W{0,4}s? steps? \d", "a step sends the agent to planning-epic")
         self.assertNotIn("plan the epic", text)
         self.assertIn("factory/bin/preflight", text)
         steps = re.search(r"## Steps\n(.*?)\n## ", text, re.S).group(1)
         numbers = [int(n) for n in re.findall(r"^(\d+)\. \*\*", steps, re.M)]
+        self.assertGreaterEqual(len(numbers), 10, "the steps lost their bold labels")
         self.assertEqual(numbers, list(range(len(numbers))))
 
     def test_manifest_lists_script(self):

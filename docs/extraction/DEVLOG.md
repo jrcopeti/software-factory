@@ -673,3 +673,10 @@ numbered 0 to 9, with the `preflight` step `planning-epic` has (without `--plann
 neither grilling nor domain-modeling). The skill reads files itself instead of sending a subagent, which
 would cost more time than the few reads it saves. No eval runs: the skill is interactive and ends in a
 PR, so the tests pin the wording and the step order instead.
+
+Fixed the `/code-review` findings (`--max-findings all`). Step 0 now runs `preflight --offline` and stops
+only on Python, `gh` or the add-step model check. A missing reviewer skill or label shows as a warning,
+since adding a row uses neither, and the offline run skips the brain fetch. Step 4 points at the Plan and
+devlog section again. The step-order test now needs at least ten steps, so it can't pass on none, and the
+pointer test catches the possessive "`planning-epic`'s steps". The row's Status and the CHANGELOG link
+wait for the PR number.
