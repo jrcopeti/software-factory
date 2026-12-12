@@ -39,7 +39,7 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
 - Description starts straight with the list: one lettered bullet per piece of work,
   counting up (`(a) **name**: imperative text`, `(b) **name**: imperative text`, and so on). A cell
   is one line, so the bullets are separated by `<br>`.
-- Done when  starts staright with its lettered bullets too, `(a) <a check someone else can run>`, one per check,
+- Done when is lettered bullets too, `(a) <a check someone else can run>`, one per check,
   separated by `<br>`. Never one run-on sentence.
 - Not done is empty unless part of the step was left undone. Then it holds a lettered list
   `(a) <what>: <why>; <the follow-up, proposed in the PR description>`. The builder fills it when

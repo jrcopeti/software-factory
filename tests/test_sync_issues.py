@@ -282,20 +282,20 @@ class SyncIssuesTest(Env):
             (self.gh_dir / "calls.jsonl").unlink(missing_ok=True)
 
     def test_six_columns_br_becomes_newline_but_not_in_backticks(self):
-        self.set_plan6(("1", "Alpha", "Intro.<br>1. **a**: do a<br>2. **b**: see `<br>`",
+        self.set_plan6(("1", "Alpha", "(a) **a**: do a<br>(b) **b**: see `<br>`",
                         "x<br>y", "", "todo"))
         _, body = self.created()
-        self.assertIn("## Description\nIntro.\n1. **a**: do a\n2. **b**: see `<br>`\n\n", body)
+        self.assertIn("## Description\n(a) **a**: do a\n(b) **b**: see `<br>`\n\n", body)
         self.assertIn("## Done when\nx\ny\n\n## Status", body)
 
-    def test_six_columns_numbered_done_when_becomes_a_numbered_list(self):
-        done = "1. runs `a \\| b`<br>2. prints `<br>` as typed<br>3. exits 0"
+    def test_six_columns_lettered_done_when_becomes_a_numbered_list(self):
+        done = "(a) runs `a \\| b`<br>(b) prints `<br>` as typed<br>(c) exits 0"
         self.set_plan6(("1", "Alpha", "Intro.", done, "", "todo"))
         _, body = self.created()
-        self.assertIn("## Done when\n1. runs `a | b`\n2. prints `<br>` as typed\n3. exits 0\n\n## Status", body)
+        self.assertIn("## Done when\n(a) runs `a | b`\n(b) prints `<br>` as typed\n(c) exits 0\n\n## Status", body)
 
-    def test_six_columns_numbered_done_when_row_in_sync_prints_nothing_to_do(self):
-        self.set_plan6(("1", "Alpha", "Intro.", "1. one<br>2. two", "", "todo"))
+    def test_six_columns_lettered_done_when_row_in_sync_prints_nothing_to_do(self):
+        self.set_plan6(("1", "Alpha", "Intro.", "(a) one<br>(b) two", "", "todo"))
         self.sync("--yes")
         body = self.writes()[0]
         body = body[body.index("--body") + 1]
@@ -310,13 +310,13 @@ class SyncIssuesTest(Env):
         _, body = self.created()
         self.assertNotIn("## Not done", body)
         (self.gh_dir / "calls.jsonl").unlink(missing_ok=True)
-        self.set_plan6(("1", "Alpha", "Intro.", "it works", "1. a: b<br>2. c: d", "done 2026-01-01 (#2)"))
+        self.set_plan6(("1", "Alpha", "Intro.", "it works", "(a) a: b<br>(b) c: d", "done 2026-01-01 (#2)"))
         self.add_api_issue(7, "1", "Alpha", "todo")
         res = self.sync("--yes")
         self.assertEqual(res.returncode, 0, res.stderr)
         edit = next(c for c in self.writes() if c[:2] == ["issue", "edit"])
         want = edit[edit.index("--body") + 1]
-        self.assertIn("## Done when\nit works\n\n## Not done\n1. a: b\n2. c: d\n\n## Status\n", want)
+        self.assertIn("## Done when\nit works\n\n## Not done\n(a) a: b\n(b) c: d\n\n## Status\n", want)
 
     def test_six_columns_row_in_sync_prints_nothing_to_do(self):
         self.set_plan6(("1", "Alpha", "Do Alpha.", "Alpha works", "", "todo"))
