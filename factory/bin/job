@@ -918,6 +918,8 @@ def cmd_queue():
                 replied_rows.append(("resume", n, j["id"], j["stage"], "author replied"))
             else:
                 other_rows.append(("wait", n, j["id"], j["stage"], "waiting for the author"))
+        elif j["stage"] == "approved" and j.get("small_conflict"):
+            running_rows.append(("resume", n, j["id"], j["stage"], "resolver merge waiting for resolve-check"))
         elif j["stage"] in {"needs-human", "approved"}:
             other_rows.append(("wait", n, j["id"], j["stage"], f"owner: merge PR #{j['pr']}, or give feedback"
                                if j["pr"] else "give feedback"))
