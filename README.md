@@ -85,7 +85,7 @@ Then `/factory run` takes the issues, `concurrency` at a time:
 - When a round changes a file on `public_prose_paths`, the prose-writer rewords it with the humanizer skill
   before the gate and changes no claim. `job` refuses its commits outside those paths.
 - The gate runs the project's checks. The review is a round of reviewers picked from the issue's
-  risk and the surfaces it touches (code, adversarial, security, and UX and UI when `frontend` is
+  risk and the surfaces it touches (code, spec, adversarial, security, and UX and UI when `frontend` is
   on). If a reviewer fails the PR, the builder fixes it and a new round runs, up to `max_rounds`.
 - The approver either recommends the PR or escalates it to the owner. A PR with more than
   `pr_tour.when_files_over` files that goes to the owner also gets a pr-tour, a guided reading order.
@@ -131,7 +131,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `models` | `intake`, `spec-writer`, `approver`, `planning-epic` and `add-step`: `opus`; `builder` and `prose-writer`: `sonnet` | Model per agent, and for the two planning skills |
 | `pr_tour.when_files_over` | `5` | A PR for the owner with more files than this gets a pr-tour |
 | `pr_tour.model` | `sonnet` | Model for the pr-tour |
-| `routing` | `code` and `adversarial` reviewers on `sonnet` for low, medium and high risk | Reviewers and models per risk |
+| `routing` | `code`, `spec` and `adversarial` reviewers on `sonnet` for low, medium and high risk | Reviewers and models per risk |
 | `surface_reviewers` | `ui`: `ux` and `ui`; `security`: `security`; all `sonnet` | Extra reviewers for the surfaces a PR touches |
 | `protected_paths` | `factory/checks.sh`, `factory/config.json` | Paths no job may change, or the gate fails |
 | `escalate_paths` | `.claude/*`, `factory/project.md`, `CLAUDE.md`, `factory/bin/*`, `docs/adr/*`, `GLOSSARY.md`, `README.md`, `docs/threat-model.md` | A PR that touches one goes to you |
