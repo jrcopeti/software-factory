@@ -781,3 +781,16 @@ is read by stage, since a gate failure on an accepted merge also exits non-zero,
 leaves the job `approved` tells the owner to reset the worktree. A job the owner tells the
 orchestrator to stop has its running agents stopped too. The resolver never passes `--no-verify`, and
 the tests compare text with whitespace collapsed.
+
+A third round proved two errors in that fix. `resolve-check` can leave a job in `gate`: it gates,
+then pushes, and only then moves to `review`, so a failed push leaves an accepted merge unpushed,
+and step 2 had no action for it. And the reset to `small_conflict.head` suggested for a job left
+`approved` fixed nothing: after a moved origin, `sync-base` still refuses, and after an uncommitted
+resolution it sends the job to the owner, since that base already had its resolver. Step 2 now
+gives each stage one action, with `gate` meaning report and stop, and the `approved` case states
+the facts and leaves the worktree to the owner. The Auto-merge paragraph says exit 0 means merged,
+only refusals for checks that aren't green are retried, and an owner-stopped job with a running
+resolver is reported as needing its worktree cleaned. `tests/test_resolve.py` pins the `gate` and
+`needs-human` outcomes, and `tests/test_conflict_resolver.py` checks each stage's action. Left for a
+follow-up: **Resuming** has no rule for an `approved` job with `small_conflict` recorded after a
+session dies mid-resolution.

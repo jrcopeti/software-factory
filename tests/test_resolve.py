@@ -326,7 +326,34 @@ class ResolveTest(Env):
         self.git("push", "-q", "-f", "origin", "test/other:" + BRANCH, cwd=other)
         res = self.job("resolve-check", JOB)
         self.assertNotEqual(res.returncode, 0)
+        state = self.job_state()
+        self.assertEqual(state["stage"], "approved")
+        self.assertIn(state["small_conflict"]["base"], state["resolver_bases"])
+
+    def test_push_failure_after_the_gate_leaves_the_job_in_gate(self):
+        """The factory skill's step 2 has a `gate` action for this: report and stop."""
+        wt = self.at_small_conflict()
+        self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"})
+        hook = self.origin / "hooks" / "pre-receive"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        res = self.job("resolve-check", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        state = self.job_state()
+        self.assertEqual(state["stage"], "gate")
+        self.assertIn("small_conflict", state)
+        self.assertEqual(self.tip(), self.pushed_tip)
+
+    def test_after_an_uncommitted_resolution_sync_base_goes_to_the_owner(self):
+        """No second resolver for the same base: the skill tells the owner, with no reset recipe."""
+        wt = self.at_small_conflict()
+        self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"}, commit=False)
+        self.assertNotEqual(self.job("resolve-check", JOB).returncode, 0)
         self.assertEqual(self.job_state()["stage"], "approved")
+        res = self.job("sync-base", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertNotEqual(res.returncode, 3)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
 
     def test_advance_to_gate_needs_resolve_check(self):
         self.at_job({"notes.txt": "a\nmine\n"})

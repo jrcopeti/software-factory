@@ -35,6 +35,7 @@ class ConflictResolverAgentTest(unittest.TestCase):
         skill = (SOURCE / SKILL).read_text()
         cls.conflicts = flat(between(skill, "**Conflicts with the base.**", "## Before you start"))
         cls.stopping = flat(between(skill, "## Stopping a job's agents", "## Advancing a job"))
+        cls.auto_merge = flat(between(skill, "**Auto-merge.**", "**Conflicts with the base.**"))
         cls.spawning = flat(between(skill, "## Spawning agents", "## Stopping a job's agents"))
 
     def test_shipped_in_the_core(self):
@@ -97,21 +98,48 @@ class ConflictResolverAgentTest(unittest.TestCase):
 
     def test_job_merge_exit_codes_follow_auto_merge(self):
         c = self.conflicts
-        self.assertIn("read its exit codes as **Auto-merge** says", c)
-        self.assertIn("0 there means merged", c)
+        self.assertIn("read its exit codes as **Auto-merge** says: 0 means merged", c)
+        self.assertIn("only its refusals for checks that aren't green yet", c)
         self.assertIn("Only its exit 3 follows the small-conflict steps", c)
         self.assertNotIn("everything below applies to it too", c)
+        self.assertIn("Exit 0 means it merged the PR and the job is `merged`.", self.auto_merge)
 
-    def test_resolve_check_result_read_by_stage(self):
-        c = self.conflicts
-        self.assertIn("read the job's stage in `job.json`, not the exit code", c)
-        for stage in ("- `needs-human`:", "- still `approved`:", "- `prose`, `build` or `review`:"):
-            self.assertIn(stage, c)
-        self.assertIn("In `build`, the gate failed on the merge commit", c)
-        self.assertIn("resets it to `small_conflict.head`", c)
+    def stage_bullet(self, label):
+        """The step-2 bullet for one stage, up to the next bullet or the closing paragraph."""
+        step2 = self.conflicts[self.conflicts.index("read the job's stage in `job.json`, not the exit code") :]
+        start = step2.index(f"- {label}:")
+        ends = [step2.find(m, start + 1) for m in (" - `", " Whenever the merge was accepted")]
+        return step2[start : min(e for e in ends if e > 0)]
+
+    def test_every_stage_resolve_check_leaves_has_its_own_action(self):
+        # the stages cmd_resolve_check can leave a job in (see tests/test_resolve.py)
+        actions = {
+            "`needs-human`": "Report it and stop.",
+            "`approved`, unchanged": "Report it with the refusal and stop",
+            "`gate`": "don't run **gate** or any review",
+            "`prose`": "go to **prose**, then **gate**",
+            "`build`": "go to **build** with the gate's failure",
+            "`review`": "go to step 3",
+        }
+        for label, action in actions.items():
+            with self.subTest(stage=label):
+                bullet = self.stage_bullet(label)
+                self.assertIn(action, bullet)
+                for other, other_action in actions.items():
+                    if other != label and other_action not in action:
+                        self.assertNotIn(other_action, bullet)
+
+    def test_approved_refusal_gives_no_reset_recipe(self):
+        bullet = self.stage_bullet("`approved`, unchanged")
+        self.assertNotIn("small_conflict.head", bullet)
+        self.assertIn("won't try a resolver for this base again", bullet)
+
+    def test_owner_stopped_resolver_leaves_a_worktree_to_clean(self):
+        self.assertIn("tell them its worktree needs cleaning", self.stopping)
 
     def test_no_hook_bypass(self):
         self.assertIn("Never pass `--no-verify`", self.text)
+        self.assertIn("when a commit hook rejects the merge, abort it and reply `BLOCKED`", self.text)
 
 
 if __name__ == "__main__":

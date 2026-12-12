@@ -129,10 +129,11 @@ Two more rules. Stop `resolver-<id>` as soon as `job resolve-check` has run,
 whatever it decided: its one merge is done, and an accepted merge sends the job
 on to **review** or **prose** without finishing it. And never stop an agent that
 hasn't returned yet, unless the owner merged the job's PR (see below) or told you
-to stop the job: then its work no longer matters. Otherwise a job you stop
-yourself, after a refusal, has no agent still working. Stopping a resolver
-mid-merge leaves the worktree dirty, and `resolve-check` then refuses with the
-job stuck in `approved`.
+to stop the job: then its work no longer matters. (A job you stop yourself after
+a refusal has no agent still working.) Stopping a resolver mid-merge leaves the
+worktree dirty and the job `approved` with `small_conflict` still recorded, so
+when the owner stops a job with a resolver running, tell them its worktree needs
+cleaning.
 
 This loses nothing: every agent's work is in the job's files and on the branch.
 If the job comes back (owner feedback, a conflict resolution that sends it to
@@ -254,7 +255,8 @@ no `gh pr merge`. Never push to the base. When it isn't on, the owner merges on 
 
 **Auto-merge.** Pass `job merge` the issue number, not the PR number. Make at most 3
 `job merge` calls per job, counting every call, including one that exits 3 and any made after a
-resolver and re-approval; after the third the job stays `approved` for the owner. If it refuses because it just synced the base, or because the
+resolver and re-approval; after the third the job stays `approved` for the owner. Exit 0 means it
+merged the PR and the job is `merged`. If it refuses because it just synced the base, or because the
 checks are not green yet, wait with `gh pr checks <pr> --watch` and run `job merge` again.
 It prints the same refusal for pending and failing checks, so the watch decides: when the
 checks failed, don't retry. Failing checks, any other refusal and a `needs-human` result are
@@ -268,9 +270,10 @@ defaults, and the `SMALL-CONFLICT` line prints the values it used (`small_lines=
 **Conflicts with the base.** When a PR conflicts with the base, run
 `factory/bin/job sync-base <n>` (it takes an `approved` or `needs-human` job). Don't
 resume the builder for a conflict. `job merge` runs the same sync before it merges,
-but read its exit codes as **Auto-merge** says (0 there means merged, and a refusal
-right after a sync is retried). Only its exit 3 follows the small-conflict steps
-below, exactly as from `sync-base`. Read `sync-base`'s result by exit code:
+but read its exit codes as **Auto-merge** says: 0 means merged, and only its
+refusals for checks that aren't green yet, including the one right after a sync,
+are retried. Only its exit 3 follows the small-conflict steps below, exactly as
+from `sync-base`. Read `sync-base`'s result by exit code:
 
 - **0**: the branch is up to date, or the base merged in. A conflict only in `PLAN.md`,
   `DEVLOG.md` or `CHANGELOG.md` was resolved by script, gated and pushed, and the
@@ -300,23 +303,29 @@ Then:
 2. **When it returns, run `factory/bin/job resolve-check <n>`**, whether it replied
    `RESOLVED` or `BLOCKED`: `resolve-check` judges the worktree, not the reply. Then
    read the job's stage in `job.json`, not the exit code, because a gate failure on an
-   accepted merge also exits non-zero:
+   accepted merge also exits non-zero. Each stage has one action:
    - `needs-human`: the merge was refused (HEAD isn't a merge of exactly that base into
      the recorded head, it changes a file that didn't conflict, a conflict marker is
      left, or it differs from either parent by more than `small_lines` in the conflicted
      files), and `job` reset the worktree to the pre-merge head. Or the merge was
      accepted and the gate failed on the last round. Report it and stop.
-   - still `approved`: `resolve-check` refused before judging the merge (a dirty
-     worktree, or the branch on origin moved). The worktree still holds what the
-     resolver left, and `sync-base` refuses until the owner resets it to
-     `small_conflict.head`. Report that and stop. The resolver doesn't get another try.
-   - `prose`, `build` or `review`: the merge was accepted. The old `decision.md` became
-     `decision-<N>.md`, a new round started with a fresh round budget, and the
-     `labels.approved` label came off. In `prose`, a conflicted file is on
-     `public_prose_paths` and nothing has been gated or pushed yet: go to **prose**, then
-     **gate**. In `build`, the gate failed on the merge commit: go to **build** with the
-     gate's failure, as for any gate failure. In `review`, the gate passed and the merge
-     is pushed: go to step 3.
+   - `approved`, unchanged: `resolve-check` refused before judging the merge, because the
+     worktree had uncommitted changes or the branch on origin moved. The worktree still
+     holds what the resolver left, and `job` won't try a resolver for this base again, so
+     a later `sync-base` or `job merge` refuses or goes to the owner. Report it with the
+     refusal and stop: the owner decides what to do with the worktree and the branch.
+   - `gate`: the merge was accepted and gated, but the push failed. The merge commit
+     exists only in the worktree and nothing will push it. Report it and stop: don't run
+     **gate** or any review.
+   - `prose`: the merge was accepted, a conflicted file is on `public_prose_paths`, and
+     nothing has been gated or pushed yet: go to **prose**, then **gate**.
+   - `build`: the merge was accepted and the gate failed on it: go to **build** with the
+     gate's failure, as for any gate failure.
+   - `review`: the merge was accepted, gated and pushed: go to step 3.
+
+   Whenever the merge was accepted (`gate`, `prose`, `build`, `review`), the old
+   `decision.md` became `decision-<N>.md`, a new round started with a fresh round budget,
+   and the `labels.approved` label came off.
 3. **Review the merge commit only.** Tell every routed reviewer to review the diff of
    `job.json` `small_conflict.merge` against each of its parents, not the whole PR, plus
    the prose-writer's commits after `prose.head` when **prose** ran. After that the job
