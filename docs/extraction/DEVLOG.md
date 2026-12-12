@@ -613,3 +613,11 @@ adapts only the factory parts. The skill is MIT licensed, so copying and changin
 repo is GPL-3.0, which accepts MIT code, and `NOTICE` carries the MIT notice. This reverses the
 decision to link adversarial-tester; the other outside skills stay linked. The Decisions line in the plan
 now names the exception, and `NOTICE` moves the skill out of "not included here".
+
+## 2026-12-12: step 23's row escaped, and a convention for it
+
+Step 23's row in the plan had a bare `|` in `` `VERDICT: PASS | CHANGES` ``. Backticks don't protect a pipe
+in a table cell, so the row had 5 cells against the header's 4 and `sync-issues.py` refused the plan. The
+row now reads `PASS \| CHANGES`, which the parser already unescapes. `factory/conventions.md` (Plan and
+devlog) gained a line saying a `|` inside a cell is written `\|`, so the next row doesn't repeat it. The
+owner's brain has a capture of the gotcha for triage.
