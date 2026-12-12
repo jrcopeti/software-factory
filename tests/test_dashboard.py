@@ -221,3 +221,21 @@ class DashboardVersionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DashboardChipsTest(unittest.TestCase):
+    """The routed-reviewer chips come from dashboard.html's text; the repo has no JS runner."""
+
+    HTML = (SOURCE / "factory" / "dashboard.html").read_text()
+
+    def test_short_labels_code_and_spec(self):
+        short = re.search(r"const SHORT = \{(.*?)\}", self.HTML).group(1)
+        self.assertIn("code: 'code'", short)
+        self.assertIn("spec: 'spec'", short)
+
+    def test_round_order_has_review_spec_after_review_code(self):
+        self.assertIn("'review-code', 'review-spec',", self.HTML)
+
+    def test_chip_classes_for_every_verdict(self):
+        for cls in ("PASS", "CHANGES", "FAIL", "wait"):
+            self.assertIn(f".chip.{cls}", self.HTML)

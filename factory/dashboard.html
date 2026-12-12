@@ -322,7 +322,7 @@ const COLUMNS = [
 ]
 const STAGES = new Set(COLUMNS.flatMap((c) => c.stages))
 const LIVE = new Set(['intake', 'spec', 'build', 'prose', 'gate', 'review', 'approve'])
-const SHORT = { code: 'code', adversarial: 'adv', ux: 'ux', ui: 'ui', security: 'sec' }
+const SHORT = { code: 'code', spec: 'spec', adversarial: 'adv', ux: 'ux', ui: 'ui', security: 'sec' }
 
 const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
@@ -533,7 +533,7 @@ async function listFiles(dir) {
 }
 
 const ORDER = ['issue.md', 'intake.md', 'spec.md', 'build.md', 'prose.md', 'decision.md', 'rejection.md']
-const ROUND_ORDER = ['checks', 'review-code', 'review-adversarial', 'review-security', 'review-ux', 'review-ui']
+const ROUND_ORDER = ['checks', 'review-code', 'review-spec', 'review-adversarial', 'review-security', 'review-ux', 'review-ui']
 
 function fileRank(path) {
   if (ORDER.includes(path)) return [0, ORDER.indexOf(path), path]

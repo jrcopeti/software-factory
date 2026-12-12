@@ -34,7 +34,7 @@ spec-writer (models.spec-writer) → spec.md
 builder (models.builder)     → commits; the first push opens a draft PR "Closes #<n>"; updates the epic's PLAN/DEVLOG
 prose-writer (models.prose-writer) → only when the round changed a `public_prose_paths` file: rewords it with the humanizer skill, never a claim
 gate (script)        → checks.sh; FAIL → builder gets the log, no reviewers spawned
-reviewers (routing, surface_reviewers)   → code + adversarial always, security on that surface, ux + ui only with a frontend;
+reviewers (routing, surface_reviewers)   → code + spec + adversarial always, security on that surface, ux + ui only with a frontend;
                        parallel, WAIT FOR ALL; CHANGES → builder → gate → reviewers
 approver (models.approver)      → APPROVE: PR ready, decision as PR comment, label labels.approved
                        ESCALATE: PR ready, decision as PR comment, label labels.needs_human

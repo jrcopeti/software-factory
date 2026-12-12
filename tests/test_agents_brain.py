@@ -14,6 +14,7 @@ OTHERS = [
     "reviewer-ui",
     "reviewer-ux",
     "reviewer-adversarial",
+    "reviewer-spec",
     "conflict-resolver",
 ]
 PRECEDENCE = (

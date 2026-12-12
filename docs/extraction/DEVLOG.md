@@ -840,3 +840,16 @@ its label; `NOTICE` credits the smell baseline (MIT) as a second exception to "l
 copied". Built after 26c, which edits the same skill, dashboard and CHANGELOG. The owner adds
 `spec` to `routing` in `factory/config.json` after the step merges, since `preflight` fails a routed
 reviewer with no agent file; the route tests read the base reviewers from the config so they pass either side of that edit.
+
+## 2026-12-12: step 27 built (two-axis code review, #175)
+
+`reviewer-code` is now the Standards axis. It reads the documented standards sources, carries the 12
+smells and the two rules (the repo overrides, a smell is always a judgement call) copied from the
+mattpocock/skills `code-review` skill, and lists smells under `## Judgement calls`, which never set
+`CHANGES` alone. The new `reviewer-spec` is the Spec axis: missing, not asked for, wrong, each with
+the quoted `spec.md` line, and no brain. `spec` is routed in `templates/config.json`; the dashboard
+has a `spec` label and `review-spec` in the drawer order; `NOTICE` credits the skill (MIT) and the
+plan's "linked, never copied" Decision names it as the second exception. The route tests now read
+the base reviewers from the config, and a preflight test shows the agent-file check passes with
+`spec` routed. The checks pass (412 tests). The owner must add `"spec": "sonnet"` to `routing.low`,
+`routing.medium` and `routing.high` in `factory/config.json`, a protected file.

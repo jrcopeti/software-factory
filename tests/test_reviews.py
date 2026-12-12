@@ -3,7 +3,7 @@ import unittest
 from tests.harness import Env
 
 JOB = "001-add-dark-mode"
-ROUTED = {"reviewers": {"code": "sonnet", "adversarial": "sonnet"}}
+ROUTED = {"reviewers": {"code": "sonnet", "spec": "sonnet", "adversarial": "sonnet"}}
 
 
 class MissingReviewTest(Env):
@@ -15,7 +15,8 @@ class MissingReviewTest(Env):
         before = self.job_bytes()
         res = self.job("advance", JOB, "approve")
         self.assertNotEqual(res.returncode, 0)
-        self.assertIn("round 1 is missing reviews from: adversarial", res.stderr)
+        self.assertIn("round 1 is missing reviews from: spec, adversarial", res.stderr)
+        self.assertIn("spec: resume it with SendMessage to write review-spec.md", res.stderr)
         self.assertIn("adversarial: resume it with SendMessage to write review-adversarial.md", res.stderr)
         self.assertIn("respawn", res.stderr)
         self.assertIn("needs-human", res.stderr)
@@ -46,7 +47,7 @@ class MalformedReviewTest(Env):
             (self.job_dir(JOB) / "round-1" / f"review-{r}.md").write_text(text)
 
     def test_needs_human_is_legal_while_a_review_is_malformed(self):
-        self.setup_round(code="VERDICT: PASS\n", adversarial="oops\n")
+        self.setup_round(code="VERDICT: PASS\n", spec="VERDICT: PASS\n", adversarial="oops\n")
         res = self.job("advance", JOB, "needs-human")
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.job_state()["stage"], "needs-human")
@@ -57,7 +58,7 @@ class MalformedReviewTest(Env):
         self.assertNotIn("code", decision.split("malformed", 1)[1])
 
     def test_refusal_names_the_malformed_file_and_next_action(self):
-        self.setup_round(code="VERDICT: PASS\n", adversarial="oops\n")
+        self.setup_round(code="VERDICT: PASS\n", spec="VERDICT: PASS\n", adversarial="oops\n")
         before = self.job_bytes()
         for stage in ("approve", "build"):
             res = self.job("advance", JOB, stage)
@@ -77,6 +78,7 @@ class MalformedReviewTest(Env):
         self.assertIn("missing", decision)
         self.assertIn("malformed", decision)
         self.assertIn("adversarial", decision)
+        self.assertIn("spec", decision.split("missing", 1)[1])
         self.assertIn("code", decision)
 
 
