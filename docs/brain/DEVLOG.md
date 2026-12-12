@@ -220,3 +220,17 @@ and the pin), the leak check to leg 3 as the guard on the way out, and two resid
 second one, that the read limits and the no-write rule are prompt rules, was not in the issue. The
 threat model claims only what the repo enforces, so leaving it out would overclaim. The approver may
 treat it as a product call. The docs say pin, never snapshot, and do not mention step 8.
+
+## 2026-12-12: step 3a added, scan only the private notes
+
+A repo that carries the same skills as the brain printed more than 4,000 `brain leak` warnings from
+`preflight`, because the brain's `skills/`, `test/`, scripts and licence are the same files it holds. Those are public by
+design, so every run matched. Step 3a narrows the scan to what the jobs already read (`rules`, `index`,
+`context`) plus a new optional `leak_extra` for private folders they don't read, such as `intents/`
+and `inbox/`. The gate, `job` and `preflight` share the one set. Preflight also groups what is left to
+one line per file, capped at 10, with `--leaks` for the full list.
+
+Ideas weighed and left out: a `leak_exclude` denylist (a forgotten scaffolding file would be noisy, and
+a new private folder is easy to miss either way), putting `intents/` in `context` (it would widen what
+agents read), a count on `doctor`'s brain line (step 6's format is done), and a baseline file of known
+leaks (one more file to keep in sync).
