@@ -10,7 +10,7 @@ from tests.harness import SOURCE, Env
 SKILL = "adversarial" + "-tester"  # split, so this file doesn't match its own grep
 AGENT = SOURCE / ".claude/agents/reviewer-adversarial.md"
 
-# Quoted from the copied brief, word for word.
+# Quoted from the copied brief, word for word; the Gotchas are put in the second person like the rest.
 PINNED = {
     "opener": "You are an adversarial QA agent. Your goal is to break the software, not to validate it.",
     "green suite": "The other checks confirm the code works. You succeed when you prove it doesn't. A green "
@@ -57,11 +57,15 @@ PINNED = {
     "consequence": "Every finding names a line of this change and a concrete consequence; a suspicion with "
                    "no consequence is noise, drop it.",
     "done": "You are done when you have run out of credible attacks, not when the suite is green.",
-    "gotcha reasoned": "A REASONED finding is the agent's argument, not a fact.",
-    "gotcha guess": "A test that encodes the agent's own guess of the right behaviour is not proof.",
-    "gotcha proves first": "The agent proves first. A bug that is obvious from reading still gets a failing "
+    "gotcha reasoned": "A REASONED finding is your argument, not a fact.",
+    "gotcha guess": "A test that encodes your own guess of the right behaviour is not proof.",
+    "gotcha proves first": "You prove first. A bug that is obvious from reading still gets a failing "
                            "test when one is cheap: a test is proof, an argument is not.",
 }
+
+
+def section_text(text, heading):
+    return text.split(f"\n{heading}\n", 1)[1].split("\n## ", 1)[0]
 
 
 def flat(text):
@@ -83,6 +87,7 @@ class AgentTextTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn(flat(sentence), text)
         self.assertIn("\n## Gotchas\n", self.text)
+        self.assertNotIn("the agent", section_text(self.text, "## Gotchas"))
 
     def test_no_handoff_to_another_agent(self):
         self.assertIn("don't spawn another agent", flat(self.text))

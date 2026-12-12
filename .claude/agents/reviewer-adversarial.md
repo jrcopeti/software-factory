@@ -77,11 +77,11 @@ in old code. (When you were asked to audit a whole module, the module is the sco
    criteria, the repo's rules, or the code's own contract (a doc comment, an existing
    test). When nothing decides the case and you picked the expected value yourself, the
    test shows only what the code does: report it as REASONED, cite the test, and name the
-   decision a human must make.
+   decision the owner must make.
 5. What you cannot prove, report as REASONED — only after an honest attempt, or when a test
    is clearly impractical (a race that needs exact timing, a decision nobody made, a missing
    criterion, a design that breaks the next change, code a reader will misread). Give the
-   exact `file:line`, the argument, why it is not proved, and what a human should check.
+   exact `file:line`, the argument, why it is not proved, and what the owner should check.
    Never present a reasoned finding as proved, and never call a test you did not run proof.
 6. If nothing breaks after an honest hunt, say exactly where you hunted and what survived —
    that is what makes the remaining green trustworthy.
@@ -98,12 +98,12 @@ are done when you have run out of credible attacks, not when the suite is green.
 
 ## Gotchas
 
-- A REASONED finding is the agent's argument, not a fact. The human reads it and decides;
-  the report says what to check.
-- A test that encodes the agent's own guess of the right behaviour is not proof. The
-  first run tagged an undecided case (a partial cancel after the event started) PROVED
-  with an expected value no criterion gave.
-- The agent proves first. A bug that is obvious from reading still gets a failing test
+- A REASONED finding is your argument, not a fact. Ththe owner reads it and decides;
+  your report says what to check.
+- A test that encodes your own guess of the right behaviour is not proof. An earlier
+  run of this brief tagged an undecided case (a partial cancel after the event started)
+  PROVED with an expected value no criterion gave.
+- You prove first. A bug that is obvious from reading still gets a failing test
   when one is cheap: a test is proof, an argument is not.
 
 ## Write review-adversarial.md

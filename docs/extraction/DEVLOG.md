@@ -646,3 +646,8 @@ moved above the report layout, so the one-line reply rule is the agent's last in
 acceptance criteria is now said in the Summary, as the skill's "If there are none, say so in the report"
 did. The tests pin a full sentence from each step and the opener, and the grep test fails on a git error
 instead of reading empty output as "not found".
+
+After the review, the owner asked for the Gotchas in the same person as the rest of the brief. They now
+say "you" and "your" where the skill says "the agent", and "the first run" became "an earlier run of this
+brief". This is the one wording change from the upstream text, beyond the added layout sentence; the
+claims are the same.
