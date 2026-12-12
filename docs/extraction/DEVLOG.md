@@ -701,3 +701,21 @@ Fixed the `/code-review` findings: the Step cell is a plain name and the parser 
 titles don't change; the Done when's dry run runs in the PR and names its expected `update` and `close`
 lines; the owner starts the step only with no job on either plan in flight, since it rewrites every row;
 `next-number.py` needs only a test; the Docs to update row names every file the step changes.
+
+## 2026-12-12: step 25 built (plan table in six columns)
+
+The Steps table now has six columns: `#`, Step, Description, Done when, Not done, Status. The rule is in
+`factory/conventions.md`, and the row template is in both planning skills. `sync-issues.py` switches on a
+`description` header: six columns need all six names, and it takes the title from the Step cell with
+`**` and a trailing colon or full stop removed. It turns each `<br>` outside backticks into a newline in
+Description and Done when, and adds `## Not done` only when that cell has text. A header without
+`description` is parsed as before, so every old test passes unedited. `next-number.py` is unchanged and
+has a six-column test. The builder fills Not done when it leaves part of a step undone, and intake and
+the spec-writer read Description as the scope.
+
+Both plans (`docs/extraction/PLAN.md`, `docs/brain/PLAN.md`) were migrated by hand with a one-off
+script, words kept: this is the one allowed rewrite of done rows (layout changed, words kept). The
+word diff shows only removed `**` and colons, added cell separators and an empty Not done cell. The
+dry runs: the brain plan prints `in sync: nothing to do`. The extraction plan prints no `create` line,
+and its only `update` and `close` lines are for step 25, whose Status is now done. The owner's private
+notes on the plan layout are updated outside this plan.
