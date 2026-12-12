@@ -651,3 +651,5 @@ After the review, the owner asked for the Gotchas in the same person as the rest
 say "you" and "your" where the skill says "the agent", and "the first run" became "an earlier run of this
 brief". This is the one wording change from the upstream text, beyond the added layout sentence; the
 claims are the same.
+The owner also changed "a human" to "the owner" in steps 4 and 5 and in the first Gotcha, since in the
+factory the owner is the human who decides a REASONED finding.

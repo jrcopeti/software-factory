@@ -98,7 +98,7 @@ are done when you have run out of credible attacks, not when the suite is green.
 
 ## Gotchas
 
-- A REASONED finding is your argument, not a fact. Ththe owner reads it and decides;
+- A REASONED finding is your argument, not a fact. The owner reads it and decides;
   your report says what to check.
 - A test that encodes your own guess of the right behaviour is not proof. An earlier
   run of this brief tagged an undecided case (a partial cancel after the event started)

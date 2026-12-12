@@ -35,7 +35,7 @@ PINNED = {
                      "damage in production.",
     "step 5": "5. What you cannot prove, report as REASONED — only after an honest attempt, or when a test is "
               "clearly impractical",
-    "step 5 body": "Give the exact `file:line`, the argument, why it is not proved, and what a human should "
+    "step 5 body": "Give the exact `file:line`, the argument, why it is not proved, and what the owner should "
                    "check.",
     "step 6": "6. If nothing breaks after an honest hunt, say exactly where you hunted and what survived — "
               "that is what makes the remaining green trustworthy.",
@@ -45,7 +45,7 @@ PINNED = {
                        "criteria, the repo's rules, or the code's own contract (a doc comment, an existing "
                        "test). When nothing decides the case and you picked the expected value yourself, the "
                        "test shows only what the code does: report it as REASONED, cite the test, and name the "
-                       "decision a human must make.",
+                       "decision the owner must make.",
     "never present reasoned as proved": "Never present a reasoned finding as proved, and never call a test "
                                         "you did not run proof.",
     "two lists": 'Return the findings in two lists, "caused by this change" and "found, not caused by this '
