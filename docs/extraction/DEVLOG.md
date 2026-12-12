@@ -809,3 +809,18 @@ would make fewer conflicts small. 26b: **Resuming** had no rule for an `approved
 ran `resolve-check`. `job queue` now shows it as `resume`, and the skill says what to do; `job`
 never cleans a worktree itself, since a dirty tree may be the owner's. They are independent, but 26a
 is built first. The live smoke run of the small-conflict path comes after both merge and has no row.
+
+## 2026-12-12: add step 26c (the resolver's report and a dashboard badge)
+
+A follow-up to step 26, added with `add-step`. The conflict-resolver leaves nothing in the job
+folder, so the owner can't see what it did, and the dashboard shows nothing while it works. 26c has
+the agent write `resolver-<k>.md` (first line `RESOLVED <sha>` or `BLOCKED: <why>`, then what it
+kept from each side), and the dashboard show a badge for it: flashing while it runs, green when
+resolved, red when blocked. Decisions: one file per attempt, numbered like `intake-<k>.md`, so a
+second small conflict keeps the first report and `job` is not touched (a delete-on-new-conflict
+rule was dropped as new logic on a path that should stay cheap); the factory skill writes the
+file from `resolve-check`'s result (`RESOLVED` when accepted, `BLOCKED` when refused) when the resolver
+returns without one, so a good merge never shows red and the badge never flashes forever; the
+badge shows the resolver's own word, since `resolve-check` and the PR comment already report a
+refusal. The small-conflict path still skips the builder.
+Build order: 26a, 26b, then 26c, since all three edit the same skill passage and CHANGELOG section.
