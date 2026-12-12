@@ -853,3 +853,14 @@ plan's "linked, never copied" Decision names it as the second exception. The rou
 the base reviewers from the config, and a preflight test shows the agent-file check passes with
 `spec` routed. The checks pass (412 tests). The owner must add `"spec": "sonnet"` to `routing.low`,
 `routing.medium` and `routing.high` in `factory/config.json`, a protected file.
+
+## 2026-12-13: step 26a built (small-conflict size, #<pr>)
+
+`check_resolution` no longer diffs the resolver's merge against each parent, which charged the branch's
+own earlier edits in a conflicted file to the resolver. It now counts `git diff --numstat` from the tree
+`git merge-tree --write-tree` builds to `HEAD`, over the conflicted files only. That call runs with
+`merge.conflictStyle=merge`, so a diff3 base section never counts. The removed marker lines are free:
+`<<<<<<<` and `>>>>>>>`, and `|||||||` and `=======` inside a conflict region, never more than the
+file's removed lines. A bare `=======` stays content. A binary file is refused by name, and the refusal
+keeps `over <cap>`. Two tests drive `job resolve-check`: a faithful resolution of a file the branch also
+edited elsewhere, and a rewrite past the cap. The checks pass (414 tests).

@@ -29,6 +29,12 @@ the pull request that made the change.
   instead of reading the skill from `~/.agents/skills/`, so `preflight` and `INSTALL.md` no longer ask
   for that skill. `NOTICE` credits it with its license ([#162](https://github.com/jrcopeti/software-factory/pull/162)).
 
+### Fixed
+
+- A small-conflict resolution is now measured against git's own merge. A file the branch also changed
+  elsewhere is no longer refused for those edits, and removing the conflict markers costs nothing
+  ([#<pr>](https://github.com/jrcopeti/software-factory/pull/<pr>)).
+
 ## 1.6.0 - 2026-12-12
 
 ### Upgrading
