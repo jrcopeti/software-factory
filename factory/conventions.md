@@ -41,8 +41,8 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
   is one line, so the bullets are separated by `<br>`.
 - Done when  starts staright with its lettered bullets too, `(a) <a check someone else can run>`, one per check,
   separated by `<br>`. Never one run-on sentence.
-- Not done is empty unless part of the step was left undone. Then it holds a numbered list
-  `1. <what>: <why>; <the follow-up, proposed in the PR description>`. The builder fills it when
+- Not done is empty unless part of the step was left undone. Then it holds a lettered list
+  `(a) <what>: <why>; <the follow-up, proposed in the PR description>`. The builder fills it when
   it sets Status to done.
 - `sync-issues.py` still reads an older four-column table (no Description or Not done),
   where the Step cell is `**Name:** description`.

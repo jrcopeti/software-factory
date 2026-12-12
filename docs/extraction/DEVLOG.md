@@ -723,8 +723,8 @@ notes on the plan layout are updated outside this plan.
 ## 2026-12-12: step 25 follow-up (lettered lists, no intro)
 
 The owner changed the Steps table layout after the build. Description has no intro and starts with
-the list; Description and Done when use lettered bullets in the form `(a)`, `(b)` in place of numbered ones. Not
-done keeps its numbered list. `factory/conventions.md`, both skill row templates and step 25's own
+the list; Description and Done when use lettered bullets in the form `(a)`, `(b)` in place of numbered ones, and so does Not done.
+`factory/conventions.md`, both skill row templates and step 25's own
 row say so.
 
 Both plans were rewritten again with a one-off script: each Description is split into one lettered
