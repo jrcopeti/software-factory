@@ -14,6 +14,7 @@ OTHERS = [
     "reviewer-ui",
     "reviewer-ux",
     "reviewer-adversarial",
+    "conflict-resolver",
 ]
 PRECEDENCE = (
     "The repo's `AGENTS.md`, these conventions and `factory/project.md` win over the "

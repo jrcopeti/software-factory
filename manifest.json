@@ -2,6 +2,7 @@
   "files": [
     ".claude/agents/approver.md",
     ".claude/agents/builder.md",
+    ".claude/agents/conflict-resolver.md",
     ".claude/agents/intake.md",
     ".claude/agents/prose-writer.md",
     ".claude/agents/reviewer-adversarial.md",
