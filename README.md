@@ -50,8 +50,9 @@ Five steps, from an idea to a merged PR. Run them in Claude Code, in the target 
 
 1. **Plan an epic.** Say "plan an epic". The `planning-epic` skill grills you, writes
    `docs/<topic>/PLAN.md` and `DEVLOG.md`, and opens a plan PR. Review it and merge it yourself.
-2. **Add a step later.** Say "add a step". The `add-step` skill adds one row to the plan after a few
-   quick questions instead of the grilling, and opens a plan PR the same way.
+2. **Add a step later.** Say "add a step". The `add-step` skill reads the plan and code itself, asks
+   you one round of five to ten questions with its recommended answers, adds one row to the plan,
+   and opens a plan PR the same way.
 3. **File the issues.** After you merge a plan PR, the skill runs `sync-issues.py`, first as a dry
    run and then with `--yes` once you approve it. You can run it yourself:
 
@@ -73,7 +74,7 @@ Five steps, from an idea to a merged PR. Run them in Claude Code, in the target 
 
 Work starts with a plan. The `planning-epic` skill grills the owner, writes a `PLAN.md` and
 `DEVLOG.md`, and opens a plan PR. Once the owner merges it, each step becomes an issue with
-the queue label. The `add-step` skill does the same for a single new step, with a few quick questions in place of the grilling.
+the queue label. The `add-step` skill does the same for a single new step, with one round of questions in place of the long grill.
 
 Then `/factory run` takes the issues, `concurrency` at a time:
 
