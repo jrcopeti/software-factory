@@ -680,3 +680,24 @@ since adding a row uses neither, and the offline run skips the brain fetch. Step
 devlog section again. The step-order test now needs at least ten steps, so it can't pass on none, and the
 pointer test catches the possessive "`planning-epic`'s steps". The row's Status and the CHANGELOG link
 waited for the PR number: step 24 is marked done in #163 and the CHANGELOG line links it.
+
+## 2026-12-12: add step 25 (plan table in six columns)
+
+Added step 25 with `add-step`. The Steps table works for the scripts but is hard for a person to read:
+the name, the intro and every sub-task sit in one long cell. The step splits it into six columns: Step
+(the name, a one-line summary), Description (an intro, then numbered bold-named bullets), Done when (as
+bullets), Not done and Status.
+
+The round settled: bullets, not checkboxes, since a task-list box doesn't render inside a GitHub table
+cell and ticking one would mean rewriting a done row; lines in a cell are separated with `<br>`. Not done
+is a numbered list of what wasn't done, why, and the follow-up proposed in the PR, empty otherwise; the
+builder fills it, and otherwise still changes only Status. Both existing plans in this repo are migrated
+by hand, words kept, as the one allowed rewrite of done rows; the parsers keep reading the 4-column shape
+for projects on an older plan. One PR, number 25 (new work, not a follow-up to 24). The owner's
+uncommitted draft of the rule in `factory/conventions.md` was discarded; the step writes the final rule.
+The owner's private notes on the plan layout are updated later, outside this plan.
+
+Fixed the `/code-review` findings: the Step cell is a plain name and the parser strips `**`, so issue
+titles don't change; the Done when's dry run runs in the PR and names its expected `update` and `close`
+lines; the owner starts the step only with no job on either plan in flight, since it rewrites every row;
+`next-number.py` needs only a test; the Docs to update row names every file the step changes.
