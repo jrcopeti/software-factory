@@ -97,7 +97,7 @@ instead of a long grill one question at a time.
      ```markdown
      | # | Step | Description | Done when | Not done | Status |
      |---|---|---|---|---|---|
-     | 8f | Name | Short intro.<br>1. **name**: imperative text | 1. a check someone else can run<br>2. another check | | todo |
+     | 8f | Name | Short intro.<br>1. **name**: imperative text<br>2. **name**: imperative text | 1. a check someone else can run<br>2. another check | | todo |
      ```
 
      Write a `|` inside a cell as `\|`. Never renumber or edit other rows. Add the
