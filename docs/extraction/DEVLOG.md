@@ -773,3 +773,11 @@ that hasn't returned, unless the owner merged the PR. The agent runs `git merge 
 an older bug in `job`, kept out of this step: `is_small_conflict` counts only the conflicted lines,
 but `check_resolution` counts each conflicted file's whole diff against each parent, so a file the
 branch also edited elsewhere passes as small and is then refused.
+
+A second review round found that the conflict passage claimed `job merge` shared `sync-base`'s exit
+codes: `job merge` exits 0 when it merged and asks to be run again after a sync, so the passage now
+sends its codes to **Auto-merge** and only its exit 3 to the resolver steps. `resolve-check`'s result
+is read by stage, since a gate failure on an accepted merge also exits non-zero, and a refusal that
+leaves the job `approved` tells the owner to reset the worktree. A job the owner tells the
+orchestrator to stop has its running agents stopped too. The resolver never passes `--no-verify`, and
+the tests compare text with whitespace collapsed.

@@ -128,9 +128,11 @@ until it returns and you have given the owner its path, then stop it too.
 Two more rules. Stop `resolver-<id>` as soon as `job resolve-check` has run,
 whatever it decided: its one merge is done, and an accepted merge sends the job
 on to **review** or **prose** without finishing it. And never stop an agent that
-hasn't returned yet, unless the owner merged the job's PR (see below), when its
-work no longer matters. Stopping a resolver mid-merge leaves the worktree dirty,
-and `resolve-check` then refuses with the job stuck in `approved`.
+hasn't returned yet, unless the owner merged the job's PR (see below) or told you
+to stop the job: then its work no longer matters. Otherwise a job you stop
+yourself, after a refusal, has no agent still working. Stopping a resolver
+mid-merge leaves the worktree dirty, and `resolve-check` then refuses with the
+job stuck in `approved`.
 
 This loses nothing: every agent's work is in the job's files and on the branch.
 If the job comes back (owner feedback, a conflict resolution that sends it to
@@ -265,8 +267,10 @@ defaults, and the `SMALL-CONFLICT` line prints the values it used (`small_lines=
 
 **Conflicts with the base.** When a PR conflicts with the base, run
 `factory/bin/job sync-base <n>` (it takes an `approved` or `needs-human` job). Don't
-resume the builder for a conflict. `job merge` runs the same sync before it merges, so
-everything below applies to it too. Read the result by exit code:
+resume the builder for a conflict. `job merge` runs the same sync before it merges,
+but read its exit codes as **Auto-merge** says (0 there means merged, and a refusal
+right after a sync is retried). Only its exit 3 follows the small-conflict steps
+below, exactly as from `sync-base`. Read `sync-base`'s result by exit code:
 
 - **0**: the branch is up to date, or the base merged in. A conflict only in `PLAN.md`,
   `DEVLOG.md` or `CHANGELOG.md` was resolved by script, gated and pushed, and the
@@ -294,20 +298,25 @@ Then:
    commits, and never fetches or pushes. There is only one resolver, with no second
    attempt, whatever it replies.
 2. **When it returns, run `factory/bin/job resolve-check <n>`**, whether it replied
-   `RESOLVED` or `BLOCKED`: `resolve-check` judges the worktree, not the reply.
-   - Refused, and the job is now `needs-human`: HEAD isn't a merge of exactly that base
-     into the recorded head, it changes a file that didn't conflict, a conflict marker is
+   `RESOLVED` or `BLOCKED`: `resolve-check` judges the worktree, not the reply. Then
+   read the job's stage in `job.json`, not the exit code, because a gate failure on an
+   accepted merge also exits non-zero:
+   - `needs-human`: the merge was refused (HEAD isn't a merge of exactly that base into
+     the recorded head, it changes a file that didn't conflict, a conflict marker is
      left, or it differs from either parent by more than `small_lines` in the conflicted
-     files. `job` resets the worktree to the pre-merge head. Report it and stop.
-   - Refused, and the job is still `approved` (a dirty worktree, or the branch on origin
-     moved): report it and stop. The resolver doesn't get another try.
-   - Accepted: the job leaves `approved`. The old `decision.md` becomes
-     `decision-<N>.md`, a new round starts with a fresh round budget, and the
-     `labels.approved` label comes off. If a conflicted file is on `public_prose_paths`, the
-     job is in `prose`: nothing has been gated or pushed yet, so go to **prose**, then
-     **gate**. Otherwise `job` gates the merge commit. If that passes, it pushes and the job
-     is in `review`. If it fails, the job is in `build` (or `needs-human` on the last round)
-     and goes to the builder as usual.
+     files), and `job` reset the worktree to the pre-merge head. Or the merge was
+     accepted and the gate failed on the last round. Report it and stop.
+   - still `approved`: `resolve-check` refused before judging the merge (a dirty
+     worktree, or the branch on origin moved). The worktree still holds what the
+     resolver left, and `sync-base` refuses until the owner resets it to
+     `small_conflict.head`. Report that and stop. The resolver doesn't get another try.
+   - `prose`, `build` or `review`: the merge was accepted. The old `decision.md` became
+     `decision-<N>.md`, a new round started with a fresh round budget, and the
+     `labels.approved` label came off. In `prose`, a conflicted file is on
+     `public_prose_paths` and nothing has been gated or pushed yet: go to **prose**, then
+     **gate**. In `build`, the gate failed on the merge commit: go to **build** with the
+     gate's failure, as for any gate failure. In `review`, the gate passed and the merge
+     is pushed: go to step 3.
 3. **Review the merge commit only.** Tell every routed reviewer to review the diff of
    `job.json` `small_conflict.merge` against each of its parents, not the whole PR, plus
    the prose-writer's commits after `prose.head` when **prose** ran. After that the job

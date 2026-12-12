@@ -21,15 +21,21 @@ def between(text, start, end):
     return text[text.index(start) : text.index(end, text.index(start))]
 
 
+def flat(text):
+    """The text with every run of whitespace as one space, so a rewrap changes nothing."""
+    return " ".join(text.split())
+
+
 class ConflictResolverAgentTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.text = (SOURCE / AGENT).read_text()
-        cls.meta = frontmatter(cls.text)
+        raw = (SOURCE / AGENT).read_text()
+        cls.meta = frontmatter(raw)
+        cls.text = flat(raw)
         skill = (SOURCE / SKILL).read_text()
-        cls.conflicts = between(skill, "**Conflicts with the base.**", "## Before you start")
-        cls.stopping = between(skill, "## Stopping a job's agents", "## Advancing a job")
-        cls.skill = skill
+        cls.conflicts = flat(between(skill, "**Conflicts with the base.**", "## Before you start"))
+        cls.stopping = flat(between(skill, "## Stopping a job's agents", "## Advancing a job"))
+        cls.spawning = flat(between(skill, "## Spawning agents", "## Stopping a job's agents"))
 
     def test_shipped_in_the_core(self):
         files = json.loads((SOURCE / "manifest.json").read_text())["files"]
@@ -79,13 +85,33 @@ class ConflictResolverAgentTest(unittest.TestCase):
         self.assertLess(c.index("conflict-resolver"), c.index("factory/bin/job resolve-check <n>"))
 
     def test_skill_names_the_agent_where_models_and_stopping_are(self):
-        spawning = between(self.skill, "## Spawning agents", "## Stopping a job's agents")
-        self.assertIn("for the conflict-resolver", spawning)
+        self.assertIn("for the conflict-resolver", self.spawning)
         self.assertIn("`resolver-<id>`", self.stopping)
 
     def test_resolver_stopped_after_resolve_check_never_mid_merge(self):
         self.assertIn("Stop `resolver-<id>` as soon as `job resolve-check` has run", self.stopping)
-        self.assertIn("never stop an agent that\nhasn't returned yet", self.stopping)
+        self.assertIn("never stop an agent that hasn't returned yet", self.stopping)
+
+    def test_a_job_the_owner_stops_has_its_running_agents_stopped(self):
+        self.assertIn("unless the owner merged the job's PR (see below) or told you to stop the job", self.stopping)
+
+    def test_job_merge_exit_codes_follow_auto_merge(self):
+        c = self.conflicts
+        self.assertIn("read its exit codes as **Auto-merge** says", c)
+        self.assertIn("0 there means merged", c)
+        self.assertIn("Only its exit 3 follows the small-conflict steps", c)
+        self.assertNotIn("everything below applies to it too", c)
+
+    def test_resolve_check_result_read_by_stage(self):
+        c = self.conflicts
+        self.assertIn("read the job's stage in `job.json`, not the exit code", c)
+        for stage in ("- `needs-human`:", "- still `approved`:", "- `prose`, `build` or `review`:"):
+            self.assertIn(stage, c)
+        self.assertIn("In `build`, the gate failed on the merge commit", c)
+        self.assertIn("resets it to `small_conflict.head`", c)
+
+    def test_no_hook_bypass(self):
+        self.assertIn("Never pass `--no-verify`", self.text)
 
 
 if __name__ == "__main__":

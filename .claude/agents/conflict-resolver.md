@@ -60,7 +60,9 @@ to the owner.
 
 ## Never
 
-Never fetch, pull, push, rebase, reset, amend, force or run `gh`. Never change a
+Never fetch, pull, push, rebase, reset, amend, force or run `gh`. Never pass
+`--no-verify`: when a commit hook rejects the merge, abort it and reply `BLOCKED`
+with the hook's message, because the hooks guard what reaches the branch. Never change a
 file that didn't conflict, and never make a second merge or a second commit. One
 merge commit is your whole output, because `resolve-check` checks that HEAD is a
 merge of exactly `base` into `head`.
