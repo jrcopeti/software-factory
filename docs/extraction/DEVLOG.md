@@ -653,3 +653,30 @@ brief". This is the one wording change from the upstream text, beyond the added 
 claims are the same.
 The owner also changed "a human" to "the owner" in steps 4 and 5 and in the first Gotcha, since in the
 factory the owner is the human who decides a REASONED finding.
+
+## 2026-12-12: step 24 (add-step grills in one round)
+
+Added step 24 by hand, like 18b, and built it on the same branch. Up to five questions asked one at a
+time kept add-step slow on a clear request and thin on a vague one: the row a builder works from could
+still leave scope, docs or owner needs open. Now the skill reads the plan, the conventions, the glossary,
+the ADRs and the code the step touches first, then asks one message of five to ten questions, each with a
+recommended answer that "yes" accepts. The list it picks from is what `planning-epic`'s grill would settle
+for one row: scope, design, edge cases, Done when, number, docs to update, owner needs, and terms or
+decisions. It shows the exact row to confirm, and a follow-up to an answer goes in that confirmation, never
+a second round.
+
+Audited with `skill-creator`. The working draft had a multi-line description (the frontmatter test read
+only its first line), a grill text that both said one round and "wait before the next question", steps
+numbered 3, 4, 5, 4, 5, a commit message and PR title copied from `planning-epic` ("plan the epic"), and
+a step that still pointed at `planning-epic`'s steps 6 and 7. The steps are now written out in full and
+numbered 0 to 9, with the `preflight` step `planning-epic` has (without `--planning`: add-step calls
+neither grilling nor domain-modeling). The skill reads files itself instead of sending a subagent, which
+would cost more time than the few reads it saves. No eval runs: the skill is interactive and ends in a
+PR, so the tests pin the wording and the step order instead.
+
+Fixed the `/code-review` findings (`--max-findings all`). Step 0 now runs `preflight --offline` and stops
+only on Python, `gh` or the add-step model check. A missing reviewer skill or label shows as a warning,
+since adding a row uses neither, and the offline run skips the brain fetch. Step 4 points at the Plan and
+devlog section again. The step-order test now needs at least ten steps, so it can't pass on none, and the
+pointer test catches the possessive "`planning-epic`'s steps". The row's Status and the CHANGELOG link
+waited for the PR number: step 24 is marked done in #163 and the CHANGELOG line links it.

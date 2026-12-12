@@ -27,7 +27,7 @@ The order is `epic → step → issue → job`.
 _Avoid_: task, ticket, story
 
 **Add-step**:
-The skill that adds one step to an existing epic without the grill, numbering it (next letter for a follow-up, next whole number for new work, or a number the owner gives), opens the plan PR, and
+The skill that adds one step to an existing epic after a one-round grill (five to ten questions asked at once), numbering it (next letter for a follow-up, next whole number for new work, or a number the owner gives), opens the plan PR, and
 after the owner merges files its issue. It never merges or starts the factory.
 _Avoid_: quick plan
 

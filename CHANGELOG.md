@@ -8,6 +8,10 @@ the pull request that made the change.
 
 ### Changed
 
+- `add-step` grills in one round: it reads the plan and the code itself, then asks five to ten
+  questions at once, each with a recommended answer, and shows the row for you to confirm. It runs
+  `preflight --offline` first and stops only on the checks it needs ([#163](https://github.com/jrcopeti/software-factory/pull/163)).
+
 - `reviewer-adversarial` now holds the adversarial-tester brief (dmoka/skills, MIT) in its own text
   instead of reading the skill from `~/.agents/skills/`, so `preflight` and `INSTALL.md` no longer ask
   for that skill. `NOTICE` credits it with its license ([#162](https://github.com/jrcopeti/software-factory/pull/162)).

@@ -36,14 +36,33 @@ class AddStepSkillTest(unittest.TestCase):
         files = json.loads((SOURCE / "manifest.json").read_text())["files"]
         self.assertIn(SKILL, files)
 
-    def test_skill_names_script_and_question_limit(self):
+    def test_frontmatter_is_one_line_per_field(self):
         text = (SOURCE / SKILL).read_text()
+        block = re.match(r"---\n(.*?)\n---\n", text, re.S).group(1)
+        for line in block.splitlines():
+            self.assertRegex(line, r"^[a-z-]+: ", "a frontmatter value runs onto another line")
+
+    def test_skill_names_script_and_one_round_grill(self):
+        text = (SOURCE / SKILL).read_text()
+        lower = text.lower()
         self.assertIn("next-number.py", text)
-        self.assertIn("at most five questions", text.lower())
-        self.assertNotIn("two questions", text.lower())
-        self.assertIn("never guess", text.lower())
-        self.assertIn("one at a time", text.lower())
-        self.assertNotIn("lettered", text.lower())
+        self.assertIn("one round", lower)
+        self.assertIn("five to ten questions", lower)
+        self.assertIn("recommended answer", lower)
+        self.assertIn("never guess", lower)
+        self.assertIn("never a second round", lower)
+        self.assertNotIn("at most five questions", lower)
+        self.assertNotIn("lettered", lower)
+
+    def test_steps_are_self_contained_and_in_order(self):
+        text = (SOURCE / SKILL).read_text()
+        self.assertNotRegex(text, r"planning-epic\W{0,4}s? steps? \d", "a step sends the agent to planning-epic")
+        self.assertNotIn("plan the epic", text)
+        self.assertIn("factory/bin/preflight", text)
+        steps = re.search(r"## Steps\n(.*?)\n## ", text, re.S).group(1)
+        numbers = [int(n) for n in re.findall(r"^(\d+)\. \*\*", steps, re.M)]
+        self.assertGreaterEqual(len(numbers), 10, "the steps lost their bold labels")
+        self.assertEqual(numbers, list(range(len(numbers))))
 
     def test_manifest_lists_script(self):
         files = json.loads((SOURCE / "manifest.json").read_text())["files"]
