@@ -288,6 +288,23 @@ class SyncIssuesTest(Env):
         self.assertIn("## Description\nIntro.\n1. **a**: do a\n2. **b**: see `<br>`\n\n", body)
         self.assertIn("## Done when\nx\ny\n\n## Status", body)
 
+    def test_six_columns_numbered_done_when_becomes_a_numbered_list(self):
+        done = "1. runs `a \\| b`<br>2. prints `<br>` as typed<br>3. exits 0"
+        self.set_plan6(("1", "Alpha", "Intro.", done, "", "todo"))
+        _, body = self.created()
+        self.assertIn("## Done when\n1. runs `a | b`\n2. prints `<br>` as typed\n3. exits 0\n\n## Status", body)
+
+    def test_six_columns_numbered_done_when_row_in_sync_prints_nothing_to_do(self):
+        self.set_plan6(("1", "Alpha", "Intro.", "1. one<br>2. two", "", "todo"))
+        self.sync("--yes")
+        body = self.writes()[0]
+        body = body[body.index("--body") + 1]
+        (self.gh_dir / "calls.jsonl").unlink(missing_ok=True)
+        self.add_api_issue(7, "1", "Alpha", "todo", body=body)
+        res = self.sync()
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("in sync: nothing to do", res.stdout)
+
     def test_six_columns_not_done_section_only_when_set(self):
         self.set_plan6(("1", "Alpha", "Intro.", "it works", "", "todo"))
         _, body = self.created()

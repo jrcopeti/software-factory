@@ -31,7 +31,7 @@ frontmatter; `preflight` checks the two match. The factory starts only when the 
    ```markdown
    | # | Step | Description | Done when | Not done | Status |
    |---|---|---|---|---|---|
-   | 1 | Name | Short intro.<br>1. **name**: imperative text | a check someone else can run | | todo |
+   | 1 | Name | Short intro.<br>1. **name**: imperative text | 1. a check someone else can run<br>2. another check | | todo |
    ```
 
    The DEVLOG starts with one dated entry: the grill and the decisions it made.
