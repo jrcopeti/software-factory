@@ -264,6 +264,29 @@ class ResolveTest(Env):
         res = self.assert_refused_to_owner(wt)
         self.assertIn("over 5", res.stderr)
 
+    def long_notes(self, top="l", bottom="l12", edits=4):
+        """Twelve lines: the first `edits` start with `top`, the last is `bottom`."""
+        lines = [f"{top if i <= edits else 'l'}{i}" for i in range(1, 12)]
+        return "\n".join(lines + [bottom]) + "\n"
+
+    def test_faithful_resolution_with_other_branch_edits_in_file(self):
+        self.set_config(conflicts={"small_lines": 5, "model": "sonnet"})
+        self.run_cmd(["git", "config", "merge.conflictstyle", "diff3"])
+        self.push_to_main({"notes.txt": self.long_notes()})
+        wt = self.at_small_conflict(self.long_notes("m", "mine"), self.long_notes("l", "theirs"))
+        self.resolve(wt, {"notes.txt": self.long_notes("m", "mine") + "theirs\n"})
+        res = self.job("resolve-check", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "review")
+
+    def test_rewriting_more_than_the_limit_is_refused(self):
+        self.set_config(conflicts={"small_lines": 5, "model": "sonnet"})
+        self.push_to_main({"notes.txt": self.long_notes()})
+        wt = self.at_small_conflict(self.long_notes("l", "mine"), self.long_notes("l", "theirs"))
+        self.resolve(wt, {"notes.txt": self.long_notes("r", "mine", 6) + "theirs\n"})
+        res = self.assert_refused_to_owner(wt)
+        self.assertIn("over 5", res.stderr)
+
     def test_leftover_marker_is_refused(self):
         wt = self.at_small_conflict()
         self.resolve(wt, {"notes.txt": "a\n<<<<<<< HEAD\nmine\ntheirs\n"})
