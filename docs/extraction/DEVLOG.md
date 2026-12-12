@@ -679,4 +679,4 @@ only on Python, `gh` or the add-step model check. A missing reviewer skill or la
 since adding a row uses neither, and the offline run skips the brain fetch. Step 4 points at the Plan and
 devlog section again. The step-order test now needs at least ten steps, so it can't pass on none, and the
 pointer test catches the possessive "`planning-epic`'s steps". The row's Status and the CHANGELOG link
-wait for the PR number.
+waited for the PR number: step 24 is marked done in #163 and the CHANGELOG line links it.
