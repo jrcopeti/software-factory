@@ -824,3 +824,19 @@ returns without one, so a good merge never shows red and the badge never flashes
 badge shows the resolver's own word, since `resolve-check` and the PR comment already report a
 refusal. The small-conflict path still skips the builder.
 Build order: 26a, 26b, then 26c, since all three edit the same skill passage and CHANGELOG section.
+
+## 2026-12-12: add step 27 (two-axis code review)
+
+Added with `add-step`, to mix `reviewer-code` with the two-axis `code-review` skill from
+mattpocock/skills (Standards and Spec). A subagent can't start subagents, so the two axes can't be
+sub-agents of one reviewer; they become two parallel review lenses, which the orchestrator already
+spawns with fresh contexts and never merges. Decisions: `reviewer-code` keeps its key, file and name
+and becomes the Standards axis, carrying the 12 Fowler smells as non-blocking judgement calls that a
+documented repo standard overrides; a new `reviewer-spec` is the Spec axis (missing, unasked,
+wrong), quoting the spec line for each finding, and reads no brain; both `spec` and `code` are
+routed on `sonnet` at every risk level, since a model change is the brain intent's separate
+experiment; the dashboard gets a `spec` chip coloured per round by verdict, and the `code` chip keeps
+its label; `NOTICE` credits the smell baseline (MIT) as a second exception to "linked, never
+copied". Built after 26c, which edits the same skill, dashboard and CHANGELOG. The owner adds
+`spec` to `routing` in `factory/config.json` after the step merges, since `preflight` fails a routed
+reviewer with no agent file; the route tests read the base reviewers from the config so they pass either side of that edit.
