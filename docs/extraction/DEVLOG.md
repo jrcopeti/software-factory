@@ -621,3 +621,17 @@ in a table cell, so the row had 5 cells against the header's 4 and `sync-issues.
 row now reads `PASS \| CHANGES`, which the parser already unescapes. `factory/conventions.md` (Plan and
 devlog) gained a line saying a `|` inside a cell is written `\|`, so the next row doesn't repeat it. The
 owner's brain has a capture of the gotcha for triage.
+
+## 2026-12-12: step 23 built
+
+`.claude/agents/reviewer-adversarial.md` now holds the adversarial-tester brief in its own text, copied
+from `SKILL.md` in dmoka/skills as it stood on the day (commit `9d3f651`, last changed 2026-10-05). The
+opening, the scope paragraph, the six steps, the two-lists line, the Rules paragraph and the Gotchas are
+word for word. The skill's "How to run it" section is gone: the reviewer is the fresh agent, its inputs
+are the job folder's, and its report keeps the `VERDICT:` first line and the review-adversarial.md layout
+it had. One sentence was added after the two-lists line to point at that layout. The "skill not found"
+fallback is gone. `preflight` no longer checks for the skill, and the factory skill and `INSTALL.md` no
+longer ask for it. `NOTICE` lists the brief as included code, with the MIT license text and Daniel Moka's
+copyright line copied from the repo's LICENSE. `tests/test_reviewer_adversarial.py` pins the brief's key
+sentences and checks that the skill's name appears only in `NOTICE`, `CHANGELOG.md`, the plan and this
+devlog. The test spells the name in two halves so it doesn't match its own grep.

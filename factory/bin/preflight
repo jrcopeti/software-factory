@@ -4,7 +4,7 @@
 Usage: preflight [--planning] [--offline]
 
 Checks Python 3.10+, gh logged in, the factory labels, concurrency, the conflicts block, and the
-skills the agents read outside this repo: adversarial-tester and pr-tour,
+skills the agents read outside this repo: pr-tour,
 verify-in-browser when config.json `frontend` is true, and humanizer when
 `public_prose_paths` is not empty. --planning also checks the grilling and
 domain-modeling skills that planning-epic calls. Prints one line per check and
@@ -245,7 +245,6 @@ def main(argv):
               "make them the same (Claude Code reads the frontmatter, never config.json)"
               if want is not None else f"add {name} to models in factory/config.json")
     check("factory/checks.sh", (FACTORY / "checks.sh").exists(), "write the repo's checks in factory/checks.sh")
-    skill("adversarial-tester", "install it in ~/.agents/skills/adversarial-tester/")
     skill("pr-tour", "install it in ~/.agents/skills/pr-tour/")
     if CONFIG["frontend"]:
         skill("verify-in-browser", "add .claude/skills/verify-in-browser/ to this repo")

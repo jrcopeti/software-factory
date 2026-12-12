@@ -4,6 +4,14 @@ All notable changes to the software factory, newest first. A new feature or a ch
 `factory/config.json` bumps the minor number, and a fix alone bumps the patch. A minor release that needs a config edit says so under Upgrading. Each entry links to
 the pull request that made the change.
 
+## Unreleased
+
+### Changed
+
+- `reviewer-adversarial` now holds the adversarial-tester brief (dmoka/skills, MIT) in its own text
+  instead of reading the skill from `~/.agents/skills/`, so `preflight` and `INSTALL.md` no longer ask
+  for that skill. `NOTICE` credits it with its license ([#0](https://github.com/jrcopeti/software-factory/pull/0)).
+
 ## 1.6.0 - 2026-12-12
 
 ### Upgrading
