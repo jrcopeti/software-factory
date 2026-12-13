@@ -16,6 +16,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # tests/test_dashboard_browser.py fails, not skips, without agent-browser.
+      - name: Install agent-browser
+        run: |
+          npm install -g agent-browser
+          agent-browser install --with-deps
+
       - name: factory/checks.sh
         run: bash factory/checks.sh
 
