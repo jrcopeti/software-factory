@@ -942,3 +942,7 @@ Copied the upstream `pr` skill (mattpocock/skills, version 1.3.1) as `.claude/sk
 ## 2026-12-13: steps 28b, 31 and 31a added (dashboard minimum width; plan-epic; update removes dropped files)
 
 Added step 28b, a follow-up to 28a: the dashboard's columns and cards keep a 335px minimum width, so the reviewer chips never overflow a card, and the board scrolls sideways instead of squashing. The 1,100px breakpoint (4 wrapped columns) goes; the 640px one-column mobile layout stays and has no minimum. Added step 31: `planning-epic` becomes `plan-epic`, enhanced with `skill-creator`, with the grilling and domain-modeling skills still linked and `preflight --planning` still checking them. The orchestrator builds that step itself, since the builder has no Skill or Agent tool and `skill-creator` needs both; every other stage runs as normal. Added step 31a: `update` deletes core files a release dropped, so a later rename doesn't leave both skills in an installed project; for the release with step 31 itself, the upgrade note has the owner delete the old folder by hand. `docs/extraction/PLAN.md` and the DEVLOGs keep the old skill name as history.
+
+## 2026-12-13: step 28b row fixed (an unescaped pipe)
+
+The Done when check (d) of step 28b held a regex with a bare `|`, so the row had 7 cells and `sync-issues.py` refused the plan. The pipe is now written `\|`, as the table shape requires. `sync-issues.py`'s dry run is the check for any new row.
