@@ -87,7 +87,7 @@ class ResolveTest(Env):
         self.assertEqual(state["stage"], "prose")
         self.assertEqual(state["small_conflict"]["merge"], merge)
         self.assertNotIn("checked", state["small_conflict"])
-        self.assertEqual(state["prose"], {"head": merge, "files": ["notes.txt"]})
+        self.assertEqual(state["prose"], {"head": merge, "files": ["notes.txt"], "mode": "conflict"})
         self.assertEqual(state["round_head"], merge)
         self.assertEqual(state["round"], 2)
         self.assertEqual(self.tip(), self.pushed_tip)

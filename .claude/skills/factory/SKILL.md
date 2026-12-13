@@ -169,7 +169,7 @@ gate's `round-<N-1>/checks.md`, the reviews in `round-<N-1>/`, or
 - `STATUS: READY`: when `build.md`'s `## Docs brief` names files, run
   `factory/bin/job advance <id> prose` and go to **prose**. Otherwise run
   `factory/bin/job advance <id> gate` and go to **gate**. If `advance` refuses
-  (the builder edited a prose file, nothing pushed, no PR, a dirty tree), resume
+  (the builder edited a prose file, a bad Docs brief, nothing pushed, no PR, a dirty tree), resume
   the builder once with the refusal. If it refuses again, stop this job and tell
   the user.
 - `STATUS: BLOCKED`: `factory/bin/job advance <id> needs-human`.

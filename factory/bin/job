@@ -434,18 +434,27 @@ def round_prose_files(job):
 
 def docs_brief_files(job):
     """Files the build.md Docs brief names, in order. A missing section or `none` names none."""
-    body = section(job_dir(job["id"]) / "build.md", "Docs brief")
-    if body is None or body.lower() == "none":
+    path = job_dir(job["id"]) / "build.md"
+    body = section(path, "Docs brief")
+    if body is None:
+        near = [l.strip() for l in path.read_text().splitlines() if l.startswith("## ") and "docs brief" in l.lower()]
+        require(not near, f"build.md has {near[:1]!r}, not the exact heading `## Docs brief` (no trailing space or text)")
+        return []
+    if body.replace("`", "").strip().lower() == "none":
         return []
     files = []
+    require(body.startswith("### "), "the Docs brief is neither `none` nor one `### <path>` heading per prose file")
     for line in body.splitlines():
         if line.startswith("### ") and line[4:].strip().strip("`") not in files:
             files.append(line[4:].strip().strip("`"))
     require(files, "the Docs brief is neither `none` nor one `### <path>` heading per prose file")
+    for f in files:
+        require(not (set(f) & set("*?[\\") or f.startswith(("./", "/")) or ".." in f),
+                f"the Docs brief path {f!r} can never match: use a repo-relative path with no glob, backslash, ./ or ..")
     return files
 
 
-def start_prose(job, files):
+def start_prose(job, files, mode):
     """Enter prose: set the old prose.md aside and record the head the writer starts from."""
     d = job_dir(job["id"])
     if (d / "prose.md").exists():
@@ -453,7 +462,7 @@ def start_prose(job, files):
         while (d / f"prose-{k}.md").exists():
             k += 1
         (d / "prose.md").rename(d / f"prose-{k}.md")
-    job["prose"] = {"head": git(job, "rev-parse", "HEAD").stdout.strip(), "files": files}
+    job["prose"] = {"head": git(job, "rev-parse", "HEAD").stdout.strip(), "files": files, "mode": mode}
 
 
 def pr_state(job):
@@ -592,7 +601,7 @@ def advance(job, stage, why=None):
             require(brief, f"the Docs brief names no files: advance {job['id']} gate")
             off = [p for p in brief if p not in matching(brief, CONFIG.get("prose_paths", []))]
             require(not off, f"the Docs brief names files outside prose_paths: {', '.join(off)}")
-            start_prose(job, brief)
+            start_prose(job, brief, "brief")
 
     elif old == "build":  # → needs-human
         status = first_line(d / "build.md")
@@ -676,7 +685,7 @@ def advance(job, stage, why=None):
         next_round(job)
         label("issue", job["issue"], remove=LABELS["approved"])
         if stage == "prose":
-            start_prose(job, matching(job["small_conflict"]["files"], CONFIG.get("prose_paths", [])))
+            start_prose(job, matching(job["small_conflict"]["files"], CONFIG.get("prose_paths", [])), "conflict")
 
     elif old in {"needs-human", "approved"}:
         feedback = sorted(d.glob("feedback-*.md"))
