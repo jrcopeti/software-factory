@@ -623,18 +623,20 @@ function tone(first) {
 
 const firstLines = new Map()
 
+// The last merge chip per job, so a poll tick redraws it instead of blinking it away.
+const drawerChips = new Map()
+
 async function refreshDrawer() {
   const job = jobs.find((j) => j.id === openJobId)
   if (!job) return
   $('d-num').textContent = `${job.id} · ${job.stage}${job.round ? ` · round ${job.round}` : ''} · $${Number(job.cost_usd).toFixed(2)} · ${elapsed(job)}`
   $('d-title').textContent = job.title
-  $('d-links').innerHTML = links(job)
+  $('d-links').innerHTML = links(job) + (drawerChips.get(job.id) || '')
   if (job.pr) prState(job.pr).then((state) => {
     const merge = mergeTone(state)
-    if (openJobId === job.id) {
-      $('d-links').innerHTML = links(job)
-        + (merge === 'good' ? '<span class="chip PASS">Merge</span>' : merge === 'bad' ? '<span class="chip bad">Conflict</span>' : '')
-    }
+    const chip = merge === 'good' ? '<span class="chip PASS">Merge</span>' : merge === 'bad' ? '<span class="chip bad">Conflict</span>' : ''
+    drawerChips.set(job.id, chip)
+    if (openJobId === job.id) $('d-links').innerHTML = links(job) + chip
   })
 
   const base = `jobs/${job.id}/`
