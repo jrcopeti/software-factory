@@ -10,6 +10,7 @@ the pull request that made the change.
 
 - After `update`, delete `.claude/skills/planning-epic/` by hand and rename `models.planning-epic` to
   `models.plan-epic` in your `factory/config.json`, or `preflight` fails.
+- After `update`, rename `public_prose_paths` to `prose_paths` in your `factory/config.json`, or the prose stage is skipped.
 - If you set `brain.path`, add `brain.leak_extra` to your `factory/config.json`: the template's
   `["intents/*.md", "inbox/*"]` or your own private folders. The leak check now scans only the files
   `rules`, `index`, `context` and `leak_extra` match, so files outside them go unscanned.
@@ -32,6 +33,10 @@ the pull request that made the change.
   page change no longer passes it from the diff alone: it writes CHANGES when the branch is the cause. When the
   environment is the cause, its Summary starts with "not looked at in a browser" and the approver escalates
   ([#227](https://github.com/jrcopeti/software-factory/pull/227)).
+- The builder no longer edits public prose. It writes a `## Docs brief` in `build.md` naming each prose file and the facts
+  it must state, and the prose-writer writes those files with the humanizer skill, runs the checks and states only
+  supported claims. A small-conflict fix on a prose file is still only reworded
+  ([#220](https://github.com/jrcopeti/software-factory/pull/220)).
 - The brain leak check scans only the files `brain.rules`, `brain.index`, `brain.context` and the new optional
   `brain.leak_extra` match, not every text file in the brain, and fails when those keys are malformed. `preflight` prints
   the scan's file count, groups its brain-leak warnings to one line per tracked file (the 10 with most runs), and

@@ -421,10 +421,10 @@ def path_matches(job):
 
 
 def round_prose_files(job):
-    """Public prose files this round changed, from the round's first HEAD (the merge base for an older job).
+    """Prose files this round changed, from the round's first HEAD (the merge base for an older job).
     A file that equals what a merge in the round brought in from the base branch isn't the round's."""
     start = job.get("round_head") or git(job, "merge-base", "HEAD", f"origin/{BASE}").stdout.strip()
-    paths = matching(changed_paths(job, f"{start}..HEAD"), CONFIG.get("public_prose_paths", []))
+    paths = matching(changed_paths(job, f"{start}..HEAD"), CONFIG.get("prose_paths", []))
     merges = git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()
     merged = [sha for line in merges for sha in line.split()[2:]
               if git(job, "merge-base", "--is-ancestor", sha, f"origin/{BASE}", check=False).returncode == 0]
@@ -432,7 +432,30 @@ def round_prose_files(job):
                                     for sha in merged)]
 
 
-def start_prose(job, files):
+def docs_brief_files(job):
+    """Files the build.md Docs brief names, in order. A missing section or `none` names none."""
+    path = job_dir(job["id"]) / "build.md"
+    body = section(path, "Docs brief")
+    if body is None:
+        near = [l.strip() for l in path.read_text().splitlines() if l.startswith("## ") and "docs brief" in l.lower()]
+        require(not near, f"build.md has {near[:1]!r}, not the exact heading `## Docs brief` (no trailing space or text)")
+        return []
+    if body.replace("`", "").strip().lower() == "none":
+        return []
+    files = []
+    require(body.startswith("### "), "the Docs brief is neither `none` nor one `### <path>` heading per prose file")
+    for line in body.splitlines():
+        if line.startswith("### ") and line[4:].strip().strip("`") not in files:
+            files.append(line[4:].strip().strip("`"))
+    require(files, "the Docs brief is neither `none` nor one `### <path>` heading per prose file")
+    for f in files:
+        require(not (set(f) & set("*?[\\") or set(f.split("/")) & {"", ".", ".."}),
+                f"the Docs brief path {f!r} can never match: use a repo-relative path with no glob, backslash, "
+                "or empty, . or .. segment")
+    return files
+
+
+def start_prose(job, files, mode):
     """Enter prose: set the old prose.md aside and record the head the writer starts from."""
     d = job_dir(job["id"])
     if (d / "prose.md").exists():
@@ -440,7 +463,7 @@ def start_prose(job, files):
         while (d / f"prose-{k}.md").exists():
             k += 1
         (d / "prose.md").rename(d / f"prose-{k}.md")
-    job["prose"] = {"head": git(job, "rev-parse", "HEAD").stdout.strip(), "files": files}
+    job["prose"] = {"head": git(job, "rev-parse", "HEAD").stdout.strip(), "files": files, "mode": mode}
 
 
 def pr_state(job):
@@ -570,12 +593,16 @@ def advance(job, stage, why=None):
             prs = gh_json("pr", "list", "--head", job["branch"], "--state", "open", "--json", "number,url")
             require(len(prs) == 1, f"expected one open PR from {job['branch']}, found {len(prs)}")
             job["pr"], job["pr_url"] = prs[0]["number"], prs[0]["url"]
-        files = round_prose_files(job)
+        edited, brief = round_prose_files(job), docs_brief_files(job)
+        require(not edited, f"the round's commits change prose files ({', '.join(edited)}): the builder must not edit them, "
+                            "so put them in the Docs brief instead")
         if stage == "gate":
-            require(not files, f"the round changes public prose ({', '.join(files)}): advance {job['id']} prose")
+            require(not brief, f"the Docs brief names {', '.join(brief)}: advance {job['id']} prose")
         else:
-            require(files, f"the round changes no public prose: advance {job['id']} gate")
-            start_prose(job, files)
+            require(brief, f"the Docs brief names no files: advance {job['id']} gate")
+            off = [p for p in brief if p not in matching(brief, CONFIG.get("prose_paths", []))]
+            require(not off, f"the Docs brief names files outside prose_paths: {', '.join(off)}")
+            start_prose(job, brief, "brief")
 
     elif old == "build":  # → needs-human
         status = first_line(d / "build.md")
@@ -592,8 +619,8 @@ def advance(job, stage, why=None):
         remote = res.stdout.strip() if res.returncode == 0 else ""
         require(head == remote, f"{job['branch']} isn't pushed: local {head[:7]}, origin {remote[:7] or 'missing'}")
         paths = changed_paths(job, f"{job['prose']['head']}..HEAD")
-        outside = [p for p in paths if p not in matching(paths, CONFIG.get("public_prose_paths", []))]
-        require(not outside, f"the prose-writer's commits change files outside public_prose_paths: {', '.join(outside)}")
+        outside = [p for p in paths if p not in job["prose"]["files"]]
+        require(not outside, f"the prose-writer's commits change files outside prose.files: {', '.join(outside)}")
 
     elif old == "prose":  # → needs-human
         status = first_line(d / "prose.md")
@@ -659,7 +686,7 @@ def advance(job, stage, why=None):
         next_round(job)
         label("issue", job["issue"], remove=LABELS["approved"])
         if stage == "prose":
-            start_prose(job, matching(job["small_conflict"]["files"], CONFIG.get("public_prose_paths", [])))
+            start_prose(job, matching(job["small_conflict"]["files"], CONFIG.get("prose_paths", [])), "conflict")
 
     elif old in {"needs-human", "approved"}:
         feedback = sorted(d.glob("feedback-*.md"))
@@ -1312,7 +1339,7 @@ def cmd_resolve_check(job):
     require(remote == sc["head"], f"{job['branch']} on origin ({remote[:7]}) isn't the head the conflict was found at ({sc['head'][:7]})")
     merge = git(job, "rev-parse", "HEAD").stdout.strip()
     sc["checked"] = merge
-    if matching(sc["files"], CONFIG.get("public_prose_paths", [])):
+    if matching(sc["files"], CONFIG.get("prose_paths", [])):
         sc["merge"] = merge
         save(advance(sync(job), "prose"))
         print(f"{job['id']}: merge {merge[:7]} fixes public prose; the job is in prose and the prose-writer runs next")
