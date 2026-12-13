@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check this machine can run the factory, before any job starts.
 
-Usage: preflight [--planning] [--offline]
+Usage: preflight [--planning] [--offline] [--leaks]
 
 Checks Python 3.10+, gh logged in, the factory labels, concurrency, the conflicts block, and the
 skills the agents read outside this repo: pr-tour, and humanizer when
@@ -16,9 +16,14 @@ never fails. The fast-forward is skipped while a running job holds a pin (its jo
 commit, no `ended`, and a stage other than needs-human). --offline skips the fetch and the fast-forward
 (doctor passes it). The brain is never changed beyond that fast-forward.
 
-It also warns about each brain run of `brain.leak_words` words that a file tracked on the base
-branch already holds and `brain.leak_allow` doesn't cover (see leakcheck.py). That reads local
-refs only, so --offline runs it too, and it never fails.
+It also prints how many files the leak scan reads: only the files `brain.rules`, `brain.index`,
+`brain.context` and the optional `brain.leak_extra` match, not every text file in the brain. A
+`leak_extra` glob is checked like a `rules` glob, except that one matching nothing only warns.
+
+It warns about each brain run of `brain.leak_words` words, found in those files, that a file tracked
+on the base branch already holds and `brain.leak_allow` doesn't cover (see leakcheck.py). That is
+one line per tracked file, the 10 with most runs first, then a line counting the rest. --leaks prints
+every `file:line` instead. That reads local refs only, so --offline runs it too, and it never fails.
 """
 
 import glob
@@ -138,6 +143,26 @@ def brain_refresh(brain):
         warn(f"brain: fast-forward failed in {brain} ({merge.stderr.strip()}); left as it is")
 
 
+def brain_glob(key, rule, brain, root, must_match):
+    """Check one brain.<key> glob; True when it passes. With must_match false, no match only warns."""
+    if rule.startswith(("/", "~")) or ".." in rule.replace("\\", "/").split("/"):
+        check(f"brain {key} {rule}", False, f"a {key} glob must be relative to the brain, with no leading / or ~ and no ..; fix brain.{key}")
+        return False
+    try:
+        files = list(brain.glob(rule))
+    except (NotImplementedError, ValueError):
+        files = []
+    outside = [f for f in files if not f.resolve().is_relative_to(root)]
+    if outside:
+        check(f"brain {key} {rule}", False, f"{outside[0]} is outside {brain}; a {key} match must stay inside the brain (a symlink out of it counts)")
+        return False
+    if not files and not must_match:
+        warn(f"brain {key} {rule}: no file in {brain} matches the glob; add the file or fix brain.{key}")
+        return True
+    check(f"brain {key} {rule}", bool(files), f"no file in {brain} matches the glob {rule}; fix brain.{key} or add the file")
+    return bool(files)
+
+
 def brain_checks(offline):
     block = CONFIG.get("brain")
     if not isinstance(block, dict) or block.get("path") is None:
@@ -162,19 +187,14 @@ def brain_checks(offline):
     matched = True
     root = brain.resolve()
     for rule in rules:
-        if rule.startswith(("/", "~")) or ".." in rule.replace("\\", "/").split("/"):
-            check(f"brain rules {rule}", False, "a rules glob must be relative to the brain, with no leading / or ~ and no ..; fix brain.rules")
-            matched = False
-            continue
-        try:
-            files = list(brain.glob(rule))
-        except (NotImplementedError, ValueError):
-            files = []
-        outside = [f for f in files if not f.resolve().is_relative_to(root)]
-        check(f"brain rules {rule}", bool(files) and not outside,
-              f"{outside[0]} is outside {brain}; a rules match must stay inside the brain (a symlink out of it counts)" if outside
-              else f"no file in {brain} matches the glob {rule}; fix brain.rules or add the file")
-        matched = matched and bool(files) and not outside
+        matched = brain_glob("rules", rule, brain, root, must_match=True) and matched
+    if "leak_extra" in block:
+        extra = block["leak_extra"]
+        if not isinstance(extra, list) or not all(isinstance(r, str) for r in extra):
+            check("brain leak_extra", False, "brain.leak_extra must be a list of globs")
+            return
+        for rule in extra:
+            brain_glob("leak_extra", rule, brain, root, must_match=False)
     if matched and not offline:
         try:
             brain_refresh(brain)
@@ -182,25 +202,38 @@ def brain_checks(offline):
             warn(f"brain: a git command timed out in {brain}; left as it is")
 
 
-def brain_leaks():
-    """Warn about brain text already in the base branch's tracked files."""
+def brain_leaks(all_leaks):
+    """Print the scan's file count, then warn about brain text already in the base branch's tracked files."""
     import leakcheck  # here, not at the top: tests exec this file without its folder on sys.path
     base = CONFIG["base_branch"]
     try:
         brain = leakcheck.load(CONFIG)
         if not brain:
             return
+        check(f"brain leak scan: {brain.file_count} files", True, "")
         findings = brain.base_findings(REPO, base)
     except leakcheck.LeakCheckError as e:
         warn(f"brain leak check skipped: {e}")
         return
+    if all_leaks:
+        for path, line, rel, run in findings:
+            warn(f'brain leak: {path}:{line} copies brain file {rel}: "{run}"; remove it or add a phrase to brain.leak_allow')
+        return
+    by_file = {}
     for path, line, rel, run in findings:
-        warn(f'brain leak: {path}:{line} copies brain file {rel}: "{run}"; remove it or add a phrase to brain.leak_allow')
+        by_file.setdefault(path, []).append((line, rel))
+    top = sorted(by_file.items(), key=lambda item: (-len(item[1]), item[0]))
+    for path, hits in top[:10]:
+        line, rel = hits[0]
+        warn(f"brain leak: {path} runs {len(hits)}, first at line {line} copies brain file {rel}; "
+             "remove them or add phrases to brain.leak_allow")
+    if len(top) > 10:
+        warn(f"brain leak: {len(top) - 10} more files; run preflight --leaks to list every one")
 
 
 def main(argv):
     flags = set(argv)
-    if len(flags) != len(argv) or not flags <= {"--planning", "--offline"}:
+    if len(flags) != len(argv) or not flags <= {"--planning", "--offline", "--leaks"}:
         sys.exit(__doc__.strip())
     v = sys.version_info
     check(f"python {v.major}.{v.minor} ({sys.executable})", v >= (3, 10),
@@ -258,7 +291,7 @@ def main(argv):
             found = glob.glob(str(HOME / f".claude/plugins/cache/*/mattpocock-skills/*/skills/*/{name}/SKILL.md"))
             check(f"skill mattpocock-skills:{name}", bool(found), "install the mattpocock-skills plugin")
     brain_checks("--offline" in argv)
-    brain_leaks()
+    brain_leaks("--leaks" in argv)
     if failed:
         print(f"\npreflight: {len(failed)} check(s) failed")
         sys.exit(1)

@@ -10,6 +10,9 @@ the pull request that made the change.
 
 - After `update`, delete `.claude/skills/planning-epic/` by hand and rename `models.planning-epic` to
   `models.plan-epic` in your `factory/config.json`, or `preflight` fails.
+- If you set `brain.path`, add `brain.leak_extra` to your `factory/config.json`: the template's
+  `["intents/*.md", "inbox/*"]` or your own private folders. The leak check now scans only the files
+  `rules`, `index`, `context` and `leak_extra` match, so files outside them go unscanned.
 
 ### Added
 
@@ -19,6 +22,11 @@ the pull request that made the change.
 
 ### Changed
 
+- The brain leak check scans only the files `brain.rules`, `brain.index`, `brain.context` and the new optional
+  `brain.leak_extra` match, not every text file in the brain, and fails when those keys are malformed. `preflight` prints
+  the scan's file count, groups its brain-leak warnings to one line per tracked file (the 10 with most runs), and
+  `preflight --leaks` lists every `file:line`
+  ([#221](https://github.com/jrcopeti/software-factory/pull/221)).
 - `update` now deletes core files a release dropped and the folders they leave empty. The dry run prints
   `would remove <file>` and `--yes` prints `remove <file>`. It still refuses when a core file was edited
   ([#216](https://github.com/jrcopeti/software-factory/pull/216)).

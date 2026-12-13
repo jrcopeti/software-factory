@@ -234,3 +234,18 @@ Ideas weighed and left out: a `leak_exclude` denylist (a forgotten scaffolding f
 a new private folder is easy to miss either way), putting `intents/` in `context` (it would widen what
 agents read), a count on `doctor`'s brain line (step 6's format is done), and a baseline file of known
 leaks (one more file to keep in sync).
+
+## 2026-12-13: step 3a built, scan only the private notes (#221)
+
+`leakcheck.py` now builds the one scan set: the files that `brain.rules`, `brain.index`, `brain.context` and the new
+optional `brain.leak_extra` match, expanded with `Path.glob`, minus anything that resolves outside the brain or sits
+under `.git/`. `gate`, `job` and `preflight` all get their `Brain` from `leakcheck.load`, so they share it. `load`
+fails closed: a `rules`, `context` or `leak_extra` that is not a list of strings, or an `index` that is not a string,
+raises, so the gate fails and `job` posts nothing.
+
+`preflight` checks `leak_extra` with the same helper as `rules` (a glob matching nothing only warns), prints
+`ok brain leak scan: <n> files`, and groups its brain-leak warnings to one line per tracked file, 10 at most, with
+`preflight --leaks` for every `file:line`. The step 3 tests moved their secret from an unmatched root file to
+`notes/idea.md`, and the preflight fixtures gained `intents/` and `inbox/` files so the template's globs match.
+
+The owner must add `brain.leak_extra` to this repo's protected `factory/config.json` after merge.
