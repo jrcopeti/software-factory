@@ -1,0 +1,25 @@
+{
+  "id": "010-merged",
+  "issue": 10,
+  "title": "Fixture job merged",
+  "issue_url": "https://example.invalid/issues/10",
+  "pr": 10,
+  "pr_url": "https://example.invalid/pull/10",
+  "branch": "feat/issue-10-fixture",
+  "worktree": ".worktrees/010-merged",
+  "stage": "merged",
+  "round": 1,
+  "round_limit": 3,
+  "intake": null,
+  "agents": {
+    "reviewers": {
+      "code": "m",
+      "spec": "m"
+    }
+  },
+  "gate": null,
+  "reviews": {},
+  "cost_usd": 5.0,
+  "started": "2026-01-01T00:00:00Z",
+  "ended": "2026-01-01T01:00:00Z"
+}

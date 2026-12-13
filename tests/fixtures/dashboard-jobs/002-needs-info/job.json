@@ -1,0 +1,20 @@
+{
+  "id": "002-needs-info",
+  "issue": 2,
+  "title": "Fixture job needs-info",
+  "issue_url": "https://example.invalid/issues/2",
+  "pr": null,
+  "pr_url": null,
+  "branch": "feat/issue-2-fixture",
+  "worktree": ".worktrees/002-needs-info",
+  "stage": "needs-info",
+  "round": 0,
+  "round_limit": 3,
+  "intake": null,
+  "agents": null,
+  "gate": null,
+  "reviews": {},
+  "cost_usd": 1.0,
+  "started": "2026-01-01T00:00:00Z",
+  "ended": null
+}

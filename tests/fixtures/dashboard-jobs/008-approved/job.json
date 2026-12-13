@@ -1,0 +1,29 @@
+{
+  "id": "008-approved",
+  "issue": 8,
+  "title": "Fixture job approved",
+  "issue_url": "https://example.invalid/issues/8",
+  "pr": 8,
+  "pr_url": "https://example.invalid/pull/8",
+  "branch": "feat/issue-8-fixture",
+  "worktree": ".worktrees/008-approved",
+  "stage": "approved",
+  "round": 1,
+  "round_limit": 3,
+  "intake": null,
+  "agents": {
+    "reviewers": {
+      "code": "m",
+      "spec": "m"
+    }
+  },
+  "gate": null,
+  "reviews": {},
+  "cost_usd": 4.0,
+  "started": "2026-01-01T00:00:00Z",
+  "ended": null,
+  "resolver_bases": [
+    "1a2b3c4d",
+    "5e6f7a8b"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "006-review",
+  "issue": 6,
+  "title": "Fixture job review",
+  "issue_url": "https://example.invalid/issues/6",
+  "pr": null,
+  "pr_url": null,
+  "branch": "feat/issue-6-fixture",
+  "worktree": ".worktrees/006-review",
+  "stage": "review",
+  "round": 1,
+  "round_limit": 3,
+  "intake": null,
+  "agents": {
+    "reviewers": {
+      "code": "m",
+      "spec": "m"
+    }
+  },
+  "gate": null,
+  "reviews": {},
+  "cost_usd": 3.0,
+  "started": "2026-01-01T00:00:00Z",
+  "ended": null
+}

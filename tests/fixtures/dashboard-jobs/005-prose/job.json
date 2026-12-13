@@ -1,0 +1,25 @@
+{
+  "id": "005-prose",
+  "issue": 5,
+  "title": "Fixture job prose",
+  "issue_url": "https://example.invalid/issues/5",
+  "pr": null,
+  "pr_url": null,
+  "branch": "feat/issue-5-fixture",
+  "worktree": ".worktrees/005-prose",
+  "stage": "prose",
+  "round": 1,
+  "round_limit": 3,
+  "intake": null,
+  "agents": {
+    "reviewers": {
+      "code": "m",
+      "spec": "m"
+    }
+  },
+  "gate": null,
+  "reviews": {},
+  "cost_usd": 2.5,
+  "started": "2026-01-01T00:00:00Z",
+  "ended": null
+}
