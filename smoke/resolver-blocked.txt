@@ -1,0 +1,3 @@
+resolver smoke: blocked path
+rule: exactly one `mode:` line, and its value must be strict
+mode: strict
