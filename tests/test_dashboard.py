@@ -249,6 +249,12 @@ class DashboardResolverBadgeTest(unittest.TestCase):
     def test_empty_first_line_gets_a_label_instead_of_a_blank_chip(self):
         self.assertIn("lines[i].trim() || 'resolver report empty'", self.badge)
 
+    def test_chips_truncate_and_the_label_column_fits_res_10(self):
+        chip = re.search(r"\n  \.chip \{(.*?)\}", self.src, re.S).group(1)
+        for rule in ("min-width: 0", "white-space: nowrap", "overflow: hidden", "text-overflow: ellipsis"):
+            self.assertIn(rule, chip)
+        self.assertRegex(self.src, r"\.round \.r \{[^}]*width: 38px; flex: none;")
+
     def test_each_attempt_gets_its_own_res_row(self):
         self.assertIn('<span class="r">Res ${i + 1}</span>', self.badge)
 

@@ -136,10 +136,11 @@
   }
   .rounds { margin-top: 10px; display: grid; gap: 5px; }
   .round { display: flex; align-items: center; gap: 4px; }
-  .round .r { font-family: var(--mono); font-size: 10px; color: var(--faint); width: 28px; }
+  .round .r { font-family: var(--mono); font-size: 10px; color: var(--faint); width: 38px; flex: none; }
   .chip {
     flex: 1; text-align: center; font-family: var(--mono); font-size: 10px;
     padding: 2px 0; border-radius: 4px; border: 1px dashed var(--faint); color: var(--faint);
+    min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .chip.wait { animation: breathe 1.6s ease-in-out infinite; }
   .chip.PASS {
