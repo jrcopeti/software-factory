@@ -10,6 +10,7 @@ the pull request that made the change.
 
 - After `update`, delete `.claude/skills/planning-epic/` by hand and rename `models.planning-epic` to
   `models.plan-epic` in your `factory/config.json`, or `preflight` fails.
+- After `update`, rename `public_prose_paths` to `prose_paths` in your `factory/config.json`, or the prose stage is skipped.
 
 ### Added
 
@@ -19,6 +20,10 @@ the pull request that made the change.
 
 ### Changed
 
+- The builder no longer edits public prose. It writes a `## Docs brief` in `build.md` naming each prose file and the facts
+  it must state, and the prose-writer writes those files with the humanizer skill, runs the checks and states only
+  supported claims. A small-conflict fix on a prose file is still only reworded
+  ([#220](https://github.com/jrcopeti/software-factory/pull/220)).
 - `update` now deletes core files a release dropped and the folders they leave empty. The dry run prints
   `would remove <file>` and `--yes` prints `remove <file>`. It still refuses when a core file was edited
   ([#216](https://github.com/jrcopeti/software-factory/pull/216)).
