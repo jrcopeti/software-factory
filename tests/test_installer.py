@@ -199,6 +199,21 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(tree(self.target), before)
         self.assertTrue((self.target / ".claude/agents/x.md").exists())
 
+    def test_update_unwritable_dropped_folder_changes_nothing(self):
+        self.install()
+        self.set_manifest([f for f in self.files if f != ".claude/agents/x.md"])
+        (self.src / "factory/conventions.md").write_text("v2\n")
+        folder = self.target / ".claude/agents"
+        before = tree(self.target)
+        folder.chmod(0o555)
+        try:
+            res = self.run_sf("update", self.target, "--yes")
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("nothing changed", res.stderr)
+            self.assertEqual(tree(self.target), before)
+        finally:
+            folder.chmod(0o755)
+
     def test_doctor(self):
         self.install()
         res = self.run_sf("doctor", self.target)

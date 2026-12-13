@@ -224,6 +224,9 @@ def update(target, yes):
     files = manifest()
     check_writable(target, files, rec["files"])
     check_gitignore(target)
+    for rel in rec["files"]:
+        if rel not in files and not os.access(inside(target, rel).parent, os.W_OK | os.X_OK):
+            die(f"cannot remove {rel}: its folder is not writable; nothing changed")
     for rel in files:
         dst = inside(target, rel)
         if rel not in rec["files"]:
