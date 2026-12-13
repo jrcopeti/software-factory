@@ -23,6 +23,9 @@ under Upgrading. Each entry links to the pull request that made it.
 - The factory can rewrite a PR body with the pr skill, installed as `pr-body` and turned on with
   `pr_body.enabled`. `job pr-body` posts the body only after the brain leak check, gitleaks and the private-values
   check pass. `NOTICE` credits the copy ([#208](https://github.com/jrcopeti/software-factory/pull/208)).
+- An agents and skills guide, `docs/agents.md`, covers the stages, skills, job folder and commands.
+  `tests/test_agents_doc.py` fails when the page omits an agent, a skill, a `job` subcommand or a job-folder file
+  ([#239](https://github.com/jrcopeti/software-factory/pull/239)).
 - A browser test opens every dashboard card over fixture jobs and fails on any page error. It needs
   `agent-browser` on PATH and fails without it ([#229](https://github.com/jrcopeti/software-factory/pull/229)).
 
