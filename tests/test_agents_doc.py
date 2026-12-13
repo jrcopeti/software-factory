@@ -35,13 +35,19 @@ def missing(page, names):
     return [name for name in names if name not in page]
 
 
+def section(page, heading):
+    """The text of one `## <heading>` section of the page."""
+    return page.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
+
+
 class AgentsDocTest(unittest.TestCase):
     def setUp(self):
         self.page = PAGE.read_text()
 
-    def check(self, label, names):
+    def check(self, label, names, text=None):
         self.assertTrue(names, f"no {label} found, so the parser is broken")
-        self.assertEqual([], missing(self.page, names), f"docs/agents.md misses these {label}")
+        found = missing(self.page if text is None else text, names)
+        self.assertEqual([], found, f"docs/agents.md misses these {label}")
 
     def test_agents_named(self):
         self.check("agents", agents())
@@ -50,10 +56,12 @@ class AgentsDocTest(unittest.TestCase):
         self.check("skills", skills())
 
     def test_job_commands_named(self):
-        self.check("job subcommands", job_commands())
+        commands = section(self.page, "Commands")
+        self.check("job subcommands", [f"`job {c}`" for c in job_commands()], commands)
 
     def test_job_folder_entries_named(self):
-        self.check("job-folder entries", job_folder_entries())
+        folder = section(self.page, "Job folder")
+        self.check("job-folder entries", [f"`{e}`" for e in job_folder_entries()], folder)
 
     def test_missing_agent_is_reported(self):
         name = agents()[0]
