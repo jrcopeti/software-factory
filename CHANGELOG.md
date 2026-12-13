@@ -19,6 +19,9 @@ the pull request that made the change.
 
 ### Changed
 
+- `update` now deletes core files a release dropped and the folders they leave empty. The dry run prints
+  `would remove <file>` and `--yes` prints `remove <file>`. It still refuses when a core file was edited
+  ([#PR](https://github.com/jrcopeti/software-factory/pull/PR)).
 - The `planning-epic` skill is now `plan-epic`, with a description that fires on planning a whole epic and
   leaves a single step to `add-step`, and a tighter body. Its steps and gates are unchanged
   ([#214](https://github.com/jrcopeti/software-factory/pull/214)).
