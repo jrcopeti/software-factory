@@ -13,7 +13,9 @@
   "prose_paths": [
     "README.md",
     "CHANGELOG.md",
-    "GLOSSARY.md"
+    "GLOSSARY.md",
+    "docs/agents.md",
+    "templates/README.md"
   ],
   "frontend": true,
   "labels": {
