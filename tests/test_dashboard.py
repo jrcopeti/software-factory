@@ -323,6 +323,13 @@ class DashboardColumnWidthTest(unittest.TestCase):
             self.assertNotIn(gone, chip)
         self.assertIn("flex-wrap: wrap", self.rule(".round"))
 
+    def test_only_the_resolver_chip_shrinks_and_clips_its_report_line(self):
+        self.assertIn('<div class="round res"><span class="r">Res ${i + 1}</span>${chip}</div>',
+                      js_function(self.src, "resolverBadge"))
+        res = self.rule(".round.res .chip")
+        for rule in ("flex: 1 1 0", "min-width: 0", "overflow: hidden", "text-overflow: ellipsis"):
+            self.assertIn(rule, res)
+
 
 class DashboardStatusBadgesTest(unittest.TestCase):
     """Builder and prose badges, card order, resolver tags; text pins, as the repo has no JS runner."""

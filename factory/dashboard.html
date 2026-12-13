@@ -147,6 +147,8 @@
     padding: 2px 4px; border-radius: 4px; border: 1px dashed var(--faint); color: var(--faint);
     white-space: nowrap;
   }
+  /* A resolver chip shows a report line of any length, so it alone shrinks and clips to its card. */
+  .round.res .chip { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .chip.wait { animation: breathe 1.6s ease-in-out infinite; }
   .chip.PASS {
     border: 1px solid transparent; color: var(--pass);
@@ -457,7 +459,7 @@ function resolverBadge(job, lines) {
       const label = line.startsWith('BLOCKED') ? 'RESOLVE: BLOCKED' : line
       chip = `<span class="chip ${line.startsWith('RESOLVED ') ? 'PASS' : 'bad'}" title="${esc(line)}">${esc(label)}</span>`
     } else return
-    rows.push(`<div class="round"><span class="r">Res ${i + 1}</span>${chip}</div>`)
+    rows.push(`<div class="round res"><span class="r">Res ${i + 1}</span>${chip}</div>`)
   })
   return rows.join('')
 }
