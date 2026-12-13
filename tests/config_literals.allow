@@ -12,6 +12,7 @@ README.md: sonnet | | `routing` |  # the Configuration table lists the template 
 README.md: sonnet | | `surface_reviewers` |  # the Configuration table lists the template defaults
 README.md: sonnet | | `pr_tour.model` |  # the Configuration table lists the template defaults
 README.md: sonnet | | `conflicts.model` |  # the Configuration table lists the template defaults
+README.md: sonnet | | `pr_body.model` |  # the Configuration table lists the template defaults
 README.md: .claude/* | | `escalate_paths` |  # the Configuration table lists the template defaults
 README.md: factory/bin/* | | `escalate_paths` |  # the Configuration table lists the template defaults
 README.md: docs/adr/* | | `escalate_paths` |  # the Configuration table lists the template defaults

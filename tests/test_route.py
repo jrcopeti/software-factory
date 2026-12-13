@@ -20,6 +20,7 @@ class RouteTest(Env):
         self.assertEqual(self.route_reviewers(), self.base_reviewers())
 
     def test_route_ui_with_frontend_off(self):
+        self.set_config(frontend=False)
         self.assertEqual(self.route_reviewers(surfaces="ui"), self.base_reviewers())
 
     def test_route_ui_with_frontend_on(self):
@@ -27,6 +28,7 @@ class RouteTest(Env):
         self.assertEqual(self.route_reviewers(surfaces="ui"), self.base_reviewers() | {"ux", "ui"})
 
     def test_route_security_with_frontend_off_and_on(self):
+        self.set_config(frontend=False)
         self.assertEqual(self.route_reviewers(surfaces="ui, security"), self.base_reviewers() | {"security"})
         self.set_config(frontend=True)
         self.assertEqual(self.route_reviewers(surfaces="security"), self.base_reviewers() | {"security"})

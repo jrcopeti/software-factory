@@ -15,7 +15,7 @@
     "CHANGELOG.md",
     "GLOSSARY.md"
   ],
-  "frontend": false,
+  "frontend": true,
   "labels": {
     "queue": "factory",
     "needs_info": "factory:needs-info",
@@ -42,6 +42,13 @@
   },
   "pr_tour": {
     "when_files_over": 9,
+    "model": "sonnet"
+  },
+  "dashboard": {
+    "pr_state_cache_seconds": 60
+  },
+  "pr_body": {
+    "enabled": true,
     "model": "sonnet"
   },
   "routing": {

@@ -40,6 +40,13 @@
     "when_files_over": 5,
     "model": "sonnet"
   },
+  "dashboard": {
+    "pr_state_cache_seconds": 60
+  },
+  "pr_body": {
+    "enabled": false,
+    "model": "sonnet"
+  },
   "routing": {
     "low": {
       "code": "sonnet",

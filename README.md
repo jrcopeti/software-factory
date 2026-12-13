@@ -131,6 +131,9 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `models` | `intake`, `spec-writer`, `approver`, `planning-epic` and `add-step`: `opus`; `builder` and `prose-writer`: `sonnet` | Model per agent, and for the two planning skills |
 | `pr_tour.when_files_over` | `5` | A PR for the owner with more files than this gets a pr-tour |
 | `pr_tour.model` | `sonnet` | Model for the pr-tour |
+| `dashboard.pr_state_cache_seconds` | `60` | How long the dashboard caches a PR's merge state, from 30 to 300 seconds |
+| `pr_body.enabled` | `false` | When `true`, the PR body is rewritten with the pr skill before the owner sees the PR |
+| `pr_body.model` | `sonnet` | Model for the agent that writes the PR body |
 | `routing` | `code`, `spec` and `adversarial` reviewers on `sonnet` for low, medium and high risk | Reviewers and models per risk |
 | `surface_reviewers` | `ui`: `ux` and `ui`; `security`: `security`; all `sonnet` | Extra reviewers for the surfaces a PR touches |
 | `protected_paths` | `factory/checks.sh`, `factory/config.json` | Paths no job may change, or the gate fails |
