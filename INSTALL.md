@@ -206,8 +206,10 @@ Start with a check, before any `update` command:
    `doctor`'s exit status, and only a release that has the flag accepts it.
 
 Then make a new branch and run the same commands as in step 1 with `update` in
-place of `install`: a dry run, then `--yes`. `update` replaces the core files, keeps the profile,
-and refuses when a core file was edited or deleted. If the user changed `models.plan-epic` or
+place of `install`: a dry run, then `--yes`. `update` replaces the core files, removes core files the new release dropped (and the folders they leave empty),
+keeps the profile, and refuses when a core file was edited or deleted. For the release that renames
+`planning-epic` to `plan-epic`, delete `.claude/skills/planning-epic/` by hand. From the release after it,
+`update` removes a dropped skill folder itself. If the user changed `models.plan-epic` or
 `models.add-step`, that skill's `model:` line was edited to match: set it back to the release's
 value before `update`, and set it to the config's value again after. Then run step 4 again and commit
 `factory/installed.json` with the new files. A newer `templates/config.json` may add keys: compare
