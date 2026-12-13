@@ -1041,3 +1041,9 @@ Step 33b leaves screenshot placeholders only; step 33c captures them from the st
 fixtures. Before 33 and 33a are queued, the owner adds `docs/agents.md` and `templates/README.md` to
 `prose_paths`, so the prose-writer writes them. Left in Open: the `examples/` folder and a cost
 section. No ADRs and no new glossary terms.
+
+## 2026-12-13: step 33 built (agents and skills guide, #239)
+
+The new page `docs/agents.md` walks the stages in pipeline order, with each stage's agent files, config key, reads, output file and first line. It also has the skills table, the job-folder entries and the commands. `tests/test_agents_doc.py` reads the agent files, the skill folders, the `job` dispatch and the job-folder lines of the factory skill's Files block, and fails when the page leaves one out. A case that strips one agent name in memory proves the check reports it. `docs/agents.md` now joins `GLOBS` in `tests/test_config_literals.py`.
+
+The Files block lacks `resolver-<k>.md` and `pr-tour/`, so the page lists them but the test does not enforce them. Adding them to the block is an escalate-path change, left as a follow-up. The builder writes only the test and the plan and devlog updates. The prose-writer writes the page and the changelog entry.
