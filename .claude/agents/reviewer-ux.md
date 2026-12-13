@@ -30,10 +30,6 @@ is in the main checkout; your one file goes there.
 
 ## Look at it
 
-If the worktree has `.claude/skills/verify-in-browser/SKILL.md`, read it and
-follow its steps to look at the page, instead of the dev server and
-`agent-browser` steps below. Report what it shows in your review.
-
 If the change shows up on a page, use it like a visitor would. Start the dev
 server from AGENTS.md in the worktree, in the background, on your port.
 
