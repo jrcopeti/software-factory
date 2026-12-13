@@ -96,6 +96,8 @@ class Env(unittest.TestCase):
         config["concurrency"] = 1
         config.pop("auto_merge", None)
         config.pop("brain", None)
+        config["frontend"] = False
+        config.pop("pr_body", None)
         path.write_text(json.dumps(config, indent=2) + "\n")
         self.set_checks(0)
         (self.repo / ".githooks").mkdir()
