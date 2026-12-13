@@ -36,6 +36,7 @@ class ConflictResolverAgentTest(unittest.TestCase):
         cls.conflicts = flat(between(skill, "**Conflicts with the base.**", "## Before you start"))
         cls.stopping = flat(between(skill, "## Stopping a job's agents", "## Advancing a job"))
         cls.auto_merge = flat(between(skill, "**Auto-merge.**", "**Conflicts with the base.**"))
+        cls.resuming = flat(between(skill, "**Resuming.**", "## /factory run <n>"))
         cls.spawning = flat(between(skill, "## Spawning agents", "## Stopping a job's agents"))
 
     def test_shipped_in_the_core(self):
@@ -182,6 +183,25 @@ class ConflictResolverAgentTest(unittest.TestCase):
     def test_no_hook_bypass(self):
         self.assertIn("Never pass `--no-verify`", self.text)
         self.assertIn("when a commit hook rejects the merge, abort it and reply `BLOCKED`", self.text)
+
+    def test_resuming_runs_resolve_check_for_a_merge_head(self):
+        self.assertIn("resolver merge waiting for resolve-check", self.resuming)
+        self.assertIn("HEAD isn't `small_conflict.head`", self.resuming)
+        self.assertIn("factory/bin/job resolve-check <n>", self.resuming)
+
+    def test_resuming_sends_a_dirty_tree_to_the_owner_then_respawns(self):
+        self.assertIn("git status --porcelain", self.resuming)
+        self.assertIn("MERGE_HEAD", self.resuming)
+        self.assertIn("git merge --abort", self.resuming)
+        self.assertIn("start nothing for that job. Once the owner says it is clean, respawn `resolver-<id>`", self.resuming)
+
+    def test_resuming_respawns_for_a_clean_tree_at_the_recorded_head(self):
+        self.assertIn("HEAD is still `small_conflict.head`", self.resuming)
+        self.assertIn("never committed: respawn `resolver-<id>`", self.resuming)
+        self.assertIn("It isn't a second attempt", self.resuming)
+
+    def test_resuming_never_cleans_the_worktree(self):
+        self.assertIn("`job` never cleans the worktree itself, and neither does the orchestrator", self.resuming)
 
 
 if __name__ == "__main__":

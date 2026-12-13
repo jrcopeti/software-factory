@@ -390,6 +390,24 @@ gate; `review` spawns only the reviewers whose `review-<r>.md` is missing in
 the current round; `approve` respawns the approver. A `needs-info` job the author has answered shows
 as `resume`: run `factory/bin/job advance <id> intake` and go to **intake**.
 
+An `approved` job with a `resume` row noted `resolver merge waiting for resolve-check` is a small
+conflict whose session died. Check its worktree in this order:
+
+- If `git status --porcelain` prints anything, or `MERGE_HEAD` exists, tell the owner to clean the
+  worktree or run `git merge --abort`, and start nothing for that job. Once the owner says it is
+  clean, respawn `resolver-<id>`.
+- Otherwise, if HEAD isn't `small_conflict.head` in `job.json`, the resolver made its merge commit:
+  run `factory/bin/job resolve-check <n>` and go on from step 2 of the small-conflict steps (read
+  the stage in `job.json`).
+- Otherwise the tree is clean and HEAD is still `small_conflict.head`, so the resolver never
+  committed: respawn `resolver-<id>`.
+
+A respawn follows step 1 of the small-conflict steps. The `SMALL-CONFLICT` line is no longer on
+screen, so rebuild it from `small_conflict` in `job.json` (`base`, `files`, `lines`, `small_lines`),
+with `model` from `conflicts.model` or its default. This respawn finishes the one attempt a dead
+session cut short. It isn't a second attempt. `job` never cleans the worktree itself, and neither
+does the orchestrator.
+
 ## /factory run <n>
 
 Run one issue with the same stages. If `factory/bin/job queue` shows a job for

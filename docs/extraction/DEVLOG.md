@@ -865,6 +865,16 @@ file's removed lines. A bare `=======` stays content. A binary file is refused b
 keeps `over <cap>`. Two tests drive `job resolve-check`: a faithful resolution of a file the branch also
 edited elsewhere, and a rewrite past the cap. The checks pass (414 tests).
 
+## 2026-12-13: step 26b built (resuming a half-done resolution, #178)
+
+`job queue` now shows a job `approved` with `small_conflict` recorded as a `resume` row, noted
+`resolver merge waiting for resolve-check`, and no longer as `wait`. The factory skill's **Resuming**
+paragraph says how to finish it: a dirty or mid-merge tree goes to the owner, a resolver commit runs
+`job resolve-check`, and a clean tree at the recorded head respawns `resolver-<id>`. `job` never
+cleans the worktree. Slot counting is unchanged. Two tests drive `job queue` (with and without
+`small_conflict`) and four pin the Resuming rule by meaning. The checks pass (419 tests).
+- Review round 1: the adversarial review showed `small_conflict` stays after an accepted `resolve-check`, so a re-approved job showed as `resume`. The queue branch now needs `merge` absent from the record, with a test.
+
 ## 2026-12-13: step 26c built (resolver report and badge, #179)
 
 The conflict-resolver gets the `Write` tool and writes `<job folder>/resolver-<k>.md`, with `k` the length

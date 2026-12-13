@@ -34,6 +34,9 @@ the pull request that made the change.
 
 ### Fixed
 
+- A session that dies while the conflict resolver works no longer leaves the job stuck as `wait`.
+  `job queue` shows it as `resume`, and the factory skill says how to finish it
+  ([#178](https://github.com/jrcopeti/software-factory/pull/178)).
 - A small-conflict resolution is now measured against git's own merge. A file the branch also changed
   elsewhere is no longer refused for those edits, and removing the conflict markers costs nothing
   ([#177](https://github.com/jrcopeti/software-factory/pull/177)).
