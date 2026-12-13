@@ -21,7 +21,7 @@ the pull request that made the change.
 
 - The `planning-epic` skill is now `plan-epic`, with a description that fires on planning a whole epic and
   leaves a single step to `add-step`, and a tighter body. Its steps and gates are unchanged
-  ([#PR](https://github.com/jrcopeti/software-factory/pull/PR)).
+  ([#214](https://github.com/jrcopeti/software-factory/pull/214)).
 - The builder and the UX and UI reviewers no longer read a project's `verify-in-browser` skill, and `preflight`
   no longer checks for it. They use only the dev server and `agent-browser`, and an installed project can delete its
   `.claude/skills/verify-in-browser/` ([#202](https://github.com/jrcopeti/software-factory/pull/202)).
