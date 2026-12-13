@@ -188,14 +188,14 @@ class SyncBaseTest(Env):
         self.assertEqual(len(self.comments()), 1)
         self.assertEqual(self.job_state()["stage"], "merged")
 
-    def test_merge_resolves_and_leaves_an_escalate_pr_approved(self):
+    def test_merge_refuses_an_escalate_pr_before_syncing_it(self):
         self.set_config(auto_merge={"enabled": True})
         self.at_job({"CHANGELOG.md": CHANGELOG + "- job\n", ".claude/agents/x.md": "x\n"})
         self.push_to_main({"CHANGELOG.md": CHANGELOG + "- base\n"})
         res = self.job("merge", JOB)
         self.assertNotEqual(res.returncode, 0)
         self.assertIn(".claude/agents/x.md", res.stderr)
-        self.assertEqual(self.pushed("CHANGELOG.md") + "\n", CHANGELOG + "- base\n- job\n")
+        self.assertEqual(self.pushed("CHANGELOG.md") + "\n", CHANGELOG + "- job\n")  # nothing was synced
         self.assertEqual(self.job_state()["stage"], "approved")
         self.assertEqual(self.merge_calls(), [])
 

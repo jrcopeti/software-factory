@@ -216,8 +216,10 @@ class MergeTest(Env):
         self.assertEqual(self.git("rev-parse", "main", cwd=self.origin), main)
 
     def test_conflict_goes_to_needs_human(self):
-        wt = self.at_approved(files={".claude/x.md": "mine\n"})  # an escalate path, so no resolver agent
-        self.push_to_main({".claude/x.md": "theirs\n"})
+        mine = "".join(f"mine{i}\n" for i in range(30))  # more lines than conflicts.small_lines
+        theirs = "".join(f"theirs{i}\n" for i in range(30))
+        wt = self.at_approved(files={"notes.txt": mine})
+        self.push_to_main({"notes.txt": theirs})
         res = self.job("merge", JOB)
         self.assertNotEqual(res.returncode, 0)
         self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
@@ -226,6 +228,39 @@ class MergeTest(Env):
         self.assertEqual(self.job_state()["stage"], "needs-human")
         self.assertTrue((self.job_dir(JOB) / "decision.md").read_text().startswith("ESCALATE"))
         self.assert_no_merge_call()
+
+    # ---- a conflicting PR gets no checks from GitHub
+
+    def conflicting(self, checks=(), files=None):
+        self.at_approved(checks=checks, files=files or {"notes.txt": "mine\n"})
+        self.push_to_main(files and {k: "theirs\n" for k in files} or {"notes.txt": "theirs\n"})
+        return self.git("rev-parse", BRANCH, cwd=self.origin)
+
+    def test_no_checks_and_a_small_conflict_reaches_the_resolver(self):
+        self.conflicting()
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 3, res.stderr)
+        self.assertIn("SMALL-CONFLICT", res.stdout)
+        self.assertEqual(self.job_state()["small_conflict"]["files"], ["notes.txt"])
+        self.assert_no_merge_call()
+
+    def test_no_checks_and_no_conflict_refuses(self):
+        self.at_approved(checks=[])
+        self.push_to_main({"other.txt": "theirs\n"})
+        tip = self.git("rev-parse", BRANCH, cwd=self.origin)
+        self.assert_refused("checks")
+        self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), tip)
+
+    def test_failed_check_and_a_conflict_refuses(self):
+        tip = self.conflicting(checks=[{"status": "COMPLETED", "conclusion": "CANCELLED"}])
+        self.assert_refused("checks")
+        self.assertNotIn("small_conflict", self.job_state())
+        self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), tip)
+
+    def test_no_checks_and_a_conflict_on_a_protected_path_refuses(self):
+        self.conflicting(files={".github/x.yml": "mine\n"})
+        self.assert_refused("protected_paths")
+        self.assertNotIn("small_conflict", self.job_state())
 
     def test_failing_gate_after_sync_goes_to_needs_human(self):
         wt = self.at_approved()
