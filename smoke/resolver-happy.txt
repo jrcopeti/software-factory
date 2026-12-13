@@ -1,0 +1,3 @@
+resolver smoke: happy path
+side: job branch
+line three
