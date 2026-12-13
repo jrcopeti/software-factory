@@ -38,8 +38,10 @@ The factory builds every open issue with the queue label, as many at once as `co
 factory/bin/dashboard
 ```
 
-It prints the URL to open; each project gets its own port, so several dashboards can run at once. The installed version from `factory/installed.json` shows under the logo, and nothing shows when there is no such file. Cards turn green with "MERGE IT" when a PR is ready
-for you, and red when it needs your call. The Build column also shows jobs in `prose`.
+It prints the URL to open; each project gets its own port, so several dashboards can run at once. The installed version from `factory/installed.json` shows under the logo, and nothing shows when there is no such file. Cards turn green when a PR is ready
+for you, and red when it needs your call. An Owner card reads the PR's live state: the hint shows a green `Merge`
+or a red `Conflict`, and the `approved` flag reads `MERGE IT` or `CONFLICT` to match. The drawer shows the same chip.
+The dashboard asks `gh` for that state and caches it for `dashboard.pr_state_cache_seconds`. The Build column also shows jobs in `prose`.
 
 If you contribute to this repo itself, run `git config core.hooksPath .githooks` in your clone and
 `brew install gitleaks exiftool` once. The hooks block secrets, personal data and image metadata.
@@ -65,8 +67,8 @@ Five steps, from an idea to a merged PR. Run them in Claude Code, in the target 
    in `--no-factory`, and gets no label.
 4. **Run the factory.** Run `/factory run`, or `/factory run <n>` for one issue. Each issue gets its
    own job and one PR. Watch the dashboard.
-5. **Get it merged.** By default you merge each approved PR, and the dashboard shows "MERGE IT" on
-   it. If you set `auto_merge.enabled` to `true` in `factory/config.json`, the factory merges an
+5. **Get it merged.** By default you merge each approved PR, and the dashboard shows the PR's live state as a green
+   `Merge` or a red `Conflict`, and the card's flag reads `MERGE IT` or `CONFLICT`. If you set `auto_merge.enabled` to `true` in `factory/config.json`, the factory merges an
    approved PR itself when its checks are green and it touches no protected or escalate path. A PR
    that does touch one always waits for you.
 

@@ -225,6 +225,11 @@ def main(argv):
           and isinstance(model, str) and bool(MODEL_NAME.fullmatch(model)),
           "set conflicts.small_lines to a positive whole number (1 or more) and conflicts.model to a model name "
           "(an alias the Agent tool takes: one word of letters, digits and . _ [ ] -, starting with a letter or digit) in factory/config.json")
+    dash = CONFIG.get("dashboard")
+    secs = dash["pr_state_cache_seconds"] if isinstance(dash, dict) and "pr_state_cache_seconds" in dash else 60
+    check("dashboard.pr_state_cache_seconds a whole number from 30 to 300",
+          isinstance(secs, int) and not isinstance(secs, bool) and 30 <= secs <= 300,
+          "set dashboard.pr_state_cache_seconds to a whole number from 30 to 300 in factory/config.json")
     agents = {p.stem for p in (REPO / ".claude/agents").glob("*.md")}
     missing = [k for k in ("intake", "spec-writer", "builder", "prose-writer", "approver", *SKILLS) if k not in CONFIG["models"]]
     check("a model in config.json for each agent",
