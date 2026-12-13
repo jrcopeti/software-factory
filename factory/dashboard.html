@@ -110,6 +110,10 @@
   .card.rejected .feature { text-decoration: line-through; text-decoration-color: var(--faint); }
   .flag.wait { color: var(--changes); }
   .flag.approved { color: var(--pass); }
+  .flag.neutral { color: var(--muted); }
+  .merge-good { color: var(--pass); }
+  .merge-bad { color: var(--human); }
+  .links .chip { flex: none; padding: 2px 8px; }
   .flag.info { color: var(--info); }
   .card-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
   .num { font-family: var(--mono); font-size: 12px; color: var(--muted); }
@@ -404,6 +408,20 @@ function links(job) {
   return out.join('')
 }
 
+// The PR's live state from the dashboard server, or null when it can't be had.
+async function prState(n) {
+  try {
+    const res = await fetch(`pr-state/${n}`, { cache: 'no-store' })
+    return res.ok ? await res.json() : null
+  } catch { return null }
+}
+
+// 'good' for an open PR that merges cleanly, 'bad' for an open one with a conflict, else ''.
+function mergeTone(pr) {
+  if (pr?.state !== 'OPEN') return ''
+  return pr.mergeable === 'MERGEABLE' ? 'good' : pr.mergeable === 'CONFLICTING' ? 'bad' : ''
+}
+
 function brainLine(brain) {
   const paths = [...(brain.files || []), ...(brain.added || [])]
   const n = paths.length
@@ -442,12 +460,16 @@ async function resolverLines(job) {
   return lines
 }
 
-function card(job, rounds, builder, prose, resolver) {
+function card(job, rounds, builder, prose, resolver, pr) {
+  const tone = mergeTone(pr)
   const live = LIVE.has(job.stage)
   const human = job.stage === 'needs-human' || job.stage === 'approved'
   const done = job.stage === 'merged' || job.stage === 'rejected'
   const [num, ...slug] = job.id.split('-')
-  const flag = job.stage === 'approved' ? '<span class="flag approved">MERGE IT</span>'
+  const flag = job.stage === 'approved'
+      ? (tone === 'good' ? '<span class="flag approved">MERGE IT</span>'
+        : tone === 'bad' ? '<span class="flag">CONFLICT</span>'
+        : '<span class="flag neutral">MERGE IT</span>')
     : human ? '<span class="flag">your call</span>'
     : job.stage === 'needs-info' ? '<span class="flag info">asked author</span>'
     : job.stage === 'rejected' ? '<span class="flag wait">rejected</span>' : ''
@@ -472,7 +494,7 @@ function card(job, rounds, builder, prose, resolver) {
       ${stages || rounds.length || resolver ? `<div class="rounds">${stages ? `<div class="round"><span class="r">B</span>${stages}</div>` : ''}${rounds.join('')}${resolver}</div>` : ''}
       <div class="meta">${meta}</div>
       ${brain}
-      ${human ? `<div class="hint">${job.pr ? `merge PR #${job.pr} on GitHub<br>` : ''}or give feedback: /factory &lt;anything&gt;</div>` : ''}
+      ${human ? `<div class="hint">${job.pr ? `<span class="${tone ? `merge-${tone}` : ''}">${tone === 'bad' ? 'Conflict' : 'Merge'}</span> PR #${job.pr} on GitHub<br>` : ''}or give feedback: /factory &lt;anything&gt;</div>` : ''}
     </article>`
 }
 
@@ -485,7 +507,8 @@ async function render() {
     for (let n = 1; n <= job.round; n++) rounds.push(roundRow(job, n, await roundVerdicts(job, n)))
     const builder = stageBadge(job, 'build', 'builder', await fetchFirst(`jobs/${job.id}/build.md`))
     const prose = stageBadge(job, 'prose', 'prose', await fetchFirst(`jobs/${job.id}/prose.md`))
-    cards.get(COLUMNS.find((c) => c.stages.includes(job.stage))).push(card(job, rounds, builder, prose, resolverBadge(job, await resolverLines(job))))
+    const pr = job.pr && (job.stage === 'approved' || job.stage === 'needs-human') ? await prState(job.pr) : null
+    cards.get(COLUMNS.find((c) => c.stages.includes(job.stage))).push(card(job, rounds, builder, prose, resolverBadge(job, await resolverLines(job)), pr))
   }
   // Newest first within a column.
   const html = COLUMNS.map((c) => `
@@ -603,7 +626,9 @@ async function refreshDrawer() {
   if (!job) return
   $('d-num').textContent = `${job.id} · ${job.stage}${job.round ? ` · round ${job.round}` : ''} · $${Number(job.cost_usd).toFixed(2)} · ${elapsed(job)}`
   $('d-title').textContent = job.title
+  const tone = job.pr ? mergeTone(await prState(job.pr)) : ''
   $('d-links').innerHTML = links(job)
+    + (tone === 'good' ? '<span class="chip PASS">Merge</span>' : tone === 'bad' ? '<span class="chip bad">Conflict</span>' : '')
 
   const base = `jobs/${job.id}/`
   const files = sortFiles(await listFiles(base))

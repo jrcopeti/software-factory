@@ -350,5 +350,47 @@ class DashboardStatusBadgesTest(unittest.TestCase):
             self.assertIn(cls, rule)
 
 
+class DashboardMergeStateTest(unittest.TestCase):
+    def setUp(self):
+        self.src = HTML.read_text()
+        self.card = js_function(self.src, "card")
+
+    def test_tone_is_green_only_for_open_mergeable_and_red_only_for_open_conflicting(self):
+        tone = js_function(self.src, "mergeTone")
+        self.assertIn("if (pr?.state !== 'OPEN') return ''", tone)
+        self.assertIn("pr.mergeable === 'MERGEABLE' ? 'good' : pr.mergeable === 'CONFLICTING' ? 'bad' : ''", tone)
+
+    def test_fetch_helper_catches_everything_and_returns_null(self):
+        fetch = js_function(self.src, "prState")
+        self.assertIn("fetch(`pr-state/${n}`", fetch)
+        self.assertIn("catch { return null }", fetch)
+
+    def test_hint_is_a_green_merge_a_red_conflict_or_an_uncoloured_merge(self):
+        self.assertIn("""<span class="${tone ? `merge-${tone}` : ''}">${tone === 'bad' ? 'Conflict' : 'Merge'}</span> PR #${job.pr} on GitHub<br>""", self.card)
+        self.assertIn("or give feedback: /factory &lt;anything&gt;", self.card)
+        self.assertIn(".merge-good { color: var(--pass); }", self.src)
+        self.assertIn(".merge-bad { color: var(--human); }", self.src)
+
+    def test_approved_flag_is_green_red_or_neutral_and_needs_human_keeps_your_call(self):
+        self.assertIn("""tone === 'good' ? '<span class="flag approved">MERGE IT</span>'""", self.card)
+        self.assertIn("""tone === 'bad' ? '<span class="flag">CONFLICT</span>'""", self.card)
+        self.assertIn("""'<span class="flag neutral">MERGE IT</span>'""", self.card)
+        self.assertNotIn("""job.stage === 'approved' ? '<span class="flag approved">""", self.card)
+        self.assertIn("""'<span class="flag">your call</span>'""", self.card)
+        self.assertIn(".flag.neutral { color: var(--muted); }", self.src)
+
+    def test_drawer_chip_is_green_red_or_absent(self):
+        drawer = js_function(self.src, "refreshDrawer")
+        self.assertIn("const tone = job.pr ? mergeTone(await prState(job.pr)) : ''", drawer)
+        self.assertIn("""tone === 'good' ? '<span class="chip PASS">Merge</span>' : tone === 'bad' ? '<span class="chip bad">Conflict</span>' : ''""", drawer)
+        self.assertLess(drawer.index("links(job)"), drawer.index("Merge</span>"))
+
+    def test_state_is_fetched_only_for_owner_cards_with_a_pr_and_for_the_drawer(self):
+        self.assertEqual(self.src.count("prState("), 3)  # the definition and the two sites
+        self.assertIn("job.pr && (job.stage === 'approved' || job.stage === 'needs-human') ? await prState(job.pr) : null",
+                      js_function(self.src, "render"))
+        self.assertIn("prState(job.pr)", js_function(self.src, "refreshDrawer"))
+
+
 if __name__ == "__main__":
     unittest.main()
