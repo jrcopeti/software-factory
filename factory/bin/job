@@ -967,14 +967,22 @@ def cmd_reject(job, text):
     print(f"{job['id']}: rejected")
 
 
+def checks_state(job):
+    """"green" when the PR has checks and every one passed (skipped and neutral pass), "failing" when
+    one failed, else "open": no checks yet, or only passing and pending ones."""
+    rollup = gh_json("pr", "view", str(job["pr"]), "--json", "statusCheckRollup")["statusCheckRollup"] or []
+    # A check run has status and conclusion; a commit status has only state.
+    results = [(c.get("conclusion") or c.get("state") or "").upper() for c in rollup]
+    pending = [(c.get("status") or "COMPLETED").upper() != "COMPLETED" or r in {"PENDING", "EXPECTED"}
+               for c, r in zip(rollup, results)]
+    if any(r not in {"SUCCESS", "SKIPPED", "NEUTRAL"} and not p for r, p in zip(results, pending)):
+        return "failing"
+    return "green" if rollup and not any(pending) else "open"
+
+
 def checks_green(job):
     """True when the PR has checks and every one succeeded (skipped and neutral count as passing)."""
-    rollup = gh_json("pr", "view", str(job["pr"]), "--json", "statusCheckRollup")["statusCheckRollup"] or []
-    if not rollup:
-        return False
-    # A check run has status and conclusion; a commit status has only state.
-    return all((c.get("conclusion") or c.get("state") or "").upper() in {"SUCCESS", "SKIPPED", "NEUTRAL"}
-               for c in rollup)
+    return checks_state(job) == "green"
 
 
 def hand_to_owner(job, why):
@@ -1317,15 +1325,26 @@ def cmd_resolve_check(job):
 
 
 def cmd_merge(job):
-    """The only place the factory merges a PR (ADR 6). Off unless the owner enables auto_merge."""
+    """The only place the factory merges a PR (ADR 6). Off unless the owner enables auto_merge.
+    Paths are checked first, then failing checks. Missing or pending checks go on to the sync
+    only when the branch conflicts with its base; the merge still needs green checks."""
     require(job["stage"] == "approved", f"{job['id']} is in {job['stage']}, not approved")
     require((CONFIG.get("auto_merge") or {}).get("enabled") is True, "auto_merge.enabled isn't true in config.json")
     require(CONFIG.get("escalate_paths"), "escalate_paths is missing or empty in config.json")
-    require(checks_green(job), f"PR #{job['pr']} has no checks, or one is pending or failing")
-    if sync_with_base(job):  # the pushed merge commit is a new PR head: its checks must pass too
-        require(checks_green(job), f"PR #{job['pr']} was synced with {BASE}; run `job merge` again when its checks are green")
+    git(job, "fetch", "origin", BASE, job["branch"])
     hits = path_matches(job)
     require(not hits, f"protected_paths or escalate_paths match {', '.join(hits)}: the owner merges this PR")
+    state, no_checks = checks_state(job), f"PR #{job['pr']} has no checks, or one is pending or failing"
+    require(state != "failing", no_checks)
+    if state == "open":  # a PR that conflicts with its base gets no checks: let it reach the sync
+        tree = git(job, "merge-tree", "--write-tree", "HEAD", f"origin/{BASE}", check=False)
+        require(tree.returncode in {0, 1}, f"git merge-tree failed: {tree.stderr.strip()}")
+        require(tree.returncode == 1, no_checks)
+    pushed = sync_with_base(job)  # the pushed merge commit is a new PR head: its checks must pass too
+    if pushed:
+        require(checks_green(job), f"PR #{job['pr']} was synced with {BASE}; run `job merge` again when its checks are green")
+    elif state == "open":  # the base moved after the conflict test: nothing was synced, and the checks aren't green
+        require(checks_green(job), no_checks)
     gh("pr", "merge", str(job["pr"]), "--merge", "--match-head-commit", git(job, "rev-parse", "HEAD").stdout.strip())
     job["merged_by"] = "factory"
     save(job)
