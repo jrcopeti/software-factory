@@ -1,13 +1,13 @@
 """The leak check shared by gate, job and preflight: does a text copy the private brain?
 
 A text leaks when it holds a run of config.json `brain.leak_words` consecutive words that also
-appears in a text file under `brain.path`. Texts and files are lowercased and split on whitespace
+appears in a text file that `brain.rules`, `brain.index`, `brain.context` or `brain.leak_extra` matches under
+`brain.path`, not in every text file there. Texts and files are lowercased and split on whitespace
 first, so case, line breaks and extra spaces don't hide a copy. A run is let through when the base
 branch's tracked files already hold it, or when it holds a phrase in `brain.leak_allow`. With no
 brain set, `load` returns None and the callers do nothing. Everything is read from local state.
 """
 
-import os
 import subprocess
 from pathlib import Path
 
@@ -35,26 +35,40 @@ def runs_of(words, n):
         yield i, " ".join(words[i:i + n])
 
 
+def scan_files(root, block):
+    """The scan set: regular files under root that a glob in rules, context or leak_extra, or the index path, matches.
+
+    A match that resolves outside root (a symlink out, a `..` or absolute glob) is left out, and so is
+    anything under `.git/`. A glob Path.glob rejects adds nothing.
+    """
+    top = root.resolve()
+    found = set()
+    for pattern in [*block["rules"], block["index"], *block["context"], *block.get("leak_extra", [])]:
+        try:
+            matches = list(root.glob(pattern))
+        except (NotImplementedError, ValueError):
+            continue
+        for path in matches:
+            if path.is_file() and path.resolve().is_relative_to(top) and ".git" not in path.relative_to(root).parts:
+                found.add(path)
+    return sorted(found)
+
+
 class Brain:
-    def __init__(self, root, n, allow):
+    def __init__(self, root, n, allow, files):
         self.root, self.n = root, n
         self.allow = [p for p in (normalize(a) for a in allow) if p]
+        self.file_count = len(files)
         self.runs = {}  # run -> the brain file (relative path) it first appears in
-        top = root.resolve()
-        for dirpath, dirnames, filenames in os.walk(root):
-            dirnames[:] = sorted(d for d in dirnames if d != ".git")
-            for name in sorted(filenames):
-                path = Path(dirpath) / name
-                if path.is_symlink() and not path.resolve().is_relative_to(top):
-                    continue
-                try:
-                    text = read_text(path.read_bytes())
-                except OSError:
-                    continue
-                if text is not None:
-                    rel = path.relative_to(root).as_posix()
-                    for _, run in runs_of(normalize(text), n):
-                        self.runs.setdefault(run, rel)
+        for path in files:
+            try:
+                text = read_text(path.read_bytes())
+            except OSError:
+                continue
+            if text is not None:
+                rel = path.relative_to(root).as_posix()
+                for _, run in runs_of(normalize(text), n):
+                    self.runs.setdefault(run, rel)
 
     def allowed(self, run):
         words = run.split()
@@ -91,14 +105,20 @@ class Brain:
 
 
 def load(config):
-    """The Brain for config.json's `brain` block, or None when no brain is set. A path that isn't a directory raises."""
+    """The Brain for config.json's `brain` block, or None when no brain is set. A path that isn't a directory, or a malformed rules, index, context or leak_extra, raises."""
     block = config.get("brain")
     if not isinstance(block, dict) or not isinstance(block.get("path"), str):
         return None
     root = Path(block["path"]).expanduser()
     if not root.is_dir():
         raise LeakCheckError(f"brain.path is set but {root} is not a directory, so the leak check can't run")
-    return Brain(root, block["leak_words"], block.get("leak_allow", []))
+    for key in ("rules", "context") + (("leak_extra",) if "leak_extra" in block else ()):
+        globs = block.get(key)
+        if not isinstance(globs, list) or not all(isinstance(g, str) for g in globs):
+            raise LeakCheckError(f"brain.{key} must be a list of globs, so the leak check can't run")
+    if not isinstance(block.get("index"), str):
+        raise LeakCheckError("brain.index must be a path string, so the leak check can't run")
+    return Brain(root, block["leak_words"], block.get("leak_allow", []), scan_files(root, block))
 
 
 def git_bytes(repo, *args, stdin=None):

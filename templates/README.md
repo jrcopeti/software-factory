@@ -120,14 +120,20 @@ Go through the keys in this order:
     - `path` is where your private second brain is cloned. It must start with `~/`, because this
       file is public and an absolute path fails `preflight`. `preflight` checks it, fetches it and
       fast-forwards a clean checkout that is behind. `doctor` prints its state, `job create` pins
-      its commit, and the leak check reads its text.
+      its commit, and the leak check scans only the files `rules`, `index`, `context` and
+      `leak_extra` match.
     - `rules` is a list of globs for the owner's rules, and `index` is the file that lists the
       notes. `job create` records the files they match in the job's `job.json`. The spec-writer
       reads them, and the builder and reviewer-code read the rules the spec says apply.
     - `context` is a list of globs. The spec-writer may pick notes from them with `job brain-add`.
+    - `leak_extra` is an optional list of globs for private folders the jobs don't read, such as
+      `intents/` and `inbox/`. Only the leak check scans the files they match. `preflight` checks
+      each glob like a `rules` glob, except that one matching nothing only warns. Without the key,
+      the check scans no extra files.
     - `max_context` is how many notes `job brain-add` allows per job.
     - `leak_words` is how many words in a row, copied from the brain, the leak check treats as a
-      leak. The check runs in `gate`, in `job` before every comment and in `preflight`.
+      leak. The check runs in `gate`, in `job` before every comment and in `preflight`, which prints how many files it scanned and groups its warnings to one line per
+      file. `preflight --leaks` lists every line.
     - `leak_allow` lists phrases the leak check lets through. Only the owner edits it.
 
 Check the file is valid JSON with `python3 -m json.tool factory/config.json`, then run `doctor`.

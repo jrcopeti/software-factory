@@ -11,6 +11,9 @@ the pull request that made the change.
 - After `update`, delete `.claude/skills/planning-epic/` by hand and rename `models.planning-epic` to
   `models.plan-epic` in your `factory/config.json`, or `preflight` fails.
 - After `update`, rename `public_prose_paths` to `prose_paths` in your `factory/config.json`, or the prose stage is skipped.
+- If you set `brain.path`, add `brain.leak_extra` to your `factory/config.json`: the template's
+  `["intents/*.md", "inbox/*"]` or your own private folders. The leak check now scans only the files
+  `rules`, `index`, `context` and `leak_extra` match, so files outside them go unscanned.
 
 ### Added
 
@@ -24,9 +27,17 @@ the pull request that made the change.
   it must state, and the prose-writer writes those files with the humanizer skill, runs the checks and states only
   supported claims. A small-conflict fix on a prose file is still only reworded
   ([#220](https://github.com/jrcopeti/software-factory/pull/220)).
+- The brain leak check scans only the files `brain.rules`, `brain.index`, `brain.context` and the new optional
+  `brain.leak_extra` match, not every text file in the brain, and fails when those keys are malformed. `preflight` prints
+  the scan's file count, groups its brain-leak warnings to one line per tracked file (the 10 with most runs), and
+  `preflight --leaks` lists every `file:line`
+  ([#221](https://github.com/jrcopeti/software-factory/pull/221)).
 - `update` now deletes core files a release dropped and the folders they leave empty. The dry run prints
   `would remove <file>` and `--yes` prints `remove <file>`. It still refuses when a core file was edited
   ([#216](https://github.com/jrcopeti/software-factory/pull/216)).
+- The dashboard's columns keep a 335px minimum width, and on a narrow screen the board scrolls sideways
+  instead of wrapping to four columns. Phone width still shows one column. Round chips wrap to a second row
+  instead of being cut off ([#217](https://github.com/jrcopeti/software-factory/pull/217)).
 - The `planning-epic` skill is now `plan-epic`, with a description that fires on planning a whole epic and
   leaves a single step to `add-step`, and a tighter body. Its steps and gates are unchanged
   ([#214](https://github.com/jrcopeti/software-factory/pull/214)).

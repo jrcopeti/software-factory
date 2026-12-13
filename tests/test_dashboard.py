@@ -249,10 +249,9 @@ class DashboardResolverBadgeTest(unittest.TestCase):
     def test_empty_first_line_gets_a_label_instead_of_a_blank_chip(self):
         self.assertIn("lines[i].trim() || 'resolver report empty'", self.badge)
 
-    def test_chips_truncate_and_the_label_column_fits_res_10(self):
+    def test_chips_stay_on_one_line_and_the_label_column_fits_res_10(self):
         chip = re.search(r"\n  \.chip \{(.*?)\}", self.src, re.S).group(1)
-        for rule in ("min-width: 0", "white-space: nowrap", "overflow: hidden", "text-overflow: ellipsis"):
-            self.assertIn(rule, chip)
+        self.assertIn("white-space: nowrap", chip)
         self.assertRegex(self.src, r"\.round \.r \{[^}]*width: 38px; flex: none;")
 
     def test_each_attempt_gets_its_own_res_row(self):
@@ -289,6 +288,51 @@ class DashboardChipsTest(unittest.TestCase):
     def test_chip_classes_for_every_verdict(self):
         for cls in ("PASS", "CHANGES", "FAIL", "wait"):
             self.assertIn(f".chip.{cls}", self.HTML)
+
+
+class DashboardColumnWidthTest(unittest.TestCase):
+    """Columns keep 335px above 640px; text pins, as the repo has no browser runner."""
+
+    def setUp(self):
+        self.src = HTML.read_text()
+        self.phone = re.search(r"@media \(max-width: 640px\) \{(.*?)\n  \}", self.src, re.S).group(1)
+
+    def rule(self, selector, src=None):
+        return re.search(r"\n\s*" + re.escape(selector) + r" \{(.*?)\}", src or self.src, re.S).group(1)
+
+    def test_board_columns_keep_335px_and_scroll_sideways(self):
+        board = self.rule(".board")
+        self.assertIn("repeat(7, minmax(335px, 1fr))", board)
+        self.assertIn("overflow-x: auto", board)
+        self.assertIn("min-width: 335px", self.rule(".col"))
+
+    def test_the_four_column_wrap_is_gone(self):
+        self.assertNotIn("max-width: 1100px", self.src)
+
+    def test_phone_width_is_one_column_with_no_minimum_and_no_arrows(self):
+        board = self.rule(".board", self.phone)
+        self.assertIn("grid-template-columns: minmax(0, 1fr)", board)
+        self.assertNotIn("335px", board)
+        self.assertIn("min-width: 0", self.rule(".col, .card", self.phone))
+        self.assertIn("display: none", self.rule(".col-head::after", self.phone))
+
+    def test_chips_grow_but_never_shrink_and_rows_wrap(self):
+        chip = self.rule(".chip")
+        self.assertIn("flex: 1 0 auto", chip)
+        for gone in ("flex: 1;", "min-width: 0", "text-overflow: ellipsis", "flex-shrink"):
+            self.assertNotIn(gone, chip)
+        self.assertIn("flex-wrap: wrap", self.rule(".round"))
+
+    def test_only_the_resolver_chip_shrinks_and_clips_its_report_line(self):
+        self.assertIn('<div class="round res"><span class="r">Res ${i + 1}</span>${chip}</div>',
+                      js_function(self.src, "resolverBadge"))
+        res = self.rule(".round.res .chip")
+        for rule in ("flex: 1 1 0", "min-width: 0", "overflow: hidden", "text-overflow: ellipsis"):
+            self.assertIn(rule, res)
+
+    def test_rows_never_widen_the_rounds_grid_track(self):
+        self.assertIn("display: grid", self.rule(".rounds"))
+        self.assertIn("min-width: 0", self.rule(".round"))
 
 
 class DashboardStatusBadgesTest(unittest.TestCase):
