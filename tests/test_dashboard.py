@@ -219,6 +219,52 @@ class DashboardVersionTest(unittest.TestCase):
         self.assertNotIn("trim", guard)
 
 
+class DashboardResolverBadgeTest(unittest.TestCase):
+    """The resolver badge comes from dashboard.html's text; the repo has no JS runner."""
+
+    def setUp(self):
+        self.src = HTML.read_text()
+        self.badge = js_function(self.src, "resolverBadge")
+
+    def test_no_badge_without_resolver_bases(self):
+        self.assertIn("job.resolver_bases", self.badge)
+        self.assertIn("if (!k) return ''", self.badge)
+
+    def test_flashes_while_small_conflict_is_set_and_the_report_is_missing(self):
+        self.assertIn("job.small_conflict && lines[k - 1] === null", self.badge)
+        self.assertIn(">resolver</span>", self.badge)
+        self.assertRegex(self.src, r"\.chip\.resolver-run \{ animation: pulse ")
+
+    def test_report_first_line_is_green_for_resolved_and_red_otherwise(self):
+        self.assertIn("startsWith('RESOLVED ') ? 'PASS' : 'bad'", self.badge)
+        self.assertIn('title="${esc(line)}"', self.badge)
+
+    def test_report_text_is_escaped_in_label_and_title(self):
+        self.assertIn(">${esc(line)}</span>", self.badge)
+        self.assertEqual(2, self.badge.count("esc(line)"))
+
+    def test_no_report_and_no_small_conflict_means_no_badge(self):
+        self.assertIn("if (n < 1) return ''", self.badge)
+
+    def test_latest_attempt_is_searched_down_from_the_attempt_count(self):
+        self.assertIn("let n = k", self.badge)
+        self.assertIn("while (n >= 1 && lines[n - 1] === null) n--", self.badge)
+
+    def test_card_uses_the_badge_and_fetches_reports_with_fetch_first(self):
+        self.assertIn("resolverBadge(job, await resolverLines(job))", js_function(self.src, "render"))
+        self.assertIn("${resolver}", js_function(self.src, "card"))
+        self.assertIn("fetchFirst(`jobs/${job.id}/resolver-${n}.md`)", js_function(self.src, "resolverLines"))
+
+    def test_reduced_motion_stops_the_flash(self):
+        rule = re.search(r"@media \(prefers-reduced-motion: reduce\) \{(.*?)\}", self.src).group(1)
+        self.assertIn(".chip.resolver-run", rule)
+
+    def test_drawer_lists_the_report_with_the_intake_files_and_order_is_unchanged(self):
+        order = re.search(r"const ORDER = \[(.*?)\]", self.src).group(1)
+        self.assertNotIn("resolver", order)
+        self.assertIn("resolver-<k>.md", js_function(self.src, "fileRank"))
+
+
 if __name__ == "__main__":
     unittest.main()
 
