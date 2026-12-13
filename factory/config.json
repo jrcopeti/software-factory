@@ -36,7 +36,6 @@
     "spec-writer": "opus",
     "builder": "sonnet",
     "approver": "opus",
-    "planning-epic": "opus",
     "plan-epic": "opus",
     "add-step": "opus",
     "prose-writer": "sonnet"
