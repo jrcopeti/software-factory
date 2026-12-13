@@ -77,7 +77,7 @@ class PrBodyTest(LeakBase):
         self.set_brain("~/mybrain")
         self.write_body(f"Closes #1\n\n{self.secret}\n")
         res = self.job("pr-body", "1")
-        self.assert_refused(res, "notes.md", "nothing was posted")
+        self.assert_refused(res, "notes/idea.md", "nothing was posted")
 
     def test_gitleaks_hit_blocks(self):
         self.fake_gitleaks(1)
