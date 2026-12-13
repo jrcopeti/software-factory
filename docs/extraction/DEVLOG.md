@@ -957,6 +957,10 @@ The skill folder moved with `git mv` to `.claude/skills/plan-epic/`, with `name:
 
 The board never waits on `gh`: `render()` draws the cards first, and `fillMergeStates()` then fills each Owner card's hint and `approved` flag when its own fetch resolves (owner feedback after a hung `gh` held the cards back 12 s). The last state per job is kept so a redraw does not blink, and an answer for a redrawn or removed card is dropped. Round 7 added one in-flight request per PR and a 15 s client floor in `prState`, after review found polls stacking fetches while gh is slow.
 
+## 2026-12-13: step 31a built (update removes dropped core files, #216)
+
+`update` now deletes each recorded core file the new manifest dropped, after the copy loop and only once the edited-file, writable and gitignore checks pass. The dry run prints `would remove <file>` and `--yes` prints `remove <file>`. Each path goes through `inside()` and is removed with `unlink`. Folders the file leaves empty are removed with `rmdir`, walking up and stopping at the first folder that holds anything, the target root, `.claude/` and `.claude/skills/`. `write_record` already left the dropped files out of the record. New tests in `tests/test_installer.py` cover a dropped file and a nested skill folder (dry run, then `--yes`), a folder that also holds a user's file, and an edited core file that blocks all removal. `test_update` follows the new output. `INSTALL.md` and `CHANGELOG.md` say that `update` removes dropped files, and that the release with the rename needs `.claude/skills/planning-epic/` deleted by hand. The PR waits for the owner because it edits `bin/software-factory` and public prose. Review round 1 found that an unwritable folder holding a dropped file failed after the copy loop and left a half-updated install, so `update` now checks those folders first and refuses with nothing changed.
+
 ## 2026-12-13: step 22a added (the prose-writer writes the public prose)
 
 The owner saw that the prose-writer only rewords what the builder wrote, which means a whole new document is written twice. Added step 22a as a follow-up to step 22. The round settled, all on the recommended answers:
