@@ -460,6 +460,17 @@ async function resolverLines(job) {
   return lines
 }
 
+// The approved card's flag: green MERGE IT, red CONFLICT, or neutral while the state is unknown.
+function approvedFlag(tone) {
+  return tone === 'good' ? '<span class="flag approved">MERGE IT</span>'
+    : tone === 'bad' ? '<span class="flag">CONFLICT</span>'
+    : '<span class="flag neutral">MERGE IT</span>'
+}
+
+function mergeWord(tone) {
+  return `<span class="${tone ? `merge-${tone}` : ''}">${tone === 'bad' ? 'Conflict' : 'Merge'}</span>`
+}
+
 function card(job, rounds, builder, prose, resolver, pr) {
   const tone = mergeTone(pr)
   const live = LIVE.has(job.stage)
@@ -467,9 +478,7 @@ function card(job, rounds, builder, prose, resolver, pr) {
   const done = job.stage === 'merged' || job.stage === 'rejected'
   const [num, ...slug] = job.id.split('-')
   const flag = job.stage === 'approved'
-      ? (tone === 'good' ? '<span class="flag approved">MERGE IT</span>'
-        : tone === 'bad' ? '<span class="flag">CONFLICT</span>'
-        : '<span class="flag neutral">MERGE IT</span>')
+      ? approvedFlag(tone)
     : human ? '<span class="flag">your call</span>'
     : job.stage === 'needs-info' ? '<span class="flag info">asked author</span>'
     : job.stage === 'rejected' ? '<span class="flag wait">rejected</span>' : ''
@@ -494,23 +503,42 @@ function card(job, rounds, builder, prose, resolver, pr) {
       ${stages || rounds.length || resolver ? `<div class="rounds">${stages ? `<div class="round"><span class="r">B</span>${stages}</div>` : ''}${rounds.join('')}${resolver}</div>` : ''}
       <div class="meta">${meta}</div>
       ${brain}
-      ${human ? `<div class="hint">${job.pr ? `<span class="${tone ? `merge-${tone}` : ''}">${tone === 'bad' ? 'Conflict' : 'Merge'}</span> PR #${job.pr} on GitHub<br>` : ''}or give feedback: /factory &lt;anything&gt;</div>` : ''}
+      ${human ? `<div class="hint">${job.pr ? `${mergeWord(tone)} PR #${job.pr} on GitHub<br>` : ''}or give feedback: /factory &lt;anything&gt;</div>` : ''}
     </article>`
+}
+
+// The last PR state seen per job, so a redrawn card keeps its hint until the new answer comes.
+const cardStates = new Map()
+
+// Fill each Owner card's merge hint from its own fetch. The board never waits on gh, and
+// an answer for a card that was redrawn or removed meanwhile is dropped.
+function fillMergeStates() {
+  for (const job of jobs) {
+    if (!job.pr || (job.stage !== 'approved' && job.stage !== 'needs-human')) continue
+    const el = $('board').querySelector(`[data-job="${CSS.escape(job.id)}"]`)
+    if (!el) continue
+    prState(job.pr).then((state) => {
+      cardStates.set(job.id, state)
+      if (!el.isConnected) return
+      const tone = mergeTone(state)
+      const flag = el.querySelector('.card-top .flag')
+      if (job.stage === 'approved' && flag) flag.outerHTML = approvedFlag(tone)
+      const word = el.querySelector('.hint > span')
+      if (word) word.outerHTML = mergeWord(tone)
+    })
+  }
 }
 
 async function render() {
   const problems = []
   const cards = new Map(COLUMNS.map((c) => [c, []]))
-  // Ask for every Owner card's PR state at once, so a slow gh doesn't hold the board.
-  const states = new Map(await Promise.all(jobs.map(async (j) =>
-    [j.id, j.pr && (j.stage === 'approved' || j.stage === 'needs-human') ? await prState(j.pr) : null])))
   for (const job of jobs) {
     if (!STAGES.has(job.stage)) { problems.push(`Job ${job.id} has unknown stage "${job.stage}"`); continue }
     const rounds = []
     for (let n = 1; n <= job.round; n++) rounds.push(roundRow(job, n, await roundVerdicts(job, n)))
     const builder = stageBadge(job, 'build', 'builder', await fetchFirst(`jobs/${job.id}/build.md`))
     const prose = stageBadge(job, 'prose', 'prose', await fetchFirst(`jobs/${job.id}/prose.md`))
-    cards.get(COLUMNS.find((c) => c.stages.includes(job.stage))).push(card(job, rounds, builder, prose, resolverBadge(job, await resolverLines(job)), states.get(job.id)))
+    cards.get(COLUMNS.find((c) => c.stages.includes(job.stage))).push(card(job, rounds, builder, prose, resolverBadge(job, await resolverLines(job)), cardStates.get(job.id)))
   }
   // Newest first within a column.
   const html = COLUMNS.map((c) => `
@@ -527,6 +555,7 @@ async function render() {
     $('board').innerHTML = html
     $('banner').innerHTML = banner
   }
+  fillMergeStates()
   const running = jobs.filter((j) => LIVE.has(j.stage)).length
   const cost = jobs.reduce((sum, j) => sum + Number(j.cost_usd), 0)
   $('totals').textContent = `${running} running · $${cost.toFixed(2)} API-equivalent`

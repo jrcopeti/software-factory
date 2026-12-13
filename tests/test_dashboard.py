@@ -366,18 +366,34 @@ class DashboardMergeStateTest(unittest.TestCase):
         self.assertIn("catch { return null }", fetch)
 
     def test_hint_is_a_green_merge_a_red_conflict_or_an_uncoloured_merge(self):
-        self.assertIn("""<span class="${tone ? `merge-${tone}` : ''}">${tone === 'bad' ? 'Conflict' : 'Merge'}</span> PR #${job.pr} on GitHub<br>""", self.card)
+        word = js_function(self.src, "mergeWord")
+        self.assertIn("""<span class="${tone ? `merge-${tone}` : ''}">${tone === 'bad' ? 'Conflict' : 'Merge'}</span>""", word)
+        self.assertIn("${mergeWord(tone)} PR #${job.pr} on GitHub<br>", self.card)
         self.assertIn("or give feedback: /factory &lt;anything&gt;", self.card)
         self.assertIn(".merge-good { color: var(--pass); }", self.src)
         self.assertIn(".merge-bad { color: var(--human); }", self.src)
 
     def test_approved_flag_is_green_red_or_neutral_and_needs_human_keeps_your_call(self):
-        self.assertIn("""tone === 'good' ? '<span class="flag approved">MERGE IT</span>'""", self.card)
-        self.assertIn("""tone === 'bad' ? '<span class="flag">CONFLICT</span>'""", self.card)
-        self.assertIn("""'<span class="flag neutral">MERGE IT</span>'""", self.card)
-        self.assertNotIn("""job.stage === 'approved' ? '<span class="flag approved">""", self.card)
+        flag = js_function(self.src, "approvedFlag")
+        self.assertIn("""tone === 'good' ? '<span class="flag approved">MERGE IT</span>'""", flag)
+        self.assertIn("""tone === 'bad' ? '<span class="flag">CONFLICT</span>'""", flag)
+        self.assertIn("""'<span class="flag neutral">MERGE IT</span>'""", flag)
+        self.assertIn("job.stage === 'approved'\n      ? approvedFlag(tone)", self.card)
         self.assertIn("""'<span class="flag">your call</span>'""", self.card)
         self.assertIn(".flag.neutral { color: var(--muted); }", self.src)
+
+    def test_cards_draw_before_any_pr_state_and_are_filled_in_when_each_fetch_resolves(self):
+        render = js_function(self.src, "render")
+        self.assertNotIn("prState", render)
+        self.assertNotIn("Promise.all", render)
+        self.assertLess(render.index("$('board').innerHTML = html"), render.index("fillMergeStates()"))
+        fill = js_function(self.src, "fillMergeStates")
+        self.assertIn("prState(job.pr).then((state) => {", fill)
+        self.assertNotIn("await", fill)
+        self.assertIn("if (!el.isConnected) return", fill)  # a redrawn or removed card is left alone
+        self.assertIn("flag.outerHTML = approvedFlag(tone)", fill)
+        self.assertIn("word.outerHTML = mergeWord(tone)", fill)
+        self.assertIn("cardStates.get(job.id)", render)
 
     def test_drawer_chip_is_green_red_or_absent(self):
         drawer = js_function(self.src, "refreshDrawer")
@@ -395,8 +411,8 @@ class DashboardMergeStateTest(unittest.TestCase):
 
     def test_state_is_fetched_only_for_owner_cards_with_a_pr_and_for_the_drawer(self):
         self.assertEqual(self.src.count("prState("), 3)  # the definition and the two sites
-        self.assertIn("j.pr && (j.stage === 'approved' || j.stage === 'needs-human') ? await prState(j.pr) : null",
-                      js_function(self.src, "render"))
+        self.assertIn("if (!job.pr || (job.stage !== 'approved' && job.stage !== 'needs-human')) continue",
+                      js_function(self.src, "fillMergeStates"))
         self.assertIn("prState(job.pr)", js_function(self.src, "refreshDrawer"))
 
 
