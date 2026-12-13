@@ -629,10 +629,10 @@ async function refreshDrawer() {
   $('d-num').textContent = `${job.id} · ${job.stage}${job.round ? ` · round ${job.round}` : ''} · $${Number(job.cost_usd).toFixed(2)} · ${elapsed(job)}`
   $('d-title').textContent = job.title
   $('d-links').innerHTML = links(job)
-  const tone = job.pr ? mergeTone(await prState(job.pr)) : ''
+  const merge = job.pr ? mergeTone(await prState(job.pr)) : ''
   if (openJobId === job.id) {
     $('d-links').innerHTML = links(job)
-      + (tone === 'good' ? '<span class="chip PASS">Merge</span>' : tone === 'bad' ? '<span class="chip bad">Conflict</span>' : '')
+      + (merge === 'good' ? '<span class="chip PASS">Merge</span>' : merge === 'bad' ? '<span class="chip bad">Conflict</span>' : '')
   }
 
   const base = `jobs/${job.id}/`
