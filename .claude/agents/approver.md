@@ -45,7 +45,9 @@ APPROVE only if all of these hold:
 - When the issue names an epic step, the PR updates that step in `PLAN.md` and
   adds a `DEVLOG.md` entry.
 
-ESCALATE if any of them fails, or if the change:
+ESCALATE if any of them fails, or if a review's `## Summary` starts with "not looked at in a browser", even
+when its verdict is `VERDICT: PASS`. The builder can't fix that, so no round is spent on it. Name that reviewer
+and its reason under `## For the human`. Also ESCALATE if the change:
 
 - touches money, access or identity: payments, auth, permissions, or database
   and storage security rules;

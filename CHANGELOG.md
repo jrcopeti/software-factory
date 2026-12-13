@@ -13,6 +13,8 @@ the pull request that made the change.
 - If you set `brain.path`, add `brain.leak_extra` to your `factory/config.json`: the template's
   `["intents/*.md", "inbox/*"]` or your own private folders. The leak check now scans only the files
   `rules`, `index`, `context` and `leak_extra` match, so files outside them go unscanned.
+- If `frontend` is true, install `agent-browser` with `npm install -g agent-browser` and then
+  `agent-browser install`, or `preflight` fails.
 
 ### Added
 
@@ -22,6 +24,10 @@ the pull request that made the change.
 
 ### Changed
 
+- `preflight` checks for `agent-browser` on PATH when `frontend` is true. A UI or UX reviewer that couldn't look at a
+  page change no longer passes it from the diff alone: it writes CHANGES when the branch is the cause. When the
+  environment is the cause, its Summary starts with "not looked at in a browser" and the approver escalates
+  ([#227](https://github.com/jrcopeti/software-factory/pull/227)).
 - The brain leak check scans only the files `brain.rules`, `brain.index`, `brain.context` and the new optional
   `brain.leak_extra` match, not every text file in the brain, and fails when those keys are malformed. `preflight` prints
   the scan's file count, groups its brain-leak warnings to one line per tracked file (the 10 with most runs), and

@@ -81,7 +81,8 @@ Go through the keys in this order:
 6. **`base_branch`**: the branch PRs target and jobs branch from. Use the repo's default branch:
    `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`.
 7. **`frontend`**: `true` only when the project renders pages people use. It adds the UX and UI
-   reviewers and gives agents ports.
+   reviewers and gives agents ports. It also needs `agent-browser` on PATH
+   (`npm install -g agent-browser`, then `agent-browser install`), and `preflight` fails without it.
 8. **`labels`**: the four label names. The queue label is the trust boundary: only issues with it
    run, so only people you trust should be able to add it. Each label must exist on GitHub, or
    `preflight` fails. Create them from the config:

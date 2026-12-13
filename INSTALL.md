@@ -27,8 +27,9 @@ All of these must hold before you change anything:
    domain-modeling skills from the `mattpocock-skills` plugin. A project with `public_prose_paths` set
    also needs the `humanizer` skill from <https://github.com/blader/humanizer>, in
    `~/.agents/skills/humanizer/` or `~/.claude/skills/humanizer/`. If any is missing, ask the user
-   before you install it, since it goes into their home directory. Step 4 checks them with
-   `preflight`.
+   before you install it, since it goes into their home directory. A project with `frontend` true
+   also needs `agent-browser` on PATH: `npm install -g agent-browser`, then `agent-browser install`
+   for the browser. Ask before you install that too. Step 4 checks all of these with `preflight`.
 
 Pick the release: the newest `v*` tag, unless the user names one.
 
