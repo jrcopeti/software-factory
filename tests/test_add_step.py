@@ -56,7 +56,7 @@ class AddStepSkillTest(unittest.TestCase):
 
     def test_steps_are_self_contained_and_in_order(self):
         text = (SOURCE / SKILL).read_text()
-        self.assertNotRegex(text, r"planning-epic\W{0,4}s? steps? \d", "a step sends the agent to planning-epic")
+        self.assertNotRegex(text, r"plan-epic\W{0,4}s? steps? \d", "a step sends the agent to plan-epic")
         self.assertNotIn("plan the epic", text)
         self.assertIn("factory/bin/preflight", text)
         steps = re.search(r"## Steps\n(.*?)\n## ", text, re.S).group(1)
@@ -187,7 +187,7 @@ class NextNumberTest(unittest.TestCase):
 class SixColumnHeaderTest(unittest.TestCase):
     def test_header_is_shared(self):
         header = "| # | Step | Description | Done when | Not done | Status |"
-        for rel in ("factory/conventions.md", ".claude/skills/planning-epic/SKILL.md", SKILL):
+        for rel in ("factory/conventions.md", ".claude/skills/plan-epic/SKILL.md", SKILL):
             self.assertIn(header, (SOURCE / rel).read_text(), rel)
 
 

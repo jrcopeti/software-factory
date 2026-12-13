@@ -1,18 +1,18 @@
 ---
 name: add-step
-description: "Add one step to an existing epic plan with a one-round grill. Use when the owner says add a step, one more step, add a task to the epic, add this to the plan, /add-step, or hands over a single step-sized task, a follow-up or a fix for an epic that already has a PLAN.md, even when they don't say step. Looks up the facts itself, then asks one round of five to ten questions with a recommended answer each, so the row is as well planned as a planning-epic row without the long grill. Never guesses. Picks the number with next-number.py, adds one Steps row and one DEVLOG entry, runs /code-review, opens the plan PR, loops on the owner's review, and after the owner merges runs sync-issues.py (dry run, then --yes on approval). Never files an issue before the merge, never merges, never runs /factory run. For a new epic or several steps, use planning-epic."
+description: "Add one step to an existing epic plan with a one-round grill. Use when the owner says add a step, one more step, add a task to the epic, add this to the plan, /add-step, or hands over a single step-sized task, a follow-up or a fix for an epic that already has a PLAN.md, even when they don't say step. Looks up the facts itself, then asks one round of five to ten questions with a recommended answer each, so the row is as well planned as a plan-epic row without the long grill. Never guesses. Picks the number with next-number.py, adds one Steps row and one DEVLOG entry, runs /code-review, opens the plan PR, loops on the owner's review, and after the owner merges runs sync-issues.py (dry run, then --yes on approval). Never files an issue before the merge, never merges, never runs /factory run. For a new epic or several steps, use plan-epic."
 model: opus
 ---
 
 # Adding one step to an epic
 
 Input: one step-sized task and its epic plan (`docs/<topic>/PLAN.md`). For a new epic or
-several steps, use `planning-epic` instead. It runs on `models.add-step` in
+several steps, use `plan-epic` instead. It runs on `models.add-step` in
 `factory/config.json`, which Claude Code takes from this file's frontmatter; `preflight` checks
 the two match.
 
 A step planned here gets built by an agent that never talks to the owner. Whatever the
-row leaves open, the builder guesses. So the row must settle what `planning-epic`'s
+row leaves open, the builder guesses. So the row must settle what `plan-epic`'s
 grill would settle: scope, design, a check someone else can run, docs, and what needs the
 owner. The difference is speed: you do the reading and ask everything in one round,
 instead of a long grill one question at a time.
@@ -41,7 +41,7 @@ instead of a long grill one question at a time.
    answers change the row, from these:
    - **What and why:** what the step changes, when the request leaves it open.
    - **Scope:** what is in and out. If it can't fit one PR, say so and recommend
-     `planning-epic` or splitting it.
+     `plan-epic` or splitting it.
    - **Design:** the choice between real alternatives, with the one you recommend.
    - **Edge cases:** the failure, empty or invalid input the step must handle.
    - **Done when:** a check someone else can run (a test, a grep, a command and its
@@ -129,7 +129,7 @@ instead of a long grill one question at a time.
    dry-run:
 
    ```bash
-   .claude/skills/planning-epic/scripts/sync-issues.py docs/<topic>/PLAN.md
+   .claude/skills/plan-epic/scripts/sync-issues.py docs/<topic>/PLAN.md
    ```
 
    Only when the new step needs the owner's hands (a VPS touch, an email, a merge), add

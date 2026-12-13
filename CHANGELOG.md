@@ -6,8 +6,22 @@ the pull request that made the change.
 
 ## Unreleased
 
+### Upgrading
+
+- After `update`, delete `.claude/skills/planning-epic/` by hand and rename `models.planning-epic` to
+  `models.plan-epic` in your `factory/config.json`, or `preflight` fails.
+
+### Added
+
+- The factory can rewrite a PR body with the copied pr skill, installed as `pr-body`. It is off by default and turned on
+  with `pr_body.enabled`. The body passes the brain leak check, gitleaks and the private-values check before `job pr-body`
+  posts it, and `NOTICE` credits the copy ([#208](https://github.com/jrcopeti/software-factory/pull/208)).
+
 ### Changed
 
+- The `planning-epic` skill is now `plan-epic`, with a description that fires on planning a whole epic and
+  leaves a single step to `add-step`, and a tighter body. Its steps and gates are unchanged
+  ([#214](https://github.com/jrcopeti/software-factory/pull/214)).
 - The dashboard shows the live merge state of a PR: an Owner card's hint reads a green `Merge` or a red `Conflict`, the `approved` flag reads `MERGE IT` or `CONFLICT` to match, and the drawer shows the same chip. The dashboard server gets one read-only `GET /pr-state/<n>` endpoint, cached for `dashboard.pr_state_cache_seconds`, and `preflight` checks that setting ([#207](https://github.com/jrcopeti/software-factory/pull/207)).
 - The builder and the UX and UI reviewers no longer read a project's `verify-in-browser` skill, and `preflight`
   no longer checks for it. They use only the dev server and `agent-browser`, and an installed project can delete its

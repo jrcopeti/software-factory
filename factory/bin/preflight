@@ -6,7 +6,7 @@ Usage: preflight [--planning] [--offline]
 Checks Python 3.10+, gh logged in, the factory labels, concurrency, the conflicts block, and the
 skills the agents read outside this repo: pr-tour, and humanizer when
 `public_prose_paths` is not empty. --planning also checks the grilling and
-domain-modeling skills that planning-epic calls. Prints one line per check and
+domain-modeling skills that plan-epic calls. Prints one line per check and
 exits 1 if any fails.
 
 When config.json `brain.path` is set (a `~/` path), it also checks the brain is a directory
@@ -36,7 +36,7 @@ HOME = Path.home()
 failed = []
 
 
-SKILLS = ("planning-epic", "add-step")  # skills that run in the owner's session, on models.<name>
+SKILLS = ("plan-epic", "add-step")  # skills that run in the owner's session, on models.<name>
 
 
 MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\[\]-]*")  # an Agent-tool alias as one token, so `model=<name>` in job's output parses; same as job's

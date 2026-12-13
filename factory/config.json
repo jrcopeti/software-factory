@@ -1,6 +1,6 @@
 {
   "name": "jrcopeti/software-factory",
-  "concurrency": 3,
+  "concurrency": 5,
   "auto_merge": {
     "enabled": true
   },
@@ -37,6 +37,7 @@
     "builder": "sonnet",
     "approver": "opus",
     "planning-epic": "opus",
+    "plan-epic": "opus",
     "add-step": "opus",
     "prose-writer": "sonnet"
   },
