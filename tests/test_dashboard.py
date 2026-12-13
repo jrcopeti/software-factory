@@ -228,10 +228,10 @@ class DashboardResolverBadgeTest(unittest.TestCase):
 
     def test_no_badge_without_resolver_bases(self):
         self.assertIn("job.resolver_bases", self.badge)
-        self.assertIn("if (!k) return ''", self.badge)
+        self.assertIn("(job.resolver_bases || []).forEach", self.badge)
 
     def test_flashes_while_small_conflict_is_set_and_the_report_is_missing(self):
-        self.assertIn("job.small_conflict && lines[k - 1] === null", self.badge)
+        self.assertIn("job.small_conflict && i === lines.length - 1 && lines[i] === null", self.badge)
         self.assertIn(">resolver</span>", self.badge)
         self.assertRegex(self.src, r"\.chip\.resolver-run \{ animation: pulse ")
 
@@ -244,18 +244,17 @@ class DashboardResolverBadgeTest(unittest.TestCase):
         self.assertEqual(1, self.badge.count("esc(line)"))
 
     def test_no_report_and_no_small_conflict_means_no_badge(self):
-        self.assertIn("if (n < 1) return ''", self.badge)
+        self.assertIn("} else return", self.badge)
 
     def test_empty_first_line_gets_a_label_instead_of_a_blank_chip(self):
-        self.assertIn("lines[n - 1].trim() || 'resolver report empty'", self.badge)
+        self.assertIn("lines[i].trim() || 'resolver report empty'", self.badge)
 
-    def test_latest_attempt_is_searched_down_from_the_attempt_count(self):
-        self.assertIn("let n = k", self.badge)
-        self.assertIn("while (n >= 1 && lines[n - 1] === null) n--", self.badge)
+    def test_each_attempt_gets_its_own_res_row(self):
+        self.assertIn('<span class="r">Res ${i + 1}</span>', self.badge)
 
     def test_card_uses_the_badge_and_fetches_reports_with_fetch_first(self):
         self.assertIn("resolverBadge(job, await resolverLines(job))", js_function(self.src, "render"))
-        self.assertIn("resolver]", js_function(self.src, "card"))
+        self.assertIn("${resolver}", js_function(self.src, "card"))
         self.assertIn("fetchFirst(`jobs/${job.id}/resolver-${n}.md`)", js_function(self.src, "resolverLines"))
 
     def test_reduced_motion_stops_the_flash(self):
@@ -314,12 +313,11 @@ class DashboardStatusBadgesTest(unittest.TestCase):
         self.assertIn("stageBadge(job, 'prose', 'prose', await fetchFirst(`jobs/${job.id}/prose.md`))", render)
         self.assertIn("resolverBadge(job, await resolverLines(job))", render)
 
-    def test_card_order_is_rounds_badges_meta_brain(self):
-        order = ['class="rounds"', 'class="badges"', 'class="meta"', "${brain}"]
+    def test_card_rows_are_builder_then_rounds_then_resolver_rows_in_one_block(self):
+        order = ['class="links"', 'class="rounds"', '<span class="r">B</span>${stages}', "${rounds.join('')}", "${resolver}", 'class="meta"', "${brain}"]
         at = [self.card.index(x) for x in order]
         self.assertEqual(at, sorted(at))
-        self.assertIn("[builder, prose, resolver]", self.card)
-        self.assertIn("badges ?", self.card)
+        self.assertNotIn("badges", self.card)
 
     def test_blocked_resolver_reads_resolve_blocked_with_the_line_in_title(self):
         badge = js_function(self.src, "resolverBadge")

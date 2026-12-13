@@ -136,7 +136,7 @@
   }
   .rounds { margin-top: 10px; display: grid; gap: 5px; }
   .round { display: flex; align-items: center; gap: 4px; }
-  .round .r { font-family: var(--mono); font-size: 10px; color: var(--faint); width: 20px; }
+  .round .r { font-family: var(--mono); font-size: 10px; color: var(--faint); width: 28px; }
   .chip {
     flex: 1; text-align: center; font-family: var(--mono); font-size: 10px;
     padding: 2px 0; border-radius: 4px; border: 1px dashed var(--faint); color: var(--faint);
@@ -153,11 +153,6 @@
   .chip.bad { border: 1px solid var(--human); color: var(--human); }
   .chip.resolver-run { animation: pulse 1.6s ease-in-out infinite; }
   .chip.stage-run { animation: pulse 1.6s ease-in-out infinite; }
-  .badges { display: flex; gap: 6px; margin-top: 8px; }
-  .badges .chip {
-    flex: 0 1 auto; max-width: 100%; padding: 2px 8px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
   .hint {
     margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line);
     font-family: var(--mono); font-size: 10.5px; color: var(--muted); line-height: 1.6;
@@ -422,22 +417,21 @@ function stageBadge(job, stage, label, line) {
   return `<span class="chip ${text === 'STATUS: READY' ? 'PASS' : 'bad'}" title="${esc(text)}">${label}</span>`
 }
 
-// The resolver's own report: flashing while it works, else the newest report's first line.
+// One row per resolver attempt: flashing while it works, else the report's first line.
 function resolverBadge(job, lines) {
-  const k = (job.resolver_bases || []).length
-  if (!k) return ''
-  let chip
-  if (job.small_conflict && lines[k - 1] === null) {
-    chip = '<span class="chip resolver-run" title="resolver working">resolver</span>'
-  } else {
-    let n = k
-    while (n >= 1 && lines[n - 1] === null) n--
-    if (n < 1) return ''
-    const line = lines[n - 1].trim() || 'resolver report empty'
-    const label = line.startsWith('BLOCKED') ? 'RESOLVE: BLOCKED' : line
-    chip = `<span class="chip ${line.startsWith('RESOLVED ') ? 'PASS' : 'bad'}" title="${esc(line)}">${esc(label)}</span>`
-  }
-  return chip
+  const rows = []
+  ;(job.resolver_bases || []).forEach((_, i) => {
+    let chip
+    if (job.small_conflict && i === lines.length - 1 && lines[i] === null) {
+      chip = '<span class="chip resolver-run" title="resolver working">resolver</span>'
+    } else if (lines[i] !== null) {
+      const line = lines[i].trim() || 'resolver report empty'
+      const label = line.startsWith('BLOCKED') ? 'RESOLVE: BLOCKED' : line
+      chip = `<span class="chip ${line.startsWith('RESOLVED ') ? 'PASS' : 'bad'}" title="${esc(line)}">${esc(label)}</span>`
+    } else return
+    rows.push(`<div class="round"><span class="r">Res ${i + 1}</span>${chip}</div>`)
+  })
+  return rows.join('')
 }
 
 async function resolverLines(job) {
@@ -462,7 +456,7 @@ function card(job, rounds, builder, prose, resolver) {
     `<span>$${Number(job.cost_usd).toFixed(2)}</span>`,
     `<span>${elapsed(job)}</span>`,
   ].join('')
-  const badges = [builder, prose, resolver].join('')
+  const stages = builder + prose
   const brain = job.brain?.commit ? brainLine(job.brain) : ''
   return `
     <article class="card ${live ? 'live' : ''} ${human ? 'human' : ''} ${done ? 'done' : ''} ${job.stage}"
@@ -474,8 +468,7 @@ function card(job, rounds, builder, prose, resolver) {
       </div>
       <p class="feature">${esc(job.title)}</p>
       <div class="links">${links(job)}</div>
-      ${rounds.length ? `<div class="rounds">${rounds.join('')}</div>` : ''}
-      ${badges ? `<div class="badges">${badges}</div>` : ''}
+      ${stages || rounds.length || resolver ? `<div class="rounds">${stages ? `<div class="round"><span class="r">B</span>${stages}</div>` : ''}${rounds.join('')}${resolver}</div>` : ''}
       <div class="meta">${meta}</div>
       ${brain}
       ${human ? `<div class="hint">${job.pr ? `merge PR #${job.pr} on GitHub<br>` : ''}or give feedback: /factory &lt;anything&gt;</div>` : ''}
