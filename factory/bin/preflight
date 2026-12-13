@@ -188,8 +188,8 @@ def brain_checks(offline):
     root = brain.resolve()
     for rule in rules:
         matched = brain_glob("rules", rule, brain, root, must_match=True) and matched
-    extra = block.get("leak_extra")
-    if extra is not None:
+    if "leak_extra" in block:
+        extra = block["leak_extra"]
         if not isinstance(extra, list) or not all(isinstance(r, str) for r in extra):
             check("brain leak_extra", False, "brain.leak_extra must be a list of globs")
             return

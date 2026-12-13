@@ -128,7 +128,7 @@ class BrainTest(Env):
             self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("FAIL") and "leak_extra" in l], (rule, res.stdout))
 
     def test_leak_extra_bad_type_fails(self):
-        for extra in ("inbox/*", [1]):
+        for extra in ("inbox/*", [1], None):
             self.set_brain("~/mybrain", leak_extra=extra)
             res = self.preflight()
             self.assertEqual(1, res.returncode, res.stdout)
