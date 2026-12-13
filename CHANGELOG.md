@@ -35,7 +35,8 @@ the pull request that made the change.
 ### Fixed
 
 - `job merge` now syncs a PR that has no checks yet because it conflicts with its base, so a small
-  conflict reaches the resolver. Protected and escalate paths are refused before anything is synced
+  conflict reaches the resolver. A large conflict still goes to the owner. Protected and escalate
+  paths are refused before anything is synced
   ([#186](https://github.com/jrcopeti/software-factory/pull/186)).
 - A session that dies while the conflict resolver works no longer leaves the job stuck as `wait`.
   `job queue` shows it as `resume`, and the factory skill says how to finish it
