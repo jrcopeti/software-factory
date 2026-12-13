@@ -501,14 +501,16 @@ function card(job, rounds, builder, prose, resolver, pr) {
 async function render() {
   const problems = []
   const cards = new Map(COLUMNS.map((c) => [c, []]))
+  // Ask for every Owner card's PR state at once, so a slow gh doesn't hold the board.
+  const states = new Map(await Promise.all(jobs.map(async (j) =>
+    [j.id, j.pr && (j.stage === 'approved' || j.stage === 'needs-human') ? await prState(j.pr) : null])))
   for (const job of jobs) {
     if (!STAGES.has(job.stage)) { problems.push(`Job ${job.id} has unknown stage "${job.stage}"`); continue }
     const rounds = []
     for (let n = 1; n <= job.round; n++) rounds.push(roundRow(job, n, await roundVerdicts(job, n)))
     const builder = stageBadge(job, 'build', 'builder', await fetchFirst(`jobs/${job.id}/build.md`))
     const prose = stageBadge(job, 'prose', 'prose', await fetchFirst(`jobs/${job.id}/prose.md`))
-    const pr = job.pr && (job.stage === 'approved' || job.stage === 'needs-human') ? await prState(job.pr) : null
-    cards.get(COLUMNS.find((c) => c.stages.includes(job.stage))).push(card(job, rounds, builder, prose, resolverBadge(job, await resolverLines(job)), pr))
+    cards.get(COLUMNS.find((c) => c.stages.includes(job.stage))).push(card(job, rounds, builder, prose, resolverBadge(job, await resolverLines(job)), states.get(job.id)))
   }
   // Newest first within a column.
   const html = COLUMNS.map((c) => `
@@ -626,9 +628,12 @@ async function refreshDrawer() {
   if (!job) return
   $('d-num').textContent = `${job.id} · ${job.stage}${job.round ? ` · round ${job.round}` : ''} · $${Number(job.cost_usd).toFixed(2)} · ${elapsed(job)}`
   $('d-title').textContent = job.title
-  const tone = job.pr ? mergeTone(await prState(job.pr)) : ''
   $('d-links').innerHTML = links(job)
-    + (tone === 'good' ? '<span class="chip PASS">Merge</span>' : tone === 'bad' ? '<span class="chip bad">Conflict</span>' : '')
+  const tone = job.pr ? mergeTone(await prState(job.pr)) : ''
+  if (openJobId === job.id) {
+    $('d-links').innerHTML = links(job)
+      + (tone === 'good' ? '<span class="chip PASS">Merge</span>' : tone === 'bad' ? '<span class="chip bad">Conflict</span>' : '')
+  }
 
   const base = `jobs/${job.id}/`
   const files = sortFiles(await listFiles(base))
