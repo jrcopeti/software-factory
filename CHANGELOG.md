@@ -8,6 +8,9 @@ the pull request that made the change.
 
 ### Changed
 
+- The builder and the UX and UI reviewers no longer read a project's `verify-in-browser` skill, and `preflight`
+  no longer checks for it. They use only the dev server and `agent-browser`, and an installed project can delete its
+  `.claude/skills/verify-in-browser/` ([#202](https://github.com/jrcopeti/software-factory/pull/202)).
 - The conflict-resolver now leaves a report in the job folder, `resolver-<k>.md`, and the dashboard shows a
   resolver badge on the card: flashing while it works, then green with the merge sha or red with why it
   stopped ([#179](https://github.com/jrcopeti/software-factory/pull/179)).
