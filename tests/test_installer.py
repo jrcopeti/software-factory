@@ -144,12 +144,60 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(tree(self.target), before)
         res = self.run_sf("update", self.target, "--yes")
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertIn("dropped .claude/agents/x.md", res.stdout)
-        self.assertTrue((self.target / ".claude/agents/x.md").exists())
+        self.assertIn("remove .claude/agents/x.md", res.stdout)
+        self.assertFalse((self.target / ".claude/agents/x.md").exists())
         self.assertEqual((self.target / "factory/new.md").read_text(), "new\n")
         self.assertEqual((self.target / "factory/project.md").read_text(), "mine\n")
         self.assertIn("factory/new.md", self.record()["files"])
         self.assertNotIn(".claude/agents/x.md", self.record()["files"])
+
+    def add_old_skill(self):
+        old = [".claude/skills/old/SKILL.md", ".claude/skills/old/scripts/s.py"]
+        for rel in old:
+            (self.src / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.src / rel).write_text(f"core {rel}\n")
+        self.set_manifest(self.files + old)
+        self.install()
+        self.set_manifest([f for f in self.files if f != ".claude/agents/x.md"])
+        return old + [".claude/agents/x.md"]
+
+    def test_update_removes_dropped_files_and_empty_folders(self):
+        dropped = self.add_old_skill()
+        before = tree(self.target)
+        res = self.run_sf("update", self.target)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        for rel in dropped:
+            self.assertIn(f"would remove {rel}", res.stdout)
+        self.assertEqual(tree(self.target), before)
+        res = self.run_sf("update", self.target, "--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        for rel in dropped:
+            self.assertIn(f"remove {rel}", res.stdout)
+            self.assertNotIn(rel, self.record()["files"])
+        self.assertFalse((self.target / ".claude/skills/old").exists())
+        self.assertFalse((self.target / ".claude/agents").exists())
+        self.assertTrue((self.target / ".claude/skills").is_dir())
+        self.assertTrue((self.target / ".claude").is_dir())
+
+    def test_update_keeps_folder_with_a_user_file(self):
+        self.add_old_skill()
+        mine = self.target / ".claude/skills/old/scripts/mine.txt"
+        mine.write_text("mine\n")
+        res = self.run_sf("update", self.target, "--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertFalse((self.target / ".claude/skills/old/scripts/s.py").exists())
+        self.assertFalse((self.target / ".claude/skills/old/SKILL.md").exists())
+        self.assertEqual(mine.read_text(), "mine\n")
+
+    def test_update_edited_core_file_blocks_removal(self):
+        self.add_old_skill()
+        (self.target / "factory/conventions.md").write_text("edited\n")
+        before = tree(self.target)
+        res = self.run_sf("update", self.target, "--yes")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("factory/conventions.md", res.stdout)
+        self.assertEqual(tree(self.target), before)
+        self.assertTrue((self.target / ".claude/agents/x.md").exists())
 
     def test_doctor(self):
         self.install()

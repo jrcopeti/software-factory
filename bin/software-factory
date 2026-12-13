@@ -7,7 +7,7 @@ Run it from the checkout at the version you want; the source is the repo that
 holds this script, never the network. install and update only print what they
 would do unless --yes, and add /factory/jobs/ and /.worktrees/ to the target's
 .gitignore when missing. update refuses over an edited or missing core file,
-even with --yes. doctor is read-only: it runs the target's factory/bin/preflight
+even with --yes, and removes core files the new release dropped. doctor is read-only: it runs the target's factory/bin/preflight
 and flags a missing .gitignore line or a tracked runtime file. doctor --check-update
 asks GitHub for the newest release tag and says whether it is newer than the
 installed version; it is the only part of doctor that goes online, and it never
@@ -200,6 +200,16 @@ def install(target, yes):
     finish(yes)
 
 
+def remove(target, rel):
+    path = inside(target, rel)
+    path.unlink()
+    keep = {target, target / ".claude", target / ".claude/skills"}
+    parent = path.parent
+    while parent not in keep and not any(parent.iterdir()):
+        parent.rmdir()
+        parent = parent.parent
+
+
 def update(target, yes):
     rec = read_record(target)
     if rec is None:
@@ -226,7 +236,9 @@ def update(target, yes):
             copy(inside(SOURCE, rel), dst)
     for rel in rec["files"]:
         if rel not in files:
-            print(f"dropped {rel} (not deleted)")
+            print(f"{'remove' if yes else 'would remove'} {rel}")
+            if yes:
+                remove(target, rel)
     if yes:
         write_record(target, files)
     print(f"{'wrote' if yes else 'would write'} {RECORD} ({version()})")
