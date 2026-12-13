@@ -42,6 +42,17 @@ the server you started, by the PID listening on your port
 (`lsof -tiTCP:<port> -sTCP:LISTEN`); other jobs run dev servers too, so
 never kill by process name.
 
+If the change shows up on a page and you couldn't look at it, never write PASS
+from the diff alone:
+
+- When the branch is the cause (the page crashes, or the dev server fails on the
+  branch's code), write `VERDICT: CHANGES` with the error in Findings.
+- When the environment is the cause (no `agent-browser`, a missing env file, no
+  data), write your verdict on the diff. The first bullet of your `## Summary`
+  starts with `not looked at in a browser: <why>`.
+
+The first line stays exactly `VERDICT: PASS` or `VERDICT: CHANGES`.
+
 ## What to look for
 
 - Apply the UX notes in `factory/project.md`: who the project's users are and what to check for them.
