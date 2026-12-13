@@ -15,6 +15,7 @@ Usage:
   job reject <job>               needs-info or needs-human → rejected, with your reason (stdin) as rejection.md
   job brain-add <job> <path>     record one more brain note in the job's job.json, at the job's pinned commit
   job agents <job> <json>        record the routed agent set (called by factory/bin/route)
+  job pr-body <job>              post the job's pr-body.md as the PR body of an approved or needs-human job, after the leak, secret and private-value checks
   job merge <job>                merge an approved PR, only when auto_merge.enabled and the PR is safe
   job sync-base <job>            merge the base into an approved or needs-human job's branch, gate and push it, never merge the PR;
                                  exits 3 with a SMALL-CONFLICT line when a small conflict goes to the resolver agent
@@ -267,16 +268,21 @@ def replied_since_question(issue):
     return replied
 
 
-def comment(kind, number, body):
-    """Post a factory comment, unless the body copies the brain (config.json `brain`): then post nothing and refuse."""
+def leak_refusal(body, what):
+    """Refuse, with nothing posted, when `body` copies the brain (config.json `brain`)."""
     try:
         brain = leakcheck.load(CONFIG)
         hits = brain.matches(body, brain.base_runs(REPO, BASE)) if brain else []
     except leakcheck.LeakCheckError as e:
         raise Refused(f"the leak check could not run, so nothing was posted: {e}")
     if hits:
-        raise Refused("nothing was posted: the comment copies the brain: "
+        raise Refused(f"nothing was posted: the {what} copies the brain: "
                       + "; ".join(f'{rel} ("{run}")' for rel, run in hits))
+
+
+def comment(kind, number, body):
+    """Post a factory comment, unless the body copies the brain (config.json `brain`): then post nothing and refuse."""
+    leak_refusal(body, "comment")
     gh(kind, "comment", str(number), "--body", f"{MARKER}\n{body}")
 
 
@@ -1325,6 +1331,43 @@ def cmd_resolve_check(job):
     print(f"{job['id']}: pushed merge {merge[:7]} to {job['branch']}; review it, the merge commit only")
 
 
+def scan_refusal(cmd, name):
+    """Run one scanner of the PR body. A scanner that is missing, can't run or exits non-zero is a refusal."""
+    try:
+        res = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
+    except OSError as e:
+        raise Refused(f"{name} could not run, so nothing was posted: {e}")
+    if res.returncode != 0:
+        raise Refused(f"{name} refused the PR body (exit {res.returncode}), so nothing was posted: "
+                      + (res.stderr or res.stdout).strip())
+
+
+def cmd_pr_body(job):
+    """Post pr-body.md as the job's PR body, after the leak, gitleaks and private-values checks all pass."""
+    require(job["pr"], f"{job['id']} has no PR")
+    require(job["stage"] in {"approved", "needs-human"}, f"{job['id']} is in {job['stage']}, not approved or needs-human")
+    folder = JOBS / job["id"]
+    try:
+        body = (folder / "pr-body.md").read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise Refused(f"pr-body.md can't be read: {e}")
+    require(body.strip(), "pr-body.md is empty")
+    require("gitleaks:allow" not in body.lower(), "pr-body.md has a gitleaks:allow marker, which hides a line from the scan")
+    require(not re.search(r" -{24} >8 -{24}$", body, re.M), "pr-body.md has a scissors line, which hides the text after it from private-values")
+    if not re.search(rf"^\s*closes #{job['issue']}(?!\d)", body, re.I | re.M):
+        body = body.rstrip("\n") + f"\n\nCloses #{job['issue']}\n"
+    final = folder / "pr-body.final.md"
+    final.write_text(body, encoding="utf-8")
+    leak_refusal(body, "PR body")
+    gitleaks = ["gitleaks", "dir", str(final), "--no-banner", "--redact"]
+    if (REPO / ".gitleaks.toml").exists():
+        gitleaks += ["--config", str(REPO / ".gitleaks.toml")]
+    scan_refusal(gitleaks, "gitleaks")
+    scan_refusal([str(REPO / ".githooks" / "private-values"), "--message", str(final)], "the private-values check")
+    gh("pr", "edit", str(job["pr"]), "--body-file", str(final))
+    print(f"{job['id']}: PR #{job['pr']} body updated")
+
+
 def cmd_merge(job):
     """The only place the factory merges a PR (ADR 6). Off unless the owner enables auto_merge.
     The config requires and the fetch come first, then paths, then failing checks. Missing or
@@ -1410,6 +1453,8 @@ def main(argv):
             cmd_reject(resolve(args[0]), sys.stdin.read())
         elif cmd == "agents" and len(args) == 2:
             cmd_agents(sync(resolve(args[0])), args[1])
+        elif cmd == "pr-body" and len(args) == 1:
+            cmd_pr_body(resolve(args[0]))
         elif cmd == "merge" and len(args) == 1:
             cmd_merge(sync(resolve(args[0])))
         elif cmd == "sync-base" and len(args) == 1:
