@@ -97,7 +97,7 @@ the PR also updates that folder, as the last commit of round 1:
   cell in the format of `factory/conventions.md` and propose the follow-up in the PR description.
   Never shorten or reword its description unless the issue or the
   owner's feedback explicitly asks, and never touch another step's row: the owner
-  rewrites steps through the planning-epic and add-step skills.
+  rewrites steps through the plan-epic and add-step skills.
 - `DEVLOG.md`: append one dated entry at the end, tied to the step and the PR:
   what was built, what the checks and reviews found. Never rewrite old entries.
 

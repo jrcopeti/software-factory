@@ -4,7 +4,7 @@ import sys
 
 from tests.harness import SOURCE, Env
 
-SCRIPT = ".claude/skills/planning-epic/scripts/sync-issues.py"
+SCRIPT = ".claude/skills/plan-epic/scripts/sync-issues.py"
 PLAN = "docs/topic/PLAN.md"
 
 

@@ -133,7 +133,7 @@ If it has neither, create `AGENTS.md`. Fill in the last line from the project.
 ## Software factory
 
 - GitHub issues with the queue label (`labels.queue` in `factory/config.json`) are built by the
-  factory: `/factory run` in Claude Code. Plan work first with "plan an epic" (`planning-epic`) or
+  factory: `/factory run` in Claude Code. Plan work first with "plan an epic" (`plan-epic`) or
   "add a step" (`add-step`).
 - `factory/config.json` holds every factory setting. Only the owner edits it; a job branch that
   changes it fails the gate. `factory/project.md` holds this project's rules for the agents, and
@@ -207,11 +207,11 @@ Start with a check, before any `update` command:
 
 Then make a new branch and run the same commands as in step 1 with `update` in
 place of `install`: a dry run, then `--yes`. `update` replaces the core files, keeps the profile,
-and refuses when a core file was edited or deleted. If the user changed `models.planning-epic` or
+and refuses when a core file was edited or deleted. If the user changed `models.plan-epic` or
 `models.add-step`, that skill's `model:` line was edited to match: set it back to the release's
 value before `update`, and set it to the config's value again after. Then run step 4 again and commit
 `factory/installed.json` with the new files. A newer `templates/config.json` may add keys: compare
 it with the target's `factory/config.json` and tell the user about any new key, since only they
 edit that file. When `preflight` then fails with `add <keys> to models`, the release added models
-for the planning skills (`planning-epic` and `add-step`): copy those keys from the release's
+for the planning skills (`plan-epic` and `add-step`): copy those keys from the release's
 `templates/config.json`.

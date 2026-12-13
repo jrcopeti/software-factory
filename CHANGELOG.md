@@ -6,6 +6,11 @@ the pull request that made the change.
 
 ## Unreleased
 
+### Upgrading
+
+- After `update`, delete `.claude/skills/planning-epic/` by hand and rename `models.planning-epic` to
+  `models.plan-epic` in your `factory/config.json`, or `preflight` fails.
+
 ### Added
 
 - The factory can rewrite a PR body with the copied pr skill, installed as `pr-body`. It is off by default and turned on
@@ -14,6 +19,9 @@ the pull request that made the change.
 
 ### Changed
 
+- The `planning-epic` skill is now `plan-epic`, with a description that fires on planning a whole epic and
+  leaves a single step to `add-step`, and a tighter body. Its steps and gates are unchanged
+  ([#PR](https://github.com/jrcopeti/software-factory/pull/PR)).
 - The builder and the UX and UI reviewers no longer read a project's `verify-in-browser` skill, and `preflight`
   no longer checks for it. They use only the dev server and `agent-browser`, and an installed project can delete its
   `.claude/skills/verify-in-browser/` ([#202](https://github.com/jrcopeti/software-factory/pull/202)).
