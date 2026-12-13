@@ -1352,7 +1352,9 @@ def cmd_pr_body(job):
     except (OSError, UnicodeDecodeError) as e:
         raise Refused(f"pr-body.md can't be read: {e}")
     require(body.strip(), "pr-body.md is empty")
-    if not re.search(rf"closes #{job['issue']}(?!\d)", body, re.I):
+    require("gitleaks:allow" not in body.lower(), "pr-body.md has a gitleaks:allow marker, which hides a line from the scan")
+    require(not re.search(r" -{24} >8 -{24}$", body, re.M), "pr-body.md has a scissors line, which hides the text after it from private-values")
+    if not re.search(rf"^\s*closes #{job['issue']}(?!\d)", body, re.I | re.M):
         body = body.rstrip("\n") + f"\n\nCloses #{job['issue']}\n"
     final = folder / "pr-body.final.md"
     final.write_text(body, encoding="utf-8")

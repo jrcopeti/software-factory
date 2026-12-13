@@ -94,6 +94,19 @@ class PrBodyTest(LeakBase):
         self.write_body("Closes #1\n\nSee secret-repo.\n")
         self.assert_refused(self.job("pr-body", "1"), "private-values")
 
+    def test_scissors_line_blocks(self):
+        self.write_body("Closes #1\n\n# " + "-" * 24 + " >8 " + "-" * 24 + "\nmore\n")
+        self.assert_refused(self.job("pr-body", "1"), "scissors")
+
+    def test_gitleaks_allow_marker_blocks(self):
+        self.write_body("Closes #1\n\nkey gitleaks:allow\n")
+        self.assert_refused(self.job("pr-body", "1"), "gitleaks:allow")
+
+    def test_closes_inside_prose_does_not_count(self):
+        self.write_body("This discloses #1 only.\n")
+        self.assertEqual(self.job("pr-body", "1").returncode, 0)
+        self.assertTrue(self.posted()[1].rstrip().endswith("\n\nCloses #1"))
+
     def test_missing_private_values_script_blocks(self):
         (self.repo / ".githooks" / "private-values").unlink()
         self.assert_refused(self.job("pr-body", "1"), "private-values")
