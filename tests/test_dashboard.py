@@ -363,7 +363,12 @@ class DashboardMergeStateTest(unittest.TestCase):
     def test_fetch_helper_catches_everything_and_returns_null(self):
         fetch = js_function(self.src, "prState")
         self.assertIn("fetch(`pr-state/${n}`", fetch)
-        self.assertIn("catch { return null }", fetch)
+        self.assertIn(".catch(() => null)", fetch)
+        self.assertIn("if (!pending.has(n))", fetch)  # one request per PR at a time
+        self.assertIn(".finally(() => pending.delete(n))", fetch)
+        self.assertIn("if (last && Date.now() - last.at < PR_STATE_MIN_MS) return Promise.resolve(last.state)", fetch)
+        self.assertIn("answered.set(n, { at: Date.now(), state })", fetch)  # failures too
+        self.assertLess(fetch.index("answered.get(n)"), fetch.index("pending.has(n)"))
 
     def test_hint_is_a_green_merge_a_red_conflict_or_an_uncoloured_merge(self):
         word = js_function(self.src, "mergeWord")

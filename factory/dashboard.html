@@ -409,11 +409,21 @@ function links(job) {
 }
 
 // The PR's live state from the dashboard server, or null when it can't be had.
-async function prState(n) {
-  try {
-    const res = await fetch(`pr-state/${n}`, { cache: 'no-store' })
-    return res.ok ? await res.json() : null
-  } catch { return null }
+// One request per PR at a time, and none for a PR answered in the last PR_STATE_MIN_MS.
+const PR_STATE_MIN_MS = 15000
+const pending = new Map()
+const answered = new Map()
+function prState(n) {
+  const last = answered.get(n)
+  if (last && Date.now() - last.at < PR_STATE_MIN_MS) return Promise.resolve(last.state)
+  if (!pending.has(n)) {
+    pending.set(n, fetch(`pr-state/${n}`, { cache: 'no-store' })
+      .then((res) => res.ok ? res.json() : null)
+      .catch(() => null)
+      .then((state) => { answered.set(n, { at: Date.now(), state }); return state })
+      .finally(() => pending.delete(n)))
+  }
+  return pending.get(n)
 }
 
 // 'good' for an open PR that merges cleanly, 'bad' for an open one with a conflict, else ''.
