@@ -19,6 +19,9 @@ the pull request that made the change.
 
 ### Changed
 
+- The dashboard's columns keep a 335px minimum width, and on a narrow screen the board scrolls sideways
+  instead of wrapping to four columns. Phone width still shows one column. Round chips wrap to a second row
+  instead of being cut off ([#217](https://github.com/jrcopeti/software-factory/pull/217)).
 - The `planning-epic` skill is now `plan-epic`, with a description that fires on planning a whole epic and
   leaves a single step to `add-step`, and a tighter body. Its steps and gates are unchanged
   ([#214](https://github.com/jrcopeti/software-factory/pull/214)).
