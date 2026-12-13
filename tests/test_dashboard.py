@@ -381,10 +381,13 @@ class DashboardMergeStateTest(unittest.TestCase):
 
     def test_drawer_chip_is_green_red_or_absent(self):
         drawer = js_function(self.src, "refreshDrawer")
-        self.assertIn("const merge = job.pr ? mergeTone(await prState(job.pr)) : ''", drawer)
+        self.assertIn("if (job.pr) prState(job.pr).then((state) => {", drawer)
+        self.assertNotIn("await prState", drawer)  # the file list must not wait on gh
+        self.assertIn("const merge = mergeTone(state)", drawer)
         self.assertIn("if (openJobId === job.id) {", drawer)
         self.assertNotRegex(drawer, r"\b(const|let|var) tone\b")  # tone() is called further down
-        self.assertLess(drawer.index("$('d-links').innerHTML = links(job)\n"), drawer.index("await prState"))
+        self.assertLess(drawer.index("$('d-links').innerHTML = links(job)\n"), drawer.index("prState(job.pr)"))
+        self.assertLess(drawer.index("prState(job.pr)"), drawer.index("await listFiles"))
         self.assertIn("""merge === 'good' ? '<span class="chip PASS">Merge</span>' : merge === 'bad' ? '<span class="chip bad">Conflict</span>' : ''""", drawer)
         self.assertLess(drawer.index("links(job)"), drawer.index("Merge</span>"))
 
