@@ -1019,3 +1019,25 @@ cut on the same commits after this PR merges. `install.sh`'s `DEFAULT_REF` and `
 The changelog was also tightened: entries end with their PR link, the missing links were filled from
 merge history (two old entries still have none), bold labels stay only on grouped entries, and repeated detail was cut (308 to
 258 lines). Older entries in this devlog still name the 1.x numbers, because it is append-only history.
+
+## 2026-12-13: README rewrite planned (steps 33 to 33c)
+
+The owner wants the root README to show the whole workflow: every stage, the agent that runs it,
+the commands, and screenshots. A grill settled the shape. Agents and skills get their own page,
+`docs/agents.md`, not a `README.md` in `.claude/agents/`, because Claude Code loads every `.md` there
+as an agent and `manifest.json` ships the folder. The full Configuration table moves to
+`templates/README.md` (step 33a), which means moving `tests/test_readme_config.py` and the table's
+`tests/config_literals.allow` entries with it. The root README keeps five keys and a link.
+
+The workflow diagram is drawn now, in this plan PR, as `docs/assets/workflow.html` and `.png` in the
+diagram-viz style on a 1280x980 frame, so the owner approves the picture before any job runs. It
+covers planning, the stages to merged with PR extras (pr-tour, pr-body, each only when configured)
+after approve, the fix round after a gate FAIL or review CHANGES, prose only with a Docs brief, the
+parked states (ESCALATE lands in needs-human) and sync-base with the conflict-resolver. It
+replaces `pipeline.png`, which still says planning-epic and has no prose stage, and step 33b deletes
+the old files.
+
+Step 33b leaves screenshot placeholders only; step 33c captures them from the step 32a dashboard
+fixtures. Before 33 and 33a are queued, the owner adds `docs/agents.md` and `templates/README.md` to
+`prose_paths`, so the prose-writer writes them. Left in Open: the `examples/` folder and a cost
+section. No ADRs and no new glossary terms.
