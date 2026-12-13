@@ -2,6 +2,9 @@
 
 Status: accepted, 2026-12-07
 
+amended_by: PLAN step 28a, issue #204, 2026-12-13. The dashboard stays a static page except for one
+read-only endpoint, `GET /pr-state/<n>`.
+
 The dashboard is a static page served from `factory/`. `python3 -m http.server` always starts on port
 8000, so a second project's dashboard cannot start while another one runs.
 
@@ -18,3 +21,8 @@ specs and reviews on the local network.
 The cost is that two projects whose paths hash to the same port get different ports on different days,
 depending on which one starts first. The launcher prints the full URL, so nobody has to guess. Moving or
 cloning the repo changes its port.
+
+The one endpoint, added in step 28a, shows whether a PR can merge. It runs only `gh pr view` for a
+digits-only number and returns its `state` and `mergeable`. Each answer is cached for
+`dashboard.pr_state_cache_seconds`, clamped to 30-300, and a failure is cached too, so a logged-out `gh`
+is not called on every poll. The server is still bound to `127.0.0.1`.
