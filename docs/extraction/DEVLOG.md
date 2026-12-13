@@ -1041,3 +1041,7 @@ Step 33b leaves screenshot placeholders only; step 33c captures them from the st
 fixtures. Before 33 and 33a are queued, the owner adds `docs/agents.md` and `templates/README.md` to
 `prose_paths`, so the prose-writer writes them. Left in Open: the `examples/` folder and a cost
 section. No ADRs and no new glossary terms.
+
+## 2026-12-13: step 33a built (Configuration table moves to templates, #238)
+
+The `## Configuration` table moves from `README.md` to `templates/README.md`, with the same rows and order. The prose-writer does the move from the Docs brief. `tests/test_readme_config.py` now reads the table from `templates/README.md`, and the 16 table entries in `tests/config_literals.allow` became `templates/README.md:` entries. The links changed: the root README points at `templates/README.md#configuration`, the pointer under the config walkthrough goes, and the Docs brief example in `.claude/agents/builder.md` names `templates/README.md`. `checks.sh` fails until the prose-writer has moved the table.
