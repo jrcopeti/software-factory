@@ -1,0 +1,3 @@
+factory smoke test
+side: job branch
+line three
