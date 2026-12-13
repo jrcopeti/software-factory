@@ -159,8 +159,11 @@ class ConcurrencyTest(Env):
         self.add_issue(1, "Add dark mode to the app")
         self.set_pr(5)
         small = {"base": "abc", "head": "def", "files": ["a.txt"], "lines": 2, "small_lines": 20}
+        accepted = {**small, "merge": "fff"}
         for conflict, row in ((small, ["resume", "1", "001-add-dark-mode", "approved",
                                        "resolver merge waiting for resolve-check"]),
+                              (accepted, ["wait", "1", "001-add-dark-mode", "approved",
+                                          "owner: merge PR #5, or give feedback"]),
                               (None, ["wait", "1", "001-add-dark-mode", "approved",
                                       "owner: merge PR #5, or give feedback"])):
             with self.subTest(small_conflict=conflict):
