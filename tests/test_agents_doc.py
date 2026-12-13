@@ -50,10 +50,15 @@ class AgentsDocTest(unittest.TestCase):
         self.assertEqual([], found, f"docs/agents.md misses these {label}")
 
     def test_agents_named(self):
-        self.check("agents", agents())
+        stages = section(self.page, "Stages")
+        self.check("agent files", [f"{a}.md" for a in agents()], stages)
 
     def test_skills_named(self):
-        self.check("skills", skills())
+        rows = [l for l in section(self.page, "Skills").splitlines() if l.startswith("| ")]
+        cells = "\n".join(l.split("|")[1] for l in rows)
+        self.assertTrue(skills(), "no skills found, so the parser is broken")
+        absent = [n for n in skills() if not re.search(rf"[`\[]{re.escape(n)}[`\]]", cells)]
+        self.assertEqual([], absent, "docs/agents.md misses these skill rows")
 
     def test_job_commands_named(self):
         commands = section(self.page, "Commands")
@@ -64,9 +69,9 @@ class AgentsDocTest(unittest.TestCase):
         self.check("job-folder entries", [f"`{e}`" for e in job_folder_entries()], folder)
 
     def test_missing_agent_is_reported(self):
-        name = agents()[0]
-        page = self.page.replace(name, "")
-        self.assertIn(name, missing(page, agents()))
+        name = f"{agents()[0]}.md"
+        stages = section(self.page.replace(name, ""), "Stages")
+        self.assertIn(name, missing(stages, [f"{a}.md" for a in agents()]))
 
 
 if __name__ == "__main__":
