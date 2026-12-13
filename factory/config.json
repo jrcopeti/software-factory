@@ -137,6 +137,10 @@
       "decisions/*.md",
       "projects/*.md"
     ],
+    "leak_extra": [
+      "intents/*.md",
+      "inbox/*"
+    ],
     "max_context": 5,
     "leak_words": 12,
     "leak_allow": []
