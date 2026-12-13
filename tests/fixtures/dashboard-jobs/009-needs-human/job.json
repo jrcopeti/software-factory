@@ -1,0 +1,25 @@
+{
+  "id": "009-needs-human",
+  "issue": 9,
+  "title": "Fixture job needs-human",
+  "issue_url": "https://example.invalid/issues/9",
+  "pr": 9,
+  "pr_url": "https://example.invalid/pull/9",
+  "branch": "feat/issue-9-fixture",
+  "worktree": ".worktrees/009-needs-human",
+  "stage": "needs-human",
+  "round": 1,
+  "round_limit": 3,
+  "intake": null,
+  "agents": {
+    "reviewers": {
+      "code": "m",
+      "spec": "m"
+    }
+  },
+  "gate": null,
+  "reviews": {},
+  "cost_usd": 4.5,
+  "started": "2026-01-01T00:00:00Z",
+  "ended": null
+}

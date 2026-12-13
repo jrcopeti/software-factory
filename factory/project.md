@@ -57,3 +57,21 @@ approver, from `factory/config.json`. Escalate also when the change:
   touches merging, pushing or the trust boundary;
 - adds or edits public prose (README, AGENTS.md, threat model, ADRs, GLOSSARY): the owner approves
   each doc in its PR.
+
+## Dashboard fixtures
+
+`tests/fixtures/dashboard-jobs/` holds fixture jobs for every dashboard column, so the UI and UX
+reviewers have a board to look at. Serve it from a temp folder, never from the checkout's
+`factory/jobs/`. Run this from the checkout or worktree:
+
+```bash
+tmp=$(mktemp -d)
+mkdir -p "$tmp/factory/bin"
+cp factory/dashboard.html "$tmp/factory/"
+cp factory/bin/dashboard "$tmp/factory/bin/"
+cp -R tests/fixtures/dashboard-jobs "$tmp/factory/jobs"
+python3 "$tmp/factory/bin/dashboard" "$tmp"
+```
+
+The server prints its URL on the first line. Open it with `agent-browser`, and press Ctrl-C in that
+terminal when done. Stop only this server.

@@ -1,0 +1,25 @@
+{
+  "id": "004-build",
+  "issue": 4,
+  "title": "Fixture job build",
+  "issue_url": "https://example.invalid/issues/4",
+  "pr": null,
+  "pr_url": null,
+  "branch": "feat/issue-4-fixture",
+  "worktree": ".worktrees/004-build",
+  "stage": "build",
+  "round": 1,
+  "round_limit": 3,
+  "intake": null,
+  "agents": {
+    "reviewers": {
+      "code": "m",
+      "spec": "m"
+    }
+  },
+  "gate": null,
+  "reviews": {},
+  "cost_usd": 2.0,
+  "started": "2026-01-01T00:00:00Z",
+  "ended": null
+}

@@ -25,6 +25,10 @@ the pull request that made the change.
 
 ### Changed
 
+- A new browser test opens every card of the dashboard over fixture jobs and fails on any error the page shows, such as
+  the crash that hid a drawer's files. The tests now need `agent-browser` on PATH, and without it they fail
+  instead of skipping.
+
 - `preflight` checks for `agent-browser` on PATH when `frontend` is true. A UI or UX reviewer that couldn't look at a
   page change no longer passes it from the diff alone: it writes CHANGES when the branch is the cause. When the
   environment is the cause, its Summary starts with "not looked at in a browser" and the approver escalates

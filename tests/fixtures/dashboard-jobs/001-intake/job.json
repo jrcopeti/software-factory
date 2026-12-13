@@ -1,0 +1,20 @@
+{
+  "id": "001-intake",
+  "issue": 1,
+  "title": "Fixture job intake",
+  "issue_url": "https://example.invalid/issues/1",
+  "pr": null,
+  "pr_url": null,
+  "branch": "feat/issue-1-fixture",
+  "worktree": ".worktrees/001-intake",
+  "stage": "intake",
+  "round": 0,
+  "round_limit": 3,
+  "intake": null,
+  "agents": null,
+  "gate": null,
+  "reviews": {},
+  "cost_usd": 0.5,
+  "started": "2026-01-01T00:00:00Z",
+  "ended": null
+}

@@ -1,0 +1,25 @@
+{
+  "id": "007-approve",
+  "issue": 7,
+  "title": "Fixture job approve",
+  "issue_url": "https://example.invalid/issues/7",
+  "pr": null,
+  "pr_url": null,
+  "branch": "feat/issue-7-fixture",
+  "worktree": ".worktrees/007-approve",
+  "stage": "approve",
+  "round": 1,
+  "round_limit": 3,
+  "intake": null,
+  "agents": {
+    "reviewers": {
+      "code": "m",
+      "spec": "m"
+    }
+  },
+  "gate": null,
+  "reviews": {},
+  "cost_usd": 3.5,
+  "started": "2026-01-01T00:00:00Z",
+  "ended": null
+}
