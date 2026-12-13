@@ -1008,3 +1008,14 @@ at 1,024px each card is 335px, `.rounds` and each resolver row are 309px, and th
 `tests/fixtures/dashboard-jobs/` has eleven fixture jobs that cover all seven columns, a needs-human job with a PR, and a first line for each of the 14 values `tone()` colours. `tests/test_dashboard_browser.py` copies `factory/dashboard.html` and the fixtures into a harness temp repo, serves them with the copied `factory/bin/dashboard`, and drives `agent-browser` with a session named after the temp folder. It opens every card's drawer and checks the file buttons, the drawer note and the status bar, then fails on any uncaught page error that isn't a 404. The page catches the 28a crash itself, so the drawer note and status bar checks are what make it fail. It fails, never skips, without `agent-browser`. `factory/project.md` says how to serve the fixtures, and `AGENTS.md` and the changelog name the requirement.
 
 With the 28a bug put back (`const tone = ''` in `refreshDrawer()`), the test fails with `tone is not a function`. It passes on the branch. After both runs `agent-browser session list` shows no session and no `factory/bin/dashboard` process from the test is left. CI stays red until the owner adds `npm install -g agent-browser` and `agent-browser install --with-deps` to the protected `.github/workflows/ci.yml`.
+
+## 2026-12-13: releases renumbered to 0.1.0 to 0.7.0
+
+The owner wants the releases on 0.x, so `CHANGELOG.md` renumbers 1.0.0 to 1.6.0 as 0.1.0 to 0.7.0
+with the same dates, and names no other numbers. The v1.x tags will be deleted and v0.1.0 to v0.7.0
+cut on the same commits after this PR merges. `install.sh`'s `DEFAULT_REF` and `version` in
+`factory/installed.json` are `v0.7.0`, so the one-line installer fails until that tag exists.
+
+The changelog was also tightened: every entry ends with its PR link, the missing links were filled
+from merge history, bold labels stay only on grouped entries, and repeated detail was cut (308 to
+258 lines). Older entries in this devlog still name the 1.x numbers, because it is append-only history.
