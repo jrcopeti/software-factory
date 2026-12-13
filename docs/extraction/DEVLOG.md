@@ -873,3 +873,4 @@ paragraph says how to finish it: a dirty or mid-merge tree goes to the owner, a 
 `job resolve-check`, and a clean tree at the recorded head respawns `resolver-<id>`. `job` never
 cleans the worktree. Slot counting is unchanged. Two tests drive `job queue` (with and without
 `small_conflict`) and four pin the Resuming rule by meaning. The checks pass (419 tests).
+- Review round 1: the adversarial review showed `small_conflict` stays after an accepted `resolve-check`, so a re-approved job showed as `resume`. The queue branch now needs `merge` absent from the record, with a test.
