@@ -62,8 +62,11 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
 
 ## Public prose
 
-- A round that changes a file on `public_prose_paths` goes through the prose-writer after the build.
-  The builder owns what those files claim. The prose-writer changes their wording and never a claim.
+- The builder never edits a file on `prose_paths`. It owns the facts and gives them to the prose-writer in
+  the `## Docs brief` of `build.md`.
+- The prose-writer writes the files the brief names, with the humanizer skill, and states only claims the
+  brief, the spec or the code supports.
+- A small-conflict fix on a prose file is only reworded, and never changes a claim.
 
 ## Code review
 

@@ -72,7 +72,7 @@ class ResolveTest(Env):
         return res
 
     def at_prose_conflict(self):
-        self.set_config(public_prose_paths=["notes.txt"])
+        self.set_config(prose_paths=["notes.txt"])
         wt = self.at_small_conflict()
         self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"})
         return wt
@@ -87,7 +87,7 @@ class ResolveTest(Env):
         self.assertEqual(state["stage"], "prose")
         self.assertEqual(state["small_conflict"]["merge"], merge)
         self.assertNotIn("checked", state["small_conflict"])
-        self.assertEqual(state["prose"], {"head": merge, "files": ["notes.txt"]})
+        self.assertEqual(state["prose"], {"head": merge, "files": ["notes.txt"], "mode": "conflict"})
         self.assertEqual(state["round_head"], merge)
         self.assertEqual(state["round"], 2)
         self.assertEqual(self.tip(), self.pushed_tip)
@@ -114,7 +114,7 @@ class ResolveTest(Env):
         self.assertEqual(self.job_state()["stage"], "gate")
 
     def test_conflict_fix_off_the_prose_paths_still_goes_to_review(self):
-        self.set_config(public_prose_paths=["README.md"])
+        self.set_config(prose_paths=["README.md"])
         wt = self.at_small_conflict()
         self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"})
         res = self.job("resolve-check", JOB)
