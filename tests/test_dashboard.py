@@ -246,6 +246,9 @@ class DashboardResolverBadgeTest(unittest.TestCase):
     def test_no_report_and_no_small_conflict_means_no_badge(self):
         self.assertIn("if (n < 1) return ''", self.badge)
 
+    def test_empty_first_line_gets_a_label_instead_of_a_blank_chip(self):
+        self.assertIn("lines[n - 1].trim() || 'resolver report empty'", self.badge)
+
     def test_latest_attempt_is_searched_down_from_the_attempt_count(self):
         self.assertIn("let n = k", self.badge)
         self.assertIn("while (n >= 1 && lines[n - 1] === null) n--", self.badge)

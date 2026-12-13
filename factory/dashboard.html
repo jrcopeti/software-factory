@@ -424,7 +424,7 @@ function resolverBadge(job, lines) {
     let n = k
     while (n >= 1 && lines[n - 1] === null) n--
     if (n < 1) return ''
-    const line = lines[n - 1]
+    const line = lines[n - 1].trim() || 'resolver report empty'
     chip = `<span class="chip ${line.startsWith('RESOLVED ') ? 'PASS' : 'bad'}" title="${esc(line)}">${esc(line)}</span>`
   }
   return `<div class="resolver-badge">${chip}</div>`
