@@ -330,6 +330,10 @@ class DashboardColumnWidthTest(unittest.TestCase):
         for rule in ("flex: 1 1 0", "min-width: 0", "overflow: hidden", "text-overflow: ellipsis"):
             self.assertIn(rule, res)
 
+    def test_rows_never_widen_the_rounds_grid_track(self):
+        self.assertIn("display: grid", self.rule(".rounds"))
+        self.assertIn("min-width: 0", self.rule(".round"))
+
 
 class DashboardStatusBadgesTest(unittest.TestCase):
     """Builder and prose badges, card order, resolver tags; text pins, as the repo has no JS runner."""

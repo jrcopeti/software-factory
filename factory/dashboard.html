@@ -139,7 +139,8 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .rounds { margin-top: 10px; display: grid; gap: 5px; }
-  .round { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  /* min-width: 0 keeps a row at the card's width, so a long resolver line can't widen the grid track. */
+  .round { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
   .round .r { font-family: var(--mono); font-size: 10px; color: var(--faint); width: 38px; flex: none; }
   /* Chips grow but never shrink, so a row that can't fit wraps instead of cutting a label off. */
   .chip {
