@@ -262,6 +262,11 @@ class MergeTest(Env):
         self.assert_refused("protected_paths")
         self.assertNotIn("small_conflict", self.job_state())
 
+    def test_no_checks_and_a_base_that_moved_before_the_sync_refuses(self):
+        self.conflicting()
+        self.patch_job("pushed = sync_with_base(job)", "pushed = False")  # the sync finds nothing to do
+        self.assert_refused("checks")
+
     def test_failing_gate_after_sync_goes_to_needs_human(self):
         wt = self.at_approved()
         self.push_to_main({"other.txt": "theirs\n"})

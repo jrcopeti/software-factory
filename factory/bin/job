@@ -1340,8 +1340,11 @@ def cmd_merge(job):
         tree = git(job, "merge-tree", "--write-tree", "HEAD", f"origin/{BASE}", check=False)
         require(tree.returncode in {0, 1}, f"git merge-tree failed: {tree.stderr.strip()}")
         require(tree.returncode == 1, no_checks)
-    if sync_with_base(job):  # the pushed merge commit is a new PR head: its checks must pass too
+    pushed = sync_with_base(job)  # the pushed merge commit is a new PR head: its checks must pass too
+    if pushed:
         require(checks_green(job), f"PR #{job['pr']} was synced with {BASE}; run `job merge` again when its checks are green")
+    elif state == "open":  # the base moved after the conflict test: nothing was synced, and the checks aren't green
+        require(checks_green(job), no_checks)
     gh("pr", "merge", str(job["pr"]), "--merge", "--match-head-commit", git(job, "rev-parse", "HEAD").stdout.strip())
     job["merged_by"] = "factory"
     save(job)
