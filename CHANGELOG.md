@@ -28,6 +28,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The Configuration table moved from `README.md` to `templates/README.md`
+  ([#238](https://github.com/jrcopeti/software-factory/pull/238)).
 - `preflight` checks for `agent-browser` when `frontend` is true. A UI or UX reviewer that can't open a changed page
   writes CHANGES when the branch is the cause. When the environment is, its Summary starts with "not looked at in
   a browser" and the approver escalates ([#227](https://github.com/jrcopeti/software-factory/pull/227)).

@@ -58,11 +58,43 @@ it too, before it says it is done.
 - It must pass on the base branch today. Run `bash factory/checks.sh` from the repo root before
   the first job. A gate that fails on the base fails every job.
 
+## Configuration
+
+`factory/config.json` holds the settings. Only you edit it, and the gate fails a branch that changes
+it. These are the defaults the installer copies from `templates/config.json`.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `name` | empty | The `owner/name` shown on the dashboard; empty uses the repo of the jobs' issues |
+| `concurrency` | `1` | Jobs that run at the same time |
+| `auto_merge.enabled` | `false` | The factory merges approved PRs itself ([ADR 6](../docs/adr/0006-auto-merge-is-opt-in.md)) |
+| `max_rounds` | `3` | Build rounds per job before it goes to `needs-human` |
+| `conflicts.small_lines` | `20` | Optional `conflicts` block: largest conflict (in lines) `job sync-base` hands to a resolver agent |
+| `conflicts.model` | `sonnet` | Model for that resolver |
+| `base_branch` | `main` | The branch PRs target |
+| `prose_paths` | empty | Globs, relative to the repo root, of public prose files such as the README; the builder never edits them, and the prose-writer writes the ones its Docs brief names before the gate; a missing key means an empty list |
+| `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
+| `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
+| `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |
+| `models` | `intake`, `spec-writer`, `approver`, `plan-epic` and `add-step`: `opus`; `builder` and `prose-writer`: `sonnet` | Model per agent, and for the two planning skills |
+| `pr_tour.when_files_over` | `5` | A PR for the owner with more files than this gets a pr-tour |
+| `pr_tour.model` | `sonnet` | Model for the pr-tour |
+| `dashboard.pr_state_cache_seconds` | `60` | How long the dashboard caches a PR's merge state, from 30 to 300 seconds |
+| `pr_body.enabled` | `false` | When `true`, the PR body is rewritten with the pr skill before the owner sees the PR |
+| `pr_body.model` | `sonnet` | Model for the agent that writes the PR body |
+| `routing` | `code`, `spec` and `adversarial` reviewers on `sonnet` for low, medium and high risk | Reviewers and models per risk |
+| `surface_reviewers` | `ui`: `ux` and `ui`; `security`: `security`; all `sonnet` | Extra reviewers for the surfaces a PR touches |
+| `protected_paths` | `factory/checks.sh`, `factory/config.json` | Paths no job may change, or the gate fails |
+| `escalate_paths` | `.claude/*`, `factory/project.md`, `CLAUDE.md`, `factory/bin/*`, `docs/adr/*`, `GLOSSARY.md`, `README.md`, `docs/threat-model.md` | A PR that touches one goes to you |
+| `ports.base`, `ports.step` | `5100`, `10` | Port for a job's builder is `base + step * job number` |
+| `prices_usd_per_mtok` | a price per model | Per million tokens, used for job costs |
+| `prices_checked` | `2026-12-05` | When the prices above were last checked against Anthropic's published pricing |
+| `brain` | `path` `null`; `rules`: `taste.md`, `guidelines/*.md`; `index`: `index.md`; `context`: `notes/*.md`, `sources/*.md`, `decisions/*.md`, `projects/*.md`; `leak_extra`: `intents/*.md`, `inbox/*`; `max_context`: `5`; `leak_words`: `12`; `leak_allow`: `[]` | Optional, off while `path` is `null`: a `~/` path to your private brain, which `preflight` checks, fetches and fast-forwards (read-only otherwise). The leak check scans only the files `rules`, `index`, `context` and `leak_extra` match |
+
 ## factory/config.json
 
 Every setting the factory has. Skills, agents and docs name these keys and read the values from
-this file, so this is the one place to change one. The README's
-[Configuration](../README.md#configuration) table lists every key and its default.
+this file, so this is the one place to change one. The [Configuration](#configuration) table lists every key and its default.
 
 After your first commit, **only you edit it**. It is on `protected_paths`, so the gate fails any
 job branch that changes it. A job that needs a change to it says so in its PR, for you to make.
