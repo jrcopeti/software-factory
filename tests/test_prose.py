@@ -205,13 +205,24 @@ class ProseTest(Env):
 
     def test_bad_brief_paths_are_refused_and_named(self):
         self.build({"app.py": "x = 1\n"})
-        for bad in ("docs/*.md", "READ?E.md", "[a].md", "docs\\a.md", "./README.md", "/README.md", "../README.md", "a/../README.md"):
+        for bad in ("docs/*.md", "READ?E.md", "[a].md", "docs\\a.md", "./README.md", "/README.md", "../README.md", "a/../README.md",
+                    "docs//a.md", "docs/./a.md", "docs/../x.md", "docs/"):
             self.write_build(brief=self.brief(bad))
             for stage in ("gate", "prose"):
                 res = self.advance(stage)
                 self.assertNotEqual(res.returncode, 0, bad)
                 self.assertIn(repr(bad), res.stderr)
                 self.assertEqual(self.stage(), "build")
+
+    def test_a_double_dot_inside_a_file_name_is_a_legal_path(self):
+        self.set_config(prose_paths=["docs/*.md"])
+        self.build({"app.py": "x = 1\n"}, brief=self.brief("docs/v1..2.md"))
+        res = self.advance("gate")
+        self.assertNotIn("can never match", res.stderr)
+        self.assertIn("names docs/v1..2.md", res.stderr)
+        res = self.advance("prose")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["prose"]["files"], ["docs/v1..2.md"])
 
     def test_none_in_backticks_or_any_case_is_accepted(self):
         for i, brief in enumerate(("`none`", "None", "NONE", "none\n")):

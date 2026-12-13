@@ -449,8 +449,9 @@ def docs_brief_files(job):
             files.append(line[4:].strip().strip("`"))
     require(files, "the Docs brief is neither `none` nor one `### <path>` heading per prose file")
     for f in files:
-        require(not (set(f) & set("*?[\\") or f.startswith(("./", "/")) or ".." in f),
-                f"the Docs brief path {f!r} can never match: use a repo-relative path with no glob, backslash, ./ or ..")
+        require(not (set(f) & set("*?[\\") or set(f.split("/")) & {"", ".", ".."}),
+                f"the Docs brief path {f!r} can never match: use a repo-relative path with no glob, backslash, "
+                "or empty, . or .. segment")
     return files
 
 
