@@ -10,7 +10,7 @@
     "model": "sonnet"
   },
   "base_branch": "main",
-  "public_prose_paths": [],
+  "prose_paths": [],
   "frontend": false,
   "labels": {
     "queue": "factory",

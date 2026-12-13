@@ -72,7 +72,7 @@ class ResolveTest(Env):
         return res
 
     def at_prose_conflict(self):
-        self.set_config(public_prose_paths=["notes.txt"])
+        self.set_config(prose_paths=["notes.txt"])
         wt = self.at_small_conflict()
         self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"})
         return wt
@@ -114,7 +114,7 @@ class ResolveTest(Env):
         self.assertEqual(self.job_state()["stage"], "gate")
 
     def test_conflict_fix_off_the_prose_paths_still_goes_to_review(self):
-        self.set_config(public_prose_paths=["README.md"])
+        self.set_config(prose_paths=["README.md"])
         wt = self.at_small_conflict()
         self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"})
         res = self.job("resolve-check", JOB)

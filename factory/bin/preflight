@@ -5,7 +5,7 @@ Usage: preflight [--planning] [--offline]
 
 Checks Python 3.10+, gh logged in, the factory labels, concurrency, the conflicts block, and the
 skills the agents read outside this repo: pr-tour, and humanizer when
-`public_prose_paths` is not empty. --planning also checks the grilling and
+`prose_paths` is not empty. --planning also checks the grilling and
 domain-modeling skills that plan-epic calls. Prints one line per check and
 exits 1 if any fails.
 
@@ -250,7 +250,7 @@ def main(argv):
               if want is not None else f"add {name} to models in factory/config.json")
     check("factory/checks.sh", (FACTORY / "checks.sh").exists(), "write the repo's checks in factory/checks.sh")
     skill("pr-tour", "install it in ~/.agents/skills/pr-tour/")
-    if CONFIG.get("public_prose_paths"):
+    if CONFIG.get("prose_paths"):
         skill("humanizer", "install it from https://github.com/blader/humanizer in ~/.agents/skills/humanizer/ "
                            "or ~/.claude/skills/humanizer/")
     if "--planning" in argv:
