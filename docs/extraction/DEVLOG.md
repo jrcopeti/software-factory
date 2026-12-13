@@ -946,3 +946,7 @@ Added step 28b, a follow-up to 28a: the dashboard's columns and cards keep a 335
 ## 2026-12-13: step 28b row fixed (an unescaped pipe)
 
 The Done when check (d) of step 28b held a regex with a bare `|`, so the row had 7 cells and `sync-issues.py` refused the plan. The pipe is now written `\|`, as the table shape requires. `sync-issues.py`'s dry run is the check for any new row.
+
+## 2026-12-13: step 31 built (planning-epic renamed to plan-epic)
+
+The skill folder moved with `git mv` to `.claude/skills/plan-epic/`, with `name: plan-epic`, and every current mention follows: `manifest.json`, the `SKILLS` tuple in `factory/bin/preflight`, the `models` key in `templates/config.json`, the README, INSTALL and `templates/README.md`, `docs/assets/pipeline.html`, the add-step and factory skills, `builder.md` and the tests that named it. History keeps the old name. The orchestrator ran `skill-creator` itself, since the builder has no Skill tool. It rewrote the description to name planning a whole epic and to send a single step to `add-step`, and kept the body's 8 steps, every **Ask**, "never merge", the `/code-review` step and the filing step after `MERGED`. Its trigger test is in the PR body. New `tests/test_plan_epic.py` pins the folder, name, description length and manifest, and the gates in the body. The owner has to add `models.plan-epic` to `factory/config.json` on the base branch before the checks pass, and remove `planning-epic` after the merge. An installed project deletes `.claude/skills/planning-epic/` by hand, as the CHANGELOG says.

@@ -95,7 +95,7 @@ Go through the keys in this order:
 9. **`branch_types`**: the Conventional Commits types a job branch may have. Intake picks one per
    issue, and `job` refuses any other.
 10. **`models`, `pr_tour`, `routing`, `surface_reviewers`**: the model for each agent, as a model
-    alias the Agent tool accepts. `models` also holds `planning-epic` and `add-step`, the planning
+    alias the Agent tool accepts. `models` also holds `plan-epic` and `add-step`, the planning
     skills that run in your own session. `pr_tour.model` is the model for the reading tour, and
     `pr_tour.when_files_over` is how many files a PR needs before it gets one. `routing` has one entry
     per risk level intake can give, and `surface_reviewers` one per surface. Each reviewer named in
@@ -142,9 +142,9 @@ frontmatter model and the config can disagree without any error. Keep them the s
   the model from `config.json` on every spawn, so the config is the one place their models are
   set. Don't add a `model:` line to them. If one is ever there, it must be the same as the
   config's value for that agent; `tests/test_config_literals.py` checks that in this repo.
-- **The planning skills** (`planning-epic` and `add-step`) run in your own session. The factory
+- **The planning skills** (`plan-epic` and `add-step`) run in your own session. The factory
   doesn't spawn them, so Claude Code takes their model from the `model:` line in their
-  `SKILL.md`. Their values in `config.json` are `models.planning-epic` and `models.add-step`, and
+  `SKILL.md`. Their values in `config.json` are `models.plan-epic` and `models.add-step`, and
   `factory/bin/preflight` fails when a skill's frontmatter differs from its key.
 - To run an agent on another model, change `config.json`, never the agent's frontmatter.
 - To run a planning skill on another model, change its key in `config.json` **and** the `model:`

@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Run the software factory on GitHub issues. Use when the user types /factory run, /factory run <n>, or /factory followed by anything else (a question, feedback on a job, or a new feature), usually after planning-epic filed an epic's steps as issues. The session that runs it becomes the one orchestrator. Runs as many jobs at once as `concurrency` in `factory/config.json` allows; it never merges unless the owner turns on auto-merge in `factory/config.json`: otherwise the owner merges every PR.
+description: Run the software factory on GitHub issues. Use when the user types /factory run, /factory run <n>, or /factory followed by anything else (a question, feedback on a job, or a new feature), usually after plan-epic filed an epic's steps as issues. The session that runs it becomes the one orchestrator. Runs as many jobs at once as `concurrency` in `factory/config.json` allows; it never merges unless the owner turns on auto-merge in `factory/config.json`: otherwise the owner merges every PR.
 ---
 
 # Factory
@@ -496,5 +496,5 @@ new feature, ask.
   and `preflight` refuse anything but a positive whole number.
 - One PR per issue, at most `max_rounds` rounds per job.
 - When an issue is an epic step, the PR keeps that epic's `PLAN.md` and
-  `DEVLOG.md` current. If the steps change, the planning-epic skill updates the
+  `DEVLOG.md` current. If the steps change, the plan-epic skill updates the
   docs and the issues together.

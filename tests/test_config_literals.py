@@ -180,7 +180,7 @@ class ConfigLiteralsTest(unittest.TestCase):
     def test_skill_frontmatter_model_matches_both_configs(self):
         """The planning skills run on models.<name>; Claude Code reads only their frontmatter."""
         wrong = []
-        for name in ("planning-epic", "add-step"):
+        for name in ("plan-epic", "add-step"):
             model = frontmatter_model(ROOT / ".claude/skills" / name / "SKILL.md")
             for label, config in (("factory", self.config), ("templates", self.template)):
                 if model != config["models"].get(name):

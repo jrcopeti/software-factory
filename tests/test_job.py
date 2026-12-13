@@ -257,13 +257,13 @@ class ConcurrencyTest(Env):
 
     def test_preflight_names_the_models_keys_an_old_config_lacks(self):
         config = json.loads((self.repo / "factory" / "config.json").read_text())
-        for key in ("planning-epic", "add-step"):
+        for key in ("plan-epic", "add-step"):
             config["models"].pop(key)
         config["models"]["extra-agent"] = "x"  # an extra key is fine
         (self.repo / "factory" / "config.json").write_text(json.dumps(config))
         [check] = [l for l in self.preflight_lines() if "a model in config.json" in l]
         self.assertTrue(check.startswith("FAIL"), check)
-        self.assertIn("add planning-epic, add-step to models", check)
+        self.assertIn("add plan-epic, add-step to models", check)
 
     def test_guard_tests_fail_without_require_slot_check(self):
         self.patch_job("require(len(busy) < CONCURRENCY,", "require(True,")

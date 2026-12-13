@@ -48,7 +48,7 @@ If you contribute to this repo itself, run `git config core.hooksPath .githooks`
 
 Five steps, from an idea to a merged PR. Run them in Claude Code, in the target repo.
 
-1. **Plan an epic.** Say "plan an epic". The `planning-epic` skill grills you, writes
+1. **Plan an epic.** Say "plan an epic". The `plan-epic` skill grills you, writes
    `docs/<topic>/PLAN.md` and `DEVLOG.md`, and opens a plan PR. Review it and merge it yourself.
 2. **Add a step later.** Say "add a step". The `add-step` skill reads the plan and code itself, asks
    you one round of five to ten questions with its recommended answers, adds one row to the plan,
@@ -57,8 +57,8 @@ Five steps, from an idea to a merged PR. Run them in Claude Code, in the target 
    run and then with `--yes` once you approve it. You can run it yourself:
 
    ```sh
-   .claude/skills/planning-epic/scripts/sync-issues.py docs/<topic>/PLAN.md          # dry run
-   .claude/skills/planning-epic/scripts/sync-issues.py docs/<topic>/PLAN.md --yes    # file them
+   .claude/skills/plan-epic/scripts/sync-issues.py docs/<topic>/PLAN.md          # dry run
+   .claude/skills/plan-epic/scripts/sync-issues.py docs/<topic>/PLAN.md --yes    # file them
    ```
 
    Each step that isn't done becomes an issue with the queue label (`labels.queue`). A step only you can do goes
@@ -72,7 +72,7 @@ Five steps, from an idea to a merged PR. Run them in Claude Code, in the target 
 
 ## How a change gets through
 
-Work starts with a plan. The `planning-epic` skill grills the owner, writes a `PLAN.md` and
+Work starts with a plan. The `plan-epic` skill grills the owner, writes a `PLAN.md` and
 `DEVLOG.md`, and opens a plan PR. Once the owner merges it, each step becomes an issue with
 the queue label. The `add-step` skill does the same for a single new step, with one round of questions in place of the long grill.
 
@@ -131,7 +131,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
 | `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
 | `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |
-| `models` | `intake`, `spec-writer`, `approver`, `planning-epic` and `add-step`: `opus`; `builder` and `prose-writer`: `sonnet` | Model per agent, and for the two planning skills |
+| `models` | `intake`, `spec-writer`, `approver`, `plan-epic` and `add-step`: `opus`; `builder` and `prose-writer`: `sonnet` | Model per agent, and for the two planning skills |
 | `pr_tour.when_files_over` | `5` | A PR for the owner with more files than this gets a pr-tour |
 | `pr_tour.model` | `sonnet` | Model for the pr-tour |
 | `dashboard.pr_state_cache_seconds` | `60` | How long the dashboard caches a PR's merge state, from 30 to 300 seconds |
