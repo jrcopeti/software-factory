@@ -11,7 +11,8 @@ branch modifies or deletes a file matching config.json `protected_paths`
 (fnmatch patterns, where `*` also matches `/`). Adding new files is fine.
 
 When config.json `brain.path` is set, it also fails when the branch's added lines, the PR body or
-a commit message copy a run of `brain.leak_words` words from the brain (see leakcheck.py); the
+a commit message copy a run of `brain.leak_words` words from the files `brain.rules`, `brain.index`, `brain.context` and
+`brain.leak_extra` match, not every text file in the brain (see leakcheck.py); the
 `## Leak check` section of checks.md names the brain file, the phrase and where it was found.
 """
 

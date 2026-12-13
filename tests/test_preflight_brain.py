@@ -25,6 +25,10 @@ class BrainTest(Env):
         self.run_cmd(["git", "clone", "-q", self.remote, self.brain], cwd=self.tmp)
         self.commit(self.brain, "taste.md", "taste\n")
         (self.brain / "guidelines").mkdir()
+        (self.brain / "intents").mkdir()
+        (self.brain / "inbox").mkdir()
+        self.commit(self.brain, "intents/a.md", "intent\n")  # so the template's leak_extra globs both match
+        self.commit(self.brain, "inbox/one", "inbox\n")
         self.commit(self.brain, "guidelines/tests.md", "tests\n")
         self.git("push", "-q", "-u", "origin", "main", cwd=self.brain)
         self.other = self.tmp / "other"
@@ -112,6 +116,31 @@ class BrainTest(Env):
             self.assertNotIn("Traceback", res.stderr)
             self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("FAIL") and rule in l], (rule, res.stdout))
             self.assertEqual([], self.fetches(), rule)
+
+    def test_leak_extra_must_stay_inside_the_brain(self):
+        (self.tmp / "outside.md").write_text("x")
+        (self.brain / "link.md").symlink_to(self.tmp / "outside.md")
+        for rule in ("../x", "/abs/*", "~/x", "link.md"):
+            self.set_brain("~/mybrain", leak_extra=[rule])
+            res = self.preflight()
+            self.assertNotIn("Traceback", res.stderr)
+            self.assertEqual(1, res.returncode, (rule, res.stdout))
+            self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("FAIL") and "leak_extra" in l], (rule, res.stdout))
+
+    def test_leak_extra_bad_type_fails(self):
+        for extra in ("inbox/*", [1]):
+            self.set_brain("~/mybrain", leak_extra=extra)
+            res = self.preflight()
+            self.assertEqual(1, res.returncode, res.stdout)
+            self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("FAIL") and "leak_extra" in l], res.stdout)
+
+    def test_leak_extra_matching_nothing_only_warns(self):
+        base = self.preflight()
+        self.set_brain("~/mybrain", leak_extra=["nope/*.md"])
+        res = self.preflight()
+        self.assertEqual(base.returncode, res.returncode, res.stdout)
+        self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("warn") and "leak_extra" in l], res.stdout)
+        self.assertFalse([l for l in res.stdout.splitlines() if l.startswith("FAIL") and "leak_extra" in l], res.stdout)
 
     def test_bad_types_fail_without_a_crash(self):
         for path, rules in ((5, ["taste.md"]), ("~/mybrain", "taste.md")):
