@@ -874,3 +874,13 @@ paragraph says how to finish it: a dirty or mid-merge tree goes to the owner, a 
 cleans the worktree. Slot counting is unchanged. Two tests drive `job queue` (with and without
 `small_conflict`) and four pin the Resuming rule by meaning. The checks pass (419 tests).
 - Review round 1: the adversarial review showed `small_conflict` stays after an accepted `resolve-check`, so a re-approved job showed as `resume`. The queue branch now needs `merge` absent from the record, with a test.
+
+## 2026-12-13: step 26c built (resolver report and badge, #179)
+
+The conflict-resolver gets the `Write` tool and writes `<job folder>/resolver-<k>.md`, with `k` the length
+of `resolver_bases`, on both outcomes and nothing else. Its first line is its reply. The factory skill
+writes the file from `resolve-check`'s result when the resolver returns without one: `RESOLVED <sha>` for
+an accepted merge, `BLOCKED: resolver ended without a report` for a refused one. The dashboard card gets a
+badge from the newest report: flashing `resolver` while `small_conflict` is set and the file is missing,
+green for `RESOLVED`, red with the full line in the title otherwise, all text escaped. The drawer already
+listed the file with the intake files. `job` is unchanged. The checks pass (429 tests).

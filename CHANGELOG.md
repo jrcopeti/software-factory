@@ -8,6 +8,9 @@ the pull request that made the change.
 
 ### Changed
 
+- The conflict-resolver now leaves a report in the job folder, `resolver-<k>.md`, and the dashboard shows a
+  resolver badge on the card: flashing while it works, then green with the merge sha or red with why it
+  stopped ([#179](https://github.com/jrcopeti/software-factory/pull/179)).
 - Code review now has two axes. `reviewer-code` is the Standards axis: it checks the diff against the
   repo's documented standards and lists 12 code smells as judgement calls that never block alone. A new
   `reviewer-spec` is the Spec axis: it finds requirements that are missing, not asked for or wrong. An

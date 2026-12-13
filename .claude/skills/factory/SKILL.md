@@ -299,7 +299,8 @@ Then:
    with `model` from the line's `model=`, and the prompt `<header>` followed by the whole
    `SMALL-CONFLICT` line. The agent holds the brief: it merges the recorded base commit,
    commits, and never fetches or pushes. There is only one resolver, with no second
-   attempt, whatever it replies.
+   attempt, whatever it replies. The resolver writes its report to
+   `<job folder>/resolver-<k>.md`, where `k` is the length of `resolver_bases` in `job.json`.
 2. **When it returns, run `factory/bin/job resolve-check <n>`**, whether it replied
    `RESOLVED` or `BLOCKED`: `resolve-check` judges the worktree, not the reply. Then
    read the job's stage in `job.json`, not the exit code, because a gate failure on an
@@ -326,6 +327,15 @@ Then:
    Whenever the merge was accepted (`gate`, `prose`, `build`, `review`), the old
    `decision.md` became `decision-<N>.md`, a new round started with a fresh round budget,
    and the `labels.approved` label came off.
+
+   If the resolver returned without writing `resolver-<k>.md`, write it yourself, and only
+   after `resolve-check` has run, never before. When the merge was accepted (stage `gate`,
+   `prose`, `build` or `review`, or `needs-human` because the gate failed on the merge
+   commit), the first line is `RESOLVED <short sha>`: `small_conflict.merge` when it is
+   set, otherwise the merge commit `resolve-check` named, or the worktree's
+   `git rev-parse --short HEAD`. When the merge was refused (`needs-human` after a refusal,
+   or `approved` unchanged), the first line is exactly
+   `BLOCKED: resolver ended without a report`.
 3. **Review the merge commit only.** Tell every routed reviewer to review the diff of
    `job.json` `small_conflict.merge` against each of its parents, not the whole PR, plus
    the prose-writer's commits after `prose.head` when **prose** ran. After that the job
