@@ -38,18 +38,24 @@ class PlanEpicSkillTest(unittest.TestCase):
 
     def test_body_keeps_its_gates(self):
         text = (SOURCE / SKILL).read_text()
-        self.assertIn("mattpocock-skills:grilling", text)
-        self.assertIn("mattpocock-skills:domain-modeling", text)
-        self.assertIn("Skill tool", text)
-        self.assertIn("factory/bin/preflight --planning", text)
-        self.assertGreaterEqual(text.count("**Ask**"), 3)
-        self.assertIn("never merge", text.lower())
-        self.assertRegex(text, r"(?s)code-review.{0,60}--max-findings all")
-        merged = text.index("MERGED")
-        filing = text.index("sync-issues.py docs/<topic>/PLAN.md --no-factory")
-        self.assertGreater(filing, merged)
-        self.assertIn("--yes", text[filing:])
-
+        body = text.split("\n---\n", 1)[1]
+        steps = {
+            m.group(1): m.group(2)
+            for m in re.finditer(r"(?ms)^(\d)\. (.*?)(?=^\d\. |^Then tell|\Z)", body)
+        }
+        self.assertEqual(sorted(steps), [str(n) for n in range(9)])
+        self.assertIn("factory/bin/preflight --planning", steps["0"])
+        for skill in ("mattpocock-skills:grilling", "mattpocock-skills:domain-modeling"):
+            self.assertRegex(steps["1"], r"(?s)Skill tool.{0,80}" + skill)
+        for number in ("1", "6", "8"):
+            self.assertIn("**Ask**", steps[number])
+        self.assertIn("Never merge yourself", steps["7"])
+        self.assertRegex(steps["3"], r"(?s)code-review.{0,60}--max-findings all")
+        self.assertIn("MERGED", steps["7"])
+        self.assertIn("sync-issues.py docs/<topic>/PLAN.md --no-factory", steps["8"])
+        self.assertIn("--yes", steps["8"])
+        for number in "01234567":
+            self.assertNotIn("--yes", steps[number])
 
 if __name__ == "__main__":
     unittest.main()
