@@ -1,2 +1,5 @@
+resolver smoke: happy path
+side: job branch
+line three
 side: main
 added on main to force an add/add conflict
