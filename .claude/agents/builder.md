@@ -168,7 +168,7 @@ the code:
 
 ```markdown
 ## Docs brief
-### README.md
+### templates/README.md
 - Configuration table, `prose_paths` row: the key is a list of globs, and a missing
   key means an empty list.
 ```

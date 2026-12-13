@@ -1,19 +1,19 @@
 # Kept defaults for tests/test_config_literals.py. Format: see tests/test_config_literals.py.
 README.md: `factory` | You label a GitHub issue  # first-contact sentence names the default queue label
 factory/project.md: .gitleaks.toml | see `.gitleaks.toml`  # ordinary file reference to the secret-scan rules
-README.md: max_rounds 3 | | `max_rounds` |  # the Configuration table lists the template defaults
-README.md: factory:needs-info | | `labels` |  # the Configuration table lists the template defaults
-README.md: factory:needs-human | | `labels` |  # the Configuration table lists the template defaults
-README.md: factory:approved | | `labels` |  # the Configuration table lists the template defaults
-README.md: `factory` | | `labels` |  # the Configuration table lists the template defaults
-README.md: opus | | `models` |  # the Configuration table lists the template defaults
-README.md: sonnet | | `models` |  # the Configuration table lists the template defaults
-README.md: sonnet | | `routing` |  # the Configuration table lists the template defaults
-README.md: sonnet | | `surface_reviewers` |  # the Configuration table lists the template defaults
-README.md: sonnet | | `pr_tour.model` |  # the Configuration table lists the template defaults
-README.md: sonnet | | `conflicts.model` |  # the Configuration table lists the template defaults
-README.md: sonnet | | `pr_body.model` |  # the Configuration table lists the template defaults
-README.md: .claude/* | | `escalate_paths` |  # the Configuration table lists the template defaults
-README.md: factory/bin/* | | `escalate_paths` |  # the Configuration table lists the template defaults
-README.md: docs/adr/* | | `escalate_paths` |  # the Configuration table lists the template defaults
-README.md: 5100 | `ports.base`,  # the Configuration table lists the template defaults
+templates/README.md: max_rounds 3 | | `max_rounds` |  # the Configuration table lists the template defaults
+templates/README.md: factory:needs-info | | `labels` |  # the Configuration table lists the template defaults
+templates/README.md: factory:needs-human | | `labels` |  # the Configuration table lists the template defaults
+templates/README.md: factory:approved | | `labels` |  # the Configuration table lists the template defaults
+templates/README.md: `factory` | | `labels` |  # the Configuration table lists the template defaults
+templates/README.md: opus | | `models` |  # the Configuration table lists the template defaults
+templates/README.md: sonnet | | `models` |  # the Configuration table lists the template defaults
+templates/README.md: sonnet | | `routing` |  # the Configuration table lists the template defaults
+templates/README.md: sonnet | | `surface_reviewers` |  # the Configuration table lists the template defaults
+templates/README.md: sonnet | | `pr_tour.model` |  # the Configuration table lists the template defaults
+templates/README.md: sonnet | | `conflicts.model` |  # the Configuration table lists the template defaults
+templates/README.md: sonnet | | `pr_body.model` |  # the Configuration table lists the template defaults
+templates/README.md: .claude/* | | `escalate_paths` |  # the Configuration table lists the template defaults
+templates/README.md: factory/bin/* | | `escalate_paths` |  # the Configuration table lists the template defaults
+templates/README.md: docs/adr/* | | `escalate_paths` |  # the Configuration table lists the template defaults
+templates/README.md: 5100 | `ports.base`,  # the Configuration table lists the template defaults
