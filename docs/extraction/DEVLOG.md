@@ -884,3 +884,25 @@ an accepted merge, `BLOCKED: resolver ended without a report` for a refused one.
 badge from the newest report: flashing `resolver` while `small_conflict` is set and the file is missing,
 green for `RESOLVED`, red with the full line in the title otherwise, all text escaped. The drawer already
 listed the file with the intake files. `job` is unchanged. The checks pass (429 tests).
+
+## 2026-12-13: step 26d added (job merge syncs a PR with no checks)
+
+The live smoke run of the small-conflict path (issue #180, job 054, conflicting main-side PR #181, job
+PR #182) passed end to end, but not through `job merge`. #181 merged before the builder's first push,
+so #182 conflicted from the start, and GitHub runs no CI on a PR that conflicts with its base. `cmd_merge`
+requires green checks before `sync_with_base`, so it refused with "no checks" and never reached the sync
+or the `SMALL-CONFLICT` exit. `job sync-base`, which the skill prescribes for a conflicting PR, was the
+workaround, and the second `job merge` then merged the PR. The usual case, where the base moves after CI
+is already green, wasn't exercised.
+
+Decisions: missing or pending checks no longer block the sync when merging the base would conflict
+(found with `git merge-tree`, so no GitHub `mergeable` lookup); every other case keeps today's check,
+so a repo with no CI, or a behind PR with pending checks, never gets a merge pushed by `job merge`.
+Failing means any conclusion or state other than success, skipped, neutral or pending, so a cancelled or
+timed-out check also refuses before anything is pushed. Green checks are still required before the merge
+(ADR 6 holds, no new ADR). The protected and escalate path check moves before the sync, so no resolver
+runs for a PR the factory may never merge. The refusal messages stay the same, so
+`.claude/skills/factory/SKILL.md` (its Auto-merge retry rules included) doesn't change. The threat model
+needs no edit: its claim that a conflict is found when `job merge` syncs the branch becomes true. A
+`CHANGELOG.md` line under Unreleased. The `/code-review` of the plan narrowed the first draft, which let
+any missing or pending checks through to the sync.
