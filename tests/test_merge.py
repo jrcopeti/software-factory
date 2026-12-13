@@ -1,11 +1,14 @@
 import json
 import unittest
+from pathlib import Path
 
 from tests.harness import Env
 
 JOB = "001-add-dark-mode"
 BRANCH = "feat/issue-1-add-dark-mode-to"
 GREEN = {"status": "COMPLETED", "conclusion": "SUCCESS"}
+IN_PROGRESS = {"status": "IN_PROGRESS", "conclusion": ""}
+CONFIG = json.loads((Path(__file__).resolve().parents[1] / "factory" / "config.json").read_text())
 
 
 class MergeTest(Env):
@@ -41,6 +44,10 @@ class MergeTest(Env):
         self.assertEqual(self.job_bytes(), before)
         self.assert_no_merge_call()
 
+    def large(self, who):
+        """A file body with more lines than conflicts.small_lines, so two of them conflict largely."""
+        return "".join(f"{who}{i}\n" for i in range(CONFIG["conflicts"]["small_lines"] + 10))
+
     def merge_calls(self):
         return [c for c in self.gh_calls() if c[:2] == ["pr", "merge"]]
 
@@ -60,19 +67,19 @@ class MergeTest(Env):
 
     def test_failing_check_refuses(self):
         self.at_approved(checks=[GREEN, {"status": "COMPLETED", "conclusion": "FAILURE"}])
-        self.assert_refused("checks")
+        self.assert_refused("has a failing check")
 
     def test_failing_status_context_refuses(self):
         self.at_approved(checks=[{"state": "FAILURE"}])
-        self.assert_refused("checks")
+        self.assert_refused("has a failing check")
 
     def test_pending_check_refuses(self):
-        self.at_approved(checks=[GREEN, {"status": "IN_PROGRESS", "conclusion": ""}])
-        self.assert_refused("checks")
+        self.at_approved(checks=[GREEN, IN_PROGRESS])
+        self.assert_refused("no checks yet, or one is still pending")
 
     def test_no_checks_refuses(self):
         self.at_approved(checks=[])
-        self.assert_refused("checks")
+        self.assert_refused("no checks yet, or one is still pending")
 
     def test_added_protected_file_refuses(self):
         self.at_approved(files={".github/workflows/new.yml": "name: new\n"})
@@ -216,10 +223,8 @@ class MergeTest(Env):
         self.assertEqual(self.git("rev-parse", "main", cwd=self.origin), main)
 
     def test_conflict_goes_to_needs_human(self):
-        mine = "".join(f"mine{i}\n" for i in range(30))  # more lines than conflicts.small_lines
-        theirs = "".join(f"theirs{i}\n" for i in range(30))
-        wt = self.at_approved(files={"notes.txt": mine})
-        self.push_to_main({"notes.txt": theirs})
+        wt = self.at_approved(files={"notes.txt": self.large("mine")})
+        self.push_to_main({"notes.txt": self.large("theirs")})
         res = self.job("merge", JOB)
         self.assertNotEqual(res.returncode, 0)
         self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
@@ -229,11 +234,24 @@ class MergeTest(Env):
         self.assertTrue((self.job_dir(JOB) / "decision.md").read_text().startswith("ESCALATE"))
         self.assert_no_merge_call()
 
+    def test_a_large_conflict_with_no_checks_goes_to_needs_human(self):
+        self.at_approved(checks=[], files={"notes.txt": self.large("mine")})
+        self.push_to_main({"notes.txt": self.large("theirs")})
+        res = self.job("merge", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertNotEqual(res.returncode, 3)
+        self.assertNotIn("SMALL-CONFLICT", res.stdout)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        self.assertNotIn("small_conflict", self.job_state())
+        self.assert_no_merge_call()
+
     # ---- a conflicting PR gets no checks from GitHub
 
     def conflicting(self, checks=(), files=None):
-        self.at_approved(checks=checks, files=files or {"notes.txt": "mine\n"})
-        self.push_to_main(files and {k: "theirs\n" for k in files} or {"notes.txt": "theirs\n"})
+        """An approved PR whose files conflict with a new commit on main."""
+        files = files or {"notes.txt": "mine\n"}
+        self.at_approved(checks=checks, files=files)
+        self.push_to_main({name: "theirs\n" for name in files})
         return self.git("rev-parse", BRANCH, cwd=self.origin)
 
     def test_no_checks_and_a_small_conflict_reaches_the_resolver(self):
@@ -248,12 +266,12 @@ class MergeTest(Env):
         self.at_approved(checks=[])
         self.push_to_main({"other.txt": "theirs\n"})
         tip = self.git("rev-parse", BRANCH, cwd=self.origin)
-        self.assert_refused("checks")
+        self.assert_refused("no checks yet, or one is still pending")
         self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), tip)
 
     def test_failed_check_and_a_conflict_refuses(self):
         tip = self.conflicting(checks=[{"status": "COMPLETED", "conclusion": "CANCELLED"}])
-        self.assert_refused("checks")
+        self.assert_refused("has a failing check")
         self.assertNotIn("small_conflict", self.job_state())
         self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), tip)
 
@@ -262,10 +280,37 @@ class MergeTest(Env):
         self.assert_refused("protected_paths")
         self.assertNotIn("small_conflict", self.job_state())
 
-    def test_no_checks_and_a_base_that_moved_before_the_sync_refuses(self):
+    def assert_reaches_the_resolver(self, check):
+        self.conflicting(checks=[check])
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 3, res.stderr)
+        self.assertIn("SMALL-CONFLICT", res.stdout)
+        self.assert_no_merge_call()
+
+    def test_pending_check_run_and_a_conflict_reaches_the_resolver(self):
+        self.assert_reaches_the_resolver(IN_PROGRESS)
+
+    def test_pending_status_and_a_conflict_reaches_the_resolver(self):
+        self.assert_reaches_the_resolver({"state": "PENDING"})
+
+    def test_expected_status_and_a_conflict_reaches_the_resolver(self):
+        self.assert_reaches_the_resolver({"state": "EXPECTED"})
+
+    def test_failing_and_pending_checks_with_a_conflict_refuse(self):
+        tip = self.conflicting(checks=[IN_PROGRESS, {"status": "COMPLETED", "conclusion": "FAILURE"}])
+        self.assert_refused("has a failing check")
+        self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), tip)
+
+    def test_merge_tree_failure_refuses(self):
+        self.at_approved(checks=[])
+        self.patch_job('"merge-tree", "--write-tree", "HEAD"', '"merge-tree", "--bogus-flag", "HEAD"')
+        self.assert_refused("git merge-tree failed")
+
+    def test_no_checks_and_a_base_rewound_after_the_conflict_test_refuses(self):
+        """Simulated: the sync is stubbed to push nothing, as if the base had been rewound."""
         self.conflicting()
-        self.patch_job("pushed = sync_with_base(job)", "pushed = False")  # the sync finds nothing to do
-        self.assert_refused("checks")
+        self.patch_job("pushed = sync_with_base(job)", "pushed = False")
+        self.assert_refused("is clean but its checks are not green yet")
 
     def test_failing_gate_after_sync_goes_to_needs_human(self):
         wt = self.at_approved()
