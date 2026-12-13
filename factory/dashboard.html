@@ -136,10 +136,11 @@
   }
   .rounds { margin-top: 10px; display: grid; gap: 5px; }
   .round { display: flex; align-items: center; gap: 4px; }
-  .round .r { font-family: var(--mono); font-size: 10px; color: var(--faint); width: 20px; }
+  .round .r { font-family: var(--mono); font-size: 10px; color: var(--faint); width: 38px; flex: none; }
   .chip {
     flex: 1; text-align: center; font-family: var(--mono); font-size: 10px;
     padding: 2px 0; border-radius: 4px; border: 1px dashed var(--faint); color: var(--faint);
+    min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .chip.wait { animation: breathe 1.6s ease-in-out infinite; }
   .chip.PASS {
@@ -152,11 +153,7 @@
   }
   .chip.bad { border: 1px solid var(--human); color: var(--human); }
   .chip.resolver-run { animation: pulse 1.6s ease-in-out infinite; }
-  .resolver-badge { display: flex; margin-top: 8px; }
-  .resolver-badge .chip {
-    flex: 0 1 auto; max-width: 100%; padding: 2px 8px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
+  .chip.stage-run { animation: pulse 1.6s ease-in-out infinite; }
   .hint {
     margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line);
     font-family: var(--mono); font-size: 10.5px; color: var(--muted); line-height: 1.6;
@@ -165,7 +162,7 @@
 
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
   @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-  @media (prefers-reduced-motion: reduce) { .pulse, .chip.wait, .chip.resolver-run { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .pulse, .chip.wait, .chip.resolver-run, .chip.stage-run { animation: none; } }
 
   /* Drawer */
   .scrim {
@@ -413,21 +410,29 @@ function brainLine(brain) {
   return `<div class="meta" title="${esc(paths.join('\n'))}"><span>brain @ ${esc(brain.commit.slice(0, 7))}, ${n === 1 ? '1 file used' : `${n} files used`}</span></div>`
 }
 
-// The resolver's own report: flashing while it works, else the newest report's first line.
+// The builder and prose badges: pulsing on their own stage, else the file's first line.
+function stageBadge(job, stage, label, line) {
+  if (job.stage === stage) return `<span class="chip stage-run" title="${label} working">${label}</span>`
+  if (line === null) return ''
+  const text = line.trim() || `${stage}.md empty`
+  return `<span class="chip ${text === 'STATUS: READY' ? 'PASS' : 'bad'}" title="${esc(text)}">${label}</span>`
+}
+
+// One row per resolver attempt: flashing while it works, else the report's first line.
 function resolverBadge(job, lines) {
-  const k = (job.resolver_bases || []).length
-  if (!k) return ''
-  let chip
-  if (job.small_conflict && lines[k - 1] === null) {
-    chip = '<span class="chip resolver-run" title="resolver working">resolver</span>'
-  } else {
-    let n = k
-    while (n >= 1 && lines[n - 1] === null) n--
-    if (n < 1) return ''
-    const line = lines[n - 1].trim() || 'resolver report empty'
-    chip = `<span class="chip ${line.startsWith('RESOLVED ') ? 'PASS' : 'bad'}" title="${esc(line)}">${esc(line)}</span>`
-  }
-  return `<div class="resolver-badge">${chip}</div>`
+  const rows = []
+  ;(job.resolver_bases || []).forEach((_, i) => {
+    let chip
+    if (job.small_conflict && i === lines.length - 1 && lines[i] === null) {
+      chip = '<span class="chip resolver-run" title="resolver working">resolver</span>'
+    } else if (lines[i] !== null) {
+      const line = lines[i].trim() || 'resolver report empty'
+      const label = line.startsWith('BLOCKED') ? 'RESOLVE: BLOCKED' : line
+      chip = `<span class="chip ${line.startsWith('RESOLVED ') ? 'PASS' : 'bad'}" title="${esc(line)}">${esc(label)}</span>`
+    } else return
+    rows.push(`<div class="round"><span class="r">Res ${i + 1}</span>${chip}</div>`)
+  })
+  return rows.join('')
 }
 
 async function resolverLines(job) {
@@ -437,7 +442,7 @@ async function resolverLines(job) {
   return lines
 }
 
-function card(job, rounds, resolver) {
+function card(job, rounds, builder, prose, resolver) {
   const live = LIVE.has(job.stage)
   const human = job.stage === 'needs-human' || job.stage === 'approved'
   const done = job.stage === 'merged' || job.stage === 'rejected'
@@ -452,6 +457,7 @@ function card(job, rounds, resolver) {
     `<span>$${Number(job.cost_usd).toFixed(2)}</span>`,
     `<span>${elapsed(job)}</span>`,
   ].join('')
+  const stages = builder + prose
   const brain = job.brain?.commit ? brainLine(job.brain) : ''
   return `
     <article class="card ${live ? 'live' : ''} ${human ? 'human' : ''} ${done ? 'done' : ''} ${job.stage}"
@@ -463,9 +469,8 @@ function card(job, rounds, resolver) {
       </div>
       <p class="feature">${esc(job.title)}</p>
       <div class="links">${links(job)}</div>
-      ${rounds.length ? `<div class="rounds">${rounds.join('')}</div>` : ''}
+      ${stages || rounds.length || resolver ? `<div class="rounds">${stages ? `<div class="round"><span class="r">B</span>${stages}</div>` : ''}${rounds.join('')}${resolver}</div>` : ''}
       <div class="meta">${meta}</div>
-      ${resolver}
       ${brain}
       ${human ? `<div class="hint">${job.pr ? `merge PR #${job.pr} on GitHub<br>` : ''}or give feedback: /factory &lt;anything&gt;</div>` : ''}
     </article>`
@@ -478,7 +483,9 @@ async function render() {
     if (!STAGES.has(job.stage)) { problems.push(`Job ${job.id} has unknown stage "${job.stage}"`); continue }
     const rounds = []
     for (let n = 1; n <= job.round; n++) rounds.push(roundRow(job, n, await roundVerdicts(job, n)))
-    cards.get(COLUMNS.find((c) => c.stages.includes(job.stage))).push(card(job, rounds, resolverBadge(job, await resolverLines(job))))
+    const builder = stageBadge(job, 'build', 'builder', await fetchFirst(`jobs/${job.id}/build.md`))
+    const prose = stageBadge(job, 'prose', 'prose', await fetchFirst(`jobs/${job.id}/prose.md`))
+    cards.get(COLUMNS.find((c) => c.stages.includes(job.stage))).push(card(job, rounds, builder, prose, resolverBadge(job, await resolverLines(job))))
   }
   // Newest first within a column.
   const html = COLUMNS.map((c) => `
@@ -583,6 +590,8 @@ function sortFiles(files) {
 function tone(first) {
   if (/^(VERDICT:\s*PASS|GATE:\s*PASS|APPROVE|STATUS:\s*READY|DECISION:\s*ACCEPT)$/.test(first)) return 'good'
   if (/^(VERDICT:\s*CHANGES|DECISION:\s*NEEDS-INFO)$/.test(first)) return 'warn'
+  if (/^RESOLVED \S+$/.test(first)) return 'good'
+  if (/^BLOCKED:/.test(first)) return 'stop'
   if (/^(ESCALATE|REJECTED|STATUS:\s*BLOCKED|GATE:\s*FAIL|DECISION:\s*REJECT)$/.test(first)) return 'stop'
   return null
 }
@@ -697,7 +706,9 @@ function markdown(src) {
   const first = (lines[0] || '').trim()
   const t = tone(first)
   if (t) {
-    html += `<div class="verdict ${t}">${esc(first)}</div>`
+    const blocked = first.startsWith('BLOCKED:')
+    html += `<div class="verdict ${t}">${blocked ? 'RESOLVE: BLOCKED' : esc(first)}</div>`
+    if (blocked && first.slice(8).trim()) html += `<p>${inline(first.slice(8).trim())}</p>`
     i = 1
     // The rest of a KEY: value header block (intake.md, checks.md).
     const extra = []

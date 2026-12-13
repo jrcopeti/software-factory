@@ -1,5 +1,8 @@
 import json
+import re
 import sys
+import unittest
+from pathlib import Path
 
 from tests.harness import Env
 
@@ -43,7 +46,7 @@ class ProseTest(Env):
         self.build({"README.md": "# Hi\n", "app.py": "x = 1\n"})
         self.assertEqual(self.advance("prose").returncode, 0)
 
-    def write_prose(self, status="DONE"):
+    def write_prose(self, status="READY"):
         (self.job_dir(JOB) / "prose.md").write_text(f"STATUS: {status}\n\n## Summary\n- done\n")
 
     def test_round_with_prose_is_refused_at_gate_and_accepted_through_prose(self):
@@ -231,6 +234,20 @@ class ProseTest(Env):
         res = self.advance("gate")
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.stage(), "gate")
+
+
+class ProseStatusWordsTest(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parents[1]
+
+    def test_writer_and_skill_name_ready_and_blocked_not_done(self):
+        skill = (self.ROOT / ".claude" / "skills" / "factory" / "SKILL.md").read_text()
+        [listing] = [l for l in skill.splitlines() if "/prose.md" in l]
+        branch = re.search(r"\*\*prose\.\*\*.*?\n\*\*gate\.\*\*", skill, re.S).group(0)
+        writer = (self.ROOT / ".claude" / "agents" / "prose-writer.md").read_text()
+        for text in (writer, listing, branch):
+            self.assertIn("STATUS: READY", text)
+            self.assertIn("STATUS: BLOCKED" if text is not listing else "BLOCKED", text)
+            self.assertNotIn("STATUS: " + "DONE", text)
 
 
 class ProsePreflightTest(Env):

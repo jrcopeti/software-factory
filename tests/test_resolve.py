@@ -93,7 +93,22 @@ class ResolveTest(Env):
         self.assertEqual(self.tip(), self.pushed_tip)
         self.assertFalse((self.job_dir(JOB) / "round-2" / "checks.md").exists())
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=wt)
-        (self.job_dir(JOB) / "prose.md").write_text("STATUS: DONE\n\n## Summary\n- done\n")
+        (self.job_dir(JOB) / "prose.md").write_text("STATUS: READY\n\n## Summary\n- done\n")
+        res = self.job("advance", JOB, "gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "gate")
+
+    def test_prose_to_gate_takes_ready_and_refuses_done(self):
+        wt = self.at_prose_conflict()
+        self.assertEqual(self.job("resolve-check", JOB).returncode, 0)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=wt)
+        prose = self.job_dir(JOB) / "prose.md"
+        prose.write_text("STATUS: " + "DONE" + "\n\n## Summary\n- done\n")
+        res = self.job("advance", JOB, "gate")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("STATUS: READY", res.stderr)
+        self.assertEqual(self.job_state()["stage"], "prose")
+        prose.write_text("STATUS: READY\n\n## Summary\n- done\n")
         res = self.job("advance", JOB, "gate")
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.job_state()["stage"], "gate")
