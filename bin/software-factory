@@ -206,7 +206,10 @@ def remove(target, rel):
     keep = {target, target / ".claude", target / ".claude/skills"}
     parent = path.parent
     while parent not in keep and not any(parent.iterdir()):
-        parent.rmdir()
+        try:
+            parent.rmdir()
+        except OSError:
+            break  # an empty folder left behind is harmless
         parent = parent.parent
 
 

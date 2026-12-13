@@ -214,6 +214,22 @@ class InstallerTest(unittest.TestCase):
         finally:
             folder.chmod(0o755)
 
+    def test_update_unwritable_grandparent_still_completes(self):
+        self.add_old_skill()
+        (self.src / "factory/conventions.md").write_text("v2\n")
+        self.set_manifest([f for f in self.files if f != ".claude/agents/x.md"]
+                          + [".claude/skills/old/SKILL.md"])
+        folder = self.target / ".claude/skills/old"
+        folder.chmod(0o555)
+        try:
+            res = self.run_sf("update", self.target, "--yes")
+        finally:
+            folder.chmod(0o755)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertFalse((folder / "scripts/s.py").exists())
+        self.assertNotIn(".claude/skills/old/scripts/s.py", self.record()["files"])
+        self.assertEqual(self.run_sf("update", self.target, "--yes").returncode, 0)
+
     def test_doctor(self):
         self.install()
         res = self.run_sf("doctor", self.target)
