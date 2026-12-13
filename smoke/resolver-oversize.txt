@@ -1,0 +1,11 @@
+resolver smoke: oversize
+job line 01
+job line 02
+job line 03
+job line 04
+job line 05
+job line 06
+job line 07
+job line 08
+job line 09
+job line 10
