@@ -240,8 +240,8 @@ class DashboardResolverBadgeTest(unittest.TestCase):
         self.assertIn('title="${esc(line)}"', self.badge)
 
     def test_report_text_is_escaped_in_label_and_title(self):
-        self.assertIn(">${esc(line)}</span>", self.badge)
-        self.assertEqual(2, self.badge.count("esc(line)"))
+        self.assertIn(">${esc(label)}</span>", self.badge)
+        self.assertEqual(1, self.badge.count("esc(line)"))
 
     def test_no_report_and_no_small_conflict_means_no_badge(self):
         self.assertIn("if (n < 1) return ''", self.badge)
@@ -255,7 +255,7 @@ class DashboardResolverBadgeTest(unittest.TestCase):
 
     def test_card_uses_the_badge_and_fetches_reports_with_fetch_first(self):
         self.assertIn("resolverBadge(job, await resolverLines(job))", js_function(self.src, "render"))
-        self.assertIn("${resolver}", js_function(self.src, "card"))
+        self.assertIn("resolver]", js_function(self.src, "card"))
         self.assertIn("fetchFirst(`jobs/${job.id}/resolver-${n}.md`)", js_function(self.src, "resolverLines"))
 
     def test_reduced_motion_stops_the_flash(self):
@@ -266,10 +266,6 @@ class DashboardResolverBadgeTest(unittest.TestCase):
         order = re.search(r"const ORDER = \[(.*?)\]", self.src).group(1)
         self.assertNotIn("resolver", order)
         self.assertIn("resolver-<k>.md", js_function(self.src, "fileRank"))
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class DashboardChipsTest(unittest.TestCase):
@@ -288,3 +284,67 @@ class DashboardChipsTest(unittest.TestCase):
     def test_chip_classes_for_every_verdict(self):
         for cls in ("PASS", "CHANGES", "FAIL", "wait"):
             self.assertIn(f".chip.{cls}", self.HTML)
+
+
+class DashboardStatusBadgesTest(unittest.TestCase):
+    """Builder and prose badges, card order, resolver tags; text pins, as the repo has no JS runner."""
+
+    def setUp(self):
+        self.src = HTML.read_text()
+        self.stage = js_function(self.src, "stageBadge")
+        self.card = js_function(self.src, "card")
+
+    def test_pulses_on_its_own_stage_whatever_the_file_says(self):
+        self.assertIn("job.stage === stage", self.stage)
+        self.assertLess(self.stage.index("job.stage === stage"), self.stage.index("line === null"))
+        self.assertIn('class="chip stage-run"', self.stage)
+        self.assertRegex(self.src, r"\.chip\.stage-run \{ animation: pulse 1\.6s ease-in-out infinite; \}")
+
+    def test_green_on_exactly_status_ready_else_red_with_the_full_line_in_title(self):
+        self.assertIn("text === 'STATUS: READY' ? 'PASS' : 'bad'", self.stage)
+        self.assertIn('title="${esc(text)}">${label}</span>', self.stage)
+        self.assertIn("`${stage}.md empty`", self.stage)
+
+    def test_no_file_and_idle_stage_means_no_badge(self):
+        self.assertIn("if (line === null) return ''", self.stage)
+
+    def test_render_fetches_both_files_and_keeps_the_resolver_call(self):
+        render = js_function(self.src, "render")
+        self.assertIn("stageBadge(job, 'build', 'builder', await fetchFirst(`jobs/${job.id}/build.md`))", render)
+        self.assertIn("stageBadge(job, 'prose', 'prose', await fetchFirst(`jobs/${job.id}/prose.md`))", render)
+        self.assertIn("resolverBadge(job, await resolverLines(job))", render)
+
+    def test_card_order_is_rounds_badges_meta_brain(self):
+        order = ['class="rounds"', 'class="badges"', 'class="meta"', "${brain}"]
+        at = [self.card.index(x) for x in order]
+        self.assertEqual(at, sorted(at))
+        self.assertIn("[builder, prose, resolver]", self.card)
+        self.assertIn("badges ?", self.card)
+
+    def test_blocked_resolver_reads_resolve_blocked_with_the_line_in_title(self):
+        badge = js_function(self.src, "resolverBadge")
+        self.assertIn("line.startsWith('BLOCKED') ? 'RESOLVE: BLOCKED' : line", badge)
+        self.assertIn('title="${esc(line)}">${esc(label)}</span>', badge)
+        self.assertNotIn("resolver-badge", badge)
+
+    def test_drawer_tags_blocked_and_keeps_the_why_as_first_paragraph(self):
+        md = js_function(self.src, "markdown")
+        self.assertIn("'RESOLVE: BLOCKED'", md)
+        self.assertIn("<p>${inline(first.slice(8).trim())}</p>", md)
+        self.assertLess(md.index("<p>${inline(first.slice(8)"), md.index("while (i < lines.length"))
+
+    def test_tone_knows_resolved_and_blocked(self):
+        tone = js_function(self.src, "tone")
+        self.assertIn(r"/^RESOLVED \S+$/.test(first)) return 'good'", tone)
+        self.assertIn(r"/^BLOCKED:/.test(first)) return 'stop'", tone)
+
+    def test_every_pulsing_class_stops_under_reduced_motion(self):
+        rule = re.search(r"@media \(prefers-reduced-motion: reduce\) \{(.*?)\}", self.src).group(1)
+        pulsing = re.findall(r"(\.[\w.-]+) \{ animation: (?:pulse|breathe)", self.src)
+        self.assertIn(".chip.stage-run", pulsing)
+        for cls in pulsing:
+            self.assertIn(cls, rule)
+
+
+if __name__ == "__main__":
+    unittest.main()
