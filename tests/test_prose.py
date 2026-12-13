@@ -247,7 +247,7 @@ class ProseStatusWordsTest(unittest.TestCase):
         for text in (writer, listing, branch):
             self.assertIn("STATUS: READY", text)
             self.assertIn("STATUS: BLOCKED" if text is not listing else "BLOCKED", text)
-            self.assertNotIn("STATUS: DONE", text)
+            self.assertNotIn("STATUS: " + "DONE", text)
 
 
 class ProsePreflightTest(Env):

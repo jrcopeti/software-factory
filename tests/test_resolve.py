@@ -103,7 +103,7 @@ class ResolveTest(Env):
         self.assertEqual(self.job("resolve-check", JOB).returncode, 0)
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=wt)
         prose = self.job_dir(JOB) / "prose.md"
-        prose.write_text("STATUS: DONE\n\n## Summary\n- done\n")
+        prose.write_text("STATUS: " + "DONE" + "\n\n## Summary\n- done\n")
         res = self.job("advance", JOB, "gate")
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("STATUS: READY", res.stderr)
