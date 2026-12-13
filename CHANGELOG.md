@@ -13,7 +13,7 @@ under Upgrading. Each entry links to the pull request that made it.
 - Rename `public_prose_paths` to `prose_paths` in `factory/config.json`, or the prose stage is skipped
   ([#226](https://github.com/jrcopeti/software-factory/pull/226)).
 - If you set `brain.path`, add `brain.leak_extra`: the template's `["intents/*.md", "inbox/*"]` or your own private
-  folders. The leak check scans only the files its keys match
+  folders. The leak check scans only the files its keys match, so files outside them go unscanned
   ([#221](https://github.com/jrcopeti/software-factory/pull/221)).
 - If `frontend` is true, run `npm install -g agent-browser` and `agent-browser install`, or `preflight` fails
   ([#227](https://github.com/jrcopeti/software-factory/pull/227)).
@@ -111,7 +111,8 @@ under Upgrading. Each entry links to the pull request that made it.
   - The README, `INSTALL.md`, `templates/README.md` and the threat model cover the brain
     ([#150](https://github.com/jrcopeti/software-factory/pull/150)).
 - **A prose stage.** The `prose-writer` agent rewords the public prose a round changed with the `humanizer` skill,
-  changing wording and never claims. `job` refuses `gate` if its commits touch any other file. `preflight` checks
+  changing wording and never claims. When a round touches a prose path, `job` refuses `build -> gate` until the job
+  has passed the `prose` stage, and refuses `gate` if the writer's commits touch any other file. `preflight` checks
   `models.prose-writer` and the skill, and the dashboard shows `prose` in the Build column
   ([#154](https://github.com/jrcopeti/software-factory/pull/154)).
 

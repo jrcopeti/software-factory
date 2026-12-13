@@ -1016,6 +1016,6 @@ with the same dates, and names no other numbers. The v1.x tags will be deleted a
 cut on the same commits after this PR merges. `install.sh`'s `DEFAULT_REF` and `version` in
 `factory/installed.json` are `v0.7.0`, so the one-line installer fails until that tag exists.
 
-The changelog was also tightened: every entry ends with its PR link, the missing links were filled
-from merge history, bold labels stay only on grouped entries, and repeated detail was cut (308 to
+The changelog was also tightened: entries end with their PR link, the missing links were filled from
+merge history (two old entries still have none), bold labels stay only on grouped entries, and repeated detail was cut (308 to
 258 lines). Older entries in this devlog still name the 1.x numbers, because it is append-only history.
