@@ -906,3 +906,7 @@ runs for a PR the factory may never merge. The refusal messages stay the same, s
 needs no edit: its claim that a conflict is found when `job merge` syncs the branch becomes true. A
 `CHANGELOG.md` line under Unreleased. The `/code-review` of the plan narrowed the first draft, which let
 any missing or pending checks through to the sync.
+
+## 2026-12-13: step 26d built (job merge syncs a PR with no checks, #186)
+
+`cmd_merge` now fetches the base and branch, refuses protected and escalate paths, then refuses a failing check (a new `checks_state` reads the rollup once; `checks_green` uses it). Missing or pending checks go on to the sync only when `git merge-tree` reports a conflict; a clean merge-tree refuses with the old "no checks" message. Green checks are still required after the sync and before `gh pr merge`. Four new `MergeTest` methods cover a small conflict with no checks, a clean behind branch, a cancelled check and a protected-path conflict. `test_conflict_goes_to_needs_human` now builds a 30-line conflict on `notes.txt`, since its escalate-path file is refused before any sync. `test_merge_resolves_and_leaves_an_escalate_pr_approved` in `tests/test_sync_base.py` also changed: it now asserts the refusal happens before the sync, with origin untouched. `checks.sh` runs 439 tests.
