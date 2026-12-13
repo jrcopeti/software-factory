@@ -155,6 +155,23 @@ class ConcurrencyTest(Env):
         self.assertEqual(rows["1"][0], "resume")
         self.assertEqual(rows["2"][0], "hold")
 
+    def test_queue_resumes_an_approved_job_with_a_small_conflict(self):
+        self.add_issue(1, "Add dark mode to the app")
+        self.set_pr(5)
+        small = {"base": "abc", "head": "def", "files": ["a.txt"], "lines": 2, "small_lines": 20}
+        accepted = {**small, "merge": "fff"}
+        for conflict, row in ((small, ["resume", "1", "001-add-dark-mode", "approved",
+                                       "resolver merge waiting for resolve-check"]),
+                              (accepted, ["wait", "1", "001-add-dark-mode", "approved",
+                                          "owner: merge PR #5, or give feedback"]),
+                              (None, ["wait", "1", "001-add-dark-mode", "approved",
+                                      "owner: merge PR #5, or give feedback"])):
+            with self.subTest(small_conflict=conflict):
+                self.write_job(stage="approved", pr=5, small_conflict=conflict)
+                res = self.job("queue")
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(res.stdout.splitlines()[0].split("\t"), row)
+
     def test_parked_job_frees_the_slot(self):
         self.add_issue(2, "Fix the login page")
         for stage in ("needs-info", "needs-human"):
