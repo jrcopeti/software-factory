@@ -258,8 +258,9 @@ no `gh pr merge`. Never push to the base. When it isn't on, the owner merges on 
 resolver and re-approval; after the third the job stays `approved` for the owner. Exit 0 means it
 merged the PR and the job is `merged`. If it refuses because it just synced the base, or because the
 checks are not green yet, wait with `gh pr checks <pr> --watch` and run `job merge` again.
-It prints the same refusal for pending and failing checks, so the watch decides: when the
-checks failed, don't retry. Failing checks, any other refusal and a `needs-human` result are
+Its refusal says which: "has a failing check" means failing checks, so don't retry, while "no checks yet, or one is
+still pending" and "checks are not green yet" mean wait and retry. If the message is unclear, the
+watch decides. Failing checks, any other refusal and a `needs-human` result are
 reported once with no retry; the job stays where `job merge` left it (`approved`, or
 `needs-human` if it moved it). Exit 3 (`SMALL-CONFLICT`) from `job merge` is not a retry: it
 follows the resolver path below (spawn the resolver, then `job resolve-check`).
