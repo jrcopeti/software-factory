@@ -434,8 +434,8 @@ def round_prose_files(job):
 
 def docs_brief_files(job):
     """Files the build.md Docs brief names, in order. A missing section or `none` names none."""
-    body = section(job_dir(job["id"]) / "build.md", "Docs brief") or "none"
-    if body.lower() == "none":
+    body = section(job_dir(job["id"]) / "build.md", "Docs brief")
+    if body is None or body.lower() == "none":
         return []
     files = []
     for line in body.splitlines():

@@ -124,6 +124,12 @@ class ProseTest(Env):
         self.assertEqual(self.advance("gate").returncode, 0)
         self.assertEqual(self.stage(), "gate")
 
+    def test_empty_brief_and_h2_heading_brief_are_refused(self):
+        self.build({"app.py": "x = 1\n"})
+        for brief in ("", "## README.md\n- facts"):
+            self.write_build(brief=brief)
+            self.assertNotEqual(self.advance("gate").returncode, 0, brief)
+
     def test_malformed_brief_is_refused_at_gate_and_prose(self):
         self.build({"app.py": "x = 1\n"}, brief="Update the README with the new key.")
         for stage in ("gate", "prose"):
