@@ -116,7 +116,7 @@ Then edit `brain` in `factory/config.json`:
 Item 16 in `templates/README.md` says what each key does. Step 4 confirms the setup: `preflight`
 passes, and the brain line from `doctor` shows a commit, not `missing`.
 
-## 3. Labels, the project's docs and the frontend skill
+## 3. Labels and the project's docs
 
 Create every label named under `labels` in `factory/config.json`. Read the names from the file:
 
@@ -145,10 +145,6 @@ If it has neither, create `AGENTS.md`. Fill in the last line from the project.
   read `.gitignore`.
 - Setup for a fresh checkout (the builder runs it in each new worktree): <the commands>.
 ```
-
-If you set `frontend` to `true`, write `.claude/skills/verify-in-browser/SKILL.md`: how to start the
-project's dev server on a given port and look at a page. The builder and the UX and UI reviewers
-follow it.
 
 ## 4. Verify
 
