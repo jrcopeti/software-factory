@@ -65,6 +65,10 @@ other jobs.
   `factory/config.json`; the gate fails the branch if you do. If the spec
   can't be met without changing a protected file, write a BLOCKED build.md
   that says which file and why.
+- Never create, edit, delete or rename a file that matches `prose_paths` in
+  `factory/config.json`. The prose-writer writes those files. You give it the
+  facts through the `## Docs brief` in build.md. When a review finding is about
+  prose, update the brief and leave the file alone.
 
 ## Test
 
@@ -72,6 +76,11 @@ Run `bash <main checkout>/factory/checks.sh` from the worktree
 (`cd <worktree> && bash <main checkout>/factory/checks.sh`). It must pass:
 the gate runs exactly this after you finish, and reviewers only start once it
 passes.
+
+The one exception: you may finish with `STATUS: READY` while `checks.sh` fails,
+but only when every failure comes from prose the Docs brief asks for and the
+prose-writer hasn't written yet. Then build.md names each failing check and the
+brief item that fixes it. Any other failure still blocks READY.
 
 Then verify every acceptance criterion and record the evidence in build.md: the
 command you ran and its result, or what the page showed.
@@ -142,11 +151,30 @@ The files changed and what each change does.
 ## Validation
 The commands you ran and whether each one passed.
 
+## Docs brief
+none
+
 ## Log
 ### Round <N>
 What you did this round. On rounds after the first, list each gate failure or
 review finding and what you did about it, or why you didn't change anything.
 ```
+
+The `## Docs brief` section is always there. Its body is either the single word
+`none`, or one `### <path>` heading per prose file, with the path relative to the
+repo root and optionally in backticks. Under each heading, bullets give the section
+of the file to write or change and the facts it must state, taken from the spec and
+the code:
+
+```markdown
+## Docs brief
+### README.md
+- Configuration table, `prose_paths` row: the key is a list of globs, and a missing
+  key means an empty list.
+```
+
+Name only files that match `prose_paths`. Write `none` when the work needs no prose
+change.
 
 `## Summary` is 3 to 5 short bullets a human can skim on the dashboard. The
 detail goes in the sections below it.

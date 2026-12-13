@@ -32,7 +32,7 @@ route (script)       → reviewers + models from risk/surfaces via config.json
 worktree             → <type>/issue-<n>-<slug> from origin/<base>, type from intake
 spec-writer (models.spec-writer) → spec.md
 builder (models.builder)     → commits; the first push opens a draft PR "Closes #<n>"; updates the epic's PLAN/DEVLOG
-prose-writer (models.prose-writer) → only when the round changed a `public_prose_paths` file: rewords it with the humanizer skill, never a claim
+prose-writer (models.prose-writer) → only when the builder's Docs brief names `prose_paths` files: writes them with the humanizer skill and only supported claims
 gate (script)        → checks.sh; FAIL → builder gets the log, no reviewers spawned
 reviewers (routing, surface_reviewers)   → code + spec + adversarial always, security on that surface, ux + ui only with a frontend;
                        parallel, WAIT FOR ALL; CHANGES → builder → gate → reviewers
@@ -166,14 +166,16 @@ decision:
 gate's `round-<N-1>/checks.md`, the reviews in `round-<N-1>/`, or
 `feedback-<k>.md`. When it returns, read `build.md`'s first line:
 
-- `STATUS: READY`: `factory/bin/job advance <id> gate`, then go to **gate**. If
-  `advance` refuses because the round changes public prose, run
-  `factory/bin/job advance <id> prose` and go to **prose**. If it refuses for
-  another reason (nothing pushed, no PR, a dirty tree), resume the builder
-  once with the refusal. If it refuses again, stop this job and tell the user.
+- `STATUS: READY`: when `build.md`'s `## Docs brief` names files, run
+  `factory/bin/job advance <id> prose` and go to **prose**. Otherwise run
+  `factory/bin/job advance <id> gate` and go to **gate**. If `advance` refuses
+  (the builder edited a prose file, nothing pushed, no PR, a dirty tree), resume
+  the builder once with the refusal. If it refuses again, stop this job and tell
+  the user.
 - `STATUS: BLOCKED`: `factory/bin/job advance <id> needs-human`.
 
-**prose.** Spawn `prose-writer` with `<header> Prose round <N>.` When it returns,
+**prose.** Spawn `prose-writer` with `<header> Prose round <N>.` It works in brief mode from the
+builder's Docs brief, or in conflict mode (reword only) after a small-conflict fix. When it returns,
 read `prose.md`'s first line:
 
 - `STATUS: READY`: `factory/bin/job advance <id> gate`, then go to **gate**. If
@@ -339,7 +341,7 @@ Then:
    - `gate`: the merge was accepted and gated, but the push failed. The merge commit
      exists only in the worktree and nothing will push it. Report it and stop: don't run
      **gate** or any review.
-   - `prose`: the merge was accepted, a conflicted file is on `public_prose_paths`, and
+   - `prose`: the merge was accepted, a conflicted file is on `prose_paths`, and
      nothing has been gated or pushed yet: go to **prose**, then **gate**.
    - `build`: the merge was accepted and the gate failed on it: go to **build** with the
      gate's failure, as for any gate failure.
@@ -371,7 +373,7 @@ If the owner merges a PR while its job is still running, stop its agents as
 
 Run `factory/bin/preflight` once per session, before any other command. It
 checks Python 3.10+, `gh`, the labels, `concurrency` (a positive whole number), `conflicts` (`small_lines` a positive whole number, `model` a name), and the skills the
-agents read from outside this repo (`pr-tour`, and `humanizer` when `public_prose_paths` is set). If it prints FAIL, stop and show
+agents read from outside this repo (`pr-tour`, and `humanizer` when `prose_paths` is set). If it prints FAIL, stop and show
 the owner its output. Never start a job with a check failing.
 
 ## /factory run
