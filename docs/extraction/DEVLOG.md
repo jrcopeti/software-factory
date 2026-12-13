@@ -864,3 +864,13 @@ own earlier edits in a conflicted file to the resolver. It now counts `git diff 
 file's removed lines. A bare `=======` stays content. A binary file is refused by name, and the refusal
 keeps `over <cap>`. Two tests drive `job resolve-check`: a faithful resolution of a file the branch also
 edited elsewhere, and a rewrite past the cap. The checks pass (414 tests).
+
+## 2026-12-13: step 26c built (resolver report and badge, #179)
+
+The conflict-resolver gets the `Write` tool and writes `<job folder>/resolver-<k>.md`, with `k` the length
+of `resolver_bases`, on both outcomes and nothing else. Its first line is its reply. The factory skill
+writes the file from `resolve-check`'s result when the resolver returns without one: `RESOLVED <sha>` for
+an accepted merge, `BLOCKED: resolver ended without a report` for a refused one. The dashboard card gets a
+badge from the newest report: flashing `resolver` while `small_conflict` is set and the file is missing,
+green for `RESOLVED`, red with the full line in the title otherwise, all text escaped. The drawer already
+listed the file with the intake files. `job` is unchanged. The checks pass (429 tests).
