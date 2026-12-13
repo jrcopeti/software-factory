@@ -14,6 +14,8 @@ the pull request that made the change.
 - If you set `brain.path`, add `brain.leak_extra` to your `factory/config.json`: the template's
   `["intents/*.md", "inbox/*"]` or your own private folders. The leak check now scans only the files
   `rules`, `index`, `context` and `leak_extra` match, so files outside them go unscanned.
+- If `frontend` is true, install `agent-browser` with `npm install -g agent-browser` and then
+  `agent-browser install`, or `preflight` fails.
 
 ### Added
 
@@ -23,6 +25,10 @@ the pull request that made the change.
 
 ### Changed
 
+- `preflight` checks for `agent-browser` on PATH when `frontend` is true. A UI or UX reviewer that couldn't look at a
+  page change no longer passes it from the diff alone: it writes CHANGES when the branch is the cause. When the
+  environment is the cause, its Summary starts with "not looked at in a browser" and the approver escalates
+  ([#227](https://github.com/jrcopeti/software-factory/pull/227)).
 - The builder no longer edits public prose. It writes a `## Docs brief` in `build.md` naming each prose file and the facts
   it must state, and the prose-writer writes those files with the humanizer skill, runs the checks and states only
   supported claims. A small-conflict fix on a prose file is still only reworded
