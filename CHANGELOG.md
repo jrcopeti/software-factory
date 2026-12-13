@@ -6,6 +6,12 @@ the pull request that made the change.
 
 ## Unreleased
 
+### Added
+
+- The factory can rewrite a PR body with the copied pr skill, installed as `pr-body`. It is off by default and turned on
+  with `pr_body.enabled`. The body passes the brain leak check, gitleaks and the private-values check before `job pr-body`
+  posts it, and `NOTICE` credits the copy ([#208](https://github.com/jrcopeti/software-factory/pull/208)).
+
 ### Changed
 
 - The builder and the UX and UI reviewers no longer read a project's `verify-in-browser` skill, and `preflight`

@@ -89,6 +89,9 @@ Then `/factory run` takes the issues, `concurrency` at a time:
   on). If a reviewer fails the PR, the builder fixes it and a new round runs, up to `max_rounds`.
 - The approver either recommends the PR or escalates it to the owner. A PR with more than
   `pr_tour.when_files_over` files that goes to the owner also gets a pr-tour, a guided reading order.
+  When `pr_body.enabled` is on, an agent rewrites the PR body with the pr-body skill after the approver
+  decides, and `job pr-body` posts it only after the brain leak check, gitleaks and the private-values
+  check pass.
 - When the base branch moves, `job sync-base` brings the PR up to date. Conflicts in `PLAN.md`,
   `DEVLOG.md` and `CHANGELOG.md` are resolved by script. A small conflict elsewhere goes to one
   resolver agent, and a bigger one goes back to the owner.
