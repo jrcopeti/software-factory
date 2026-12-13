@@ -141,13 +141,13 @@ The scripts are in `factory/bin/`.
 - `job feedback`: records the owner's feedback file on a job (owner).
 - `job reject`: rejects or benches a job with the owner's reason (owner).
 - `job brain-add`: adds a brain file to a job's `brain` list (spec-writer, through the orchestrator).
-- `job agents`: records the agents and cost of a stage for a job (orchestrator).
+- `job agents`: records the routed agent set in `job.json`. `route` calls it, not the orchestrator.
 - `job pr-body`: posts `pr-body.md` as the PR description (orchestrator).
-- `job merge`: merges an approved PR (orchestrator, after the owner approves).
+- `job merge`: merges an approved PR only when `auto_merge.enabled` is on and the PR is safe. Otherwise the owner merges on GitHub.
 - `job sync-base`: merges the base branch into the job branch and starts the conflict-resolver on a conflict
   (orchestrator).
 - `job resolve-check`: checks the conflict-resolver's result (orchestrator).
-- `job sync`: refreshes job state from the job's files and GitHub (orchestrator or owner).
+- `job sync`: refreshes reviews, gate and cost from the job's files.
 - `job summary`: prints jobs and their API-equivalent cost (owner).
 - `gate`: runs `factory/checks.sh` in a worktree and writes `round-<n>/checks.md` (a script the orchestrator runs).
 - `route`: turns risk and surfaces into the job's agents (a script the orchestrator runs).
