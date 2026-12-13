@@ -1041,3 +1041,24 @@ Step 33b leaves screenshot placeholders only; step 33c captures them from the st
 fixtures. Before 33 and 33a are queued, the owner adds `docs/agents.md` and `templates/README.md` to
 `prose_paths`, so the prose-writer writes them. Left in Open: the `examples/` folder and a cost
 section. No ADRs and no new glossary terms.
+
+## 2026-12-14: Prose ownership planned (steps 34 and 34a)
+
+Jobs 070 (step 33) and 071 (step 33a) showed the split between builder and prose-writer does not
+hold up. The builder's acceptance criteria for the prose were left unticked, and nothing ticked them
+after the prose-writer ran. In 070 round 3 the builder copied the old ticks forward. The builder
+copied the Docs brief out of the spec almost word for word. `build.md` is rewritten each round, so
+070's round-3 `none` erased the earlier briefs. `prose.md` was only a short summary, and each round
+renamed the last one to `prose-<k>.md`.
+
+Step 34 makes the split deterministic: the spec lists every file the job touches, `job owners`
+sorts them by `prose_paths`, and that list, not the builder's headings, decides when prose runs.
+The Docs brief moves into the spec, and the builder only appends code-derived facts in an addendum
+it never clears. Step 34a tags each criterion `[build]` or `[prose]`, has each agent tick its own
+with evidence every round, refuses `advance` on an unticked one, and gives `prose.md` the shape of
+`build.md` with a Log, in one file. The plan review found that skipping prose on a later round
+would leave round-1 prose ticks standing, so after 34a every round of a job with prose files runs
+the prose-writer, which re-checks and commits only when needed. It also found that a missed prose
+file had no way in, so an addendum heading on `prose_paths` adds the file to `owners.prose`. Two steps because each is one concern, built in order since
+they edit the same files. Jobs 070 and 071 are rejected, and 33 and 33a run again after 34a. No
+ADR. `GLOSSARY.md` gains Docs brief addendum and Owners in step 34.
