@@ -65,7 +65,7 @@ through the scripts. `factory/jobs/` is gitignored runtime state.
 <repo>/factory/jobs/<job-id>/intake.md         intake's decision, scope, risk, surfaces
 <repo>/factory/jobs/<job-id>/spec.md
 <repo>/factory/jobs/<job-id>/build.md                   the builder's STATUS: READY or BLOCKED
-<repo>/factory/jobs/<job-id>/prose.md                   the prose-writer's STATUS: DONE or BLOCKED
+<repo>/factory/jobs/<job-id>/prose.md                   the prose-writer's STATUS: READY or BLOCKED
 <repo>/factory/jobs/<job-id>/round-<N>/checks.md        the gate's verdict for round N
 <repo>/factory/jobs/<job-id>/round-<N>/review-<r>.md    one per routed reviewer
 <repo>/factory/jobs/<job-id>/decision.md                APPROVE or ESCALATE
@@ -173,7 +173,7 @@ gate's `round-<N-1>/checks.md`, the reviews in `round-<N-1>/`, or
 **prose.** Spawn `prose-writer` with `<header> Prose round <N>.` When it returns,
 read `prose.md`'s first line:
 
-- `STATUS: DONE`: `factory/bin/job advance <id> gate`, then go to **gate**. If
+- `STATUS: READY`: `factory/bin/job advance <id> gate`, then go to **gate**. If
   `advance` refuses, resume the writer once with the refusal. If it refuses
   again, stop this job and tell the user.
 - `STATUS: BLOCKED`: `factory/bin/job advance <id> needs-human`.

@@ -578,7 +578,7 @@ def advance(job, stage, why=None):
 
     elif old == "prose" and stage == "gate":
         status = first_line(d / "prose.md")
-        require(status == "STATUS: DONE", f"prose.md starts with {status!r}, not STATUS: DONE")
+        require(status == "STATUS: READY", f"prose.md starts with {status!r}, not STATUS: READY")
         require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
         git(job, "fetch", "origin", job["branch"], check=False)
         head = git(job, "rev-parse", "HEAD").stdout.strip()
