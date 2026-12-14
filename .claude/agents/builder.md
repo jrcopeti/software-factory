@@ -68,8 +68,9 @@ other jobs.
 - Never create, edit, delete or rename a file that matches `prose_paths` in
   `factory/config.json`. The prose-writer writes those files, and the spec's
   `## Docs brief` names them. You give it code-derived facts only through
-  `## Docs brief addendum` in build.md. When a review finding is about prose, add an
-  addendum entry and leave the file alone.
+  `## Docs brief addendum` in build.md. When a review finding or the owner's feedback
+  is about prose, add an addendum entry under that file and leave the file alone:
+  `advance` routes feedback to the prose-writer only through a new entry.
 
 ## Test
 
@@ -81,7 +82,9 @@ passes.
 The one exception: you may finish with `STATUS: READY` while `checks.sh` fails,
 but only when every failure comes from prose the spec's Docs brief or the addendum asks for and the
 prose-writer hasn't written yet. Then build.md names each failing check and the
-brief item that fixes it. Any other failure still blocks READY.
+brief item that fixes it, and the addendum gets a new entry under that prose file naming
+the failing check: without one, `advance` routes the round to the gate, and the next
+round is refused. Any other failure still blocks READY.
 
 Then verify every acceptance criterion and record the evidence in build.md: the
 command you ran and its result, or what the page showed.
@@ -162,9 +165,9 @@ review finding and what you did about it, or why you didn't change anything.
 ```
 
 The `## Docs brief addendum` section is always there. Its body is either the single
-word `none`, or one `### <path>` heading per prose file, with the path relative to the
-repo root and optionally in backticks. Under each heading, one entry per line gives a
-fact from the code the prose-writer needs:
+word `none`, or a `### <path>` heading for each prose file you have facts for, with the
+path relative to the repo root and optionally in backticks. Under each heading, one entry
+per line gives a fact from the code the prose-writer needs:
 
 ```markdown
 ## Docs brief addendum
@@ -173,11 +176,15 @@ fact from the code the prose-writer needs:
 ```
 
 - Entries are added and never removed. When you rewrite build.md in a later round, copy the
-  previous addendum forward: `advance` refuses one that dropped an entry.
-- A heading for a `prose_paths` file the spec's Docs brief missed adds that file to the
-  prose files. A heading for a file off `prose_paths` is refused.
-- When a gate failure's output names a prose file, add an entry under that file naming the
-  failing check. Without it `advance` refuses the round.
+  previous addendum forward verbatim, line for line, under the same headings: `advance`
+  refuses one that dropped or changed an entry.
+- Every heading needs at least one entry under it: `advance` refuses an empty one. A
+  heading with an entry for a `prose_paths` file the spec's Docs brief missed adds that
+  file to the prose files. A heading for a file off `prose_paths` is refused.
+- When a gate failure's output (`checks.md` or `checks.log`) names prose files, each one
+  needs a new entry under its heading naming the failing check. Without it `advance`
+  refuses the round.
+- Don't write a `## Docs brief` section: for a job with `owners`, `advance` refuses it.
 - A job whose `job.json` has no `owners` key still uses the old `## Docs brief` in build.md
   in place of the addendum.
 

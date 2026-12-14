@@ -70,12 +70,14 @@ Numbered list of what must be true when the work is done.
 
 ## Files
 One repo-relative path per line for every file the job creates, changes or deletes,
-including an epic's `PLAN.md` and `DEVLOG.md`. A path has no glob (`*?[`), no backslash
-and no empty, `.` or `..` segment. A line may be a bare path, a path in backticks, or
-either after a `- ` bullet. `job owners` sorts these by `prose_paths`.
+including an epic's `PLAN.md` and `DEVLOG.md`. A path has no glob (`*?[`), no backslash,
+no whitespace and no empty, `.` or `..` segment. A line holds one path and nothing else:
+a bare path or a path in backticks, either one optionally after a `- ` bullet (no other
+bullet style). `job owners` sorts these by `prose_paths`.
 
 ## Docs brief
-`none` when no `## Files` path matches `prose_paths`. Otherwise exactly one
+`none` when no `## Files` path matches `prose_paths`. Otherwise the brief starts with its
+first `### ` heading, with nothing before it, and has exactly one
 `### <path>` heading per `## Files` path that matches `prose_paths`, with bullets under
 each naming the section to write or change and the facts it must state.
 

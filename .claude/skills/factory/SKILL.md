@@ -32,7 +32,7 @@ route (script)       → reviewers + models from risk/surfaces via config.json
 worktree             → <type>/issue-<n>-<slug> from origin/<base>, type from intake
 spec-writer (models.spec-writer) → spec.md
 builder (models.builder)     → commits; the first push opens a draft PR "Closes #<n>"; updates the epic's PLAN/DEVLOG
-prose-writer (models.prose-writer) → only when `owners.prose` is non-empty and `advance` routes it: writes them with the humanizer skill and only supported claims
+prose-writer (models.prose-writer) → only when `owners.prose` is non-empty (or, for a job without `owners`, build.md's Docs brief names files) and `advance` routes it: writes them with the humanizer skill and only supported claims
 gate (script)        → checks.sh; FAIL → builder gets the log, no reviewers spawned
 reviewers (routing, surface_reviewers)   → code + spec + adversarial always, security on that surface, ux + ui only with a frontend;
                        parallel, WAIT FOR ALL; CHANGES → builder → gate → reviewers
@@ -159,8 +159,8 @@ decision:
 - `REJECT`: `factory/bin/job advance <id> rejected`.
 
 **spec.** Spawn `spec-writer` with `<header>`. When it returns,
-`factory/bin/job advance <id> build` (it runs `job owners`: the spec's `## Files` and
-`## Docs brief` must agree) and go to **build**. If `advance` refuses, resume the spec-writer once
+`factory/bin/job advance <id> build` (it runs the same split as `job owners`, then checks that
+the spec's `## Docs brief` agrees with it) and go to **build**. If `advance` refuses, resume the spec-writer once
 with the refusal. If it refuses again, stop this job and tell the user.
 
 **build.** Resume `builder-<id>`, or spawn it as **Spawning agents** says, with
@@ -168,8 +168,10 @@ with the refusal. If it refuses again, stop this job and tell the user.
 gate's `round-<N-1>/checks.md`, the reviews in `round-<N-1>/`, or
 `feedback-<k>.md`. When it returns, read `build.md`'s first line:
 
-- `STATUS: READY`: try `factory/bin/job advance <id> prose` or `gate`, as `advance` directs
-  (its refusal names the right one), and go to **prose** or **gate**. If `advance` refuses
+- `STATUS: READY`: try `factory/bin/job advance <id> prose` or `gate`, as `advance` directs,
+  and go to **prose** or **gate**. A refusal that only names the other target ("advance <id>
+  prose" or "advance <id> gate") is not a builder failure: run that one and don't spend the
+  builder's resume. If `advance` refuses for another reason
   (the builder edited a prose file, a bad Docs brief addendum, nothing pushed, no PR, a dirty tree), resume
   the builder once with the refusal. If it refuses again, stop this job and tell
   the user.
