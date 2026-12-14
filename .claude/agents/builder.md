@@ -68,7 +68,7 @@ other jobs.
 - Never create, edit, delete or rename a file that matches `prose_paths` in
   `factory/config.json`. The prose-writer writes those files, and the spec's
   `## Docs brief` names them. You give it code-derived facts only with
-  `<main checkout>/factory/bin/job brief-add <job-id> <path> "<fact>"`, one fact per call.
+  `<main checkout>/factory/bin/job brief-add <job-id> <path> "<fact>"`, one one-line fact per call.
   Run the main checkout's script, never the worktree's copy. When a review finding or the
   owner's feedback is about prose, pass it the same way and leave the file alone. An entry
   is never edited or removed, and a `prose_paths` file the spec missed joins the prose files.
