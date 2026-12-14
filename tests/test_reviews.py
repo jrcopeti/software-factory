@@ -83,5 +83,109 @@ class MalformedReviewTest(Env):
         self.assertIn("code", decision)
 
 
+PASS = "VERDICT: PASS\n\n## Findings\nNone.\n"
+
+
+class TaggedFindingsTest(Env):
+    def setup_round(self, owners=None, **reviews):
+        self.write_job(stage="review", round=1, pr=5, agents=ROUTED, owners=owners or OWNERS,
+                       branch="test/issue-1-x")
+        self.write_intake()
+        self.set_pr(5)
+        self.make_worktree(JOB)
+        (self.job_dir(JOB) / "round-1").mkdir()
+        reviews = {"code": PASS, "spec": PASS, "adversarial": "VERDICT: PASS\n", **reviews}
+        for r, text in reviews.items():
+            (self.job_dir(JOB) / "round-1" / f"review-{r}.md").write_text(text)
+
+    def assert_malformed(self, findings, reason):
+        self.setup_round(code=f"VERDICT: CHANGES\n\n## Findings\n{findings}\n")
+        before = self.job_bytes()
+        for stage in ("approve", "build"):
+            res = self.job("advance", JOB, stage)
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("review-code.md", res.stderr)
+            self.assertIn(reason, res.stderr)
+            self.assertIn("resume", res.stderr)
+            self.assertEqual(self.job_bytes(), before)
+
+    def test_untagged_finding_is_malformed(self):
+        self.assert_malformed("1. app.py:3 Fix the bug.", "finding 1 has tag none, not [build] or [prose]")
+
+    def test_unknown_tag_is_malformed(self):
+        self.assert_malformed("1. [build] app.py:3 Fix it.\n2. [docs] README.md Say so.",
+                              "finding 2 has tag [docs], not [build] or [prose]")
+
+    def test_prose_finding_naming_no_prose_file_is_malformed(self):
+        self.assert_malformed("1. [prose] app.py:3 Reword the help.",
+                              "[prose] finding 1 names no file in owners.prose (it is empty)")
+
+    def test_changes_without_findings_is_malformed(self):
+        self.assert_malformed("None.", "no tagged finding under `## Findings`")
+
+    def test_valid_build_and_prose_findings_go_to_build(self):
+        owners = {"prose": ["README.md"], "build": ["app.py"]}
+        self.setup_round(owners=owners, code=(
+            "VERDICT: CHANGES\n\n## Findings\n1. [build] app.py:3 Fix the bug.\n"
+            "2. [prose] The install steps are wrong.\n   See README.md:10.\n"))
+        res = self.job("advance", JOB, "build")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "build")
+        self.assertEqual(self.job_state()["round"], 2)
+
+    def test_all_pass_without_findings_goes_to_approve(self):
+        self.setup_round()
+        res = self.job("advance", JOB, "approve")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "approve")
+
+    def test_adversarial_findings_tagged_before_the_marker_are_well_formed(self):
+        self.setup_round(adversarial=(
+            "VERDICT: CHANGES\n\n## Caused by this change\n1. [build] [PROVED] Crash on empty input.\n"
+            "\n## Found, not caused by this change\n1. [PROVED] Old bug.\n"))
+        res = self.job("advance", JOB, "build")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "build")
+
+    def test_numbered_line_in_a_code_fence_is_not_a_finding(self):
+        self.setup_round(adversarial=(
+            "VERDICT: CHANGES\n\n## Caused by this change\n1. [build] [PROVED] Steps. Test:\n"
+            "   ```\n2. not a finding, output of a command\n   ```\n"))
+        res = self.job("advance", JOB, "build")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "build")
+
+    def test_heading_in_a_code_fence_does_not_end_the_findings(self):
+        self.assert_malformed("1. [build] app.py:3 Example:\n```\n## Notes\n```\n2. app.py:9 Untagged.",
+                              "finding 2 has tag none, not [build] or [prose]")
+
+    def test_other_fence_marker_does_not_close_a_fence(self):
+        self.setup_round(adversarial=(
+            "VERDICT: CHANGES\n\n## Caused by this change\n1. [build] [PROVED] Output:\n"
+            "```\n~~~ separator\n2. line of output\n```\n"))
+        res = self.job("advance", JOB, "build")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_inline_triple_backticks_do_not_open_a_fence(self):
+        self.assert_malformed("1. [build] app.py:3 Fix the call:\n```a`b``` is the bad call.\n2. app.py:9 Untagged.",
+                              "finding 2 has tag none, not [build] or [prose]")
+
+    def test_prose_reason_lists_the_prose_files(self):
+        self.setup_round(owners={"prose": ["README.md", "docs/agents.md"], "build": ["app.py"]},
+                         code="VERDICT: CHANGES\n\n## Findings\n1. [prose] app.py:3 Reword the help.\n")
+        res = self.job("advance", JOB, "build")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("[prose] finding 1 names no file in owners.prose (README.md, docs/agents.md)", res.stderr)
+
+    def test_needs_human_is_legal_while_a_review_has_a_bad_tag(self):
+        self.setup_round(spec="VERDICT: CHANGES\n\n## Findings\n1. [Prose] README.md Fix it.\n")
+        res = self.job("advance", JOB, "needs-human")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        decision = (self.job_dir(JOB) / "decision.md").read_text()
+        self.assertIn("malformed", decision)
+        self.assertIn("spec (finding 1 has tag [Prose], not [build] or [prose])", decision)
+
+
 if __name__ == "__main__":
     unittest.main()
