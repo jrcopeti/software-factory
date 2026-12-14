@@ -205,11 +205,15 @@ partial list and cost a round. Each time one finishes, run
 `factory/bin/job sync <id>` so the dashboard fills in. When every reviewer has
 finished:
 
-- a reviewer's `round-<N>/review-<r>.md` is missing, or its first line isn't
-  `VERDICT: PASS` or `VERDICT: CHANGES` (malformed): resume that reviewer once
+- a reviewer's `round-<N>/review-<r>.md` is missing, or malformed: its first
+  line isn't `VERDICT: PASS` or `VERDICT: CHANGES`, or it is a `VERDICT: CHANGES`
+  review whose findings fail the tag rule (no numbered finding, a finding whose
+  first word isn't exactly `[build]` or `[prose]`, or a `[prose]` finding that
+  names no `owners.prose` file). `factory/bin/job advance` refuses either and
+  prints the reason for each malformed review. Resume that reviewer once
   with `SendMessage`: `Write round-<N>/review-<r>.md now.` for a missing file,
-  `Rewrite round-<N>/review-<r>.md with the verdict on the first line.` for a
-  malformed one. If it is still missing or malformed, spawn a fresh
+  `Rewrite round-<N>/review-<r>.md: <reason>.` for a malformed one, with the
+  reason `job advance` printed. If it is still missing or malformed, spawn a fresh
   `reviewer-<r>` once for the same round with the same prompt. If it is still
   missing or malformed, run `factory/bin/job advance <id> needs-human` and tell
   the user which review is missing or malformed. Count the resume and the
