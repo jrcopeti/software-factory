@@ -12,7 +12,6 @@
   "base_branch": "main",
   "prose_paths": [
     "README.md",
-    "CHANGELOG.md",
     "GLOSSARY.md",
     "docs/agents.md",
     "templates/README.md"
@@ -36,11 +35,11 @@
   "models": {
     "intake": "opus",
     "spec-writer": "opus",
-    "builder": "sonnet",
+    "builder": "opus",
     "approver": "opus",
     "plan-epic": "opus",
     "add-step": "opus",
-    "prose-writer": "sonnet"
+    "prose-writer": "opus"
   },
   "pr_tour": {
     "when_files_over": 9,
@@ -60,14 +59,14 @@
       "adversarial": "sonnet"
     },
     "medium": {
-      "code": "sonnet",
-      "spec": "sonnet",
-      "adversarial": "sonnet"
+      "code": "opus",
+      "spec": "opus",
+      "adversarial": "opus"
     },
     "high": {
-      "code": "sonnet",
-      "spec": "sonnet",
-      "adversarial": "sonnet"
+      "code": "opus",
+      "spec": "opus",
+      "adversarial": "opus"
     }
   },
   "surface_reviewers": {
