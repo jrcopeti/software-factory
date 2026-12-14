@@ -85,10 +85,11 @@ Then `/factory run` takes the issues, `concurrency` at a time:
 - `needs-info` waits for an answer on the issue. `needs-human` waits for the owner. `rejected` ends
   the job.
 - The builder never edits a file on `prose_paths`. The spec's `## Files` and `## Docs brief` name the prose
-  files, and the builder adds facts it learns from the code in `## Docs brief addendum` in `build.md`. A
-  heading there for a prose file the spec missed adds that file. These files together are `owners.prose` in
-  `job.json`. The prose-writer writes them with the humanizer skill before the gate. `job` refuses a builder
-  edit to those files and a writer commit outside them.
+  files, and the builder passes facts it learns from the code with `job brief-add`. A path the spec missed
+  joins the list. These files together are `owners.prose` in `job.json`. In a job with prose files, the
+  prose-writer writes them with the humanizer skill every round, before the gate, and ticks the `[prose]`
+  acceptance criteria. `job` refuses to go on while a `[build]` or `[prose]` criterion is unticked, and it
+  refuses a builder edit to those files and a writer commit outside them.
 - The gate runs the project's checks. The review is a round of reviewers picked from the issue's
   risk and the surfaces it touches (code, spec, adversarial, security, and UX and UI when `frontend` is
   on). If a reviewer fails the PR, the builder fixes it and a new round runs, up to `max_rounds`.
@@ -132,7 +133,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `conflicts.small_lines` | `20` | Optional `conflicts` block: largest conflict (in lines) `job sync-base` hands to a resolver agent |
 | `conflicts.model` | `sonnet` | Model for that resolver |
 | `base_branch` | `main` | The branch PRs target |
-| `prose_paths` | empty | Globs, relative to the repo root, of public prose files such as the README; the builder never edits them, and the prose-writer writes the files in `owners.prose` (the spec's Docs brief plus any the builder's addendum adds) before the gate; a missing key means an empty list |
+| `prose_paths` | empty | Globs, relative to the repo root, of public prose files such as the README; the builder never edits them, and the prose-writer writes the files in `owners.prose` (the spec's Docs brief plus any the builder adds with `job brief-add`) before the gate; a missing key means an empty list |
 | `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
 | `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
 | `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |

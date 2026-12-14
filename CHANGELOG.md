@@ -19,6 +19,8 @@ under Upgrading. Each entry links to the pull request that made it.
   ([#227](https://github.com/jrcopeti/software-factory/pull/227)).
 - Rewrite the `spec.md` of any job in the `spec` stage with `## Files` and `## Docs brief`, or
   `advance <id> build` refuses it ([#243](https://github.com/jrcopeti/software-factory/pull/243)).
+- A job in `build` or `prose` whose `build.md` still has a `## Docs brief addendum` is refused after updating, so
+  finish or reject such jobs before you update ([#245](https://github.com/jrcopeti/software-factory/pull/245)).
 
 ### Added
 
@@ -30,6 +32,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- Each acceptance criterion in the spec is tagged `[build]` or `[prose]`, and `advance` refuses to move on while
+  `build.md` or `prose.md` leaves one of its criteria unticked. Every round of a job with prose files goes through
+  the prose-writer. `prose.md` has `build.md`'s shape, with a Log, and is no longer renamed to `prose-<k>.md`. The
+  builder passes facts with `job brief-add` instead of a `## Docs brief addendum` in `build.md` ([#245](https://github.com/jrcopeti/software-factory/pull/245)).
 - The spec's `## Files` and `## Docs brief` now decide the prose files, and `job owners` splits them by
   `prose_paths`. The builder only adds facts in a `## Docs brief addendum` in `build.md`, and a heading there
   for a prose file the spec missed adds that file. Together they are `owners.prose`. `advance` refuses a
