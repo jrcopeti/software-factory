@@ -50,11 +50,12 @@ One phase of the pipeline (intake, spec, build, prose, gate, review, approve) an
 _Avoid_: step, phase
 
 **Prose-writer**:
-The agent that runs in the `prose` stage, between build and gate, when `owners.prose` is non-empty
-and `advance` routes it. For a job without `owners` (specced before owners existed), it runs when the
-`## Docs brief` in `build.md` names files. It writes those files from the spec's Docs brief, the Docs brief
-addendum, the spec and the diff with the humanizer skill, states only claims they support, and runs the
-checks. After a small-conflict fix it only rewords what the branch changed and never changes a claim.
+The agent that runs in the `prose` stage, between build and gate. In a job with `owners`, it runs in every
+round where `owners.prose` is non-empty. For a job without `owners` (specced before owners existed), it runs
+when the `## Docs brief` in `build.md` names files. It writes those files from the spec's Docs brief,
+`brief-add.md`, the spec and the diff with the humanizer skill, states only claims they support, and runs the
+checks. It ticks the `[prose]` acceptance criteria in `prose.md`, which has the same shape as `build.md`, with a
+Log. After a small-conflict fix it only rewords what the branch changed and never changes a claim.
 _Avoid_: copy editor
 
 **Docs brief**:
@@ -63,19 +64,25 @@ heading per prose file with the section to write and the facts it must state. Th
 `prose_paths` file.
 _Avoid_: docs plan, prose request
 
-**Docs brief addendum**:
-The `## Docs brief addendum` section of `build.md`. It is `none`, or `### <path>` headings with entry lines.
-The builder adds code-derived facts. Every heading needs at least one entry, and each round copies the
-entries forward word for word, never removing or changing one. A heading for a `prose_paths` file the spec
-missed adds that file, and a heading off `prose_paths` is refused. `advance` refuses a job with `owners`
-whose `build.md` still has a `## Docs brief`.
-_Avoid_: docs brief
+**Brief-add**:
+A fact the builder learns from the code and passes to the prose-writer. `job brief-add <id> <path> <fact>`
+appends `{round, path, fact}` to `brief_add` in `job.json`. It works only in the `build` stage, only for a job
+with `owners`, and only for a path on `prose_paths`. A path not yet in `owners.prose` joins it. No command
+edits or removes an entry. `advance build → prose` writes the entries to `brief-add.md` for the prose-writer.
+After a gate failure whose log names a prose file, the current round needs an entry for that file.
+_Avoid_: Docs brief addendum
 
 **Owners**:
 `owners` in `job.json`, `{prose, build}`. `job owners` sets it, and `advance spec → build` runs the same
-function, from the spec's `## Files` split by `prose_paths`. `advance build → prose|gate` adds to
-`owners.prose` any `prose_paths` file that a Docs brief addendum heading names.
+function, from the spec's `## Files` split by `prose_paths`. `job brief-add` adds its path to
+`owners.prose` when it isn't there yet.
 _Avoid_: file owners
+
+**Criterion tag**:
+The `[build]` or `[prose]` tag on each acceptance criterion in the spec, naming the owner of the file the
+criterion checks. `build.md` ticks the `[build]` ones and `prose.md` the `[prose]` ones. `advance` refuses
+`build → gate|prose` while a `[build]` one is unticked and `prose → gate` while a `[prose]` one is.
+_Avoid_: criterion owner
 
 **Round**:
 One build, gate and review pass inside a job.

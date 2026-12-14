@@ -32,7 +32,7 @@ route (script)       → reviewers + models from risk/surfaces via config.json
 worktree             → <type>/issue-<n>-<slug> from origin/<base>, type from intake
 spec-writer (models.spec-writer) → spec.md
 builder (models.builder)     → commits; the first push opens a draft PR "Closes #<n>"; updates the epic's PLAN/DEVLOG
-prose-writer (models.prose-writer) → only when `owners.prose` is non-empty (or, for a job without `owners`, build.md's Docs brief names files) and `advance` routes it: writes them with the humanizer skill and only supported claims
+prose-writer (models.prose-writer) → every round when `owners.prose` is non-empty (or, for a job without `owners`, when build.md's Docs brief names files): writes them with the humanizer skill and only supported claims, ticks the [prose] criteria
 gate (script)        → checks.sh; FAIL → builder gets the log, no reviewers spawned
 reviewers (routing, surface_reviewers)   → code + spec + adversarial always, security on that surface, ux + ui only with a frontend;
                        parallel, WAIT FOR ALL; CHANGES → builder → gate → reviewers
@@ -66,7 +66,8 @@ through the scripts. `factory/jobs/` is gitignored runtime state.
 <repo>/factory/jobs/<job-id>/intake.md         intake's decision, scope, risk, surfaces
 <repo>/factory/jobs/<job-id>/spec.md
 <repo>/factory/jobs/<job-id>/build.md                   the builder's STATUS: READY or BLOCKED
-<repo>/factory/jobs/<job-id>/prose.md                   the prose-writer's STATUS: READY or BLOCKED
+<repo>/factory/jobs/<job-id>/brief-add.md               the brief_add entries for the prose-writer, written by `advance build → prose`
+<repo>/factory/jobs/<job-id>/prose.md                   the prose-writer's STATUS: READY or BLOCKED, shaped like build.md, with a Log
 <repo>/factory/jobs/<job-id>/round-<N>/checks.md        the gate's verdict for round N
 <repo>/factory/jobs/<job-id>/round-<N>/review-<r>.md    one per routed reviewer
 <repo>/factory/jobs/<job-id>/decision.md                APPROVE or ESCALATE
@@ -172,13 +173,14 @@ gate's `round-<N-1>/checks.md`, the reviews in `round-<N-1>/`, or
   and go to **prose** or **gate**. A refusal that only names the other target ("advance <id>
   prose" or "advance <id> gate") is not a builder failure: run that one and don't spend the
   builder's resume. If `advance` refuses for another reason
-  (the builder edited a prose file, a bad Docs brief addendum, nothing pushed, no PR, a dirty tree), resume
+  (the builder edited a prose file, an unticked `[build]` criterion, a leftover `## Docs brief` line, nothing pushed, no PR, a dirty tree), resume
   the builder once with the refusal. If it refuses again, stop this job and tell
   the user.
 - `STATUS: BLOCKED`: `factory/bin/job advance <id> needs-human`.
 
 **prose.** Spawn `prose-writer` with `<header> Prose round <N>.` It works in brief mode from the
-spec's Docs brief plus the builder's `## Docs brief addendum`, or in conflict mode (reword only) after a small-conflict fix. When it returns,
+spec's Docs brief plus `brief-add.md` (the facts the builder added with `job brief-add`), or in conflict mode (reword only) after a small-conflict fix.
+In both modes it ticks the spec's `[prose]` criteria in `prose.md`, and `advance` refuses `gate` while one is unticked. When it returns,
 read `prose.md`'s first line:
 
 - `STATUS: READY`: `factory/bin/job advance <id> gate`, then go to **gate**. If

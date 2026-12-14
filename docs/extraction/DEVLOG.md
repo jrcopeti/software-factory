@@ -1103,3 +1103,20 @@ round. `advance` still reads `build.md`, only to refuse a leftover `## Docs brie
 heading, near-miss, duplicate and dropped-entry checks, its addendum tests and `addendum_seen` go.
 One fact per call. A job specced under step 34 that is still building when 34a merges would be
 refused, so 34a starts only when nothing is in flight, as the Order section already says. No ADR.
+
+## 2026-12-14: step 34a built (#245)
+
+Job 073 built step 34a. The spec-writer now tags each acceptance criterion `[build]` or `[prose]`,
+and `advance` reads those tags: `build → gate|prose` is refused while `build.md` leaves a `[build]`
+criterion unticked or out, and `prose → gate` while `prose.md` does the same for a `[prose]` one.
+`build → needs-human` never checks ticks, and a spec with no tagged criteria passes, so older jobs
+keep moving. Every round of a job with prose files goes through prose. `prose.md` has `build.md`'s
+shape and stays in place, and `prose → gate` wants a `### Round <N>` heading for the current round,
+so an earlier round's READY can't be carried over. `job brief-add` replaces the addendum, and
+`advance build → prose` writes the entries to `brief-add.md`. The addendum parsing, its tests and
+`addendum_seen` are gone. `tests/test_resolve.py` needed the Log heading in its `prose.md` fixtures
+too. `checks.sh` passed before review.
+The round-1 adversarial review showed that a fact with a line break could add a fake `### <path>`
+heading to `brief-add.md`, so round 2 refuses such a fact.
+Round 2's review found that a line break could still come in through the path under a glob in
+`prose_paths`, so round 3 refuses `\n` and `\r` in a path too.
