@@ -67,7 +67,7 @@ _Avoid_: docs plan, prose request
 **Brief-add**:
 A fact the builder learns from the code and passes to the prose-writer. `job brief-add <id> <path> <fact>`
 appends `{round, path, fact}` to `brief_add` in `job.json`. It works only in the `build` stage, only for a job
-with `owners`, and only for a path on `prose_paths`, and a path not yet in `owners.prose` joins it. No command
+with `owners`, and only for a path on `prose_paths`. A path not yet in `owners.prose` joins it. No command
 edits or removes an entry. `advance build → prose` writes the entries to `brief-add.md` for the prose-writer.
 After a gate failure whose log names a prose file, the current round needs an entry for that file.
 _Avoid_: Docs brief addendum
