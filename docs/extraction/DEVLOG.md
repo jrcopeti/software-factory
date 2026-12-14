@@ -1062,3 +1062,18 @@ the prose-writer, which re-checks and commits only when needed. It also found th
 file had no way in, so an addendum heading on `prose_paths` adds the file to `owners.prose`. Two steps because each is one concern, built in order since
 they edit the same files. Jobs 070 and 071 are rejected, and 33 and 33a run again after 34a. No
 ADR. `GLOSSARY.md` gains Docs brief addendum and Owners in step 34.
+
+## 2026-12-14: step 34a gains brief-add
+
+Job 072 (step 34, PR #243) took six rounds, and rounds 3 to 6 each found a new edge case in the
+builder's `## Docs brief addendum`: a dropped entry that repeats, near-miss headings, and prose
+files whose names look like the heading. Every check parses free markdown the builder wrote. Step
+34a now replaces the addendum with `job brief-add <id> <path> <fact>`, which appends to `job.json`
+and has no way to edit or remove an entry, so append-only holds by construction. Since 34a already
+sends every round of a job with prose files through prose, routing no longer depends on the
+addendum. `brief_add` feeds the prose-writer through `brief-add.md` and, in a job with `owners`,
+the gate-failure rule, which reads the previous round's checks and wants an entry from the current
+round. `advance` still reads `build.md`, only to refuse a leftover `## Docs brief` line. Step 34's
+heading, near-miss, duplicate and dropped-entry checks, its addendum tests and `addendum_seen` go.
+One fact per call. A job specced under step 34 that is still building when 34a merges would be
+refused, so 34a starts only when nothing is in flight, as the Order section already says. No ADR.
