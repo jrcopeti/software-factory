@@ -159,6 +159,24 @@ class TaggedFindingsTest(Env):
         self.assert_malformed("1. [build] app.py:3 Example:\n```\n## Notes\n```\n2. app.py:9 Untagged.",
                               "finding 2 has tag none, not [build] or [prose]")
 
+    def test_other_fence_marker_does_not_close_a_fence(self):
+        self.setup_round(adversarial=(
+            "VERDICT: CHANGES\n\n## Caused by this change\n1. [build] [PROVED] Output:\n"
+            "```\n~~~ separator\n2. line of output\n```\n"))
+        res = self.job("advance", JOB, "build")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_inline_triple_backticks_do_not_open_a_fence(self):
+        self.assert_malformed("1. [build] app.py:3 Fix the call:\n```a`b``` is the bad call.\n2. app.py:9 Untagged.",
+                              "finding 2 has tag none, not [build] or [prose]")
+
+    def test_prose_reason_lists_the_prose_files(self):
+        self.setup_round(owners={"prose": ["README.md", "docs/agents.md"], "build": ["app.py"]},
+                         code="VERDICT: CHANGES\n\n## Findings\n1. [prose] app.py:3 Reword the help.\n")
+        res = self.job("advance", JOB, "build")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("[prose] finding 1 names no file in owners.prose (README.md, docs/agents.md)", res.stderr)
+
     def test_needs_human_is_legal_while_a_review_has_a_bad_tag(self):
         self.setup_round(spec="VERDICT: CHANGES\n\n## Findings\n1. [Prose] README.md Fix it.\n")
         res = self.job("advance", JOB, "needs-human")

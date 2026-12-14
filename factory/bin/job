@@ -585,12 +585,18 @@ def missing_reviews(job):
 
 
 def unfenced(text):
-    """Indent code-fence lines, so a numbered line or heading pasted in a fence isn't read as markdown."""
-    lines, fence = [], False
+    """Indent code-fence lines, so a numbered line or heading pasted in a fence isn't read as markdown.
+    As in CommonMark, only a bare run of the opening character, at least as long, closes a fence."""
+    lines, fence = [], None
     for line in text.split("\n"):
-        marker = re.match(r"\s*(```|~~~)", line)
-        lines.append("    " + line if fence or marker else line)
-        fence = fence != bool(marker)
+        if fence:
+            lines.append("    " + line)
+            if re.fullmatch(rf"\s*{re.escape(fence[0])}{{{len(fence)},}}\s*", line):
+                fence = None
+            continue
+        opening = re.match(r"\s*(`{3,}(?=[^`]*$)|~{3,})", line)
+        fence = opening and opening.group(1)
+        lines.append("    " + line if fence else line)
     return "\n".join(lines)
 
 
@@ -603,7 +609,8 @@ def review_problem(job, r, path):
     if verdict.group(1) == "PASS":
         return None
     heading = "Caused by this change" if r == "adversarial" else "Findings"
-    findings = re.split(r"^(?=\d+\. )", section_in(unfenced(path.read_text()), heading) or "", flags=re.M)
+    body = section_in(unfenced(path.read_text()), heading) or ""
+    findings = re.split(r"^(?=\d+\. )", body, flags=re.M)
     findings = [f for f in findings if re.match(r"\d+\. ", f)]
     if not findings:
         return f"no tagged finding under `## {heading}`"
