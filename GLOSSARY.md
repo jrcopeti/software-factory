@@ -82,6 +82,12 @@ criterion checks. `build.md` ticks the `[build]` ones and `prose.md` the `[prose
 `build → gate|prose` while a `[build]` one is unticked and `prose → gate` while a `[prose]` one is.
 _Avoid_: criterion owner
 
+**Finding tag**:
+The `[build]` or `[prose]` tag that starts every numbered finding in a review. `[prose]` means the whole
+fix lies in an `owners.prose` file, and the finding names that file. Anything else is `[build]`. `job` counts
+a `VERDICT: CHANGES` review with a missing or bad tag, or with no finding, as malformed.
+_Avoid_: finding owner
+
 **Round**:
 One build, gate and review pass inside a job.
 _Avoid_: iteration, attempt
