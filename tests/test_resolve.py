@@ -31,7 +31,7 @@ class ResolveTest(Env):
         self.commit(wt, files)
         self.git("push", "-q", "-u", "origin", BRANCH, cwd=wt)
         self.write_job(stage=stage, branch=BRANCH, round=1, pr=5, worktree=str(wt),
-                       agents={"reviewers": ["code", "adversarial"]})
+                       agents={"reviewers": ["code", "adversarial"]}, owners={"prose": [], "build": list(files)})
         (self.job_dir(JOB) / "round-1").mkdir()
         (self.job_dir(JOB) / "decision.md").write_text("APPROVE\n\nFine.\n")
         self.set_pr(5, checks=[GREEN])

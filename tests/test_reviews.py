@@ -4,11 +4,12 @@ from tests.harness import Env
 
 JOB = "001-add-dark-mode"
 ROUTED = {"reviewers": {"code": "sonnet", "spec": "sonnet", "adversarial": "sonnet"}}
+OWNERS = {"prose": [], "build": ["app.py"]}
 
 
 class MissingReviewTest(Env):
     def test_refusal_names_each_missing_reviewer_and_next_actions(self):
-        self.write_job(stage="review", round=1, pr=5, agents=ROUTED)
+        self.write_job(stage="review", round=1, pr=5, agents=ROUTED, owners=OWNERS)
         self.write_intake()
         (self.job_dir(JOB) / "round-1").mkdir()
         (self.job_dir(JOB) / "round-1" / "review-code.md").write_text("PASS\n")
@@ -24,7 +25,7 @@ class MissingReviewTest(Env):
         self.assertEqual(self.job_bytes(), before)
 
     def test_needs_human_is_legal_while_a_review_is_missing(self):
-        self.write_job(stage="review", round=1, pr=5, agents=ROUTED)
+        self.write_job(stage="review", round=1, pr=5, agents=ROUTED, owners=OWNERS)
         self.write_intake()
         self.set_pr(5)
         (self.job_dir(JOB) / "round-1").mkdir()
@@ -39,7 +40,7 @@ class MissingReviewTest(Env):
 
 class MalformedReviewTest(Env):
     def setup_round(self, **reviews):
-        self.write_job(stage="review", round=1, pr=5, agents=ROUTED)
+        self.write_job(stage="review", round=1, pr=5, agents=ROUTED, owners=OWNERS)
         self.write_intake()
         self.set_pr(5)
         (self.job_dir(JOB) / "round-1").mkdir()
