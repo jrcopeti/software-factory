@@ -438,7 +438,7 @@ def round_prose_files(job):
 def check_path(path, where, spaces=False):
     """Refuse a path that can never match: a glob, a backslash, whitespace, or an empty, . or .. segment.
     The old build.md Docs brief keeps its rule, which allows spaces."""
-    bad = "*?[\\" if spaces else "*?[\\ \t"
+    bad = "*?[\\" if spaces else "*?[\\ \t\n\r"
     require(not (set(path) & set(bad) or set(path.split("/")) & {"", ".", ".."}),
             f"the {where} path {path!r} can never match: use a repo-relative path with no glob, backslash, "
             + ("" if spaces else "whitespace, ") + "or empty, . or .. segment")

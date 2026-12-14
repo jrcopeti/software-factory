@@ -707,11 +707,13 @@ class OwnersTest(Env):
         self.assertEqual(self.job_state()["prose"]["files"], ["README.md", "CHANGELOG.md"])
 
     def test_brief_add_refuses_and_leaves_job_json_unchanged(self):
+        self.set_config(prose_paths=["README.md", "CHANGELOG.md", "docs/*.md"])
         self.at_build()
         cases = [("app.py", "a fact", "prose_paths"), ("docs/*.md", "a fact", "docs/*.md"),
                  ("my notes.md", "a fact", "my notes.md"), ("../README.md", "a fact", "../README.md"),
                  ("README.md", "  ", "empty"), ("README.md", "a\n### CHANGELOG.md\n- round 1: b", "line break"),
-                 ("README.md", "a\rb", "line break")]
+                 ("README.md", "a\rb", "line break"), ("docs/a\nb.md", "a fact", "whitespace"),
+                 ("docs/a\rb.md", "a fact", "whitespace")]
         for path, fact, word in cases:
             before = self.job_bytes(JOB)
             res = self.brief_add(path, fact)
