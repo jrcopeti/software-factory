@@ -434,9 +434,9 @@ def round_prose_files(job):
 
 
 def check_path(path, where):
-    """Refuse a path that can never match: a glob, a backslash, or an empty, . or .. segment."""
-    require(not (set(path) & set("*?[\\") or set(path.split("/")) & {"", ".", ".."}),
-            f"the {where} path {path!r} can never match: use a repo-relative path with no glob, backslash, "
+    """Refuse a path that can never match: a glob, a backslash, whitespace, or an empty, . or .. segment."""
+    require(not (set(path) & set("*?[\\ \t") or set(path.split("/")) & {"", ".", ".."}),
+            f"the {where} path {path!r} can never match: use a repo-relative path with no glob, backslash, whitespace, "
             "or empty, . or .. segment")
 
 
@@ -529,7 +529,13 @@ def route_owners(job, stage):
     require(not off, f"the Docs brief addendum names files outside prose_paths: {', '.join(off)}")
     first = "addendum_seen" not in job
     seen = job.get("addendum_seen") or []
-    lost = [e for e in seen if e not in entries]
+    have = [tuple(e) for e in entries]
+    lost = []
+    for e in map(tuple, seen):
+        if e in have:
+            have.remove(e)
+        else:
+            lost.append(e)
     require(not lost, "the Docs brief addendum dropped an entry, and entries are never removed: "
                       + "; ".join(f"{p}: {e}" for p, e in lost))
     prose = job["owners"]["prose"] + [p for p in paths if p not in job["owners"]["prose"]]
@@ -541,9 +547,9 @@ def route_owners(job, stage):
             and header(last / "checks.md").get("GATE") == "FAIL":
         log = (last / "checks.log").read_text()
         lacking = [p for p in prose if p in log and not any(e[0] == p for e in new)]
-        for p in lacking[:1]:
+        if lacking:
             raise Refused(f"round-{n - 1}/checks.log names {', '.join(lacking)}, so prose caused the gate failure: "
-                f"add an addendum entry under `### {p}` naming the failing check")
+                          f"add an addendum entry under `### {lacking[0]}` naming the failing check")
     if first:
         needs = bool(prose)
     else:

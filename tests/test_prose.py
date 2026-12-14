@@ -651,6 +651,18 @@ class OwnersTest(Env):
         for stage in ("gate", "prose"):
             self.refused(stage, "keep me")
 
+    def test_dropping_one_of_two_equal_entries_is_refused(self):
+        self.after_first_prose("### README.md\n- a\n- a")
+        self.build("### README.md\n- a")
+        self.refused("gate", "- a")
+
+    def test_files_line_with_an_annotation_is_refused(self):
+        self.at_spec()
+        self.spec(files="README.md (new section)", brief="none")
+        res = self.job("owners", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("README.md (new section)", res.stderr)
+
     def test_job_without_owners_keeps_the_build_md_docs_brief(self):
         self.write_job(stage="build", branch=BRANCH, round=1, worktree=str(self.wt), round_head=self.head())
         (self.d / "round-1").mkdir()

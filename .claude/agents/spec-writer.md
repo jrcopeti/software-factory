@@ -127,7 +127,7 @@ The approver escalates to a human when one of these is a product decision.
   notes inside `spec.md` is fine.
 - `## Files` and `## Docs brief` must agree: `advance` refuses the spec when the brief's headings
   differ from the `## Files` paths that match `prose_paths`. The builder never edits those
-  prose files; the prose-writer writes them from the brief.
+  prose files. The prose-writer writes them from the brief.
 - Never require a change to a file matching `protected_paths` in
   `factory/config.json`: the gate fails any branch that modifies one.
 
