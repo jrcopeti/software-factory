@@ -27,3 +27,13 @@ without `owners` goes, since none will run again. The owner chose three live smo
 proof, not steps 33 and 33a, which stay out of this epic. Glossary terms (Spec check, Finding tag,
 Next, Fix pass) land with the steps that build them, through each step's prose-writer, since
 `GLOSSARY.md` is a prose file.
+
+A codebase-design review of the plan found that a fix pass would refuse the builder for the
+prose-writer's earlier commits, blamed failures by `round_head` (so round-1 prose failures and
+base-merge failures went to the wrong agent), respawned an idle prose-writer on every builder fix
+pass, and left the owner's and the retry rule's moves with no route. So `job next` now covers every
+stage and `advance <id>` takes what it picked, prose work means the writer's inputs changed since
+it ran, a failure is pinned on the files changed since the last recorded PASS, and every transition
+and `checks.sh` run goes to `events.jsonl`, which step 9 checks against the route table. Step 4
+split into 4a (a read-only `next` with a parity test against today's `advance`) and 4b (the
+switch-over), since the merged step 4 is the orchestrator that builds step 5.

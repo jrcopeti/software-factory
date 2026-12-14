@@ -13,31 +13,47 @@ failure used up a review round. Jobs 072 and 073 showed all of it.
 
 So a round runs only the agents that have work, and one script decides which:
 
-- **`job next <id>` is the only route.** It reads `owners`, the round, the finding tags in the last
-  reviews, `brief_add`, the gate result and the files changed, and prints what runs next. `advance`
-  uses the same function and refuses any other target. The orchestrator spawns what `job next`
-  prints and never probes.
+- **`job next <id>` is the only route, for every stage.** One function reads `owners`, the round,
+  the finding tags in the last reviews, `brief_add`, the gate result, the files changed and the
+  recorded `checks.sh` runs. `job next` prints the stage, what to run (agents or a script) and the
+  prompt line to send. `advance <id>` with no target takes that transition, and `resolve-check`
+  uses the same function. Only these happen outside it: the owner's commands (`→ merged`, `job reject`,
+  `job feedback` to build, `job sync-base` from approved to build, `approved → needs-human` for a
+  closed PR or with a reason) and the orchestrator's retry rule (`review → needs-human` for a review
+  still missing or malformed after one resume and one respawn). The
+  orchestrator does what `job next` prints and never probes.
 - **Findings are tagged like criteria.** Every review finding starts with `[build]` or `[prose]`.
-  An untagged finding makes the review malformed. The route reads tags, never guesses from text.
-- **The prose-writer runs only with prose work:** round 1 of a job with prose files, a `[prose]`
-  finding, or a `brief-add` fact from this round. When it is skipped, the last `prose.md` ticks
-  stand, and the spec reviewer re-checks each `[prose]` criterion every round and files a `[prose]`
-  finding for one that no longer holds.
+  An untagged finding, or a `[prose]` one naming no file in `owners.prose`, makes the review
+  malformed. The route reads tags, never guesses from text.
+- **The prose-writer runs only when its inputs changed since it last ran.** That is any one of:
+  (A) it hasn't run in this round, and the round is round 1 of a job with prose files or follows a
+  `[prose]` finding; (B) a `brief-add` fact arrived since it ran; (C) a gate failure is pinned on
+  prose, even when it already ran in this round. A builder fix pass
+  never respawns it with nothing to do. When it is skipped, the last `prose.md` ticks stand, and the
+  spec reviewer re-checks each `[prose]` criterion every round, reads the prose files for claims the
+  round's diff makes false, and files a `[prose]` finding for each.
 - **The spec is checked before build.** `advance spec → build` refuses a criterion without an exact
   tag or a `Verify:` clause, a `[prose]` criterion in a job with no prose files, and a job with
   prose files and no `[prose]` criterion.
 - **One full `checks.sh` per commit.** The builder runs only the tests it touches. Its stop hook runs
-  the full suite on every stop and records the result against HEAD's sha plus a hash of the main
-  checkout's `checks.sh` and config, on a clean tree. The gate reuses a recorded PASS for the same
-  key and still runs the protected-path and leak checks. A builder that fixes a failure after the
-  hook's nudge costs one more run. The
-  prose-writer never runs `checks.sh`.
-- **A gate failure is a fix pass, not a round.** It goes to the prose-writer when only prose files
-  changed since `round_head` (the commit the last green gate passed), otherwise to the builder, inside the same round, up to
-  `max_fix_passes`. Rounds count only review rounds.
+  the full suite on every stop and records the result in the job's `events.jsonl` against HEAD's
+  sha and a hash of the main checkout's `checks.sh` and the config keys it reads, on a clean tree.
+  The gate reuses a recorded PASS for the same sha and key and still runs the protected-path and
+  leak checks. A builder that fixes a failure after the hook's nudge costs one more run. The
+  prose-writer never runs the full suite.
+- **A gate failure is a fix pass, not a round.** It is pinned on the files changed since the last
+  commit with a recorded PASS under the current key. Only prose files sends it to the
+  prose-writer; anything else, or no change at all (a failing merge from the base), sends it to the
+  builder. It stays in the round, up to `max_fix_passes`, and one re-run with no new commit is
+  allowed for a flaky failure. Rounds count only review rounds, so a job runs at most
+  `max_rounds × (max_fix_passes + 2)` gates (per round: the first gate, the fix passes and the one
+  re-run).
 - **Later rounds run fewer reviewers.** Every routed reviewer runs in round 1 and in any round where
-  non-prose files changed. A prose-only round runs the spec reviewer and each reviewer that said
-  CHANGES last round, so an unfixed `[build]` finding is always checked again.
+  the job changed non-prose files (a merge from the base doesn't count). A prose-only round runs
+  the spec reviewer and each reviewer that said CHANGES last round, so an unfixed `[build]` finding
+  is always checked again.
+- **Every transition and `checks.sh` run is logged** to `events.jsonl`, so a run can be checked
+  against the route table without trusting an agent's account.
 
 ```
  issue ──▶ intake ──▶ spec-writer ──▶ SPEC CHECK (advance spec → build)
@@ -49,7 +65,7 @@ So a round runs only the agents that have work, and one script decides which:
                                        ▼ ok: owners saved
                ┌──────────── job next <id> ────────────┐
                │ reads: owners, round, finding tags,    │
-               │ brief_add, gate result, changed files  │
+               │ brief_add, gate, changes, checks runs  │
                └──────┬─────────────┬──────────────┬────┘
                       ▼             ▼              ▼
                   builder      prose-writer    approver
@@ -61,8 +77,8 @@ So a round runs only the agents that have work, and one script decides which:
                              ▼
                            gate ──FAIL──▶ fix pass, same round:
                              │             only prose files changed
-                             │             since round_head → prose
-                             │             else → builder
+                             │             since last PASS → prose
+                             │             else or none → builder
                              ▼ PASS
                  reviewers chosen by job next,
                  each finding tagged [build] or [prose]:
@@ -80,13 +96,33 @@ What sends a later round to each agent:
 ```
   work this round                  builder   prose-writer
   ───────────────────────────────  ───────   ────────────
-  gate FAIL, non-prose changed        ✓           –
+  gate FAIL, non-prose or nothing     ✓           –
+    changed since last PASS
   gate FAIL, only prose changed       –           ✓
+    since last PASS
   [build] findings only               ✓           –
   [build] + [prose] findings          ✓           ✓
   [prose] findings only               –           ✓
   owner feedback on code              ✓           –
   owner feedback on prose             ✓ brief-add ✓
+```
+
+The other routes out of `build`, `prose`, `gate` and `review`:
+
+```
+  from     when                                     to
+  ───────  ───────────────────────────────────────  ───────────
+  build    READY, prose work                        prose
+  build    READY, no prose work                     gate
+  prose    READY                                    gate
+  build    STATUS: BLOCKED                          needs-human
+  prose    STATUS: BLOCKED                          needs-human
+  gate     PASS                                     review
+  gate     FAIL, fix passes left                    build/prose
+  gate     FAIL, max_fix_passes used                needs-human
+  review   every review PASS                        approve
+  review   CHANGES, rounds left                     build/prose
+  review   CHANGES, round limit reached             needs-human
 ```
 
 `checks.sh` runs in one round (about 5.5 minutes each here):
@@ -100,6 +136,9 @@ What sends a later round to each agent:
                          ─────── ~22 min     gate, after prose     ██████  5.5
                                                                    ─────── 5.5–11
 ```
+
+In this repo nearly every job changes a prose file (each step adds a CHANGELOG line), so round 1
+almost always runs the prose-writer. The savings come in later rounds and in fix passes.
 
 We considered keeping prose in every round (34a's rule), which keeps the ticks fresh but spawns an
 agent with nothing to do, and an agent that sorts findings between the builder and the
