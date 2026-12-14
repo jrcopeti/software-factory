@@ -85,3 +85,7 @@ is allowed while a tag is bad. The builder wrote the `GLOSSARY.md` Finding tag e
 
 The adversarial review found that a numbered line or a `## ` heading pasted in a code fence was
 read as a finding or as the section's end, so the findings scan now indents fenced lines first.
+
+The next adversarial review found that any fence marker flipped the scan, so a `~~~` line inside a
+backtick fence closed it and a line starting with inline triple backticks opened one. The scan now
+follows CommonMark: a fence closes only on a bare run of its opening character, at least as long.
