@@ -58,8 +58,14 @@ class ProseTest(Env):
         self.build({"app.py": "x = 1\n"}, brief=self.brief("README.md"))
         self.assertEqual(self.advance("prose").returncode, 0)
 
-    def write_prose(self, status="READY"):
-        (self.job_dir(JOB) / "prose.md").write_text(f"STATUS: {status}\n\n## Summary\n- done\n")
+    def write_prose(self, status="READY", log=None):
+        """prose.md with a `### Round <n>` Log entry for each round in log, by default the job's round."""
+        rounds = log or [self.job_state()["round"]]
+        entries = "".join(f"### Round {n}\nchecked\n" for n in rounds)
+        (self.job_dir(JOB) / "prose.md").write_text(f"STATUS: {status}\n\n## Summary\n- done\n\n## Log\n{entries}")
+
+    def spec(self, criteria):
+        (self.job_dir(JOB) / "spec.md").write_text(f"# Spec\n\n## Acceptance criteria\n{criteria}\n\n## Out of scope\n- x\n")
 
     def test_builder_commit_changing_prose_is_refused_at_gate(self):
         self.build({"README.md": "# Hi\n"})
@@ -331,17 +337,66 @@ class ProseTest(Env):
         self.assertNotEqual(self.advance("needs-human").returncode, 0)
         self.assertEqual(self.stage(), "prose")
 
-    def test_entering_prose_sets_the_old_prose_md_aside(self):
+    def test_prose_md_stays_in_place_across_two_prose_rounds(self):
         self.to_prose()
-        self.write_prose()
-        self.assertTrue((self.job_dir(JOB) / "prose.md").exists())
+        self.write_prose(log=[1])
         self.assertEqual(self.advance("gate").returncode, 0)
         (self.round_dir / "checks.md").write_text(f"GATE: FAIL\nCOMMIT: {self.head()}\n")
         self.assertEqual(self.advance("build").returncode, 0)
         self.build({"app.py": "x = 3\n"}, brief=self.brief("README.md"))
         self.assertEqual(self.advance("prose").returncode, 0)
-        self.assertFalse((self.job_dir(JOB) / "prose.md").exists())
-        self.assertTrue((self.job_dir(JOB) / "prose-1.md").exists())
+        self.assertTrue((self.job_dir(JOB) / "prose.md").exists())
+        self.assertEqual(sorted(p.name for p in self.job_dir(JOB).glob("prose*.md")), ["prose.md"])
+        res = self.advance("gate")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("### Round 2", res.stderr)
+        self.assertEqual(self.stage(), "prose")
+        self.write_prose(log=[1, 2])
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertFalse((self.job_dir(JOB) / "prose-1.md").exists())
+
+    def test_prose_to_gate_in_brief_mode_needs_every_prose_criterion_ticked(self):
+        self.to_prose()
+        self.spec("1. [build] app.py works\n2. [prose] README.md says so\n3. [prose] README.md links it")
+        for criteria, left in (("", "2, 3"), ("2. [x] [prose] says so: ok\n3. [ ] [prose] links it", "3"),
+                               ("2. [x] [prose] a: ok\n3. [x] [prose] b: ok\n3. [ ] [prose] b", "3"),
+                               ("2. [x] [build] a: ok\n3. [x] [prose] b: ok", "2")):
+            self.write_prose()
+            path = self.job_dir(JOB) / "prose.md"
+            path.write_text(path.read_text() + f"\n## Acceptance criteria\n{criteria}\n")
+            res = self.advance("gate")
+            self.assertNotEqual(res.returncode, 0, criteria)
+            self.assertIn(f"criteria {left} unticked", res.stderr)
+            self.assertEqual(self.stage(), "prose")
+        path.write_text(path.read_text().replace("2. [x] [build]", "2. [X] [prose]"))
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_build_to_gate_needs_every_build_criterion_ticked_but_needs_human_never(self):
+        self.spec("1. [build] app.py works\n2. [prose] README.md says so")
+        self.build({"app.py": "x = 1\n"})
+        res = self.advance("gate")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("criteria 1 unticked", res.stderr)
+        self.assertEqual(self.stage(), "build")
+        path = self.job_dir(JOB) / "build.md"
+        text = path.read_text()
+        path.write_text(text + "\n## Acceptance criteria\n1. [ ] [build] app.py works\n")
+        self.assertIn("criteria 1 unticked", self.advance("gate").stderr)
+        path.write_text(text.replace("STATUS: READY", "STATUS: BLOCKED")
+                        + "\n## Acceptance criteria\n1. [ ] [build] app.py works\n\n## Blocked\nstuck\n")
+        res = self.advance("needs-human")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.stage(), "needs-human")
+
+    def test_ticked_build_criteria_go_to_gate(self):
+        self.spec("1. [build] app.py works\n2. [prose] README.md says so")
+        self.build({"app.py": "x = 1\n"})
+        path = self.job_dir(JOB) / "build.md"
+        path.write_text(path.read_text() + "\n## Acceptance criteria\n  1. [x] [build] app.py works: ran it\n")
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
 
     def test_job_without_round_head_uses_the_merge_base(self):
         state = self.job_state()
@@ -406,12 +461,14 @@ class ProseConflictTest(Env):
         self.assertEqual(state["stage"], "prose")
         self.assertEqual(state["prose"]["files"], ["notes.txt"])
 
-    def writer_round(self, wt, files):
-        """The conflict round's writer: commit files (none for no commit), push, write prose.md."""
+    def writer_round(self, wt, files, ticks=""):
+        """The conflict round's writer: commit files (none for no commit), push, write prose.md with these ticks."""
         if files:
             self.commit(wt, files)
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{test_resolve.BRANCH}", cwd=wt)
-        (self.job_dir(test_resolve.JOB) / "prose.md").write_text("STATUS: READY\n\n## Summary\n- done\n")
+        (self.job_dir(test_resolve.JOB) / "prose.md").write_text(
+            f"STATUS: READY\n\n## Summary\n- done\n\n## Acceptance criteria\n{ticks}\n\n"
+            f"## Log\n### Round {self.job_state()['round']}\nchecked\n")
 
     def test_writer_commit_on_the_conflicted_prose_file_passes(self):
         wt = self.at_prose_conflict()
@@ -440,6 +497,21 @@ class ProseConflictTest(Env):
         res = self.job("resolve-check", test_resolve.JOB)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.job_state()["prose"]["files"], ["notes.txt"])
+
+    def test_prose_to_gate_in_conflict_mode_needs_every_prose_criterion_ticked(self):
+        wt = self.at_prose_conflict()
+        (self.job_dir(test_resolve.JOB) / "spec.md").write_text(
+            "# Spec\n\n## Acceptance criteria\n1. [build] it works\n2. [prose] notes.txt reads well\n")
+        self.assertEqual(self.job("resolve-check", test_resolve.JOB).returncode, 0)
+        self.assertEqual(self.job_state()["prose"]["mode"], "conflict")
+        self.writer_round(wt, None, "2. [ ] [prose] notes.txt reads well")
+        res = self.job("advance", test_resolve.JOB, "gate")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("criteria 2 unticked", res.stderr)
+        self.assertEqual(self.job_state()["stage"], "prose")
+        self.writer_round(wt, None, "2. [x] [prose] notes.txt reads well: reread it")
+        res = self.job("advance", test_resolve.JOB, "gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
 
     def test_conflict_mode_does_not_carry_over_to_a_later_brief_round(self):
         wt = self.at_prose_conflict()
@@ -495,12 +567,14 @@ class OwnersTest(Env):
         for n in range(1, round + 1):
             (self.d / f"round-{n}").mkdir(exist_ok=True)
 
-    def build(self, addendum="none"):
+    def build(self):
         self.commits = getattr(self, "commits", 0) + 1
         self.commit(self.wt, {"app.py": f"x = {self.commits}\n"})
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
-        (self.d / "build.md").write_text(
-            f"STATUS: READY\n\n# Build\n\n## Docs brief addendum\n{addendum}\n\n## Log\nx\n")
+        (self.d / "build.md").write_text("STATUS: READY\n\n# Build\n\n## Log\nx\n")
+
+    def brief_add(self, path, fact="a fact"):
+        return self.job("brief-add", JOB, path, fact)
 
     def advance(self, stage):
         return self.job("advance", JOB, stage)
@@ -523,13 +597,25 @@ class OwnersTest(Env):
         self.assertEqual(self.stage(), "build")
         return res
 
-    def after_first_prose(self, addendum="none"):
+    def after_first_prose(self):
         """Round 1 through prose, then round 2 in build."""
         self.at_build()
-        self.build(addendum)
+        self.build()
         self.ok("prose")
         self.write_job(**{**self.job_state(), "round": 2, "stage": "build"})
         (self.d / "round-2").mkdir()
+
+    def after_real_gate_failure(self, log):
+        """Round 1 through prose and a failed gate whose checks.log says log, then `advance build` into round 2."""
+        self.at_build()
+        self.build()
+        self.ok("prose")
+        (self.d / "prose.md").write_text("STATUS: READY\n\n## Log\n### Round 1\nchecked\n")
+        self.ok("gate")
+        (self.d / "round-1" / "checks.md").write_text(f"GATE: FAIL\nCOMMIT: {self.head()}\n")
+        (self.d / "round-1" / "checks.log").write_text(log)
+        self.ok("build")
+        self.assertEqual(self.job_state()["round"], 2)
 
     def test_owners_sorts_files_and_prints_them(self):
         self.at_spec()
@@ -589,104 +675,82 @@ class OwnersTest(Env):
         self.assertEqual(state["stage"], "build")
         self.assertEqual(state["owners"], {"prose": ["README.md"], "build": ["factory/bin/job"]})
 
-    def test_round_one_goes_to_prose_even_with_addendum_none(self):
+    def test_round_one_goes_to_prose_with_no_brief_add(self):
         self.at_build()
         self.build()
         self.refused("gate", "prose")
         self.ok("prose")
         state = self.job_state()
         self.assertEqual(state["prose"]["files"], ["README.md"])
-        self.assertEqual(state["addendum_seen"], [])
+        self.assertNotIn("brief_add", state)
+        self.assertEqual((self.d / "brief-add.md").read_text(), "# Brief additions\n\nnone\n")
 
-    def test_round_two_goes_to_gate_unless_prose_is_wanted(self):
-        self.after_first_prose()
+    def test_round_two_after_a_real_gate_failure_goes_to_prose_with_no_finding(self):
+        self.after_real_gate_failure("app.py: test failed\n")
         self.build()
-        self.refused("prose", "gate")
-        self.ok("gate")
-
-    def test_round_two_goes_to_prose_on_a_changes_review_naming_the_file(self):
-        self.after_first_prose()
-        (self.d / "round-1" / "review-a.md").write_text("VERDICT: PASS\n\nREADME.md is fine\n")
-        (self.d / "round-1" / "review-b.md").write_text("VERDICT: CHANGES\n\napp.py is wrong\n")
-        self.build()
-        self.ok("gate")
-        self.write_job(**{**self.job_state(), "stage": "build"})
-        (self.d / "round-1" / "review-b.md").write_text("VERDICT: CHANGES\n\nREADME.md is wrong\n")
         self.refused("gate", "prose")
         self.ok("prose")
+        self.assertEqual(self.job_state()["prose"]["files"], ["README.md"])
 
-    def test_round_two_goes_to_prose_on_a_new_addendum_entry(self):
-        self.after_first_prose("### README.md\n- one")
-        self.build("### README.md\n- one")
-        self.ok("gate")
-        self.write_job(**{**self.job_state(), "stage": "build"})
-        self.build("### README.md\n- one\n- two")
-        self.refused("gate", "prose")
-        self.ok("prose")
-        self.assertEqual(self.job_state()["addendum_seen"], [["README.md", "- one"], ["README.md", "- two"]])
-
-    def test_addendum_heading_for_a_missed_prose_file_is_added(self):
+    def test_brief_add_appends_entries_and_adds_a_missed_prose_file(self):
         self.at_build()
-        self.build("### CHANGELOG.md\n- a line")
-        self.ok("prose")
+        for path, fact in (("README.md", "the key is optional"), ("CHANGELOG.md", "  a new subcommand  ")):
+            res = self.brief_add(path, fact)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(len(res.stdout.splitlines()), 1)
         state = self.job_state()
+        self.assertEqual(state["brief_add"], [{"round": 1, "path": "README.md", "fact": "the key is optional"},
+                                              {"round": 1, "path": "CHANGELOG.md", "fact": "a new subcommand"}])
         self.assertEqual(state["owners"]["prose"], ["README.md", "CHANGELOG.md"])
-        self.assertEqual(state["prose"]["files"], ["README.md", "CHANGELOG.md"])
-
-    def test_addendum_heading_off_prose_paths_is_refused(self):
-        self.at_build()
-        self.build("### app.py\n- a")
-        for stage in ("gate", "prose"):
-            self.refused(stage, "app.py")
-        self.assertEqual(self.job_state()["owners"]["prose"], ["README.md"])
-
-    def test_near_miss_addendum_heading_is_refused(self):
-        self.at_build()
         self.build()
-        for heading in ("## Docs brief addendum:", "### Docs brief addendum", "## Docs-brief addendum",
-                        "## docs_brief_addendum", "## Docs brief addendum "):
-            (self.d / "build.md").write_text(f"STATUS: READY\n\n{heading}\nnone\n")
-            for stage in ("gate", "prose"):
-                self.refused(stage, "Docs brief addendum")
-
-    def test_gate_failure_naming_a_prose_file_needs_a_new_entry(self):
-        self.after_first_prose("### README.md\n- one")
-        (self.d / "round-1" / "checks.md").write_text("GATE: FAIL\nCOMMIT: x\n")
-        (self.d / "round-1" / "checks.log").write_text("README.md: line too long\n")
-        self.build("### README.md\n- one")
-        self.refused("gate", "README.md", "## Docs brief addendum")
-        self.refused("prose", "README.md", "## Docs brief addendum")
-        self.build("### README.md\n- one\n- fix the long line")
-        self.refused("gate", "prose")
         self.ok("prose")
+        self.assertEqual(self.job_state()["prose"]["files"], ["README.md", "CHANGELOG.md"])
 
-    def test_dropping_a_seen_entry_is_refused(self):
-        self.after_first_prose("### README.md\n- keep me")
-        self.build("### README.md\n- other")
-        for stage in ("gate", "prose"):
-            self.refused(stage, "keep me")
-
-    def test_dropping_one_of_two_equal_entries_is_refused(self):
-        self.after_first_prose("### README.md\n- a\n- a")
-        self.build("### README.md\n- a")
-        self.refused("gate", "- a")
-
-    def test_files_line_with_an_annotation_is_refused(self):
-        self.at_spec()
-        self.spec(files="README.md (new section)", brief="none")
-        res = self.job("owners", JOB)
+    def test_brief_add_refuses_and_leaves_job_json_unchanged(self):
+        self.at_build()
+        cases = [("app.py", "a fact", "prose_paths"), ("docs/*.md", "a fact", "docs/*.md"),
+                 ("my notes.md", "a fact", "my notes.md"), ("../README.md", "a fact", "../README.md"),
+                 ("README.md", "  ", "empty")]
+        for path, fact, word in cases:
+            before = self.job_bytes(JOB)
+            res = self.brief_add(path, fact)
+            self.assertNotEqual(res.returncode, 0, path)
+            self.assertNotIn("Traceback", res.stderr)
+            self.assertIn(word, res.stderr)
+            self.assertEqual(self.job_bytes(JOB), before)
+        self.write_job(**{**self.job_state(), "stage": "prose"})
+        before = self.job_bytes(JOB)
+        res = self.brief_add("README.md")
         self.assertNotEqual(res.returncode, 0)
-        self.assertIn("README.md (new section)", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertIn("only in build", res.stderr)
+        self.assertEqual(self.job_bytes(JOB), before)
+        self.write_job(stage="build", branch=BRANCH, round=1, worktree=str(self.wt), round_head=self.head())
+        before = self.job_bytes(JOB)
+        res = self.brief_add("README.md")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertIn("no owners", res.stderr)
+        self.assertEqual(self.job_bytes(JOB), before)
 
-    def test_no_prose_owners_round_one_goes_to_gate_unless_the_addendum_adds_a_file(self):
+    def test_brief_add_md_lists_entries_by_file_in_first_entry_order(self):
+        self.at_build()
+        for path, fact in (("CHANGELOG.md", "one"), ("README.md", "two"), ("CHANGELOG.md", "three")):
+            self.assertEqual(self.brief_add(path, fact).returncode, 0)
+        self.build()
+        self.ok("prose")
+        self.assertEqual((self.d / "brief-add.md").read_text(),
+                         "# Brief additions\n\n### CHANGELOG.md\n- round 1: one\n- round 1: three\n\n"
+                         "### README.md\n- round 1: two\n")
+
+    def test_no_prose_owners_goes_to_gate_until_brief_add_adds_a_file(self):
         self.at_build()
         self.write_job(**{**self.job_state(), "owners": {"prose": [], "build": ["app.py"]}})
         self.build()
         self.refused("prose", "gate")
         self.ok("gate")
-        self.assertNotIn("addendum_seen", self.job_state())
         self.write_job(**{**self.job_state(), "stage": "build"})
-        self.build("### CHANGELOG.md\n- a new key")
+        self.assertEqual(self.brief_add("CHANGELOG.md", "a new key").returncode, 0)
         self.refused("gate", "prose")
         self.ok("prose")
         self.assertEqual(self.job_state()["prose"]["files"], ["CHANGELOG.md"])
@@ -697,30 +761,57 @@ class OwnersTest(Env):
         self.refused("gate", "prose")
         self.ok("prose")
 
-    def test_writer_may_commit_a_file_the_addendum_added(self):
+    def test_writer_may_commit_a_file_brief_add_added(self):
         self.at_build()
-        self.build("### CHANGELOG.md\n- a line")
+        self.assertEqual(self.brief_add("CHANGELOG.md", "a line").returncode, 0)
+        self.build()
         self.ok("prose")
         self.commit(self.wt, {"CHANGELOG.md": "# Changes\n"})
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
-        (self.d / "prose.md").write_text("STATUS: READY\n\n## Summary\n- done\n")
+        (self.d / "prose.md").write_text("STATUS: READY\n\n## Summary\n- done\n\n## Log\n### Round 1\nwrote it\n")
         self.ok("gate")
 
-    def test_passed_gate_or_a_failure_naming_no_prose_file_goes_to_gate(self):
+    def test_real_gate_failure_naming_a_prose_file_needs_a_brief_add_this_round(self):
+        self.after_real_gate_failure("FAIL: README.md: line too long\n")
+        self.build()
+        for stage in ("gate", "prose"):
+            self.refused(stage, "README.md", "brief-add")
+        self.assertEqual(self.brief_add("README.md", "the link check fails on the long line").returncode, 0)
+        self.refused("gate", "prose")
+        self.ok("prose")
+
+    def test_a_brief_add_from_an_earlier_round_does_not_cover_a_gate_failure(self):
+        self.at_build()
+        self.assertEqual(self.brief_add("README.md", "round one fact").returncode, 0)
+        self.build()
+        self.ok("prose")
+        self.write_job(**{**self.job_state(), "round": 2, "stage": "build"})
+        (self.d / "round-2").mkdir()
+        (self.d / "round-1" / "checks.md").write_text("GATE: FAIL\nCOMMIT: x\n")
+        (self.d / "round-1" / "checks.log").write_text("README.md: line too long\n")
+        self.build()
+        self.refused("prose", "README.md", "brief-add")
+
+    def test_a_longer_path_needs_no_brief_add(self):
+        self.after_real_gate_failure("templates/README.md and README.md.bak and xREADME.md\n")
+        self.build()
+        self.ok("prose")
+
+    def test_passed_gate_or_a_failure_naming_no_prose_file_needs_no_brief_add(self):
         self.after_first_prose()
         self.build()
         for gate, log in (("PASS", "README.md: line too long\n"), ("FAIL", "app.py: test failed\n")):
             (self.d / "round-1" / "checks.md").write_text(f"GATE: {gate}\nCOMMIT: x\n")
             (self.d / "round-1" / "checks.log").write_text(log)
-            self.ok("gate")
+            self.ok("prose")
             self.write_job(**{**self.job_state(), "stage": "build"})
 
-    def test_gate_failure_in_checks_md_only_needs_a_new_entry(self):
+    def test_gate_failure_in_checks_md_only_needs_a_brief_add(self):
         self.after_first_prose()
         (self.d / "round-1" / "checks.md").write_text("GATE: FAIL\nCOMMIT: x\n\nleak in README.md\n")
         (self.d / "round-1" / "checks.log").write_text("ok\n")
         self.build()
-        self.refused("gate", "README.md", "## Docs brief addendum")
+        self.refused("prose", "README.md", "brief-add")
 
     def test_gate_failure_without_a_log_is_refused(self):
         self.after_first_prose()
@@ -729,113 +820,30 @@ class OwnersTest(Env):
         for stage in ("gate", "prose"):
             self.refused(stage, "checks.log is missing")
 
-    def test_entry_under_another_file_does_not_cover_a_gate_failure(self):
+    def test_entry_for_another_file_does_not_cover_a_gate_failure(self):
         self.after_first_prose()
         (self.d / "round-1" / "checks.md").write_text("GATE: FAIL\nCOMMIT: x\n")
         (self.d / "round-1" / "checks.log").write_text("README.md: line too long\n")
-        self.build("### CHANGELOG.md\n- fix it")
+        self.build()
+        self.assertEqual(self.brief_add("CHANGELOG.md", "fix it").returncode, 0)
         res = self.refused("prose", "README.md")
-        self.assertIn("`### README.md`", res.stderr)
+        self.assertIn("brief-add 001-add-dark-mode README.md", res.stderr)
 
-    def test_the_same_check_failing_twice_takes_a_repeated_entry(self):
-        self.after_first_prose("### README.md\n- fix the long line")
-        (self.d / "round-1" / "checks.md").write_text("GATE: FAIL\nCOMMIT: x\n")
-        (self.d / "round-1" / "checks.log").write_text("README.md: line too long\n")
-        self.build("### README.md\n- fix the long line\n- fix the long line")
-        self.refused("gate", "prose")
-        self.ok("prose")
-
-    def test_a_longer_path_is_not_the_prose_file(self):
-        self.after_first_prose()
-        (self.d / "round-1" / "checks.md").write_text("GATE: FAIL\nCOMMIT: x\n")
-        (self.d / "round-1" / "checks.log").write_text("templates/README.md and README.md.bak and xREADME.md\n")
-        (self.d / "round-1" / "review-b.md").write_text("VERDICT: CHANGES\n\ntemplates/README.md is wrong\n")
-        self.build()
-        self.ok("gate")
-        self.write_job(**{**self.job_state(), "stage": "build"})
-        (self.d / "round-1" / "review-b.md").write_text("VERDICT: CHANGES\n\nFix README.md.\n")
-        self.refused("gate", "prose")
-
-    def test_changes_verdict_without_a_space_counts(self):
-        self.after_first_prose()
-        (self.d / "round-1" / "review-b.md").write_text("VERDICT:CHANGES\n\nREADME.md is wrong\n")
-        self.build()
-        self.refused("gate", "prose")
-        self.ok("prose")
-
-    def test_only_the_previous_rounds_reviews_count(self):
-        self.after_first_prose()
-        self.write_job(**{**self.job_state(), "round": 3})
-        (self.d / "round-3").mkdir()
-        (self.d / "round-1" / "review-b.md").write_text("VERDICT: CHANGES\n\nREADME.md is wrong\n")
-        self.build()
-        self.ok("gate")
-
-    def test_leftover_docs_brief_is_refused(self):
+    def test_leftover_docs_brief_line_is_refused(self):
         self.at_build()
         self.build()
-        for heading in ("## Docs brief", "## Docs Brief", "## Docs brief ", "## Docs brief:", "### Docs-brief"):
-            (self.d / "build.md").write_text(
-                f"STATUS: READY\n\n## Docs brief addendum\nnone\n\n{heading}\n### README.md\n- a\n")
+        for heading in ("## Docs brief addendum", "## Docs brief", "## Docs brief:", "## Docs briefs"):
+            (self.d / "build.md").write_text(f"STATUS: READY\n\n{heading}\nnone\n\n## Log\nx\n")
             for stage in ("gate", "prose"):
-                self.refused(stage, "## Docs brief addendum")
+                res = self.refused(stage, repr(heading))
+                self.assertIn("brief-add", res.stderr)
 
-    def test_prose_file_named_like_the_docs_brief_is_a_heading(self):
-        self.set_config(prose_paths=["README.md", "docs/docs-brief.md", "docs/docs_brief.md"])
-        self.at_build()
-        self.build("### docs/docs-brief.md\n- a fact\n### `docs/docs_brief.md`\n- another")
-        self.ok("prose")
-        self.assertEqual(self.job_state()["prose"]["files"], ["README.md", "docs/docs-brief.md", "docs/docs_brief.md"])
-
-    def test_gate_failure_in_a_file_named_like_the_docs_brief_can_be_answered(self):
-        self.set_config(prose_paths=["docs/docs_brief.md"])
-        self.after_first_prose()
-        self.write_job(**{**self.job_state(), "owners": {"prose": ["docs/docs_brief.md"], "build": ["app.py"]}})
-        (self.d / "round-1" / "checks.md").write_text("GATE: FAIL\nCOMMIT: x\n")
-        (self.d / "round-1" / "checks.log").write_text("FAIL: link check in docs/docs_brief.md\n")
-        self.build()
-        self.refused("prose", "`### docs/docs_brief.md`")
-        self.build("### docs/docs_brief.md\n- link check fails: fix the link")
-        self.ok("prose")
-
-    def test_extensionless_prose_file_named_like_the_docs_brief_is_a_heading(self):
-        self.set_config(prose_paths=["README.md", "DOCS_BRIEF"])
-        self.at_build()
-        self.build("### DOCS_BRIEF\n- a fact from the code")
-        self.ok("prose")
-        self.assertIn("DOCS_BRIEF", self.job_state()["prose"]["files"])
-
-    def test_gate_failure_in_an_extensionless_docs_brief_file_can_be_answered(self):
-        self.set_config(prose_paths=["DOCS_BRIEF"])
-        self.after_first_prose()
-        self.write_job(**{**self.job_state(), "owners": {"prose": ["DOCS_BRIEF"], "build": ["app.py"]}})
-        (self.d / "round-1" / "checks.md").write_text("GATE: FAIL\nCOMMIT: x\n")
-        (self.d / "round-1" / "checks.log").write_text("FAIL: link check in DOCS_BRIEF\n")
-        self.build()
-        self.refused("prose", "`### DOCS_BRIEF`")
-        self.build("### `DOCS_BRIEF`\n- link check fails: fix the link")
-        self.refused("gate", "prose")
-        self.ok("prose")
-
-    def test_docs_brief_named_heading_off_prose_paths_is_a_near_miss(self):
-        self.at_build()
-        for path in ("DOCS_BRIEF", "docs/docs-brief.md"):
-            self.build(f"### {path}\n- a")
-            for stage in ("gate", "prose"):
-                self.refused(stage, "## Docs brief addendum")
-
-    def test_addendum_heading_without_entries_is_refused(self):
-        self.after_first_prose()
-        self.build("### CHANGELOG.md\n### README.md\n- a")
-        for stage in ("gate", "prose"):
-            self.refused(stage, "CHANGELOG.md", "no entries")
-
-    def test_bad_addendum_heading_paths_are_refused(self):
-        self.at_build()
-        for path in ("docs/*.md", "my notes.md", "../README.md"):
-            self.build(f"### {path}\n- a")
-            for stage in ("gate", "prose"):
-                self.refused(stage, path)
+    def test_files_line_with_an_annotation_is_refused(self):
+        self.at_spec()
+        self.spec(files="README.md (new section)", brief="none")
+        res = self.job("owners", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("README.md (new section)", res.stderr)
 
     def test_files_section_skips_fences_and_refuses_none(self):
         self.at_spec()
@@ -849,13 +857,14 @@ class OwnersTest(Env):
             self.assertIn(repr(files.removeprefix("- ")), res.stderr)
             self.assertEqual(self.job_bytes(JOB), before)
 
-    def test_malformed_owners_or_addendum_seen_is_refused(self):
+    def test_malformed_owners_or_brief_add_is_refused(self):
         self.after_first_prose()
         self.build()
         good = self.job_state()
         for fields in ({"owners": {}}, {"owners": None}, {"owners": {"prose": "README.md", "build": []}},
-                       {"addendum_seen": "x"}, {"addendum_seen": None}, {"addendum_seen": {}},
-                       {"addendum_seen": [["README.md"]]}, {"addendum_seen": [], "prose": None}):
+                       {"brief_add": "x"}, {"brief_add": None}, {"brief_add": {}}, {"brief_add": [["README.md", "a"]]},
+                       {"brief_add": [{"round": "1", "path": "README.md", "fact": "a"}]},
+                       {"brief_add": [{"round": 1, "path": "README.md"}]}):
             self.write_job(**{**good, **fields})
             for stage in ("gate", "prose"):
                 self.refused(stage, "job.json")
@@ -877,12 +886,13 @@ class OwnersTest(Env):
         self.refused("gate", "README.md")
         self.ok("prose")
         self.assertEqual(self.job_state()["prose"]["files"], ["README.md"])
+        self.assertFalse((self.d / "brief-add.md").exists())
         self.write_job(stage="build", branch=BRANCH, round=1, worktree=str(self.wt), round_head=self.head())
         (self.d / "build.md").write_text("STATUS: READY\n\n## Docs brief\nnone\n")
         self.ok("gate")
         state = self.job_state()
         self.assertNotIn("owners", state)
-        self.assertNotIn("addendum_seen", state)
+        self.assertNotIn("brief_add", state)
 
 
 class ProseStatusWordsTest(unittest.TestCase):
@@ -900,11 +910,12 @@ class ProseStatusWordsTest(unittest.TestCase):
 
     def test_builder_writes_a_docs_brief_and_never_edits_prose(self):
         builder = (self.ROOT / ".claude" / "agents" / "builder.md").read_text()
-        self.assertIn("## Docs brief addendum", builder)
+        self.assertIn('<main checkout>/factory/bin/job brief-add <job-id> <path> "<fact>"', builder)
+        self.assertNotIn("## Docs brief addendum", builder)
         self.assertRegex(builder, r"Never create, edit, delete or rename a file that matches `prose_paths`")
         self.assertRegex(builder, r"finish with `STATUS: READY` while `checks.sh` fails")
-        self.assertIn("every failure comes from prose the spec's Docs brief or the addendum asks for", builder)
-        self.assertIn("names each failing check and the\nbrief item that fixes it", builder)
+        self.assertIn("every failure belongs to a `[prose]` acceptance criterion", builder)
+        self.assertIn("names each failing check and the `[prose]` criterion it\nbelongs to", builder)
 
     def test_writer_runs_checks_and_blocks_on_an_unsupported_brief_item(self):
         writer = (self.ROOT / ".claude" / "agents" / "prose-writer.md").read_text()
