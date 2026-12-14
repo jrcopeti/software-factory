@@ -137,8 +137,8 @@ The other routes out of `build`, `prose`, `gate` and `review`:
                                                                    ─────── 5.5–11
 ```
 
-In this repo nearly every job changes a prose file (each step adds a CHANGELOG line), so round 1
-almost always runs the prose-writer. The savings come in later rounds and in fix passes.
+A job whose `## Files` names a prose file always runs the prose-writer in round 1. The savings come
+in later rounds and in fix passes, and in round 1 only for jobs with no prose files.
 
 We considered keeping prose in every round (34a's rule), which keeps the ticks fresh but spawns an
 agent with nothing to do, and an agent that sorts findings between the builder and the

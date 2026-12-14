@@ -91,7 +91,8 @@ failure costs a fix pass, not a round. This fixes what jobs 072 (step 34, #243) 
 | 8 | `CHANGELOG.md` | The stale-claim rule; the #243 entry reworded. |
 
 Each step's spec puts its rows in `## Files` and the Docs brief, so its prose-writer writes them.
-Every step adds its `CHANGELOG.md` Unreleased line.
+Every step adds its `CHANGELOG.md` Unreleased line. If the CHANGELOG has moved by the time a step
+is specced, the step's spec names the file where it lives then.
 
 ## Open
 
