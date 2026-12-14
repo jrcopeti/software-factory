@@ -1083,3 +1083,5 @@ brief still allows a space in a path.
 The round-3 adversarial review found that near-misses of the old heading, such as `## Docs Brief` or
 `## Docs brief:`, still slipped through, so any heading containing "docs brief" other than the exact
 addendum heading is now refused.
+Round 4 widened that check too far: a `### <path>` heading such as `### docs/docs-brief.md` was refused
+as a near-miss, so round 5 leaves headings that name a path out of the scan.
