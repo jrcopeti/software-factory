@@ -169,9 +169,8 @@ review finding and what you did about it, or why you didn't change anything.
   number, as `<n>. [x] [build] <criterion>: <evidence>`. Re-check each one this round and
   never copy a tick from an earlier round. `advance` refuses `build → gate` and
   `build → prose` while one is missing or marked `[ ]`.
-- Write no line starting with `## Docs brief`: for a job with `owners`, `advance` refuses it.
+- Write no line starting with `## Docs brief`: `advance` refuses it.
   Facts for the prose-writer go through `job brief-add`.
-- A job whose `job.json` has no `owners` key still uses the old `## Docs brief` in build.md.
 
 `## Summary` is 3 to 5 short bullets a human can skim on the dashboard. The
 detail goes in the sections below it.
