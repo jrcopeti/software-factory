@@ -1080,3 +1080,6 @@ round: `VERDICT:CHANGES` without a space counts, a gate failure in `checks.md` c
 `templates/README.md` isn't `README.md`), a malformed `owners` or `addendum_seen` is refused, a leftover
 `## Docs brief`, an empty addendum heading and `none` in `## Files` are refused, and the old `build.md`
 brief still allows a space in a path.
+The round-3 adversarial review found that near-misses of the old heading, such as `## Docs Brief` or
+`## Docs brief:`, still slipped through, so any heading containing "docs brief" other than the exact
+addendum heading is now refused.
