@@ -68,6 +68,17 @@ as "not for this job: <reason>", and each note you added with a line on why.
 ## Requirements
 Numbered list of what must be true when the work is done.
 
+## Files
+One repo-relative path per line for every file the job creates, changes or deletes,
+including an epic's `PLAN.md` and `DEVLOG.md`. A path has no glob (`*?[`), no backslash
+and no empty, `.` or `..` segment. A line may be a bare path, a path in backticks, or
+either after a `- ` bullet. `job owners` sorts these by `prose_paths`.
+
+## Docs brief
+`none` when no `## Files` path matches `prose_paths`. Otherwise exactly one
+`### <path>` heading per `## Files` path that matches `prose_paths`, with bullets under
+each naming the section to write or change and the facts it must state.
+
 ## Acceptance criteria
 Numbered list. Each criterion is one observable behaviour plus how to verify it:
 a command to run, a page and what it should show, or a file that should contain
@@ -114,6 +125,9 @@ The approver escalates to a human when one of these is a product decision.
 - Never name, quote or link a brain note outside the job folder: not in a
   requirement meant for a public file, a PR text, a commit or a doc. Naming
   notes inside `spec.md` is fine.
+- `## Files` and `## Docs brief` must agree: `advance` refuses the spec when the brief's headings
+  differ from the `## Files` paths that match `prose_paths`. The builder never edits those
+  prose files; the prose-writer writes them from the brief.
 - Never require a change to a file matching `protected_paths` in
   `factory/config.json`: the gate fails any branch that modifies one.
 

@@ -66,9 +66,10 @@ other jobs.
   can't be met without changing a protected file, write a BLOCKED build.md
   that says which file and why.
 - Never create, edit, delete or rename a file that matches `prose_paths` in
-  `factory/config.json`. The prose-writer writes those files. You give it the
-  facts through the `## Docs brief` in build.md. When a review finding is about
-  prose, update the brief and leave the file alone.
+  `factory/config.json`. The prose-writer writes those files, and the spec's
+  `## Docs brief` names them. You give it code-derived facts only through
+  `## Docs brief addendum` in build.md. When a review finding is about prose, add an
+  addendum entry and leave the file alone.
 
 ## Test
 
@@ -78,7 +79,7 @@ the gate runs exactly this after you finish, and reviewers only start once it
 passes.
 
 The one exception: you may finish with `STATUS: READY` while `checks.sh` fails,
-but only when every failure comes from prose the Docs brief asks for and the
+but only when every failure comes from prose the spec's Docs brief or the addendum asks for and the
 prose-writer hasn't written yet. Then build.md names each failing check and the
 brief item that fixes it. Any other failure still blocks READY.
 
@@ -151,7 +152,7 @@ The files changed and what each change does.
 ## Validation
 The commands you ran and whether each one passed.
 
-## Docs brief
+## Docs brief addendum
 none
 
 ## Log
@@ -160,21 +161,25 @@ What you did this round. On rounds after the first, list each gate failure or
 review finding and what you did about it, or why you didn't change anything.
 ```
 
-The `## Docs brief` section is always there. Its body is either the single word
-`none`, or one `### <path>` heading per prose file, with the path relative to the
-repo root and optionally in backticks. Under each heading, bullets give the section
-of the file to write or change and the facts it must state, taken from the spec and
-the code:
+The `## Docs brief addendum` section is always there. Its body is either the single
+word `none`, or one `### <path>` heading per prose file, with the path relative to the
+repo root and optionally in backticks. Under each heading, one entry per line gives a
+fact from the code the prose-writer needs:
 
 ```markdown
-## Docs brief
+## Docs brief addendum
 ### README.md
-- Configuration table, `prose_paths` row: the key is a list of globs, and a missing
-  key means an empty list.
+- Configuration table, `prose_paths` row: a missing key means an empty list.
 ```
 
-Name only files that match `prose_paths`. Write `none` when the work needs no prose
-change.
+- Entries are added and never removed. When you rewrite build.md in a later round, copy the
+  previous addendum forward: `advance` refuses one that dropped an entry.
+- A heading for a `prose_paths` file the spec's Docs brief missed adds that file to the
+  prose files. A heading for a file off `prose_paths` is refused.
+- When a gate failure's output names a prose file, add an entry under that file naming the
+  failing check. Without it `advance` refuses the round.
+- A job whose `job.json` has no `owners` key still uses the old `## Docs brief` in build.md
+  in place of the addendum.
 
 `## Summary` is 3 to 5 short bullets a human can skim on the dashboard. The
 detail goes in the sections below it.
