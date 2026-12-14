@@ -1073,3 +1073,10 @@ entry (`addendum_seen` records what the writer got), and `advance` routes to pro
 prose file needs a new entry under that file. Jobs without `owners` keep the old rule. Tests in
 `tests/test_prose.py` cover each path through the `job` CLI. The prose files (GLOSSARY, README, CHANGELOG) go
 through the prose-writer under the old rule, since this job was specced before the step landed.
+The adversarial review then caught a dropped duplicate entry and a `## Files` line with a note after
+the path, so whitespace is refused in the new paths. The owner's PR review sent it back for a third
+round: `VERDICT:CHANGES` without a space counts, a gate failure in `checks.md` counts and a missing
+`checks.log` is refused, a repeated entry counts as new, paths match only as whole paths (so
+`templates/README.md` isn't `README.md`), a malformed `owners` or `addendum_seen` is refused, a leftover
+`## Docs brief`, an empty addendum heading and `none` in `## Files` are refused, and the old `build.md`
+brief still allows a space in a path.
