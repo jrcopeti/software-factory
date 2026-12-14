@@ -774,9 +774,11 @@ class OwnersTest(Env):
     def test_leftover_docs_brief_is_refused(self):
         self.at_build()
         self.build()
-        (self.d / "build.md").write_text("STATUS: READY\n\n## Docs brief\n### README.md\n- a\n")
-        for stage in ("gate", "prose"):
-            self.refused(stage, "## Docs brief addendum")
+        for heading in ("## Docs brief", "## Docs Brief", "## Docs brief ", "## Docs brief:", "### Docs-brief"):
+            (self.d / "build.md").write_text(
+                f"STATUS: READY\n\n## Docs brief addendum\nnone\n\n{heading}\n### README.md\n- a\n")
+            for stage in ("gate", "prose"):
+                self.refused(stage, "## Docs brief addendum")
 
     def test_addendum_heading_without_entries_is_refused(self):
         self.after_first_prose()
