@@ -82,3 +82,6 @@ New tests in `tests/test_reviews.py` drive `job advance` on an untagged finding,
 advances to `approve`, an adversarial `[build] [PROVED]` finding is well formed, and `needs-human`
 is allowed while a tag is bad. The builder wrote the `GLOSSARY.md` Finding tag entry, since
 `GLOSSARY.md` isn't in the live `prose_paths`.
+
+The adversarial review found that a numbered line or a `## ` heading pasted in a code fence was
+read as a finding or as the section's end, so the findings scan now indents fenced lines first.
