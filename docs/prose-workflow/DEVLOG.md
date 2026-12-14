@@ -58,3 +58,27 @@ route, and a new test drives `advance gate` on a job with no `owners`. The fixtu
 `tests/test_resolve.py` and `tests/test_reviews.py` gained an `owners` key. The prose-writer drops
 the Glossary's sentence about jobs without `owners`. `bash factory/checks.sh` passed before the
 gate.
+
+## 2026-12-14: step 3 built (#259)
+
+Step 3 (Tagged findings) makes every reviewer start each numbered finding with `[build]` or
+`[prose]`. The code, spec, security, UI and UX reviewers show `[build]` in their `## Findings`
+layout and state the rule: `[prose]` only when the whole fix lies in an `owners.prose` file from
+`job.json` that the finding names, everything else `[build]`. The adversarial reviewer puts the tag
+before its PROVED or REASONED marker under `## Caused by this change`. Its pinned brief is
+unchanged, since the rule sits in its `## Write review-adversarial.md` section.
+
+`malformed_reviews` in `factory/bin/job` now returns each malformed reviewer with a reason: no
+verdict on the first line, or a `VERDICT: CHANGES` review with no numbered finding, a finding whose
+tag isn't exactly `[build]` or `[prose]`, or a `[prose]` finding that names no `owners.prose` file.
+The refusal from `advance review → approve|build` and the `needs-human` escalation both print the
+reason, and the factory skill passes it to the reviewer on resume. `reviewer-spec` also re-checks
+every `[prose]` criterion and reads the `owners.prose` files for claims the round's diff makes
+false, every round.
+
+New tests in `tests/test_reviews.py` drive `job advance` on an untagged finding, a `[docs]` tag, a
+`[prose]` finding naming no prose file and a CHANGES review with no findings, each refused with
+`job.json` unchanged. Valid `[build]` and `[prose]` findings advance to `build`, an all-PASS round
+advances to `approve`, an adversarial `[build] [PROVED]` finding is well formed, and `needs-human`
+is allowed while a tag is bad. The builder wrote the `GLOSSARY.md` Finding tag entry, since
+`GLOSSARY.md` isn't in the live `prose_paths`.
