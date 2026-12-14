@@ -80,8 +80,8 @@ _Avoid_: file owners
 
 **Criterion tag**:
 The `[build]` or `[prose]` tag on each acceptance criterion in the spec, naming the owner of the file the
-criterion checks. `build.md` ticks the `[build]` ones and `prose.md` the `[prose]` ones, and `advance` refuses
-to move on while one is unticked.
+criterion checks. `build.md` ticks the `[build]` ones and `prose.md` the `[prose]` ones. `advance` refuses
+`build → gate|prose` while a `[build]` one is unticked and `prose → gate` while a `[prose]` one is.
 _Avoid_: criterion owner
 
 **Round**:

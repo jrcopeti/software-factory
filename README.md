@@ -88,8 +88,9 @@ Then `/factory run` takes the issues, `concurrency` at a time:
   files, and the builder passes facts it learns from the code with `job brief-add`. A path the spec missed
   joins the list. These files together are `owners.prose` in `job.json`. In a job with prose files, the
   prose-writer writes them with the humanizer skill every round, before the gate, and ticks the `[prose]`
-  acceptance criteria. `job` refuses to go on while a `[build]` or `[prose]` criterion is unticked, and it
-  refuses a builder edit to those files and a writer commit outside them.
+  acceptance criteria. `job` refuses to move a job from `build` to the prose or gate stage while a `[build]`
+  criterion is unticked, and from `prose` to the gate while a `[prose]` one is. It also refuses a builder edit to
+  those files and a writer commit outside them.
 - The gate runs the project's checks. The review is a round of reviewers picked from the issue's
   risk and the surfaces it touches (code, spec, adversarial, security, and UX and UI when `frontend` is
   on). If a reviewer fails the PR, the builder fixes it and a new round runs, up to `max_rounds`.
