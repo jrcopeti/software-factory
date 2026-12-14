@@ -1116,3 +1116,5 @@ so an earlier round's READY can't be carried over. `job brief-add` replaces the 
 `advance build → prose` writes the entries to `brief-add.md`. The addendum parsing, its tests and
 `addendum_seen` are gone. `tests/test_resolve.py` needed the Log heading in its `prose.md` fixtures
 too. `checks.sh` passed before review.
+The round-1 adversarial review showed that a fact with a line break could add a fake `### <path>`
+heading to `brief-add.md`, so round 2 refuses such a fact.
