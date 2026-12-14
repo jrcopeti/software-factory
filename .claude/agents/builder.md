@@ -67,10 +67,11 @@ other jobs.
   that says which file and why.
 - Never create, edit, delete or rename a file that matches `prose_paths` in
   `factory/config.json`. The prose-writer writes those files, and the spec's
-  `## Docs brief` names them. You give it code-derived facts only through
-  `## Docs brief addendum` in build.md. When a review finding or the owner's feedback
-  is about prose, add an addendum entry under that file and leave the file alone:
-  `advance` routes feedback to the prose-writer only through a new entry.
+  `## Docs brief` names them. You give it code-derived facts only with
+  `<main checkout>/factory/bin/job brief-add <job-id> <path> "<fact>"`, one fact per call.
+  Run the main checkout's script, never the worktree's copy. When a review finding or the
+  owner's feedback is about prose, pass it the same way and leave the file alone. An entry
+  is never edited or removed, and a `prose_paths` file the spec missed joins the prose files.
 
 ## Test
 
@@ -80,11 +81,14 @@ the gate runs exactly this after you finish, and reviewers only start once it
 passes.
 
 The one exception: you may finish with `STATUS: READY` while `checks.sh` fails,
-but only when every failure comes from prose the spec's Docs brief or the addendum asks for and the
-prose-writer hasn't written yet. Then build.md names each failing check and the
-brief item that fixes it, and the addendum gets a new entry under that prose file naming
-the failing check: without one, `advance` routes the round to the gate, and the next
-round is refused. Any other failure still blocks READY.
+but only when every failure belongs to a `[prose]` acceptance criterion the prose-writer
+hasn't met yet. Then build.md names each failing check and the `[prose]` criterion it
+belongs to. After a gate failure whose output (`checks.md` or `checks.log`) names a prose
+file, run `job brief-add` for that file in the current round, naming the failing check:
+without it `advance` refuses the round. Any other failure still blocks READY.
+
+When the Stop hook reports such a prose-only failure, reply to that one nudge by stopping
+again without changes: the hook lets the second stop through.
 
 Then verify every acceptance criterion and record the evidence in build.md: the
 command you ran and its result, or what the page showed.
@@ -149,14 +153,11 @@ STATUS: READY
 The files changed and what each change does.
 
 ## Acceptance criteria
-1. [x] <criterion>: <evidence>
-2. [x] ...
+<n>. [x] [build] <criterion>: <evidence>
+<n>. [x] [build] ...
 
 ## Validation
 The commands you ran and whether each one passed.
-
-## Docs brief addendum
-none
 
 ## Log
 ### Round <N>
@@ -164,29 +165,13 @@ What you did this round. On rounds after the first, list each gate failure or
 review finding and what you did about it, or why you didn't change anything.
 ```
 
-The `## Docs brief addendum` section is always there. Its body is either the single
-word `none`, or a `### <path>` heading for each prose file you have facts for, with the
-path relative to the repo root and optionally in backticks. Under each heading, one entry
-per line gives a fact from the code the prose-writer needs:
-
-```markdown
-## Docs brief addendum
-### README.md
-- Configuration table, `prose_paths` row: a missing key means an empty list.
-```
-
-- Entries are added and never removed. When you rewrite build.md in a later round, copy the
-  previous addendum forward verbatim, line for line, under the same headings: `advance`
-  refuses one that dropped or changed an entry.
-- Every heading needs at least one entry under it: `advance` refuses an empty one. A
-  heading with an entry for a `prose_paths` file the spec's Docs brief missed adds that
-  file to the prose files. A heading for a file off `prose_paths` is refused.
-- When a gate failure's output (`checks.md` or `checks.log`) names prose files, each one
-  needs a new entry under its heading naming the failing check. Without it `advance`
-  refuses the round.
-- Don't write a `## Docs brief` section: for a job with `owners`, `advance` refuses it.
-- A job whose `job.json` has no `owners` key still uses the old `## Docs brief` in build.md
-  in place of the addendum.
+- `## Acceptance criteria` lists only the spec's `[build]` criteria, each with the spec's
+  number, as `<n>. [x] [build] <criterion>: <evidence>`. Re-check each one this round and
+  never copy a tick from an earlier round. `advance` refuses `build → gate` and
+  `build → prose` while one is missing or marked `[ ]`.
+- Write no line starting with `## Docs brief`: for a job with `owners`, `advance` refuses it.
+  Facts for the prose-writer go through `job brief-add`.
+- A job whose `job.json` has no `owners` key still uses the old `## Docs brief` in build.md.
 
 `## Summary` is 3 to 5 short bullets a human can skim on the dashboard. The
 detail goes in the sections below it.

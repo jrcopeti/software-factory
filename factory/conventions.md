@@ -63,9 +63,9 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
 ## Public prose
 
 - The builder never edits a file on `prose_paths`. The spec's `## Files` and `## Docs brief` decide the
-  prose files, plus any a builder's addendum heading adds, and `job owners` splits the files by
-  `prose_paths` into `owners.prose`. The builder adds code-derived facts in `## Docs brief addendum` of
-  `build.md` and never removes one.
+  prose files, and `job owners` splits the files by `prose_paths` into `owners.prose`. The builder
+  passes code-derived facts with `job brief-add`, which appends them to `job.json`. No command edits
+  or removes one, and a new path joins `owners.prose`.
 - The prose-writer writes the files in `owners.prose`, with the humanizer skill, and states only claims
   either brief, the spec or the code supports.
 - A small-conflict fix on a prose file is only reworded, and never changes a claim.
