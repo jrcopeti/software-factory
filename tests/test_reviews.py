@@ -147,6 +147,18 @@ class TaggedFindingsTest(Env):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.job_state()["stage"], "build")
 
+    def test_numbered_line_in_a_code_fence_is_not_a_finding(self):
+        self.setup_round(adversarial=(
+            "VERDICT: CHANGES\n\n## Caused by this change\n1. [build] [PROVED] Steps. Test:\n"
+            "   ```\n2. not a finding, output of a command\n   ```\n"))
+        res = self.job("advance", JOB, "build")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "build")
+
+    def test_heading_in_a_code_fence_does_not_end_the_findings(self):
+        self.assert_malformed("1. [build] app.py:3 Example:\n```\n## Notes\n```\n2. app.py:9 Untagged.",
+                              "finding 2 has tag none, not [build] or [prose]")
+
     def test_needs_human_is_legal_while_a_review_has_a_bad_tag(self):
         self.setup_round(spec="VERDICT: CHANGES\n\n## Findings\n1. [Prose] README.md Fix it.\n")
         res = self.job("advance", JOB, "needs-human")

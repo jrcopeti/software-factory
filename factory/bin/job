@@ -207,7 +207,11 @@ def header(path):
 
 def section(path, heading):
     """Body of a `## heading` section, or None."""
-    m = re.search(rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)", path.read_text(), re.M | re.S)
+    return section_in(path.read_text(), heading)
+
+
+def section_in(text, heading):
+    m = re.search(rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
     return m.group(1).strip() if m else None
 
 
@@ -580,6 +584,16 @@ def missing_reviews(job):
     return [r for r in reviewers(job) if not (rd / f"review-{r}.md").exists()]
 
 
+def unfenced(text):
+    """Indent code-fence lines, so a numbered line or heading pasted in a fence isn't read as markdown."""
+    lines, fence = [], False
+    for line in text.split("\n"):
+        marker = re.match(r"\s*(```|~~~)", line)
+        lines.append("    " + line if fence or marker else line)
+        fence = fence != bool(marker)
+    return "\n".join(lines)
+
+
 def review_problem(job, r, path):
     """Why review-<r>.md is malformed, or None: no verdict on the first line,
     or a CHANGES review whose findings aren't each tagged [build] or [prose]."""
@@ -589,7 +603,7 @@ def review_problem(job, r, path):
     if verdict.group(1) == "PASS":
         return None
     heading = "Caused by this change" if r == "adversarial" else "Findings"
-    findings = re.split(r"^(?=\d+\. )", section(path, heading) or "", flags=re.M)
+    findings = re.split(r"^(?=\d+\. )", section_in(unfenced(path.read_text()), heading) or "", flags=re.M)
     findings = [f for f in findings if re.match(r"\d+\. ", f)]
     if not findings:
         return f"no tagged finding under `## {heading}`"
