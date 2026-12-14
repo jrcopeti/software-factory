@@ -798,6 +798,32 @@ class OwnersTest(Env):
         self.build("### docs/docs_brief.md\n- link check fails: fix the link")
         self.ok("prose")
 
+    def test_extensionless_prose_file_named_like_the_docs_brief_is_a_heading(self):
+        self.set_config(prose_paths=["README.md", "DOCS_BRIEF"])
+        self.at_build()
+        self.build("### DOCS_BRIEF\n- a fact from the code")
+        self.ok("prose")
+        self.assertIn("DOCS_BRIEF", self.job_state()["prose"]["files"])
+
+    def test_gate_failure_in_an_extensionless_docs_brief_file_can_be_answered(self):
+        self.set_config(prose_paths=["DOCS_BRIEF"])
+        self.after_first_prose()
+        self.write_job(**{**self.job_state(), "owners": {"prose": ["DOCS_BRIEF"], "build": ["app.py"]}})
+        (self.d / "round-1" / "checks.md").write_text("GATE: FAIL\nCOMMIT: x\n")
+        (self.d / "round-1" / "checks.log").write_text("FAIL: link check in DOCS_BRIEF\n")
+        self.build()
+        self.refused("prose", "`### DOCS_BRIEF`")
+        self.build("### `DOCS_BRIEF`\n- link check fails: fix the link")
+        self.refused("gate", "prose")
+        self.ok("prose")
+
+    def test_docs_brief_named_heading_off_prose_paths_is_a_near_miss(self):
+        self.at_build()
+        for path in ("DOCS_BRIEF", "docs/docs-brief.md"):
+            self.build(f"### {path}\n- a")
+            for stage in ("gate", "prose"):
+                self.refused(stage, "## Docs brief addendum")
+
     def test_addendum_heading_without_entries_is_refused(self):
         self.after_first_prose()
         self.build("### CHANGELOG.md\n### README.md\n- a")

@@ -508,10 +508,11 @@ def check_spec_brief(job, owners):
             + (f"; not prose files in `## Files`: {', '.join(extra)}" if extra else ""))
 
 
-def is_path_heading(line):
-    """A `### <path>` line naming a file, such as `### docs/docs-brief.md`, not a misspelt section heading."""
+def is_prose_heading(job, line):
+    """A `### <path>` line whose path is on prose_paths or in owners.prose, such as `### DOCS_BRIEF`,
+    so it names a prose file and is never a misspelt section heading."""
     p = line[4:].strip().strip("`") if line.startswith("### ") else ""
-    return bool(p) and not re.search(r"\s", p) and ("." in p or "/" in p)
+    return bool(p) and (p in job["owners"]["prose"] or bool(matching([p], CONFIG.get("prose_paths", []))))
 
 
 def addendum_entries(job):
@@ -522,7 +523,7 @@ def addendum_entries(job):
             "build.md has `## Docs brief`, but this job's prose files come from the spec: "
             "move its entries under `## Docs brief addendum`")
     near = [l.strip() for l in text.splitlines() if l.startswith("#") and l != "## Docs brief addendum"
-            and "docs brief" in re.sub(r"[-_]", " ", l.lower()) and not is_path_heading(l)]
+            and "docs brief" in re.sub(r"[-_]", " ", l.lower()) and not is_prose_heading(job, l)]
     require(not near, f"build.md has {near[:1]!r}, not the exact heading `## Docs brief addendum` "
                       "(no trailing space or text): this job's prose facts go under that heading only")
     body = section(path, "Docs brief addendum")
