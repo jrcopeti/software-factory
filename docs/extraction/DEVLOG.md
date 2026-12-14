@@ -1118,3 +1118,5 @@ so an earlier round's READY can't be carried over. `job brief-add` replaces the 
 too. `checks.sh` passed before review.
 The round-1 adversarial review showed that a fact with a line break could add a fake `### <path>`
 heading to `brief-add.md`, so round 2 refuses such a fact.
+Round 2's review found that a line break could still come in through the path under a glob in
+`prose_paths`, so round 3 refuses `\n` and `\r` in a path too.
