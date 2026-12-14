@@ -1085,3 +1085,6 @@ The round-3 adversarial review found that near-misses of the old heading, such a
 addendum heading is now refused.
 Round 4 widened that check too far: a `### <path>` heading such as `### docs/docs-brief.md` was refused
 as a near-miss, so round 5 leaves headings that name a path out of the scan.
+Round 5 still guessed a path from a `.` or `/`, so an extensionless prose file such as `DOCS_BRIEF` was
+refused. After the owner's feedback, round 6 skips a `### ` heading only when its path is on
+`prose_paths` or in `owners.prose`.
