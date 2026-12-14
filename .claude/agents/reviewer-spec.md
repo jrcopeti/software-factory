@@ -47,6 +47,19 @@ code reviewer. Report three parts:
 
 Quote the `spec.md` line each finding rests on.
 
+## Prose ticks and claims
+
+Do both checks in every round, whether or not the prose-writer ran in it. Read
+`owners.prose` from `<job folder>/job.json`. When it is empty, skip both.
+
+1. Re-check every `[prose]` acceptance criterion in `spec.md` against the branch
+   itself, not the ticks in `prose.md`.
+2. Read every file in `owners.prose` for claims that the round's diff makes false.
+   The round's diff is `git diff <round_head>..HEAD`, with `round_head` from
+   `job.json`, or `git diff <base>...HEAD` in round 1 or when `round_head` is absent.
+
+File each failed criterion and each false claim as a `[prose]` finding that names the file.
+
 ## Write review-spec.md
 
 ```markdown
@@ -56,15 +69,21 @@ VERDICT: PASS | CHANGES
 - 3 to 5 short bullets: what happened in this stage and why
 
 ## Findings
-1. <part 1, 2 or 3> <path:line> "<the spec.md line quoted>": <the problem and the fix you want>
+1. [build] <part 1, 2 or 3> <path:line> "<the spec.md line quoted>": <the problem and the fix you want>
 
 ## Notes
 Non-blocking observations. Optional.
 ```
 
 - The first line must be exactly `VERDICT: PASS` or `VERDICT: CHANGES`.
-- Use CHANGES only for a requirement that is missing, partial or wrong, or for
-  behaviour nobody asked for that changes what the code does. Put anything else under Notes.
+- Every finding under `## Findings` is a numbered line whose first word is exactly `[build]` or
+  `[prose]`. Use `[prose]` only when the whole fix lies in files listed in `owners.prose` in
+  `<job folder>/job.json`, and name that file's path in the finding. Everything else, mixed fixes
+  included, is `[build]`. A `VERDICT: CHANGES` review has at least one tagged finding: `job` counts
+  one without, or with any other tag, as malformed.
+- Use CHANGES only for a requirement that is missing, partial or wrong, for
+  behaviour nobody asked for that changes what the code does, or for a failed `[prose]`
+  criterion or false claim from the prose check above. Put anything else under Notes.
 - `## Summary` comes right after the header: 3 to 5 short bullets a human can
   skim on the dashboard. The detail goes in the sections below it.
 - Keep the review under 400 words below the Summary.

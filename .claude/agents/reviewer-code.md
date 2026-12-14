@@ -107,7 +107,7 @@ VERDICT: PASS | CHANGES
 - 3 to 5 short bullets: what happened in this stage and why
 
 ## Findings
-1. <path:line> <the problem and the fix you want>
+1. [build] <path:line> <the problem and the fix you want>
 
 ## Judgement calls
 - possible <smell name>: <path:line> `<the hunk quoted>`: <the fix>
@@ -117,6 +117,11 @@ Non-blocking observations. Optional.
 ```
 
 - The first line must be exactly `VERDICT: PASS` or `VERDICT: CHANGES`.
+- Every finding under `## Findings` is a numbered line whose first word is exactly `[build]` or
+  `[prose]`. Use `[prose]` only when the whole fix lies in files listed in `owners.prose` in
+  `<job folder>/job.json`, and name that file's path in the finding. Everything else, mixed fixes
+  included, is `[build]`. A `VERDICT: CHANGES` review has at least one tagged finding: `job` counts
+  one without, or with any other tag, as malformed.
 - Use CHANGES only for a breach of a documented standard (cite the file and the rule), a bug that
   doesn't depend on the spec, a weakened test, or a failed Docs, Tests, Brain context or Commits
   check above. A judgement call never sets CHANGES on its own. Put style preferences, process

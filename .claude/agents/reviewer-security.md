@@ -56,13 +56,18 @@ VERDICT: PASS | CHANGES
 - 3 to 5 short bullets: what happened in this stage and why
 
 ## Findings
-1. <path:line> <the problem, its impact, and the fix you want>
+1. [build] <path:line> <the problem, its impact, and the fix you want>
 
 ## Notes
 Non-blocking observations. Optional.
 ```
 
 - The first line must be exactly `VERDICT: PASS` or `VERDICT: CHANGES`.
+- Every finding under `## Findings` is a numbered line whose first word is exactly `[build]` or
+  `[prose]`. Use `[prose]` only when the whole fix lies in files listed in `owners.prose` in
+  `<job folder>/job.json`, and name that file's path in the finding. Everything else, mixed fixes
+  included, is `[build]`. A `VERDICT: CHANGES` review has at least one tagged finding: `job` counts
+  one without, or with any other tag, as malformed.
 - Use CHANGES only for real, blocking security problems in this branch's change.
   Don't block on pre-existing issues the change didn't make worse; mention
   them under Notes.

@@ -115,9 +115,9 @@ VERDICT: PASS | CHANGES
 - 3 to 5 short bullets: what you attacked and what broke
 
 ## Caused by this change
-1. [PROVED] <title>. Test: <the test, in full, and the command>. Input: … Expected: … Actual: …
+1. [build] [PROVED] <title>. Test: <the test, in full, and the command>. Input: … Expected: … Actual: …
    Damage: <one sentence>.
-2. [REASONED] <title>. Where: <file:line>. Why: <the argument>.
+2. [build] [REASONED] <title>. Where: <file:line>. Why: <the argument>.
    Not proved because: <why>. Check: <what the owner should look at>.
 
 ## Found, not caused by this change
@@ -128,6 +128,12 @@ Where you attacked and what survived.
 ```
 
 - The first line must be exactly `VERDICT: PASS` or `VERDICT: CHANGES`.
+- Every finding under `## Caused by this change` is a numbered line whose first word is exactly
+  `[build]` or `[prose]`, before its PROVED or REASONED marker. Use `[prose]` only when the whole
+  fix lies in files listed in `owners.prose` in `<job folder>/job.json`, and name that file's path
+  in the finding. Everything else, mixed fixes included, is `[build]`. A `VERDICT: CHANGES` review
+  has at least one tagged finding: `job` counts one without, or with any other tag, as malformed.
+  `job` doesn't check the findings under `## Found, not caused by this change`.
 - CHANGES when "Caused by this change" has any finding, PROVED or REASONED.
   Otherwise PASS.
 - Paste each breaking test in full: the builder can't see your scratch
