@@ -1006,6 +1006,7 @@ def cmd_brief_add(job, path, fact):
     check_path(path, "brief-add")
     require(matching([path], CONFIG.get("prose_paths", [])), f"{path} matches no prose_paths pattern")
     require(fact.strip(), "the fact is empty: name what the prose-writer must write")
+    require(not set(fact.strip()) & {"\n", "\r"}, "the fact has a line break: pass one line per `job brief-add` call")
     job.setdefault("brief_add", []).append({"round": job["round"], "path": path, "fact": fact.strip()})
     if path not in job["owners"]["prose"]:
         job["owners"]["prose"].append(path)

@@ -710,7 +710,8 @@ class OwnersTest(Env):
         self.at_build()
         cases = [("app.py", "a fact", "prose_paths"), ("docs/*.md", "a fact", "docs/*.md"),
                  ("my notes.md", "a fact", "my notes.md"), ("../README.md", "a fact", "../README.md"),
-                 ("README.md", "  ", "empty")]
+                 ("README.md", "  ", "empty"), ("README.md", "a\n### CHANGELOG.md\n- round 1: b", "line break"),
+                 ("README.md", "a\rb", "line break")]
         for path, fact, word in cases:
             before = self.job_bytes(JOB)
             res = self.brief_add(path, fact)
