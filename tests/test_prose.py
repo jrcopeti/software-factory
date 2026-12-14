@@ -780,6 +780,24 @@ class OwnersTest(Env):
             for stage in ("gate", "prose"):
                 self.refused(stage, "## Docs brief addendum")
 
+    def test_prose_file_named_like_the_docs_brief_is_a_heading(self):
+        self.set_config(prose_paths=["README.md", "docs/docs-brief.md", "docs/docs_brief.md"])
+        self.at_build()
+        self.build("### docs/docs-brief.md\n- a fact\n### `docs/docs_brief.md`\n- another")
+        self.ok("prose")
+        self.assertEqual(self.job_state()["prose"]["files"], ["README.md", "docs/docs-brief.md", "docs/docs_brief.md"])
+
+    def test_gate_failure_in_a_file_named_like_the_docs_brief_can_be_answered(self):
+        self.set_config(prose_paths=["docs/docs_brief.md"])
+        self.after_first_prose()
+        self.write_job(**{**self.job_state(), "owners": {"prose": ["docs/docs_brief.md"], "build": ["app.py"]}})
+        (self.d / "round-1" / "checks.md").write_text("GATE: FAIL\nCOMMIT: x\n")
+        (self.d / "round-1" / "checks.log").write_text("FAIL: link check in docs/docs_brief.md\n")
+        self.build()
+        self.refused("prose", "`### docs/docs_brief.md`")
+        self.build("### docs/docs_brief.md\n- link check fails: fix the link")
+        self.ok("prose")
+
     def test_addendum_heading_without_entries_is_refused(self):
         self.after_first_prose()
         self.build("### CHANGELOG.md\n### README.md\n- a")
