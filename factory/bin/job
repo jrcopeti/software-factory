@@ -580,11 +580,38 @@ def missing_reviews(job):
     return [r for r in reviewers(job) if not (rd / f"review-{r}.md").exists()]
 
 
+def review_problem(job, r, path):
+    """Why review-<r>.md is malformed, or None: no verdict on the first line,
+    or a CHANGES review whose findings aren't each tagged [build] or [prose]."""
+    verdict = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", first_line(path) or "")
+    if not verdict:
+        return "no verdict on the first line"
+    if verdict.group(1) == "PASS":
+        return None
+    heading = "Caused by this change" if r == "adversarial" else "Findings"
+    findings = re.split(r"^(?=\d+\. )", section(path, heading) or "", flags=re.M)
+    findings = [f for f in findings if re.match(r"\d+\. ", f)]
+    if not findings:
+        return f"no tagged finding under `## {heading}`"
+    prose = (job.get("owners") or {}).get("prose", [])
+    for finding in findings:
+        n, _, text = finding.partition(". ")
+        tag = re.match(r"\[[^\]\s]*\]", text)
+        tag = tag.group(0) if tag else None
+        if tag not in ("[build]", "[prose]"):
+            return f"finding {n} has tag {tag or 'none'}, not [build] or [prose]"
+        if tag == "[prose]" and not any(p in finding for p in prose):
+            files = ", ".join(prose) if prose else "it is empty"
+            return f"[prose] finding {n} names no file in owners.prose ({files})"
+    return None
+
+
 def malformed_reviews(job):
+    """Each malformed review in the round, with its reason."""
     rd = round_dir(job)
-    return [r for r in reviewers(job)
-            if (rd / f"review-{r}.md").exists()
-            and not re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", first_line(rd / f"review-{r}.md") or "")]
+    found = {r: review_problem(job, r, rd / f"review-{r}.md") for r in reviewers(job)
+             if (rd / f"review-{r}.md").exists()}
+    return {r: why for r, why in found.items() if why}
 
 
 def check_reviews_done(job):
@@ -594,10 +621,10 @@ def check_reviews_done(job):
                     for r in missing)
     require(not missing, f"round {job['round']} is missing reviews from: {', '.join(missing)}{steps}")
     bad = malformed_reviews(job)
-    steps = "".join(f"\n  {r}: resume it with SendMessage to rewrite review-{r}.md with the verdict on the first line; "
+    steps = "".join(f"\n  {r}: resume it with SendMessage to rewrite review-{r}.md: {why}; "
                     "if still malformed, respawn it once; then advance the job to needs-human "
-                    "(it is allowed while the review is missing or malformed)" for r in bad)
-    require(not bad, "first line isn't a verdict in " + ", ".join(f"review-{r}.md" for r in bad) + steps)
+                    "(it is allowed while the review is missing or malformed)" for r, why in bad.items())
+    require(not bad, "malformed reviews: " + ", ".join(f"review-{r}.md" for r in bad) + steps)
 
 
 def next_round(job):
@@ -764,7 +791,7 @@ def advance(job, stage, why=None):
     elif old == "review" and stage == "needs-human" and (missing_reviews(job) or malformed_reviews(job)):
         missing, bad = missing_reviews(job), malformed_reviews(job)
         parts = ([f"missing reviews from: {', '.join(missing)}"] if missing else []) + \
-                ([f"malformed reviews (no verdict on the first line) from: {', '.join(bad)}"] if bad else [])
+                ([f"malformed reviews from: {'; '.join(f'{r} ({why})' for r, why in bad.items())}"] if bad else [])
         escalate(job, f"Round {job['round']} has {' and '.join(parts)}, after one resume and one respawn.")
 
     elif old == "review":
