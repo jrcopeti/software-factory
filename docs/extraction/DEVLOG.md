@@ -1062,3 +1062,14 @@ the prose-writer, which re-checks and commits only when needed. It also found th
 file had no way in, so an addendum heading on `prose_paths` adds the file to `owners.prose`. Two steps because each is one concern, built in order since
 they edit the same files. Jobs 070 and 071 are rejected, and 33 and 33a run again after 34a. No
 ADR. `GLOSSARY.md` gains Docs brief addendum and Owners in step 34.
+
+## 2026-12-14: Prose ownership by script built (step 34, #243)
+
+`job owners` now sorts the spec's `## Files` into `owners.prose` and `owners.build` in `job.json`, and
+`advance spec → build` refuses a spec whose `## Docs brief` headings differ from the prose files. The Docs
+brief moved into the spec. The builder only adds a `## Docs brief addendum` to `build.md`, never removes an
+entry (`addendum_seen` records what the writer got), and `advance` routes to prose from `owners`, a
+`VERDICT: CHANGES` review naming a prose file, or a new addendum entry. A gate failure whose log names a
+prose file needs a new entry under that file. Jobs without `owners` keep the old rule. Tests in
+`tests/test_prose.py` cover each path through the `job` CLI. The prose files (GLOSSARY, README, CHANGELOG) go
+through the prose-writer under the old rule, since this job was specced before the step landed.
