@@ -34,6 +34,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- Every review finding is tagged `[build]` or `[prose]`. `job` counts a `VERDICT: CHANGES` review without valid
+  tags as malformed and prints the reason for the reviewer. The spec reviewer re-checks the `[prose]` criteria and
+  reads the prose files for false claims every round ([#259](https://github.com/jrcopeti/software-factory/pull/259)).
 - Each acceptance criterion in the spec is tagged `[build]` or `[prose]`. `advance` refuses `build → gate|prose`
   while `build.md` leaves a `[build]` criterion unticked or out, and `prose → gate` while `prose.md` does the same
   to a `[prose]` one. Every round of a job with prose files goes through the prose-writer. `prose.md` has
