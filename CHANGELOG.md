@@ -17,6 +17,8 @@ under Upgrading. Each entry links to the pull request that made it.
   ([#221](https://github.com/jrcopeti/software-factory/pull/221)).
 - If `frontend` is true, run `npm install -g agent-browser` and `agent-browser install`, or `preflight` fails
   ([#227](https://github.com/jrcopeti/software-factory/pull/227)).
+- Rewrite the `spec.md` of any job in the `spec` stage with `## Files` and `## Docs brief`, or
+  `advance <id> build` refuses it ([#243](https://github.com/jrcopeti/software-factory/pull/243)).
 
 ### Added
 
@@ -28,6 +30,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The spec's `## Files` and `## Docs brief` now decide the prose files, and `job owners` splits them by
+  `prose_paths`. The builder only adds facts in a `## Docs brief addendum` in `build.md`, and a heading there
+  for a prose file the spec missed adds that file. Together they are `owners.prose`. `advance` refuses a
+  leftover `## Docs brief` in `build.md` for these jobs ([#243](https://github.com/jrcopeti/software-factory/pull/243)).
 - `preflight` checks for `agent-browser` when `frontend` is true. A UI or UX reviewer that can't open a changed page
   writes CHANGES when the branch is the cause. When the environment is, its Summary starts with "not looked at in
   a browser" and the approver escalates ([#227](https://github.com/jrcopeti/software-factory/pull/227)).
