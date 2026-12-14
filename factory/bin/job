@@ -14,6 +14,7 @@ Usage:
   job feedback <job>             needs-human → build, with your feedback (stdin) as feedback-<k>.md
   job reject <job>               needs-info or needs-human → rejected, with your reason (stdin) as rejection.md
   job brain-add <job> <path>     record one more brain note in the job's job.json, at the job's pinned commit
+  job owners <job>               sort the spec's `## Files` into prose and build owners, and record them in job.json
   job agents <job> <json>        record the routed agent set (called by factory/bin/route)
   job pr-body <job>              post the job's pr-body.md as the PR body of an approved or needs-human job, after the leak, secret and private-value checks
   job merge <job>                merge an approved PR, only when auto_merge.enabled and the PR is safe
@@ -432,6 +433,13 @@ def round_prose_files(job):
                                     for sha in merged)]
 
 
+def check_path(path, where):
+    """Refuse a path that can never match: a glob, a backslash, or an empty, . or .. segment."""
+    require(not (set(path) & set("*?[\\") or set(path.split("/")) & {"", ".", ".."}),
+            f"the {where} path {path!r} can never match: use a repo-relative path with no glob, backslash, "
+            "or empty, . or .. segment")
+
+
 def docs_brief_files(job):
     """Files the build.md Docs brief names, in order. A missing section or `none` names none."""
     path = job_dir(job["id"]) / "build.md"
@@ -449,10 +457,106 @@ def docs_brief_files(job):
             files.append(line[4:].strip().strip("`"))
     require(files, "the Docs brief is neither `none` nor one `### <path>` heading per prose file")
     for f in files:
-        require(not (set(f) & set("*?[\\") or set(f.split("/")) & {"", ".", ".."}),
-                f"the Docs brief path {f!r} can never match: use a repo-relative path with no glob, backslash, "
-                "or empty, . or .. segment")
+        check_path(f, "Docs brief")
     return files
+
+
+def spec_owners(job):
+    """Sort the spec's `## Files` into prose and build paths, in order, or refuse."""
+    path = job_dir(job["id"]) / "spec.md"
+    require(path.exists(), "spec.md doesn't exist")
+    body = section(path, "Files")
+    require(body is not None, "spec.md has no `## Files` section")
+    files = []
+    for line in body.splitlines():
+        p = re.sub(r"^- ", "", line.strip()).strip().strip("`")
+        if p and p not in files:
+            check_path(p, "Files")
+            files.append(p)
+    require(files, "the spec's `## Files` section is empty")
+    prose = matching(files, CONFIG.get("prose_paths", []))
+    return {"prose": prose, "build": [f for f in files if f not in prose]}
+
+
+def check_spec_brief(job, owners):
+    """The spec's Docs brief is `none` or names exactly the prose owners."""
+    path = job_dir(job["id"]) / "spec.md"
+    body = section(path, "Docs brief")
+    require(body is not None, "spec.md has no `## Docs brief` section: write `none` or one `### <path>` per prose file")
+    if body.replace("`", "").strip().lower() == "none":
+        named = []
+    else:
+        require(body.startswith("### "), "the spec's Docs brief is neither `none` nor one `### <path>` heading per prose file")
+        named = [l[4:].strip().strip("`") for l in body.splitlines() if l.startswith("### ")]
+    missing = [p for p in owners["prose"] if p not in named]
+    extra = [p for p in dict.fromkeys(named) if p not in owners["prose"]]
+    require(not missing and not extra,
+            "the spec's Docs brief and `## Files` disagree on prose files"
+            + (f"; missing from the Docs brief: {', '.join(missing)}" if missing else "")
+            + (f"; not prose files in `## Files`: {', '.join(extra)}" if extra else ""))
+
+
+def addendum_entries(job):
+    """The build.md Docs brief addendum as (paths in order, [path, entry] pairs). Missing or `none` is empty."""
+    path = job_dir(job["id"]) / "build.md"
+    body = section(path, "Docs brief addendum")
+    if body is None:
+        near = [l.strip() for l in path.read_text().splitlines()
+                if l.startswith("## ") and "docs brief addendum" in l.lower()]
+        require(not near, f"build.md has {near[:1]!r}, not the exact heading `## Docs brief addendum` "
+                          "(no trailing space or text)")
+        return [], []
+    if body.replace("`", "").strip().lower() == "none":
+        return [], []
+    require(body.startswith("### "), "the Docs brief addendum is neither `none` nor one `### <path>` heading per file")
+    paths, entries, current = [], [], None
+    for line in body.splitlines():
+        if line.startswith("### "):
+            current = line[4:].strip().strip("`")
+            check_path(current, "Docs brief addendum")
+            if current not in paths:
+                paths.append(current)
+        elif line.strip():
+            entries.append([current, line.strip()])
+    return paths, entries
+
+
+def route_owners(job, stage):
+    """For a job with owners: check the addendum, refuse the wrong target, and on prose return its files."""
+    paths, entries = addendum_entries(job)
+    patterns = CONFIG.get("prose_paths", [])
+    off = [p for p in paths if p not in matching(paths, patterns)]
+    require(not off, f"the Docs brief addendum names files outside prose_paths: {', '.join(off)}")
+    first = "addendum_seen" not in job
+    seen = job.get("addendum_seen") or []
+    lost = [e for e in seen if e not in entries]
+    require(not lost, "the Docs brief addendum dropped an entry, and entries are never removed: "
+                      + "; ".join(f"{p}: {e}" for p, e in lost))
+    prose = job["owners"]["prose"] + [p for p in paths if p not in job["owners"]["prose"]]
+    new = [e for e in entries if e not in seen]
+    n, last = job["round"], None
+    if n > 1:
+        last = round_dir(job, n - 1)
+    if last is not None and (last / "checks.md").exists() and (last / "checks.log").exists() \
+            and header(last / "checks.md").get("GATE") == "FAIL":
+        log = (last / "checks.log").read_text()
+        lacking = [p for p in prose if p in log and not any(e[0] == p for e in new)]
+        for p in lacking[:1]:
+            raise Refused(f"round-{n - 1}/checks.log names {', '.join(lacking)}, so prose caused the gate failure: "
+                f"add an addendum entry under `### {p}` naming the failing check")
+    if first:
+        needs = bool(prose)
+    else:
+        reviews = [] if last is None else [r for r in sorted(last.glob("review-*.md"))
+                                           if first_line(r) == "VERDICT: CHANGES"]
+        needs = any(p in r.read_text() for r in reviews for p in prose) or bool(new)
+    if stage == "gate":
+        require(not needs, f"this job needs the prose-writer: advance {job['id']} prose")
+        return None
+    require(needs, f"no prose is needed this round: advance {job['id']} gate")
+    job["owners"]["prose"] = prose
+    job["addendum_seen"] = entries
+    return prose
 
 
 def start_prose(job, files, mode):
@@ -575,7 +679,8 @@ def advance(job, stage, why=None):
         label("issue", job["issue"], remove=LABELS["needs_info"])
 
     elif old == "spec":
-        require((d / "spec.md").exists(), "spec.md doesn't exist")
+        job["owners"] = spec_owners(job)
+        check_spec_brief(job, job["owners"])
         next_round(job)
 
     elif old == "build" and stage in {"gate", "prose"}:
@@ -593,10 +698,15 @@ def advance(job, stage, why=None):
             prs = gh_json("pr", "list", "--head", job["branch"], "--state", "open", "--json", "number,url")
             require(len(prs) == 1, f"expected one open PR from {job['branch']}, found {len(prs)}")
             job["pr"], job["pr_url"] = prs[0]["number"], prs[0]["url"]
-        edited, brief = round_prose_files(job), docs_brief_files(job)
+        edited = round_prose_files(job)
         require(not edited, f"the round's commits change prose files ({', '.join(edited)}): the builder must not edit them, "
-                            "so put them in the Docs brief instead")
-        if stage == "gate":
+                            "so put them in the Docs brief (or the addendum) instead")
+        brief = None if "owners" in job else docs_brief_files(job)
+        if brief is None:
+            prose = route_owners(job, stage)
+            if stage == "prose":
+                start_prose(job, prose, "brief")
+        elif stage == "gate":
             require(not brief, f"the Docs brief names {', '.join(brief)}: advance {job['id']} prose")
         else:
             require(brief, f"the Docs brief names no files: advance {job['id']} gate")
@@ -847,6 +957,14 @@ def segments_match(rel, pattern):
     """fnmatch each path segment, so `*` never crosses a `/`."""
     a, b = rel.split("/"), pattern.split("/")
     return len(a) == len(b) and all(fnmatch.fnmatchcase(x, y) for x, y in zip(a, b))
+
+
+def cmd_owners(job):
+    require(job["stage"] == "spec", f"{job['id']} is in {job['stage']}: owners run only in spec")
+    job["owners"] = spec_owners(job)
+    save(job)
+    for kind in ("prose", "build"):
+        print(f"{kind}: {', '.join(job['owners'][kind]) or 'none'}")
 
 
 def cmd_brain_add(job, path):
@@ -1468,6 +1586,8 @@ def main(argv):
             cmd_create(args[0])
         elif cmd == "brain-add" and len(args) == 2:
             cmd_brain_add(resolve(args[0]), args[1])
+        elif cmd == "owners" and len(args) == 1:
+            cmd_owners(resolve(args[0]))
         elif cmd == "advance" and len(args) == 2:
             job = sync(resolve(args[0]))
             brain_drift(job)
