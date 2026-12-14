@@ -161,7 +161,9 @@ decision:
 
 **spec.** Spawn `spec-writer` with `<header>`. When it returns,
 `factory/bin/job advance <id> build` (it runs the same split as `job owners`, then checks that
-the spec's `## Docs brief` agrees with it) and go to **build**. If `advance` refuses, resume the spec-writer once
+the spec's `## Docs brief` agrees with it and that each acceptance criterion is tagged exactly
+`[build]` or `[prose]`, has a `Verify:` clause, and is `[prose]` only with prose files, at least one
+when there are some) and go to **build**. If `advance` refuses, resume the spec-writer once
 with the refusal. If it refuses again, stop this job and tell the user.
 
 **build.** Resume `builder-<id>`, or spawn it as **Spawning agents** says, with

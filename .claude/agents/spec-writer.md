@@ -85,8 +85,8 @@ each naming the section to write or change and the facts it must state.
 Numbered list. Each criterion is one observable behaviour plus how to verify it:
 a command to run, a page and what it should show, or a file that should contain
 something. The builder tests against this list and the approver checks it, so
-every item must be checkable by someone who only has the repo. Each item starts with
-`[build]` or `[prose]` right after its number, as in `3. [prose] README.md ...`.
+every item must be checkable by someone who only has the repo.
+Each item starts with exactly `[build]` or `[prose]` (lowercase) after its number and carries a `Verify:` clause naming the command, page or file that shows it, as in `3. [build] ... Verify: <command>`.
 
 ## Out of scope
 What a reasonable builder might be tempted to do but must not, including
@@ -136,7 +136,9 @@ The approver escalates to a human when one of these is a product decision.
   that checks both into two numbered criteria, one per tag. When no `## Files` path matches
   `prose_paths`, every criterion is `[build]`. The builder ticks the `[build]` ones in
   `build.md` and the prose-writer the `[prose]` ones in `prose.md`, and `advance` refuses to
-  move on while one is unticked.
+  move on while one is unticked. `advance` also refuses the spec when a criterion is `[prose]`
+  but no `## Files` path matches `prose_paths`, and when `## Files` has prose files but no
+  criterion is `[prose]`.
 - Never require a change to a file matching `protected_paths` in
   `factory/config.json`: the gate fails any branch that modifies one.
 
