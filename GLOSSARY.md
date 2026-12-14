@@ -51,9 +51,10 @@ _Avoid_: step, phase
 
 **Prose-writer**:
 The agent that runs in the `prose` stage, between build and gate, when `owners.prose` is non-empty
-and `advance` routes it. It writes those files from the spec's Docs brief, the Docs brief addendum, the spec
-and the diff with the humanizer skill, states only claims they support, and runs the checks. After a small-conflict fix it only rewords
-what the branch changed and never changes a claim.
+and `advance` routes it. For a job without `owners` (specced before owners existed), it runs when the
+`## Docs brief` in `build.md` names files. It writes those files from the spec's Docs brief, the Docs brief
+addendum, the spec and the diff with the humanizer skill, states only claims they support, and runs the
+checks. After a small-conflict fix it only rewords what the branch changed and never changes a claim.
 _Avoid_: copy editor
 
 **Docs brief**:
@@ -64,13 +65,16 @@ _Avoid_: docs plan, prose request
 
 **Docs brief addendum**:
 The `## Docs brief addendum` section of `build.md`. It is `none`, or `### <path>` headings with entry lines.
-The builder adds code-derived facts and never removes an entry. A heading for a `prose_paths` file the spec
-missed adds that file. A heading off `prose_paths` is refused.
+The builder adds code-derived facts. Every heading needs at least one entry, and each round copies the
+entries forward word for word, never removing or changing one. A heading for a `prose_paths` file the spec
+missed adds that file, and a heading off `prose_paths` is refused. `advance` refuses a job with `owners`
+whose `build.md` still has a `## Docs brief`.
 _Avoid_: docs brief
 
 **Owners**:
 `owners` in `job.json`, `{prose, build}`. `job owners` sets it, and `advance spec → build` runs the same
-function, from the spec's `## Files` split by `prose_paths`.
+function, from the spec's `## Files` split by `prose_paths`. `advance build → prose|gate` adds to
+`owners.prose` any `prose_paths` file that a Docs brief addendum heading names.
 _Avoid_: file owners
 
 **Round**:
