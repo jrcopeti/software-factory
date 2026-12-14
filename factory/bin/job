@@ -435,40 +435,16 @@ def round_prose_files(job):
                                     for sha in merged)]
 
 
-def check_path(path, where, spaces=False):
-    """Refuse a path that can never match: a glob, a backslash, whitespace, or an empty, . or .. segment.
-    The old build.md Docs brief keeps its rule, which allows spaces."""
-    bad = "*?[\\" if spaces else "*?[\\ \t\n\r"
-    require(not (set(path) & set(bad) or set(path.split("/")) & {"", ".", ".."}),
+def check_path(path, where):
+    """Refuse a path that can never match: a glob, a backslash, whitespace, or an empty, . or .. segment."""
+    require(not (set(path) & set("*?[\\ \t\n\r") or set(path.split("/")) & {"", ".", ".."}),
             f"the {where} path {path!r} can never match: use a repo-relative path with no glob, backslash, "
-            + ("" if spaces else "whitespace, ") + "or empty, . or .. segment")
+            "whitespace, or empty, . or .. segment")
 
 
 def mentions_path(text, path):
     """Whether text names path as a whole path, not as part of a longer one such as templates/README.md."""
     return re.search(rf"(?<![\w./-]){re.escape(path)}(?![\w/-]|\.\w)", text) is not None
-
-
-def docs_brief_files(job):
-    """For a job without owners only: files the build.md Docs brief names, in order.
-    A missing section or `none` names none."""
-    path = job_dir(job["id"]) / "build.md"
-    body = section(path, "Docs brief")
-    if body is None:
-        near = [l.strip() for l in path.read_text().splitlines() if l.startswith("## ") and "docs brief" in l.lower()]
-        require(not near, f"build.md has {near[:1]!r}, not the exact heading `## Docs brief` (no trailing space or text)")
-        return []
-    if body.replace("`", "").strip().lower() == "none":
-        return []
-    files = []
-    require(body.startswith("### "), "the Docs brief is neither `none` nor one `### <path>` heading per prose file")
-    for line in body.splitlines():
-        if line.startswith("### ") and line[4:].strip().strip("`") not in files:
-            files.append(line[4:].strip().strip("`"))
-    require(files, "the Docs brief is neither `none` nor one `### <path>` heading per prose file")
-    for f in files:
-        check_path(f, "Docs brief", spaces=True)
-    return files
 
 
 def spec_owners(job):
@@ -538,7 +514,7 @@ def write_brief_add(job):
 
 
 def route_owners(job, stage):
-    """For a job with owners: refuse the wrong target, gate when owners.prose is empty and prose otherwise.
+    """Refuse the wrong target, gate when owners.prose is empty and prose otherwise.
     Refuses a malformed owners or brief_add, a leftover `## Docs brief` line in build.md, and a gate failure
     naming a prose file with no brief_add entry from this round. On prose, writes brief-add.md."""
     check_owners_state(job)
@@ -632,10 +608,16 @@ def next_round(job):
     job["reviews"] = {}
 
 
+def no_owners(job):
+    return f"{job['id']} has no owners in job.json: it was specced before step 34, so reject it and file the issue again"
+
+
 def advance(job, stage, why=None):
     old = job["stage"]
     require(stage in TRANSITIONS.get(old, set()) or (stage == "merged" and old not in TERMINAL),
             f"{job['id']}: {old} → {stage} is not a legal transition")
+    require("owners" in job or old not in {"build", "prose", "gate", "review"} or stage in {"needs-human", "merged"},
+            no_owners(job))
     d = job_dir(job["id"])
     decision = header(d / "intake.md").get("DECISION") if (d / "intake.md").exists() else None
     intake_body = lambda: "\n".join((d / "intake.md").read_text().split("\n\n", 1)[1:]).strip()
@@ -726,21 +708,11 @@ def advance(job, stage, why=None):
             job["pr"], job["pr_url"] = prs[0]["number"], prs[0]["url"]
         edited = round_prose_files(job)
         require(not edited, f"the round's commits change prose files ({', '.join(edited)}): the builder must not edit them, "
-                            + (f"so pass the facts with `job brief-add {job['id']} <path> <fact>` instead" if "owners" in job
-                               else "so put them in the Docs brief instead"))
+                            f"so pass the facts with `job brief-add {job['id']} <path> <fact>` instead")
         require_ticked(job, "build.md", "build")
-        brief = None if "owners" in job else docs_brief_files(job)
-        if brief is None:
-            prose = route_owners(job, stage)
-            if stage == "prose":
-                start_prose(job, prose, "brief")
-        elif stage == "gate":
-            require(not brief, f"the Docs brief names {', '.join(brief)}: advance {job['id']} prose")
-        else:
-            require(brief, f"the Docs brief names no files: advance {job['id']} gate")
-            off = [p for p in brief if p not in matching(brief, CONFIG.get("prose_paths", []))]
-            require(not off, f"the Docs brief names files outside prose_paths: {', '.join(off)}")
-            start_prose(job, brief, "brief")
+        prose = route_owners(job, stage)
+        if stage == "prose":
+            start_prose(job, prose, "brief")
 
     elif old == "build":  # → needs-human
         status = first_line(d / "build.md")
@@ -1001,7 +973,7 @@ def cmd_owners(job):
 
 def cmd_brief_add(job, path, fact):
     require(job["stage"] == "build", f"{job['id']} is in {job['stage']}: brief-add runs only in build")
-    require("owners" in job, f"{job['id']} has no owners in job.json: put the facts in build.md's `## Docs brief`")
+    require("owners" in job, no_owners(job))
     check_owners_state(job)
     check_path(path, "brief-add")
     require(matching([path], CONFIG.get("prose_paths", [])), f"{path} matches no prose_paths pattern")

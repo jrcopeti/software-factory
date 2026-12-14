@@ -37,3 +37,24 @@ it ran, a failure is pinned on the files changed since the last recorded PASS, a
 and `checks.sh` run goes to `events.jsonl`, which step 9 checks against the route table. Step 4
 split into 4a (a read-only `next` with a parity test against today's `advance`) and 4b (the
 switch-over), since the merged step 4 is the orchestrator that builds step 5.
+
+## 2026-12-14: step 1 built (#258)
+
+Step 1 (Legacy out) removes the path for jobs without `owners` from `factory/bin/job`:
+`docs_brief_files`, `check_path`'s spaces mode, and the build.md `## Docs brief` route in
+`advance build → gate|prose`, which now always goes through `route_owners`. The prose-edit
+refusal and `brief-add` no longer point to build.md's Docs brief.
+
+`advance` out of `build`, `prose`, `gate` or `review` now refuses a `job.json` with no `owners`
+key, right after the legal-transition check and before any side effect, so `job.json` stays
+byte-identical. The message names step 34 and tells the owner to reject the job and file the issue
+again; `brief-add` uses the same message. `→ needs-human` and `→ merged` stay open, since `job
+reject` works only from a waiting stage, so a legacy job can still reach `needs-human` and be
+rejected, and a PR the owner already merged is still recorded.
+
+The builder, prose-writer and factory skill prompts lost their sentences about jobs without
+`owners`. In `tests/test_prose.py` the build.md Docs brief tests went, the rest moved to the owners
+route, and a new test drives `advance gate` on a job with no `owners`. The fixtures in
+`tests/test_resolve.py` and `tests/test_reviews.py` gained an `owners` key. The prose-writer drops
+the Glossary's sentence about jobs without `owners`. `bash factory/checks.sh` passed before the
+gate.

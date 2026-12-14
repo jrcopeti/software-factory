@@ -50,12 +50,10 @@ One phase of the pipeline (intake, spec, build, prose, gate, review, approve) an
 _Avoid_: step, phase
 
 **Prose-writer**:
-The agent that runs in the `prose` stage, between build and gate. In a job with `owners`, it runs in every
-round where `owners.prose` is non-empty. For a job without `owners` (specced before owners existed), it runs
-when the `## Docs brief` in `build.md` names files. It writes those files from the spec's Docs brief,
-`brief-add.md`, the spec and the diff with the humanizer skill, states only claims they support, and runs the
-checks. It ticks the `[prose]` acceptance criteria in `prose.md`, which has the same shape as `build.md`, with a
-Log. After a small-conflict fix it only rewords what the branch changed and never changes a claim.
+The agent that runs in the `prose` stage, between build and gate, in every round where `owners.prose` is
+non-empty. It writes the files in `owners.prose` from the spec's Docs brief, `brief-add.md`, the spec and the
+diff with the humanizer skill, states only claims they support, and runs the checks. It ticks the `[prose]`
+acceptance criteria in `prose.md`, which has the same shape as `build.md`, with a Log. After a small-conflict fix it only rewords what the branch changed and never changes a claim.
 _Avoid_: copy editor
 
 **Docs brief**:

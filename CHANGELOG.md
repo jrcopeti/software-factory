@@ -21,6 +21,8 @@ under Upgrading. Each entry links to the pull request that made it.
   `advance <id> build` refuses it ([#243](https://github.com/jrcopeti/software-factory/pull/243)).
 - A job in `build` or `prose` whose `build.md` still has a `## Docs brief addendum` is refused after updating, so
   finish or reject such jobs before you update ([#245](https://github.com/jrcopeti/software-factory/pull/245)).
+- A job in `build`, `prose`, `gate` or `review` whose `job.json` has no `owners` key is refused after updating, so
+  finish or reject such jobs before you update ([#258](https://github.com/jrcopeti/software-factory/pull/258)).
 
 ### Added
 

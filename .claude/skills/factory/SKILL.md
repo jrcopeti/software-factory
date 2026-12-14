@@ -32,7 +32,7 @@ route (script)       → reviewers + models from risk/surfaces via config.json
 worktree             → <type>/issue-<n>-<slug> from origin/<base>, type from intake
 spec-writer (models.spec-writer) → spec.md
 builder (models.builder)     → commits; the first push opens a draft PR "Closes #<n>"; updates the epic's PLAN/DEVLOG
-prose-writer (models.prose-writer) → every round when `owners.prose` is non-empty (or, for a job without `owners`, when build.md's Docs brief names files): writes them with the humanizer skill and only supported claims, ticks the [prose] criteria
+prose-writer (models.prose-writer) → every round when `owners.prose` is non-empty: writes them with the humanizer skill and only supported claims, ticks the [prose] criteria
 gate (script)        → checks.sh; FAIL → builder gets the log, no reviewers spawned
 reviewers (routing, surface_reviewers)   → code + spec + adversarial always, security on that surface, ux + ui only with a frontend;
                        parallel, WAIT FOR ALL; CHANGES → builder → gate → reviewers
