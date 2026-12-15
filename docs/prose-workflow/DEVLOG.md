@@ -184,3 +184,27 @@ round's prose.md. A `STATUS: BLOCKED` build.md now counts only when it was writt
 that began the round (spec.md, the feedback, round n-1's files). A prose.md counts only when it
 is newer than brief-add.md, any resolver report and round n-1's files. Otherwise the agent runs
 with the round prompt. Three tests cover it.
+
+## 2026-12-15: step 4b takes the findings deferred from #261
+
+The #261 review of step 4a deferred six findings to step 4b, because 4b's switch-over removes them.
+The 4b row now covers them. `advance` and the route function call the same build, prose and spec
+check, so 4a's read-only copies don't outlive it. `ParityMixin` and its guard test go, since
+`advance` itself refuses any target `next` didn't pick; the test files that never used the mixin
+stop mattering for the same reason. `job next` keeps the small-conflict resume order and the
+unpushed resolver merge at the gate, which SKILL.md loses in 4b(e), and tests pin its printed
+lines for both. The Docs row checks that the GLOSSARY Next entry still holds. The mixin's exempt
+list had one move the plan's Decisions and ADR 9 left out, `needs-info → intake` when `job queue`
+sees the author's reply; both now list it, so 4b doesn't refuse a re-queue.
+
+The sixth finding came after round 7 of job 077: a manual `advance needs-human build` with no
+feedback still routed to needs-human, because a BLOCKED `build.md` stays current until a newer
+spec, feedback file or previous-round file exists. The owner chose `job feedback` as the only
+unblock, which the plan's Decisions already list as the move out of needs-human: `advance
+needs-human build` is refused unless a feedback file is newer than the job's last move into
+needs-human in `events.jsonl`, whatever caused it, so an unblock always leaves a record. Letting a
+manual advance count as the record was the other option.
+
+The owner also took `GLOSSARY.md` out of `prose_paths`, as `CHANGELOG.md` was in #257, so from 4b
+on the builder writes GLOSSARY rows and the prose-writer writes only files still in `prose_paths`.
+The planning entry above says glossary terms land through the prose-writer, which no longer holds.
