@@ -177,3 +177,10 @@ merge before it looks at `checks.md`. A missing `build.md` or `prose.md` gets th
 fetch. New tests in `tests/test_next.py` cover each fix and the no-owners, stale-gate, approve and
 accepted-merge routes. The GLOSSARY Next entry now says the stage may be the current one and that
 the prompt can be `none` or a note.
+
+The next adversarial review found that a status file left from an earlier round still decided the
+route: feedback on a blocked build went back to `needs-human`, and a later prose round read the last
+round's prose.md. A `STATUS: BLOCKED` build.md now counts only when it was written after the files
+that began the round (spec.md, the feedback, round n-1's files). A prose.md counts only when it
+is newer than brief-add.md, any resolver report and round n-1's files. Otherwise the agent runs
+with the round prompt. Three tests cover it.
