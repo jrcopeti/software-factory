@@ -490,6 +490,38 @@ def check_spec_brief(job, owners):
             + (f"; not prose files in `## Files`: {', '.join(extra)}" if extra else ""))
 
 
+def check_spec_criteria(job, owners):
+    """Each acceptance criterion is tagged exactly [build] or [prose] and has a `Verify:` clause,
+    [prose] only with prose files, and at least one [prose] with them."""
+    # Unfence before cutting the section, so a `## ` line in a fence doesn't end it. Unfencing the
+    # body again finds the same fences and indents them again, so the lines it leaves alone are outside one.
+    body = section_in(unfenced((job_dir(job["id"]) / "spec.md").read_text()), "Acceptance criteria") or ""
+    items = []
+    for line, kept in zip(body.split("\n"), unfenced(body).split("\n")):
+        if line == kept and re.match(r"\s*\d+\.\s", line):
+            items.append(line)
+        elif items:
+            items[-1] += "\n" + line
+    require(items, "the spec's `## Acceptance criteria` has no numbered criterion: write each as "
+                   "`<n>. [build] <criterion>. Verify: <command, page or file>`")
+    tags = []
+    for item in items:
+        n, text = re.match(r"\s*(\d+)\.\s+(.*)", item, re.S).groups()
+        tag = re.match(r"\[[^\]\n]*\]", text)
+        tag = tag.group(0) if tag else None
+        tags.append(tag)
+        require(tag in ("[build]", "[prose]"),
+                f"acceptance criterion {n} has tag {tag or 'none'}: start it with exactly [build] or [prose]")
+        require("Verify:" in item, f"acceptance criterion {n} has no `Verify:` clause: "
+                                   "add one naming the command, page or file that shows it")
+        require(tag == "[build]" or owners["prose"],
+                f"acceptance criterion {n} is [prose], but `## Files` has no prose file: retag it [build], "
+                "or add the file to `## Files` and the Docs brief")
+    require(not owners["prose"] or "[prose]" in tags,
+            f"`## Files` has prose files ({', '.join(owners['prose'])}) but no acceptance criterion is [prose]: "
+            "tag the criteria they must meet [prose]")
+
+
 def check_owners_state(job):
     """Refuse a job.json whose owners or brief_add has the wrong shape."""
     owners = job["owners"]
@@ -736,6 +768,7 @@ def advance(job, stage, why=None):
     elif old == "spec":
         owners = spec_owners(job)
         check_spec_brief(job, owners)
+        check_spec_criteria(job, owners)
         job["owners"] = owners
         next_round(job)
 

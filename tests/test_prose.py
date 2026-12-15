@@ -450,7 +450,10 @@ class OwnersTest(Env):
             text += f"\n## Files\n{files}\n"
         if brief is not None:
             text += f"\n## Docs brief\n{brief}\n"
-        (self.d / "spec.md").write_text(text + "\n## Acceptance criteria\n1. x\n")
+        criteria = "1. [build] x works. Verify: run x\n"
+        if files is not None and ("README.md" in files or "CHANGELOG.md" in files):
+            criteria += "2. [prose] README.md says x. Verify: read README.md\n"
+        (self.d / "spec.md").write_text(text + "\n## Acceptance criteria\n" + criteria)
 
     def at_spec(self):
         self.write_job(stage="spec", branch=BRANCH, round=0, worktree=str(self.wt))

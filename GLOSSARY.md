@@ -80,7 +80,15 @@ _Avoid_: file owners
 The `[build]` or `[prose]` tag on each acceptance criterion in the spec, naming the owner of the file the
 criterion checks. `build.md` ticks the `[build]` ones and `prose.md` the `[prose]` ones. `advance` refuses
 `build → gate|prose` while a `[build]` one is unticked and `prose → gate` while a `[prose]` one is.
+`advance spec → build` refuses a criterion whose tag isn't exactly `[build]` or `[prose]`.
 _Avoid_: criterion owner
+
+**Spec check**:
+What `advance spec → build` checks before it saves anything. `## Files` lists valid paths, and the Docs brief
+names exactly its prose files. Each acceptance criterion starts with exactly `[build]` or `[prose]` and has a
+`Verify:` clause. A `[prose]` criterion needs a prose file in `## Files`, and prose files need at least one
+`[prose]` criterion. A refused spec leaves `job.json` unchanged.
+_Avoid_: spec lint
 
 **Finding tag**:
 The `[build]` or `[prose]` tag that starts every numbered finding in a review. `[prose]` means the whole
