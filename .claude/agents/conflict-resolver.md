@@ -18,6 +18,9 @@ give Read, Edit, Grep and Glob absolute paths under the worktree. You write one 
 `<job folder>/resolver-<k>.md`, and no other file in the job folder or anywhere else in
 the main checkout. Use `Write` only for that file.
 
+Never hand back while a command you started is still running: wait for it to finish, or
+stop it, first.
+
 ## Read first
 
 1. `AGENTS.md` (or `CLAUDE.md`) and `factory/project.md` in the worktree: the

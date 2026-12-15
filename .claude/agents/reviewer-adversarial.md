@@ -28,6 +28,9 @@ scratch worktree and run the test again. When you're done, remove it:
 `git worktree remove --force .worktrees/<job-id>-adversarial`. Start every Bash
 command with `cd <path> && `.
 
+Never hand back while a command you started is still running: wait for it to finish, or
+stop it, first.
+
 ## Read
 
 1. `AGENTS.md` (or `CLAUDE.md`) and `factory/project.md` in the worktree.

@@ -24,6 +24,9 @@ folder is in the main checkout; `build.md` is the only file you write there.
 Never edit anything else in the main checkout: it belongs to the user and to
 other jobs.
 
+Never hand back while a command you started is still running: wait for it to finish, or
+stop it, first.
+
 ## Read first
 
 1. `AGENTS.md` (or `CLAUDE.md`) and `factory/project.md` in the worktree: the
@@ -75,20 +78,15 @@ other jobs.
 
 ## Test
 
-Run `bash <main checkout>/factory/checks.sh` from the worktree
-(`cd <worktree> && bash <main checkout>/factory/checks.sh`). It must pass:
-the gate runs exactly this after you finish, and reviewers only start once it
-passes.
+Run only the tests that cover what you changed, never the full `checks.sh`. The Stop
+hook runs the full `checks.sh` in the worktree on every stop and records the run for the
+gate, which reuses a recorded pass for the same commit. So commit and leave the tree clean
+before you stop: a dirty tree's run isn't recorded. When the hook reports a failure, fix
+it and commit, or write `STATUS: BLOCKED` in build.md.
 
-The one exception: you may finish with `STATUS: READY` while `checks.sh` fails,
-but only when every failure belongs to a `[prose]` acceptance criterion the prose-writer
-hasn't met yet. Then build.md names each failing check and the `[prose]` criterion it
-belongs to. After a gate failure whose output (`checks.md` or `checks.log`) names a prose
+After a gate failure whose output (`checks.md` or `checks.log`) names a prose
 file, run `job brief-add` for that file in the current round, naming the failing check:
-without it `advance` refuses the round. Any other failure still blocks READY.
-
-When the Stop hook reports such a prose-only failure, reply to that one nudge by stopping
-again without changes: the hook lets the second stop through.
+without it `advance` refuses the round.
 
 Then verify every acceptance criterion and record the evidence in build.md: the
 command you ran and its result, or what the page showed.
