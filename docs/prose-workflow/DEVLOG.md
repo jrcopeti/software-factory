@@ -150,3 +150,10 @@ The next adversarial review found that this copy of the malformed-review rule sk
 so a review malformed only once its fences are read as code was probed. The mixin now runs `job`'s
 own `missing_reviews` and `malformed_reviews`, exec'd from the test repo's copy, and two tests cover
 a fenced-only finding and a fenced heading before the real section.
+
+The third adversarial review found that the mixin read `factory/jobs/<arg>/job.json` with the raw
+argument, so `advance` by issue number crashed with `FileNotFoundError` before any check ran. After
+the owner's feedback, the mixin resolves the argument once with `job`'s own `resolve`, from the same
+exec'd module, reads state and runs `next` and the probes with the resolved id, and keeps the
+original argument for the real `advance`. Two tests cover an accepted and a refused move by issue
+number.
