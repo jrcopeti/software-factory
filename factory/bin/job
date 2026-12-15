@@ -24,7 +24,7 @@ Usage:
                                  exits 3 with a SMALL-CONFLICT line when a small conflict goes to the resolver agent
   job resolve-check <job>        check the resolver's merge commit of a small conflict, gate and push it, then review it;
                                  when it fixes a public prose file, stop at prose for the prose-writer instead
-  job next <job>                 print the stage a job should move to, what runs there and the prompt line; changes nothing
+  job next <job>                 print the stage a job should be next, what runs there and the prompt line; changes nothing
   job sync <job>                 refresh reviews, gate and cost from the job's files
   job summary [<job>...]         table of jobs: issue, stage, PR, cost, time
 
@@ -78,6 +78,10 @@ class Refused(Exception):
     pass
 
 
+class ToolFailed(Refused):
+    """A gh or git command exited non-zero: an error, never a route."""
+
+
 def die(msg):
     print(f"job: {msg}", file=sys.stderr)
     sys.exit(1)
@@ -90,7 +94,7 @@ def now():
 def run(cmd, cwd=REPO, check=True):
     res = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
     if check and res.returncode != 0:
-        raise Refused(f"`{' '.join(cmd)}` failed: {(res.stderr or res.stdout).strip()}")
+        raise ToolFailed(f"`{' '.join(cmd)}` failed: {(res.stderr or res.stdout).strip()}")
     return res
 
 
@@ -920,15 +924,15 @@ def advance(job, stage, why=None):
 
 
 def pushed_refusal(job):
-    """advance's refusal when HEAD isn't origin/<branch>, without its fetch."""
+    """advance's refusal when HEAD isn't the branch on origin, read with ls-remote instead of its fetch."""
     head = git(job, "rev-parse", "HEAD").stdout.strip()
-    res = git(job, "rev-parse", f"origin/{job['branch']}", check=False)
-    remote = res.stdout.strip() if res.returncode == 0 else ""
+    remote = (git(job, "ls-remote", "origin", f"refs/heads/{job['branch']}").stdout.split() or [""])[0]
     require(head == remote, f"{job['branch']} isn't pushed: local {head[:7]}, origin {remote[:7] or 'missing'}")
 
 
 def check_build_ready(job):
-    """The checks advance build → gate|prose makes after STATUS: READY, read-only; returns owners.prose."""
+    """The checks advance build → gate|prose makes after STATUS: READY, read-only, reading the branch on origin
+    with ls-remote; returns owners.prose."""
     require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
     require(int(git(job, "rev-list", "--count", f"origin/{BASE}..HEAD").stdout) > 0,
             f"{job['branch']} has no commits on top of origin/{BASE}")
@@ -944,7 +948,7 @@ def check_build_ready(job):
 
 
 def check_prose_ready(job):
-    """The checks advance prose → gate makes, read-only."""
+    """The checks advance prose → gate makes, read-only, reading the branch on origin with ls-remote."""
     d = job_dir(job["id"])
     status = first_line(d / "prose.md")
     require(status == "STATUS: READY", f"prose.md starts with {status!r}, not STATUS: READY")
@@ -959,7 +963,7 @@ def check_prose_ready(job):
 
 
 def check_spec_ready(job):
-    """The checks advance intake → spec makes on an ACCEPT, without its fetch."""
+    """The checks advance intake → spec makes on an ACCEPT, without its fetch of the base."""
     kind = job["intake"]["type"]
     require(kind in BRANCH_TYPES, f"intake.md says TYPE: {kind}, not one of {', '.join(BRANCH_TYPES)}")
     branch = f"{kind}/issue-{job['issue']}-{slugify(job['title'])}"
@@ -969,8 +973,32 @@ def check_spec_ready(job):
                        f"attempt at #{job['issue']}; delete it, then advance again")
 
 
+def builder_ran(job):
+    """Whether the branch has a commit since the round began, the evidence that this round's builder ran."""
+    start = job.get("round_head") or git(job, "merge-base", "HEAD", f"origin/{BASE}").stdout.strip()
+    return int(git(job, "rev-list", "--count", f"{start}..HEAD").stdout) > 0
+
+
+def build_prompt(job, n):
+    """The builder's prompt for round n, with what a fix pass is for: the owner's feedback when it came after
+    everything in round n-1, else round n-1's CHANGES reviews, else its failed gate."""
+    prompt = f"<header> Build round {n}."
+    last, d = round_dir(job, n - 1), job_dir(job["id"])
+    files = [p for p in last.iterdir() if p.is_file()] if n > 1 and last.is_dir() else []
+    feedback = max(d.glob("feedback-*.md"), key=lambda p: p.stat().st_mtime, default=None)
+    if n > 1 and feedback and all(feedback.stat().st_mtime > p.stat().st_mtime for p in files):
+        return f"{prompt} The user gave feedback: read {feedback.name} and address it, push, and update build.md for round {n}."
+    if any(first_line(p) == "VERDICT: CHANGES" for p in files if p.name.startswith("review-")):
+        return (f"{prompt} Round {n - 1} reviews are in round-{n - 1}/. "
+                f"Address every VERDICT: CHANGES, push, and update build.md for round {n}.")
+    if (last / "checks.md").exists() and header(last / "checks.md").get("GATE") == "FAIL":
+        return f"{prompt} The gate failed: read round-{n - 1}/checks.md and checks.log, fix it, push, and update build.md."
+    return prompt
+
+
 def stage_route(job):
-    """(stage, run, prompt) for a synced job, before the no-owners rule."""
+    """(stage, run, prompt) for a synced job. route_next then applies the no-owners rule; build returns early
+    without owners, because its checks read them. A gh or git failure raises ToolFailed, never a route."""
     old, n, jid, d = job["stage"], job["round"], job["id"], job_dir(job["id"])
     last = n >= job["round_limit"]
     if old == "intake":
@@ -985,6 +1013,8 @@ def stage_route(job):
             return "intake", f"factory/bin/route {jid}", "none"
         try:
             check_spec_ready(job)
+        except ToolFailed:
+            raise
         except Refused as e:
             return "intake", "none", str(e)
         return "spec", "spec-writer", "<header>"
@@ -993,6 +1023,8 @@ def stage_route(job):
             owners = spec_owners(job)
             check_spec_brief(job, owners)
             check_spec_criteria(job, owners)
+        except ToolFailed:
+            raise
         except Refused as e:
             return "spec", "spec-writer", str(e)
         return "build", "builder", f"<header> Build round {n + 1}."
@@ -1001,38 +1033,46 @@ def stage_route(job):
         if status == "STATUS: BLOCKED":
             return "needs-human", "none", "none"
         if "owners" not in job:
-            return "build", "none", no_owners(job)
+            return "build", "none", "none"  # route_next says why
+        if status is None or not builder_ran(job):
+            return "build", "builder", build_prompt(job, n)
         if status != "STATUS: READY":
             return "build", "builder", f"build.md starts with {status!r}, not STATUS: READY"
         try:
             prose = check_build_ready(job)
+        except ToolFailed:
+            raise
         except Refused as e:
             return "build", "builder", str(e)
         if prose:
             return "prose", "prose-writer", f"<header> Prose round {n}."
         return "gate", f"factory/bin/gate {jid}", "none"
     if old == "prose":
-        if first_line(d / "prose.md") == "STATUS: BLOCKED":
+        status = first_line(d / "prose.md")
+        if status == "STATUS: BLOCKED":
             return "needs-human", "none", "none"
+        if status is None:
+            return "prose", "prose-writer", f"<header> Prose round {n}."
         try:
             check_prose_ready(job)
+        except ToolFailed:
+            raise
         except Refused as e:
             return "prose", "prose-writer", str(e)
         return "gate", f"factory/bin/gate {jid}", "none"
     if old == "gate":
+        sc = job.get("small_conflict")
+        if sc and "merge" not in sc:
+            return "gate", "none", "the merge commit was gated but not pushed: report it and stop"
         checks = round_dir(job) / "checks.md"
         h = header(checks) if checks.exists() else {}
         if h.get("COMMIT") != git(job, "rev-parse", "HEAD").stdout.strip() or h.get("GATE") not in ("PASS", "FAIL"):
             return "gate", f"factory/bin/gate {jid}", "none"
-        sc = job.get("small_conflict")
-        if sc and "merge" not in sc:
-            return "gate", "none", "the merge commit was gated but not pushed: report it and stop"
         if h["GATE"] == "PASS":
             return "review", ", ".join(f"reviewer-{r}" for r in reviewers(job)), f"<header> Review round {n}."
         if last:
             return "needs-human", "none", "none"
-        return ("build", "builder", f"<header> Build round {n + 1}. The gate failed: read round-{n}/checks.md and "
-                                    "checks.log, fix it, push, and update build.md.")
+        return "build", "builder", build_prompt(job, n + 1)
     if old == "review":
         missing, bad = missing_reviews(job), malformed_reviews(job)
         if missing or bad:
@@ -1044,8 +1084,7 @@ def stage_route(job):
             return "approve", "approver", f"<header> PR: #{job['pr']}. Final round: {n}."
         if last:
             return "needs-human", "none", "none"
-        return ("build", "builder", f"<header> Build round {n + 1}. Round {n} reviews are in round-{n}/. "
-                                    f"Address every VERDICT: CHANGES, push, and update build.md for round {n + 1}.")
+        return "build", "builder", build_prompt(job, n + 1)
     if old == "approve":
         line = first_line(d / "decision.md")
         if line == "ESCALATE":
@@ -1059,14 +1098,22 @@ def stage_route(job):
         return "approved", "none", "none"
     if old == "approved":
         sc = job.get("small_conflict")
-        if sc and "merge" not in sc:
+        if sc and "merge" not in sc:  # the skill's Resuming order for a resolver merge waiting for resolve-check
+            if git(job, "status", "--porcelain").stdout.strip() or \
+                    git(job, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0:
+                return ("approved", "none", "the worktree has uncommitted changes or an unfinished merge: have the "
+                                            "owner clean it or run `git merge --abort`, then run next again")
+            if git(job, "rev-parse", "HEAD").stdout.strip() == sc["head"]:
+                line = (f"SMALL-CONFLICT {jid} base={sc['base']} files={json.dumps(sc['files'])} "
+                        f"lines={sc['lines']} small_lines={sc['small_lines']} model={check_conflicts()[1]}")
+                return "approved", "conflict-resolver", f"<header> {line}"
             return "approved", f"factory/bin/job resolve-check {jid}", "none"
     return old, "none", "none"
 
 
 def route_next(job):
-    """The stage a synced job should move to now, what runs there and its one-line prompt, by today's rules.
-    Reads files, git and gh; writes nothing, fetches nothing and moves nothing."""
+    """The stage a synced job should be next, what runs there and its one-line prompt, by today's rules.
+    Reads files, git and gh; writes nothing, moves nothing, and never fetches: it reads origin with ls-remote."""
     stage, agent, prompt = stage_route(job)
     if "owners" not in job and job["stage"] in {"build", "prose", "gate", "review"} and stage != "needs-human":
         stage, agent, prompt = job["stage"], "none", no_owners(job)

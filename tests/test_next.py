@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from tests.harness import Env, ParityMixin
 
@@ -52,6 +53,23 @@ class NextEnv(Env):
 
     def review(self, r, text):
         self.write(f"round-1/review-{r}.md", text)
+
+    def drop_owners(self):
+        state = self.job_state()
+        state.pop("owners")
+        self.write_job(**state)
+
+    def push(self, files):
+        """A commit on the worktree, pushed."""
+        self.commit(self.wt, files)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+
+    def assert_fails(self, text):
+        """next exits non-zero with text in its error and prints no route."""
+        res = self.job("next", JOB)
+        self.assertNotEqual(res.returncode, 0, res.stdout)
+        self.assertIn(text, res.stderr)
+        self.assertNotIn("stage:", res.stdout)
 
     # ---- the check
 
@@ -166,6 +184,66 @@ class NextTest(NextEnv):
         self.assert_next("build", "none", f"{JOB} has no owners in job.json: it was specced before step 34, "
                                           "so reject it and file the issue again")
 
+    def test_build_blocked_without_owners(self):
+        self.at("build")
+        self.drop_owners()
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.assert_next("needs-human", "none", "none")
+
+    def test_build_round_one_without_build_md(self):
+        self.at("build")
+        self.assert_next("build", "builder", "<header> Build round 1.")
+
+    def test_build_round_one_with_no_commit(self):
+        self.at("build")
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("build", "builder", "<header> Build round 1.")
+
+    def test_build_fix_round_after_review_changes_runs_the_builder(self):
+        self.changes(1)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assertEqual(self.job("advance", JOB, "build").returncode, 0)
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
+        self.push({"app.py": "x = 2\n"})
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_build_fix_round_after_a_gate_failure_runs_the_builder(self):
+        self.at("gate", pr=5)
+        self.checks("FAIL")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assertEqual(self.job("advance", JOB, "build").returncode, 0)
+        self.assert_next("build", "builder", "<header> Build round 2. The gate failed: read round-1/checks.md "
+                                             "and checks.log, fix it, push, and update build.md.")
+
+    def test_build_fix_round_after_feedback_runs_the_builder(self):
+        self.at("needs-human", pr=5)
+        self.checks("FAIL")
+        self.write("decision.md", "ESCALATE\n\nThe owner decides.\n")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        res = self.job("feedback", JOB, stdin="Rename it.\n")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assert_next("build", "builder", "<header> Build round 2. The user gave feedback: read feedback-1.md "
+                                             "and address it, push, and update build.md for round 2.")
+
+    def test_build_with_a_push_from_elsewhere(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        other = self.tmp / "other"
+        self.git("clone", "-q", "--branch", BRANCH, str(self.origin), str(other), cwd=self.tmp)
+        self.commit(other, {"app.py": "x = 3\n"})
+        self.git("push", "-q", "origin", BRANCH, cwd=other)
+        remote = self.git("rev-parse", "HEAD", cwd=other)
+        self.assert_next("build", "builder", f"{BRANCH} isn't pushed: local {self.head()[:7]}, origin {remote[:7]}")
+
+    def test_build_with_gh_failing(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.fixtures["fail"] = [["pr", "list"]]
+        self.save_fixtures()
+        self.assert_fails("HTTP 401: Bad credentials")
+
     # ---- prose
 
     def test_prose_ready(self):
@@ -183,6 +261,23 @@ class NextTest(NextEnv):
         self.write("prose.md", "STATUS: READY\n\n## Log\nchecked\n")
         self.assert_next("prose", "prose-writer", "prose.md has no `### Round 1` under `## Log`: "
                                                   "the writer must rewrite prose.md for this round")
+
+    def test_prose_without_prose_md(self):
+        self.to_prose()
+        self.assert_next("prose", "prose-writer", "<header> Prose round 1.")
+
+    def test_prose_with_a_git_failure(self):
+        self.to_prose()
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 1\nchecked\n")
+        state = self.job_state()
+        self.write_job(**{**state, "prose": {**state["prose"], "head": "0" * 40}})
+        self.assert_fails("failed")
+
+    def test_prose_ready_without_owners(self):
+        self.to_prose()
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 1\nchecked\n")
+        self.drop_owners()
+        self.assert_next("prose", "none", f"{JOB} has no owners in job.json: it was specced before step 34, so reject it and file the issue again")
 
     # ---- gate
 
@@ -213,6 +308,33 @@ class NextTest(NextEnv):
                                                                  "lines": 2, "small_lines": 20}})
         self.assert_next("gate", "none", "the merge commit was gated but not pushed: report it and stop")
 
+    def test_gate_with_an_unpushed_small_conflict_merge_and_no_checks_md(self):
+        self.at("gate", pr=5, small_conflict={"base": "a", "head": "b", "files": ["app.py"], "lines": 2,
+                                              "small_lines": 20})
+        self.assert_next("gate", "none", "the merge commit was gated but not pushed: report it and stop")
+
+    def test_gate_with_checks_md_for_another_commit(self):
+        self.at("gate", pr=5)
+        self.write("round-1/checks.md", "GATE: PASS\nCOMMIT: " + self.git("rev-parse", "origin/main") + "\n")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_gate_with_no_gate_verdict(self):
+        self.at("gate", pr=5)
+        self.checks("MAYBE")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_gate_pass_without_owners(self):
+        self.at("gate", pr=5)
+        self.checks("PASS")
+        self.drop_owners()
+        self.assert_next("gate", "none", f"{JOB} has no owners in job.json: it was specced before step 34, so reject it and file the issue again")
+
+    def test_gate_fail_at_the_limit_without_owners(self):
+        self.at("gate", pr=5, round=3)
+        self.checks("FAIL", 3)
+        self.drop_owners()
+        self.assert_next("needs-human", "none", "none")
+
     # ---- review
 
     def test_review_missing_and_malformed(self):
@@ -242,6 +364,13 @@ class NextTest(NextEnv):
         self.changes(3)
         self.assert_next("needs-human", "none", "none")
 
+    def test_review_all_pass_without_owners(self):
+        self.at("review", pr=5)
+        for r in ("code", "adversarial"):
+            self.review(r, "VERDICT: PASS\n")
+        self.drop_owners()
+        self.assert_next("review", "none", f"{JOB} has no owners in job.json: it was specced before step 34, so reject it and file the issue again")
+
     # ---- approve and after
 
     def test_approve_approve(self):
@@ -261,6 +390,10 @@ class NextTest(NextEnv):
         self.write("decision.md", "ESCALATE\n\nThe owner decides.\n")
         self.assert_next("needs-human", "none", "none")
 
+    def test_approve_without_decision_md(self):
+        self.at("approve", pr=5)
+        self.assert_next("approve", "approver", "<header> PR: #5. Final round: 1.")
+
     def test_approved_with_a_small_conflict(self):
         self.at("approved", pr=5, small_conflict={"base": "a", "head": "b", "files": ["app.py"],
                                                   "lines": 2, "small_lines": 20})
@@ -268,6 +401,41 @@ class NextTest(NextEnv):
 
     def test_approved_without_a_small_conflict(self):
         self.at("approved", pr=5)
+        self.assert_next("approved", "none", "none")
+
+    def small_conflict(self, **fields):
+        """An approved job whose recorded small conflict starts at the worktree's real HEAD."""
+        self.set_config(conflicts={"small_lines": 20, "model": "resolver-model"})
+        self.at("approved", pr=5)
+        sc = {"base": "a" * 40, "head": self.head(), "files": ["app.py"], "lines": 2, "small_lines": 20, **fields}
+        self.write_job(**{**self.job_state(), "small_conflict": sc})
+
+    def test_approved_with_a_small_conflict_in_a_dirty_worktree(self):
+        self.small_conflict()
+        (self.wt / "stray.txt").write_text("x\n")
+        self.assert_next("approved", "none", "the worktree has uncommitted changes or an unfinished merge: have "
+                                             "the owner clean it or run `git merge --abort`, then run next again")
+
+    def test_approved_with_a_small_conflict_mid_merge(self):
+        self.small_conflict()
+        git_dir = self.git("rev-parse", "--absolute-git-dir", cwd=self.wt)
+        (Path(git_dir) / "MERGE_HEAD").write_text(self.head() + "\n")
+        self.assert_next("approved", "none", "the worktree has uncommitted changes or an unfinished merge: have "
+                                             "the owner clean it or run `git merge --abort`, then run next again")
+
+    def test_approved_with_a_small_conflict_the_resolver_never_committed(self):
+        self.small_conflict()
+        self.assert_next("approved", "conflict-resolver",
+                         f"<header> SMALL-CONFLICT {JOB} base={'a' * 40} files=[\"app.py\"] lines=2 small_lines=20 "
+                         "model=resolver-model")
+
+    def test_approved_with_a_small_conflict_the_resolver_committed(self):
+        self.small_conflict()
+        self.commit(self.wt, {"app.py": "x = 4\n"})
+        self.assert_next("approved", f"factory/bin/job resolve-check {JOB}", "none")
+
+    def test_approved_with_an_accepted_small_conflict_merge(self):
+        self.small_conflict(merge="c" * 40)
         self.assert_next("approved", "none", "none")
 
     def test_needs_human(self):

@@ -23,6 +23,8 @@ args = sys.argv[1:]
 with open(os.path.join(d, "calls.jsonl"), "a") as f:
     f.write(json.dumps(args) + "\\n")
 fx = json.load(open(os.path.join(d, "fixtures.json")))
+if any(args[:len(p)] == p for p in fx.get("fail", [])):  # a call the test makes fail, as gh does on a bad token
+    sys.exit("HTTP 401: Bad credentials")
 if args[:2] == ["issue", "view"]:
     print(json.dumps(fx["issues"][args[2]]))
 elif args[:2] == ["issue", "list"]:
@@ -230,7 +232,8 @@ TRANSITIONS = transitions()
 
 class ParityMixin:
     """Before each `job advance`, checks that `advance` refuses every non-exempt target but the one `job next`
-    names, with job.json unchanged; after it, that the named target was accepted."""
+    names, with job.json unchanged. After it, when the test advanced to the named stage, checks that it was
+    accepted. An unknown job skips the checks, so the CLI's own refusal comes back."""
 
     def script(self):
         """The test repo's factory/bin/job, exec'd as a module so its rules are used, not a second copy that can drift."""
@@ -267,11 +270,14 @@ class ParityMixin:
         if len(args) != 3 or args[0] != "advance":
             return super().job(*args, stdin=stdin)
         _, arg, target = args
+        module, err = self.script(), io.StringIO()
         try:
-            with contextlib.redirect_stderr(io.StringIO()):  # its `die` message; the CLI prints its own
-                job_id = self.script().resolve(arg, lock=False)["id"]  # a job id or an issue number, by job's own rule
-        except SystemExit:  # no such job: nothing to check, so the CLI's own refusal comes back
-            return super().job(*args, stdin=stdin)
+            with contextlib.redirect_stderr(err):  # its `die` message; the CLI prints its own
+                job_id = module.resolve(arg, lock=False)["id"]  # a job id or an issue number, by job's own rule
+        except SystemExit:
+            if not err.getvalue().startswith("job: no job"):
+                raise
+            return super().job(*args, stdin=stdin)  # no such job: nothing to check
         state = json.loads(self.job_bytes(job_id))
         old = state["stage"]
         res = super().job("next", job_id)
