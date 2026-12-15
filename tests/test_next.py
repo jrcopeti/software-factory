@@ -9,6 +9,7 @@ ROUTED = {"reviewers": {"code": "sonnet", "adversarial": "sonnet"}}
 PR = {"number": 5, "url": "https://example.invalid/pull/5"}
 OWNERS = {"prose": [], "build": ["app.py"]}
 READ_ONLY_GH = (["pr", "list"], ["pr", "view"], ["issue", "view"])
+NO_OWNERS = f"{JOB} has no owners in job.json: it was specced before step 34, so reject it and file the issue again"
 
 
 class NextEnv(Env):
@@ -58,6 +59,16 @@ class NextEnv(Env):
         state = self.job_state()
         state.pop("owners")
         self.write_job(**state)
+
+    def ok(self, *args, stdin=None):
+        res = self.job(*args, stdin=stdin)
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def prose_round_two(self, prose_md):
+        """A job in prose round 1 with an open PR and this prose.md."""
+        self.to_prose()
+        self.write_job(**{**self.job_state(), "pr": 5})
+        self.write("prose.md", prose_md)
 
     def push(self, files):
         """A commit on the worktree, pushed."""
@@ -181,8 +192,7 @@ class NextTest(NextEnv):
         state.pop("owners")
         self.write_job(**state)
         self.write("build.md", "STATUS: READY\n\n# Build\n")
-        self.assert_next("build", "none", f"{JOB} has no owners in job.json: it was specced before step 34, "
-                                          "so reject it and file the issue again")
+        self.assert_next("build", "none", NO_OWNERS)
 
     def test_build_blocked_without_owners(self):
         self.at("build")
@@ -227,6 +237,16 @@ class NextTest(NextEnv):
         self.assert_next("build", "builder", "<header> Build round 2. The user gave feedback: read feedback-1.md "
                                              "and address it, push, and update build.md for round 2.")
 
+    def test_feedback_on_a_blocked_build_runs_the_builder(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
+        self.ok("advance", JOB, "needs-human")
+        self.ok("feedback", JOB, stdin="Use dark grey.\n")
+        self.assert_next("build", "builder", "<header> Build round 2. The user gave feedback: read feedback-1.md "
+                                             "and address it, push, and update build.md for round 2.")
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstill stuck\n")
+        self.assert_next("needs-human", "none", "none")
+
     def test_build_with_a_push_from_elsewhere(self):
         self.at("build")
         self.write("build.md", "STATUS: READY\n\n# Build\n")
@@ -266,6 +286,27 @@ class NextTest(NextEnv):
         self.to_prose()
         self.assert_next("prose", "prose-writer", "<header> Prose round 1.")
 
+    def test_a_blocked_prose_md_from_an_earlier_round_does_not_skip_the_writer(self):
+        self.prose_round_two("STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.ok("advance", JOB, "needs-human")
+        self.ok("feedback", JOB, stdin="Unblocked: say it plainly.\n")
+        self.push({"app.py": "x = 2\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("advance", JOB, "prose")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+
+    def test_a_ready_prose_md_from_an_earlier_round_gets_the_round_prompt(self):
+        self.prose_round_two("STATUS: READY\n\n## Log\n### Round 1\nchecked\n")
+        self.ok("advance", JOB, "gate")
+        self.checks("FAIL")
+        self.ok("advance", JOB, "build")
+        self.push({"app.py": "x = 2\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("advance", JOB, "prose")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 2\nchecked\n")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
     def test_prose_with_a_git_failure(self):
         self.to_prose()
         self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 1\nchecked\n")
@@ -277,7 +318,7 @@ class NextTest(NextEnv):
         self.to_prose()
         self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 1\nchecked\n")
         self.drop_owners()
-        self.assert_next("prose", "none", f"{JOB} has no owners in job.json: it was specced before step 34, so reject it and file the issue again")
+        self.assert_next("prose", "none", NO_OWNERS)
 
     # ---- gate
 
@@ -327,7 +368,7 @@ class NextTest(NextEnv):
         self.at("gate", pr=5)
         self.checks("PASS")
         self.drop_owners()
-        self.assert_next("gate", "none", f"{JOB} has no owners in job.json: it was specced before step 34, so reject it and file the issue again")
+        self.assert_next("gate", "none", NO_OWNERS)
 
     def test_gate_fail_at_the_limit_without_owners(self):
         self.at("gate", pr=5, round=3)
@@ -369,7 +410,7 @@ class NextTest(NextEnv):
         for r in ("code", "adversarial"):
             self.review(r, "VERDICT: PASS\n")
         self.drop_owners()
-        self.assert_next("review", "none", f"{JOB} has no owners in job.json: it was specced before step 34, so reject it and file the issue again")
+        self.assert_next("review", "none", NO_OWNERS)
 
     # ---- approve and after
 

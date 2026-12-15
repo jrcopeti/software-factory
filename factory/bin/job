@@ -432,10 +432,15 @@ def path_matches(job):
     return matching(changed_paths(job, f"origin/{BASE}...HEAD"), patterns)
 
 
+def round_base(job):
+    """The round's first HEAD: round_head, or the merge base for an older job."""
+    return job.get("round_head") or git(job, "merge-base", "HEAD", f"origin/{BASE}").stdout.strip()
+
+
 def round_prose_files(job):
     """Prose files this round changed, from the round's first HEAD (the merge base for an older job).
     A file that equals what a merge in the round brought in from the base branch isn't the round's."""
-    start = job.get("round_head") or git(job, "merge-base", "HEAD", f"origin/{BASE}").stdout.strip()
+    start = round_base(job)
     paths = matching(changed_paths(job, f"{start}..HEAD"), CONFIG.get("prose_paths", []))
     merges = git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()
     merged = [sha for line in merges for sha in line.split()[2:]
@@ -975,23 +980,35 @@ def check_spec_ready(job):
 
 def builder_ran(job):
     """Whether the branch has a commit since the round began, the evidence that this round's builder ran."""
-    start = job.get("round_head") or git(job, "merge-base", "HEAD", f"origin/{BASE}").stdout.strip()
-    return int(git(job, "rev-list", "--count", f"{start}..HEAD").stdout) > 0
+    return int(git(job, "rev-list", "--count", f"{round_base(job)}..HEAD").stdout) > 0
+
+
+def earlier_round_files(job, n):
+    """The files in round n-1's folder, none for round 1."""
+    last = round_dir(job, n - 1) if n > 1 else None
+    return [p for p in last.iterdir() if p.is_file()] if last and last.is_dir() else []
+
+
+def written_this_round(path, earlier):
+    """Whether path exists and was written after every existing file in earlier, the files that began the round."""
+    return path.exists() and all(path.stat().st_mtime > p.stat().st_mtime for p in earlier if p.exists())
 
 
 def build_prompt(job, n):
     """The builder's prompt for round n, with what a fix pass is for: the owner's feedback when it came after
     everything in round n-1, else round n-1's CHANGES reviews, else its failed gate."""
     prompt = f"<header> Build round {n}."
-    last, d = round_dir(job, n - 1), job_dir(job["id"])
-    files = [p for p in last.iterdir() if p.is_file()] if n > 1 and last.is_dir() else []
+    if n == 1:
+        return prompt
+    d, files = job_dir(job["id"]), earlier_round_files(job, n)
     feedback = max(d.glob("feedback-*.md"), key=lambda p: p.stat().st_mtime, default=None)
-    if n > 1 and feedback and all(feedback.stat().st_mtime > p.stat().st_mtime for p in files):
+    if feedback and all(feedback.stat().st_mtime > p.stat().st_mtime for p in files):
         return f"{prompt} The user gave feedback: read {feedback.name} and address it, push, and update build.md for round {n}."
     if any(first_line(p) == "VERDICT: CHANGES" for p in files if p.name.startswith("review-")):
         return (f"{prompt} Round {n - 1} reviews are in round-{n - 1}/. "
                 f"Address every VERDICT: CHANGES, push, and update build.md for round {n}.")
-    if (last / "checks.md").exists() and header(last / "checks.md").get("GATE") == "FAIL":
+    checks = round_dir(job, n - 1) / "checks.md"
+    if checks.exists() and header(checks).get("GATE") == "FAIL":
         return f"{prompt} The gate failed: read round-{n - 1}/checks.md and checks.log, fix it, push, and update build.md."
     return prompt
 
@@ -1030,6 +1047,9 @@ def stage_route(job):
         return "build", "builder", f"<header> Build round {n + 1}."
     if old == "build":
         status = first_line(d / "build.md")
+        earlier = [d / "spec.md", *d.glob("feedback-*.md"), *earlier_round_files(job, n)]
+        if status == "STATUS: BLOCKED" and not written_this_round(d / "build.md", earlier):
+            status = None  # blocked in an earlier round; a READY one needs a commit this round, below
         if status == "STATUS: BLOCKED":
             return "needs-human", "none", "none"
         if "owners" not in job:
@@ -1047,8 +1067,9 @@ def stage_route(job):
         if prose:
             return "prose", "prose-writer", f"<header> Prose round {n}."
         return "gate", f"factory/bin/gate {jid}", "none"
-    if old == "prose":
-        status = first_line(d / "prose.md")
+    if old == "prose":  # a prose.md from before this round began (brief-add.md, a resolver report, round n-1)
+        earlier = [d / "brief-add.md", *d.glob("resolver-*.md"), *earlier_round_files(job, n)]
+        status = first_line(d / "prose.md") if written_this_round(d / "prose.md", earlier) else None
         if status == "STATUS: BLOCKED":
             return "needs-human", "none", "none"
         if status is None:
