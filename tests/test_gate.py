@@ -99,7 +99,7 @@ class ChecksRecordTest(Env):
         [event] = self.checks_events()
         self.assertEqual((event["sha"], event["exit"], event["source"]), (self.head(), 0, "gate"))
         self.assertRegex(event["key"], r"^[0-9a-f]{64}$")
-        self.assertRegex(event["at"], r"Z$")
+        self.assertRegex(event["at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$")
 
     def test_gate_never_reuses_a_recorded_fail(self):
         self.fake_checks(1)
@@ -149,6 +149,13 @@ class ChecksRecordTest(Env):
         self.assertEqual(self.runs(), 2)
         self.assertEqual(self.checks_events()[-1]["sha"], self.head())
         self.assertEqual(self.checks_events()[-1]["source"], "hook")
+
+    def test_stop_hook_active_exits_0_when_git_fails(self):
+        for worktree in (self.tmp / "missing", self.tmp / "gh"):  # no such folder; a folder outside any repo
+            self.write_job(JOB, stage="build", round=1, branch="test/issue-1-x", worktree=str(worktree))
+            res = self.hook(stop_hook_active=True)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertNotEqual(self.hook().returncode, 0)
 
     def test_reused_checks_md_names_the_sha(self):
         self.hook()

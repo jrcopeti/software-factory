@@ -144,11 +144,11 @@ def tree_state(worktree):
 def recorded_run(job_id, worktree, source):
     """Run checks.sh and append a checks event to events.jsonl when the tree is clean and unchanged throughout."""
     key = checks_key()
-    before = tree_state(worktree)
+    head, status = tree_state(worktree)
     code, log, seconds = run_checks(worktree)
-    if before[1] == "" and tree_state(worktree) == before:
-        event = {"at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": "checks",
-                 "sha": before[0], "key": key, "exit": code, "source": source}
+    if status == "" and tree_state(worktree) == (head, status):
+        at = datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+        event = {"at": at, "kind": "checks", "sha": head, "key": key, "exit": code, "source": source}
         line = json.dumps(event) + "\n"
         with (FACTORY / "jobs" / job_id / "events.jsonl").open("ab+") as f:
             if f.seek(0, os.SEEK_END):
@@ -225,7 +225,12 @@ def hook():
     prompt = content if isinstance(content, str) else " ".join(b.get("text", "") for b in content)
     job_id = prompt.split("Job: ", 1)[1].split(".", 1)[0]
     job = json.loads((FACTORY / "jobs" / job_id / "job.json").read_text())
-    code, log, _ = recorded_run(job_id, job["worktree"], "hook")
+    try:
+        code, log, _ = recorded_run(job_id, job["worktree"], "hook")
+    except (SystemExit, OSError):
+        if event.get("stop_hook_active"):
+            sys.exit(0)  # the second stop always ends; the gate decides
+        raise
     if code != 0 and not event.get("stop_hook_active"):
         tail = "\n".join(log.rstrip().splitlines()[-40:])
         print(f"factory/checks.sh fails in your worktree (exit {code}). The gate will reject this "
