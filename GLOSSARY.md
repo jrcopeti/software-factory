@@ -58,7 +58,7 @@ commands, and the orchestrator's retry rule for a missing or malformed review).
 _Avoid_: plan. Don't confuse it with `factory/bin/route`, which picks the agents.
 
 **Prose-writer**:
-The agent that runs in the `prose` stage, before the gate, only in a round with prose work: round 1 of a job
+The agent that runs in the `prose` stage, before the gate, only in a round with prose work: the first round it can run in a job
 with prose files, a round after a review with a `[prose]` finding, or a round with new `brief-add` facts. It writes the files in `owners.prose` from the spec's Docs brief, `brief-add.md`, the spec and the
 diff with the humanizer skill, states only claims they support, and runs the checks. It ticks the `[prose]`
 acceptance criteria in `prose.md`, which has the same shape as `build.md`, with a Log. After a small-conflict fix it only rewords what the branch changed and never changes a claim.

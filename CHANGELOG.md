@@ -43,7 +43,7 @@ under Upgrading. Each entry links to the pull request that made it.
 
 - `job advance <id>` takes the stage `job next` picks, and refuses any other stage except the owner's commands and
   the review retry rule. Every transition is logged to `factory/jobs/<id>/events.jsonl`. The prose-writer runs only
-  with prose work (round 1, a round after a `[prose]` finding, or new `brief-add` facts), and a review with only
+  with prose work (its first round, a round after a `[prose]` finding, or new `brief-add` facts), and a review with only
   `[prose]` findings goes to it without the builder. A `needs-human` job comes back only through `job feedback`
   ([#263](https://github.com/jrcopeti/software-factory/pull/263)).
 - `advance <id> build` now checks the spec's acceptance criteria. Each starts with exactly `[build]` or `[prose]` and

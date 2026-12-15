@@ -92,7 +92,7 @@ Then `/factory run` takes the issues, `concurrency` at a time:
   files, and the builder passes facts it learns from the code with `job brief-add`. A path the spec missed
   joins the list. These files together are `owners.prose` in `job.json`. The prose-writer writes them
   with the humanizer skill before the gate, and ticks the `[prose]` acceptance criteria. It runs only when
-  there is prose work: round 1 of a job with prose files, a round after a `[prose]` review finding, or new
+  there is prose work: the first round it can run in a job with prose files, a round after a `[prose]` review finding, or new
   `brief-add` facts, not every round. `job` refuses to move a job from `build` to the prose or gate stage while a `[build]`
   criterion is unticked, and from `prose` to the gate while a `[prose]` one is. It also refuses a builder edit to
   those files and a writer commit outside them.
