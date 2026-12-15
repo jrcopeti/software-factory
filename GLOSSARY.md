@@ -49,6 +49,11 @@ One phase of the pipeline (intake, spec, build, prose, gate, review, approve) an
 `factory/bin/job`, which also has `approved`, `merged`, `needs-human` and `paused`.
 _Avoid_: step, phase
 
+**Next**:
+What `job next <job>` prints for a job: the stage it should move to now, what runs there and the prompt line to
+send. It changes nothing. `advance` still takes the target the orchestrator names.
+_Avoid_: route, plan
+
 **Prose-writer**:
 The agent that runs in the `prose` stage, between build and gate, in every round where `owners.prose` is
 non-empty. It writes the files in `owners.prose` from the spec's Docs brief, `brief-add.md`, the spec and the
