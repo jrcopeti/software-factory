@@ -807,6 +807,31 @@ class RouteTableTest(NextEnv):
                 lines = (self.d / "events.jsonl").read_text().splitlines()
                 (self.d / "events.jsonl").write_text(lines[0] + "\n")
 
+    def test_a_line_that_is_not_utf8_is_refused_naming_the_line(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.ok("advance", JOB)
+        self.write("feedback-1.md", "# Feedback 1\n\nnewer\n")
+        with (self.d / "events.jsonl").open("ab") as f:
+            f.write(b'{"kind": "advance", "to": "build", "note": "caf\xe9"}\n')  # saved as Latin-1 by an editor
+        before = self.job_bytes()
+        res = self.job("advance", JOB, "build")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(f"{self.d / 'events.jsonl'} line 2 is not an event", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+
+    def test_an_events_file_without_a_final_newline_keeps_one_event_per_line(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.ok("advance", JOB)
+        path = self.d / "events.jsonl"
+        path.write_text(path.read_text().rstrip("\n"))  # an editor that drops the final newline
+        self.ok("feedback", JOB, stdin="Use dark grey.\n")
+        self.assertEqual(self.stages(), ["needs-human", "build"])
+        for event in self.events():
+            self.assertEqual(set(event), {"at", "kind", "from", "to", "round"})
+
     def test_a_move_that_cannot_be_logged_leaves_job_json_unchanged(self):
         self.at("build")
         self.write("build.md", "STATUS: READY\n\n# Build\n")

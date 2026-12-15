@@ -151,8 +151,12 @@ def save(job):
                     for _, old, new, at in moves)
     if lines:
         try:
-            with (job_dir(job["id"]) / "events.jsonl").open("a") as f:
-                f.write(lines)
+            with (job_dir(job["id"]) / "events.jsonl").open("ab+") as f:
+                if f.seek(0, os.SEEK_END):
+                    f.seek(-1, os.SEEK_END)
+                    if f.read(1) != b"\n":  # a hand edit dropped the final newline
+                        lines = "\n" + lines
+                f.write(lines.encode())
         except OSError as e:
             raise Refused(f"could not log the move to events.jsonl, so job.json is unchanged: {e}")
     for move in moves:
@@ -167,11 +171,11 @@ def last_move_into(job, stage):
     Refuses on a line that isn't an event, naming the file and the line."""
     path = job_dir(job["id"]) / "events.jsonl"
     times = []
-    for i, line in enumerate(path.read_text().splitlines() if path.exists() else [], 1):
-        if not line.strip():
+    for i, raw in enumerate(path.read_bytes().split(b"\n") if path.exists() else [], 1):
+        if not raw.strip():
             continue
         try:
-            event = json.loads(line)
+            event = json.loads(raw.decode())
             if event.get("kind") == "advance" and event.get("to") == stage:
                 times.append(datetime.fromisoformat(event["at"].replace("Z", "+00:00")).timestamp())
         except (ValueError, KeyError, TypeError, AttributeError):
