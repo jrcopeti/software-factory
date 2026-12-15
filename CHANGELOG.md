@@ -23,6 +23,8 @@ under Upgrading. Each entry links to the pull request that made it.
   finish or reject such jobs before you update ([#245](https://github.com/jrcopeti/software-factory/pull/245)).
 - A job in `build`, `prose`, `gate` or `review` whose `job.json` has no `owners` key is refused after updating, so
   finish or reject such jobs before you update ([#258](https://github.com/jrcopeti/software-factory/pull/258)).
+- A job in `spec` whose `spec.md` has an untagged criterion or one without `Verify:` is refused by `advance <id> build`
+  until the spec is rewritten ([#260](https://github.com/jrcopeti/software-factory/pull/260)).
 
 ### Added
 
@@ -34,6 +36,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- `advance <id> build` now checks the spec's acceptance criteria. Each starts with exactly `[build]` or `[prose]` and
+  has a `Verify:` clause. A `[prose]` criterion needs a prose file in `## Files`, and prose files need a `[prose]`
+  criterion ([#260](https://github.com/jrcopeti/software-factory/pull/260)).
 - Every review finding is tagged `[build]` or `[prose]`. `job` counts a `VERDICT: CHANGES` review without valid
   tags as malformed and prints the reason for the reviewer. The spec reviewer re-checks the `[prose]` criteria and
   reads the prose files for false claims every round ([#259](https://github.com/jrcopeti/software-factory/pull/259)).
