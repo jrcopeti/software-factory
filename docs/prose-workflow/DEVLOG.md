@@ -140,3 +140,8 @@ written in the job folder, only read-only `gh` calls and no origin ref moved, th
 named stage. A guard test patches the route to name `gate` where `prose` is right and asserts the
 parity check fails. The probes make the three parity test files slower. The builder wrote the
 GLOSSARY Next entry and the CHANGELOG line, since neither file is in the live `prose_paths`.
+
+The adversarial review found that the mixin keyed the `review → needs-human` exemption on `next`
+naming reviewers in `run:`, which the no-owners rule replaces with `none`, so a job with no
+`owners` and a missing review was probed and escalated. The mixin now reads the review files for
+a missing one, a first line with no verdict or an untagged CHANGES finding, and two tests cover it.
