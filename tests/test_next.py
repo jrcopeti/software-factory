@@ -342,6 +342,22 @@ class ParityCheckTest(ParityMixin, NextEnv):
         self.fenced_review("VERDICT: CHANGES\n\n## Summary\n```markdown\n## Caused by this change\n"
                            "1. [build] <title>\n```\n\n## Caused by this change\n1. untagged finding\n")
 
+    def test_advance_by_issue_number(self):
+        self.at("review", pr=5)
+        self.review("code", "VERDICT: PASS\n")
+        self.review("adversarial", "VERDICT: PASS\n")
+        res = self.job("advance", str(self.job_state()["issue"]), "approve")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "approve")
+
+    def test_a_refused_advance_by_issue_number(self):
+        self.at("review", pr=5)
+        self.review("code", "VERDICT: PASS\n")
+        before = self.job_bytes(JOB)
+        res = self.job("advance", str(self.job_state()["issue"]), "approve")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.job_bytes(JOB), before)
+
 
 if __name__ == "__main__":
     unittest.main()

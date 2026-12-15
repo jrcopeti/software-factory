@@ -230,9 +230,8 @@ class ParityMixin:
     """Before each `job advance`, checks that `advance` refuses every non-exempt target but the one `job next`
     names, with job.json unchanged; after it, that the named target was accepted."""
 
-    def review_open(self, job):
-        """Whether a routed review this round is missing or malformed, by factory/bin/job's own missing_reviews and
-        malformed_reviews, exec'd from the test repo's copy so no second copy of the rule can drift."""
+    def script(self):
+        """The test repo's factory/bin/job, exec'd as a module so its rules are used, not a second copy that can drift."""
         script = self.repo / "factory" / "bin" / "job"
         module = types.ModuleType("job")
         module.__file__ = str(script)
@@ -241,6 +240,12 @@ class ParityMixin:
             exec(compile(script.read_text(), str(script), "exec"), module.__dict__)
         finally:
             sys.path.remove(str(script.parent))
+        return module
+
+    def review_open(self, job):
+        """Whether a routed review this round is missing or malformed, by factory/bin/job's own missing_reviews and
+        malformed_reviews."""
+        module = self.script()
         return bool(module.missing_reviews(job) or module.malformed_reviews(job))
 
     def exempt(self, old, new, job):
@@ -259,7 +264,8 @@ class ParityMixin:
     def job(self, *args, stdin=None):
         if len(args) != 3 or args[0] != "advance":
             return super().job(*args, stdin=stdin)
-        _, job_id, target = args
+        _, arg, target = args
+        job_id = self.script().resolve(arg, lock=False)["id"]  # a job id or an issue number, by job's own rule
         state = json.loads(self.job_bytes(job_id))
         old = state["stage"]
         res = super().job("next", job_id)
