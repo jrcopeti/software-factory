@@ -16,12 +16,11 @@ class MissingReviewTest(Env):
         before = self.job_bytes()
         res = self.job("advance", JOB, "approve")
         self.assertNotEqual(res.returncode, 0)
-        self.assertIn("round 1 is missing reviews from: spec, adversarial", res.stderr)
-        self.assertIn("spec: resume it with SendMessage to write review-spec.md", res.stderr)
-        self.assertIn("adversarial: resume it with SendMessage to write review-adversarial.md", res.stderr)
-        self.assertIn("respawn", res.stderr)
-        self.assertIn("needs-human", res.stderr)
-        self.assertNotIn("code: resume", res.stderr)
+        self.assertIn("next picks review, not approve", res.stderr)
+        self.assertIn("run: reviewer-code, reviewer-spec, reviewer-adversarial", res.stderr)
+        self.assertIn("reviewer-spec: Write round-1/review-spec.md now.", res.stderr)
+        self.assertIn("reviewer-adversarial: Write round-1/review-adversarial.md now.", res.stderr)
+        self.assertIn("reviewer-code: Rewrite round-1/review-code.md: no verdict on the first line.", res.stderr)
         self.assertEqual(self.job_bytes(), before)
 
     def test_needs_human_is_legal_while_a_review_is_missing(self):
@@ -64,10 +63,8 @@ class MalformedReviewTest(Env):
         for stage in ("approve", "build"):
             res = self.job("advance", JOB, stage)
             self.assertNotEqual(res.returncode, 0)
-            self.assertIn("review-adversarial.md", res.stderr)
-            self.assertIn("resume", res.stderr)
-            self.assertIn("respawn", res.stderr)
-            self.assertIn("needs-human", res.stderr)
+            self.assertIn("run: reviewer-adversarial", res.stderr)
+            self.assertIn("Rewrite round-1/review-adversarial.md: no verdict on the first line.", res.stderr)
             self.assertEqual(self.job_bytes(), before)
 
     def test_missing_and_malformed_are_both_named(self):
@@ -104,9 +101,7 @@ class TaggedFindingsTest(Env):
         for stage in ("approve", "build"):
             res = self.job("advance", JOB, stage)
             self.assertNotEqual(res.returncode, 0)
-            self.assertIn("review-code.md", res.stderr)
-            self.assertIn(reason, res.stderr)
-            self.assertIn("resume", res.stderr)
+            self.assertIn(f"Rewrite round-1/review-code.md: {reason}", res.stderr)
             self.assertEqual(self.job_bytes(), before)
 
     def test_untagged_finding_is_malformed(self):

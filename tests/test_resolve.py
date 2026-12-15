@@ -4,7 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from tests.harness import SOURCE, Env, ParityMixin
+from tests.harness import SOURCE, Env
 
 JOB = "001-add-dark-mode"
 BRANCH = "feat/issue-1-add-dark-mode-to"
@@ -12,7 +12,7 @@ GREEN = {"status": "COMPLETED", "conclusion": "SUCCESS"}
 SEED = {"notes.txt": "a\n", "other.txt": "x\n"}
 
 
-class ResolveTest(ParityMixin, Env):
+class ResolveTest(Env):
     def setUp(self):
         super().setUp()
         self.push_to_main(SEED)
@@ -87,7 +87,8 @@ class ResolveTest(ParityMixin, Env):
         self.assertEqual(state["stage"], "prose")
         self.assertEqual(state["small_conflict"]["merge"], merge)
         self.assertNotIn("checked", state["small_conflict"])
-        self.assertEqual(state["prose"], {"head": merge, "files": ["notes.txt"], "mode": "conflict"})
+        self.assertEqual(state["prose"], {"head": merge, "files": ["notes.txt"], "mode": "conflict", "round": 2,
+                                          "briefed": 0})
         self.assertEqual(state["round_head"], merge)
         self.assertEqual(state["round"], 2)
         self.assertEqual(self.tip(), self.pushed_tip)

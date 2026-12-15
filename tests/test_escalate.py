@@ -22,7 +22,7 @@ class EscalatePathsTest(Env):
         res = self.job("advance", JOB, "approved")
         self.assertNotEqual(res.returncode, 0)
         self.assertIn(name, res.stderr)
-        self.assertIn("needs-human", res.stderr)
+        self.assertIn("Rewrite decision.md as ESCALATE", res.stderr)
         self.assertEqual(self.job_state()["stage"], "approve")
         self.assertEqual(self.job_bytes(), before)
 
