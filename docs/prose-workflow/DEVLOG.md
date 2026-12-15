@@ -89,3 +89,25 @@ read as a finding or as the section's end, so the findings scan now indents fenc
 The next adversarial review found that any fence marker flipped the scan, so a `~~~` line inside a
 backtick fence closed it and a line starting with inline triple backticks opened one. The scan now
 follows CommonMark: a fence closes only on a bare run of its opening character, at least as long.
+
+## 2026-12-15: step 2 built (#260)
+
+`advance spec → build` now runs `check_spec_criteria` in `factory/bin/job` after the `## Files`
+and Docs brief checks and before `owners` is set. It reads `## Acceptance criteria`, skips lines
+inside code fences, and treats each numbered line as an item running to the next one, so a
+wrapped criterion's continuation lines belong to it. It refuses an empty section, an item whose
+tag isn't exactly `[build]` or `[prose]` (naming the number and the tag found, or none), an item
+with no `Verify:`, a `[prose]` item when `## Files` has no prose file, and prose files with no
+`[prose]` item (naming the files). Every refusal comes before anything is saved, so `job.json`
+stays byte-for-byte unchanged. `CRITERION`, `TICK`, `unticked`, `require_ticked` and `job owners`
+are unchanged.
+
+New tests in `tests/test_spec_check.py` drive `job advance` on a missing tag, `[Prose]`, `[docs]`,
+`[prose]` with no prose file, prose files with no `[prose]` criterion, a criterion with no
+`Verify:` and an empty section, each refused with `job.json` bytes unchanged and the stage still
+`spec`. A spec meeting every rule advances to `build` and saves `owners`, and a `Verify:` on a
+wrapped line counts while a numbered line in a fence isn't an item. The `OwnersTest` spec fixture
+in `tests/test_prose.py` moved to tagged criteria with `Verify:` clauses. The spec-writer prompt,
+the factory skill, the `GLOSSARY.md` Spec check and Criterion tag entries and the CHANGELOG state
+the new rules. The builder wrote the GLOSSARY and CHANGELOG lines, since neither is in the live
+`prose_paths`.
