@@ -114,3 +114,6 @@ the new rules. The builder wrote the GLOSSARY and CHANGELOG lines, since neither
 
 The adversarial review found that a leading tag with a space inside, such as `[ prose]`, was reported
 as "tag none". The refusal now names the whole bracketed token, and a test covers it.
+
+The next adversarial review found that a `## ` line in a code fence ended the criteria section early,
+so later criteria went unchecked. The check now unfences the spec before cutting the section.
