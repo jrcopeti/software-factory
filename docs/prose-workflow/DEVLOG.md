@@ -145,3 +145,8 @@ The adversarial review found that the mixin keyed the `review → needs-human` e
 naming reviewers in `run:`, which the no-owners rule replaces with `none`, so a job with no
 `owners` and a missing review was probed and escalated. The mixin now reads the review files for
 a missing one, a first line with no verdict or an untagged CHANGES finding, and two tests cover it.
+
+The next adversarial review found that this copy of the malformed-review rule skipped code fences,
+so a review malformed only once its fences are read as code was probed. The mixin now runs `job`'s
+own `missing_reviews` and `malformed_reviews`, exec'd from the test repo's copy, and two tests cover
+a fenced-only finding and a fenced heading before the real section.
