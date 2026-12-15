@@ -3,6 +3,7 @@
 import ast
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -229,7 +230,32 @@ class ParityMixin:
     """Before each `job advance`, checks that `advance` refuses every non-exempt target but the one `job next`
     names, with job.json unchanged; after it, that the named target was accepted."""
 
-    def exempt(self, old, new, job, run):
+    def review_open(self, job):
+        """Whether a routed review this round is missing or malformed, read from its file by the factory skill's rule:
+        a verdict on the first line, and each CHANGES finding tagged [build], or [prose] naming an owners.prose file."""
+        rd = self.job_dir(job["id"]) / f"round-{job['round']}"
+        prose = (job.get("owners") or {}).get("prose", [])
+        for r in (job.get("agents") or {}).get("reviewers", []):
+            path = rd / f"review-{r}.md"
+            if not path.exists():
+                return True
+            text = path.read_text()
+            verdict = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", text.split("\n", 1)[0].strip())
+            if not verdict:
+                return True
+            if verdict.group(1) == "PASS":
+                continue
+            heading = "Caused by this change" if r == "adversarial" else "Findings"
+            body = re.search(rf"^## {heading}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+            findings = [f for f in re.split(r"^(?=\d+\. )", body.group(1) if body else "", flags=re.M)
+                        if re.match(r"\d+\. ", f)]
+            tagged = [f for f in findings if re.match(r"\d+\. \[build\]", f)
+                      or re.match(r"\d+\. \[prose\]", f) and any(p in f for p in prose)]
+            if not findings or tagged != findings:
+                return True
+        return False
+
+    def exempt(self, old, new, job):
         """Moves the orchestrator or the owner makes for reasons `job next` doesn't route."""
         sc = job.get("small_conflict") or {}
         return any((
@@ -237,7 +263,7 @@ class ParityMixin:
             new == "rejected" and old in {"needs-info", "needs-human", "approved"},  # `job reject`, the owner's call
             new == "build" and old in {"needs-human", "approved"},  # `job feedback`, the owner's call
             (old, new) == ("approved", "needs-human"),  # a PR closed without merging, or an escalation
-            (old, new) == ("review", "needs-human") and run.startswith("reviewer-"),  # a review still missing or malformed
+            (old, new) == ("review", "needs-human") and self.review_open(job),  # a review still missing or malformed
             (old, new) == ("needs-info", "intake"),  # `job queue`, on the author's reply
             old == "gate" and sc and "merge" not in sc,  # an unpushed gated merge: the skill reports and stops
         ))
@@ -252,9 +278,9 @@ class ParityMixin:
         self.assertEqual(res.returncode, 0, res.stderr)
         lines = res.stdout.splitlines()
         self.assertEqual([l.split(": ", 1)[0] for l in lines], ["stage", "run", "prompt"], res.stdout)
-        named, run = lines[0].split(": ", 1)[1], lines[1].split(": ", 1)[1]
+        named = lines[0].split(": ", 1)[1]
         for other in sorted(TRANSITIONS.get(old, set()) - {named}):
-            if self.exempt(old, other, state, run):
+            if self.exempt(old, other, state):
                 continue
             before = self.job_bytes(job_id)
             probe = super().job("advance", job_id, other)

@@ -10,8 +10,8 @@ OWNERS = {"prose": [], "build": ["app.py"]}
 READ_ONLY_GH = (["pr", "list"], ["pr", "view"], ["issue", "view"])
 
 
-class NextTest(Env):
-    """`job next` prints the stage, the run and the prompt, and changes nothing."""
+class NextEnv(Env):
+    """A job with a pushed branch and an open PR, set up in any stage."""
 
     def setUp(self):
         super().setUp()
@@ -77,6 +77,10 @@ class NextTest(Env):
             res = self.job("advance", JOB, stage)
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertEqual(self.job_state()["stage"], stage)
+
+
+class NextTest(NextEnv):
+    """`job next` prints the stage, the run and the prompt, and changes nothing."""
 
     # ---- intake
 
@@ -292,23 +296,34 @@ class NextTest(Env):
         self.assertIn("job next <job>", self.job("--help").stdout)
 
 
-class GuardTest(ParityMixin, Env):
+class ParityCheckTest(ParityMixin, NextEnv):
     def test_parity_fails_on_a_wrong_route(self):
-        self.set_config(prose_paths=["README.md"])
-        self.fixtures["pr_list"] = [PR]
-        self.save_fixtures()
-        wt = self.make_worktree(JOB, BRANCH)
-        self.commit(wt, {"app.py": "x = 1\n"})
-        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=wt)
-        self.write_job(stage="build", branch=BRANCH, round=1, worktree=str(wt),
-                       round_head=self.git("rev-parse", "origin/main"),
-                       owners={"prose": ["README.md"], "build": ["app.py"]})
-        (self.job_dir(JOB) / "round-1").mkdir()
-        (self.job_dir(JOB) / "build.md").write_text("STATUS: READY\n\n# Build\n")
+        self.at("build", owners={"prose": ["README.md"], "build": ["app.py"]})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.patch_job('return "prose", "prose-writer", f"<header> Prose round {n}."',
                        'return "gate", f"factory/bin/gate {jid}", "none"')
         with self.assertRaises(AssertionError):
             self.job("advance", JOB, "prose")
+
+    def review_without_owners(self, adversarial=None):
+        """A review round with no owners, where review-adversarial.md is missing or says adversarial:
+        review -> needs-human is exempt from the parity probes, so the escalation goes through."""
+        self.at("review", pr=5)
+        state = self.job_state()
+        state.pop("owners")
+        self.write_job(**state)
+        self.review("code", "VERDICT: PASS\n")
+        if adversarial:
+            self.review("adversarial", adversarial)
+        res = self.job("advance", JOB, "needs-human")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+
+    def test_a_missing_review_without_owners_is_exempt(self):
+        self.review_without_owners()
+
+    def test_a_malformed_review_without_owners_is_exempt(self):
+        self.review_without_owners("VERDICT: CHANGES\n\n## Caused by this change\n1. untagged\n")
 
 
 if __name__ == "__main__":
