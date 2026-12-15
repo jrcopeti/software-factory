@@ -157,3 +157,7 @@ the owner's feedback, the mixin resolves the argument once with `job`'s own `res
 exec'd module, reads state and runs `next` and the probes with the resolved id, and keeps the
 original argument for the real `advance`. Two tests cover an accepted and a refused move by issue
 number.
+
+The fourth adversarial review found that an unknown job or issue number now stopped the test with
+`SystemExit` from `resolve`'s `die`, so the CLI's refusal never came back. The mixin now passes
+such a call straight to the real `advance`, and two tests check its `no job` refusal.
