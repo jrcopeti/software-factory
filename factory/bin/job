@@ -143,24 +143,40 @@ _moves = []  # (job id, from, to, at) for each advance() move not saved yet
 
 
 def save(job):
-    """Write job.json, then one events.jsonl line for each move advance() made on it since the last save."""
+    """Append one events.jsonl line for each move advance() made on job since the last save, then write job.json.
+    A failed append refuses before job.json changes, so no saved move goes unlogged."""
     path = job_dir(job["id"]) / "job.json"
+    moves = [m for m in _moves if m[0] == job["id"]]
+    lines = "".join(json.dumps({"at": at, "kind": "advance", "from": old, "to": new, "round": job["round"]}) + "\n"
+                    for _, old, new, at in moves)
+    if lines:
+        try:
+            with (job_dir(job["id"]) / "events.jsonl").open("a") as f:
+                f.write(lines)
+        except OSError as e:
+            raise Refused(f"could not log the move to events.jsonl, so job.json is unchanged: {e}")
+    for move in moves:
+        _moves.remove(move)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(job, indent=2) + "\n")
     tmp.replace(path)
-    for move in [m for m in _moves if m[0] == job["id"]]:
-        _moves.remove(move)
-        with (job_dir(job["id"]) / "events.jsonl").open("a") as f:
-            f.write(json.dumps({"at": move[3], "kind": "advance", "from": move[1], "to": move[2],
-                                "round": job["round"]}) + "\n")
 
 
 def last_move_into(job, stage):
-    """The POSIX time of the last move into stage that events.jsonl records, or None."""
+    """The POSIX time of the last move into stage that events.jsonl records, or None.
+    Refuses on a line that isn't an event, naming the file and the line."""
     path = job_dir(job["id"]) / "events.jsonl"
-    events = [json.loads(line) for line in path.read_text().splitlines() if line.strip()] if path.exists() else []
-    times = [e["at"] for e in events if e.get("kind") == "advance" and e.get("to") == stage]
-    return datetime.fromisoformat(times[-1].replace("Z", "+00:00")).timestamp() if times else None
+    times = []
+    for i, line in enumerate(path.read_text().splitlines() if path.exists() else [], 1):
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+            if event.get("kind") == "advance" and event.get("to") == stage:
+                times.append(datetime.fromisoformat(event["at"].replace("Z", "+00:00")).timestamp())
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise Refused(f"{path} line {i} is not an event: fix or remove that line")
+    return times[-1] if times else None
 
 
 def all_jobs(lock=True):
@@ -736,15 +752,9 @@ def malformed_reviews(job):
 
 def check_reviews_done(job):
     missing = missing_reviews(job)
-    steps = "".join(f"\n  {r}: resume it with SendMessage to write review-{r}.md; if still missing, respawn it once; "
-                    "then advance the job to needs-human (it is allowed while the review is missing or malformed)"
-                    for r in missing)
-    require(not missing, f"round {job['round']} is missing reviews from: {', '.join(missing)}{steps}")
+    require(not missing, f"round {job['round']} is missing reviews from: {', '.join(missing)}")
     bad = malformed_reviews(job)
-    steps = "".join(f"\n  {r}: resume it with SendMessage to rewrite review-{r}.md: {why}; "
-                    "if still malformed, respawn it once; then advance the job to needs-human "
-                    "(it is allowed while the review is missing or malformed)" for r, why in bad.items())
-    require(not bad, "malformed reviews: " + ", ".join(f"review-{r}.md" for r in bad) + steps)
+    require(not bad, "malformed reviews: " + ", ".join(f"review-{r}.md: {why}" for r, why in bad.items()))
 
 
 def next_round(job):
@@ -767,7 +777,8 @@ def require_legal(job, stage):
 
 def advance(job, stage, why=None):
     """Check and make one move, with its side effects. The CLI's `job advance` first checks the move is the one
-    `job next` picks, or exempt (route_target); the owner's commands and resolve-check call this directly."""
+    `job next` picks, or exempt (route_target). `job feedback`, `job reject`, `job queue`, `job merge`,
+    `job resolve-check` and hand_to_owner call this directly."""
     old = job["stage"]
     require_legal(job, stage)
     require("owners" in job or old not in {"build", "prose", "gate", "review"} or stage in {"needs-human", "merged"},
@@ -1122,11 +1133,14 @@ def stage_route(job):
         return "gate", f"factory/bin/gate {jid}", "none"
     if old == "gate":
         sc = job.get("small_conflict")
-        if sc and "merge" not in sc:
-            return "gate", "none", "the merge commit was gated but not pushed: report it and stop"
         checks = round_dir(job) / "checks.md"
         h = header(checks) if checks.exists() else {}
-        if h.get("COMMIT") != git(job, "rev-parse", "HEAD").stdout.strip() or h.get("GATE") not in ("PASS", "FAIL"):
+        verdict = h.get("COMMIT") == git(job, "rev-parse", "HEAD").stdout.strip() and h.get("GATE") in ("PASS", "FAIL")
+        if sc and "merge" not in sc:  # resolve-check runs the gate on its merge commit, then pushes it
+            if not verdict:
+                return "gate", f"factory/bin/job resolve-check {jid}", "none"
+            return "gate", "none", "the merge commit was gated but not pushed: report it and stop"
+        if not verdict:
             return "gate", f"factory/bin/gate {jid}", "none"
         if h["GATE"] == "PASS":
             return "review", ", ".join(f"reviewer-{r}" for r in reviewers(job)), f"<header> Review round {n}."
@@ -1192,13 +1206,14 @@ def exempt(job, stage):
     """Whether job's move to stage is one `job next` doesn't route (ADR 9). advance() still checks each one."""
     old = job["stage"]
     return any((
-        stage == "merged",  # the owner merged the PR on GitHub
-        stage == "rejected" and old in {"needs-info", "needs-human", "approved"},  # `job reject`, the owner's call
-        stage == "build" and old in {"needs-human", "approved"},  # `job feedback`: needs a newer feedback file
-        (old, stage) == ("approved", "needs-human"),  # a PR closed without merging, or hand_to_owner's reason
-        (old, stage) == ("needs-info", "intake"),  # `job queue`, on the author's reply
-        (old, stage) == ("review", "needs-human")
-        and bool(missing_reviews(job) or malformed_reviews(job)),  # a review still missing or malformed after retries
+        stage == "merged",  # `advance <id> merged` from any open stage: needs the PR merged on GitHub
+        # `advance <id> rejected`: needs rejection.md
+        stage == "rejected" and old in {"needs-info", "needs-human", "approved"},
+        stage == "build" and old in {"needs-human", "approved"},  # `advance <id> build`: needs a newer feedback file
+        (old, stage) == ("approved", "needs-human"),  # `advance <id> needs-human`: needs the PR closed unmerged
+        (old, stage) == ("needs-info", "intake"),  # `advance <id> intake`: once the author replied
+        (old, stage) == ("review", "needs-human")  # `advance <id> needs-human`: a review still missing or malformed
+        and bool(missing_reviews(job) or malformed_reviews(job)),
     ))
 
 
@@ -1859,30 +1874,40 @@ def check_resolution(job, sc):
 def cmd_resolve_check(job):
     """Accept or refuse the resolver agent's merge commit of a small conflict; an accepted one is gated, pushed and reviewed."""
     sc = job.get("small_conflict")
-    require(job["stage"] == "approved" and sc, f"{job['id']} has no small conflict waiting for its resolver")
+    resuming = job["stage"] == "gate" and sc and "merge" not in sc  # a gate that wrote no verdict last time
+    require((job["stage"] == "approved" or resuming) and sc,
+            f"{job['id']} has no small conflict waiting for its resolver")
     require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
-    why = check_resolution(job, sc)
-    if why:
-        resolve_refused(job, why)
+    if resuming:  # the merge commit was accepted and the round began at it
+        require(git(job, "rev-parse", "HEAD").stdout.strip() == job["round_head"],
+                f"HEAD isn't the merge commit {job['round_head'][:7]} resolve-check accepted: report it and stop")
+    else:
+        why = check_resolution(job, sc)
+        if why:
+            resolve_refused(job, why)
     git(job, "fetch", "origin", job["branch"])
     remote = git(job, "rev-parse", f"origin/{job['branch']}").stdout.strip()
     require(remote == sc["head"], f"{job['branch']} on origin ({remote[:7]}) isn't the head the conflict was found at ({sc['head'][:7]})")
     merge = git(job, "rev-parse", "HEAD").stdout.strip()
-    sc["checked"] = merge
-    job = sync(job)
-    stage = route_next(job)[0]
-    if stage == "prose":
-        sc["merge"] = merge
+    if not resuming:
+        sc["checked"] = merge
+        job = sync(job)
+        stage = route_next(job)[0]
+        if stage == "prose":
+            sc["merge"] = merge
+            save(advance(job, stage))
+            print(f"{job['id']}: merge {merge[:7]} fixes public prose; the job is in prose and the prose-writer "
+                  "runs next")
+            return
         save(advance(job, stage))
-        print(f"{job['id']}: merge {merge[:7]} fixes public prose; the job is in prose and the prose-writer runs next")
-        return
-    save(advance(job, stage))
     passed = run([sys.executable, str(BIN / "gate"), job["id"]], check=False).returncode == 0
     job = sync(job)
     if not passed:
         job.pop("small_conflict")
         stage = route_next(job)[0]
-        require(stage != "gate", f"run the gate first: factory/bin/gate {job['id']}")  # it wrote no verdict for HEAD
+        # no verdict for HEAD: job.json keeps small_conflict, so this command can run the gate again
+        require(stage != "gate", f"the gate wrote no verdict for the merge commit {merge[:7]}; the job stays in gate: "
+                                 f"fix what stopped the gate, then run `factory/bin/job resolve-check {job['id']}`")
         save(advance(job, stage))
         raise Refused(f"The gate failed on the merge commit {merge[:7]}; the job is {job['stage']}. See round-{job['round']}/checks.md.")
     git(job, "push", "origin", f"HEAD:refs/heads/{job['branch']}")

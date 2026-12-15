@@ -1,6 +1,7 @@
 import json
 import os
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 from tests.harness import TRANSITIONS, Env
@@ -358,7 +359,7 @@ class NextTest(NextEnv):
     def test_gate_with_an_unpushed_small_conflict_merge_and_no_checks_md(self):
         self.at("gate", pr=5, small_conflict={"base": "a", "head": "b", "files": ["app.py"], "lines": 2,
                                               "small_lines": 20})
-        self.assert_next("gate", "none", "the merge commit was gated but not pushed: report it and stop")
+        self.assert_next("gate", f"factory/bin/job resolve-check {JOB}", "none")
 
     def test_gate_with_checks_md_for_another_commit(self):
         self.at("gate", pr=5)
@@ -522,16 +523,7 @@ class RouteTableTest(NextEnv):
         """next names stage and run; each other target is refused with job.json unchanged and no event;
         `advance <id>` takes stage and logs exactly one event for it."""
         old = self.job_state()["stage"]
-        lines = self.job("next", JOB).stdout.splitlines()
-        self.assertEqual(lines[:2], [f"stage: {stage}", f"run: {run}"])
-        for other in sorted(TRANSITIONS[old] - {stage}):
-            with self.subTest(refused=other):
-                before, events = self.job_bytes(), self.events()
-                res = self.job("advance", JOB, other)
-                self.assertNotEqual(res.returncode, 0, f"next picks {stage}, but advance took {other}")
-                self.assertIn(f"stage: {stage}", res.stderr)
-                self.assertEqual(self.job_bytes(), before)
-                self.assertEqual(self.events(), events)
+        self.assert_refused(stage, run, TRANSITIONS[old] - {stage})
         before = self.events()
         self.ok("advance", JOB)
         state = self.job_state()
@@ -541,6 +533,19 @@ class RouteTableTest(NextEnv):
         self.assertEqual(set(new[0]), {"at", "kind", "from", "to", "round"})
         self.assertEqual([new[0][k] for k in ("kind", "from", "to", "round")], ["advance", old, stage, state["round"]])
         self.assertRegex(new[0]["at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z$")
+
+    def assert_refused(self, stage, run, targets):
+        """next names stage and run, and advance refuses each of targets with job.json unchanged and no event."""
+        lines = self.job("next", JOB).stdout.splitlines()
+        self.assertEqual(lines[:2], [f"stage: {stage}", f"run: {run}"])
+        for other in sorted(targets):
+            with self.subTest(refused=other):
+                before, events = self.job_bytes(), self.events()
+                res = self.job("advance", JOB, other)
+                self.assertNotEqual(res.returncode, 0, f"next picks {stage}, but advance took {other}")
+                self.assertIn(f"stage: {stage}", res.stderr)
+                self.assertEqual(self.job_bytes(), before)
+                self.assertEqual(self.events(), events)
 
     def reviewed(self, code, n=1, owners=PROSE_OWNERS):
         """A review round n where review-code.md says code and review-adversarial.md passes, and the prose-writer
@@ -619,6 +624,38 @@ class RouteTableTest(NextEnv):
         self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [prose] README.md reword it\n", n=3)
         self.assert_route("needs-human", "none")
 
+    # ---- the stages outside the table
+
+    def test_intake_accept_goes_to_spec(self):
+        self.write_job(agents=ROUTED)
+        self.write_intake()
+        self.assert_route("spec", "spec-writer")
+
+    def test_spec_valid_goes_to_build(self):
+        self.at("spec", round=0)
+        self.write("spec.md", "# Spec\n\n## Files\napp.py\n\n## Docs brief\nnone\n"
+                              "\n## Acceptance criteria\n1. [build] app.py works. Verify: run it\n")
+        self.assert_route("build", "builder")
+
+    def test_spec_refused_stays_in_spec(self):
+        self.at("spec", round=0)
+        self.write("spec.md", "# Spec\n\n## Files\napp.py\n")
+        self.assert_refused("spec", "spec-writer", {"build"})
+
+    def test_approve_approve_goes_to_approved(self):
+        self.at("approve", pr=5)
+        self.write("decision.md", "APPROVE\n\nFine.\n")
+        self.assert_route("approved", "none")
+
+    def test_approve_escalate_goes_to_needs_human(self):
+        self.at("approve", pr=5)
+        self.write("decision.md", "ESCALATE\n\nThe owner decides.\n")
+        self.assert_route("needs-human", "none")
+
+    def test_approved_refuses_the_gate_and_prose(self):
+        self.at("approved", pr=5)
+        self.assert_refused("approved", "none", {"gate", "prose"})
+
     # ---- the cases ADR 9 is for
 
     def stages(self):
@@ -677,6 +714,20 @@ class RouteTableTest(NextEnv):
         self.ready_build(3)
         self.assert_next("prose", "prose-writer", "<header> Prose round 3.")
 
+    def test_prose_findings_the_writer_handled_do_not_send_a_later_build_to_prose(self):
+        self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n2. [prose] README.md reword it\n")
+        self.ok("advance", JOB)
+        self.ready_build(2)
+        self.ok("advance", JOB)
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 2\nreworded\n")
+        self.ok("advance", JOB)
+        self.checks("FAIL", 2)
+        self.ok("advance", JOB)
+        self.ready_build(3)
+        self.assert_next("gate", GATE, "none", advance=False)
+        self.ok("advance", JOB)
+        self.assertEqual(self.stages(), ["build", "prose", "gate", "build", "gate"])
+
     def test_feedback_with_a_brief_add_goes_to_prose(self):
         self.feedback_round()
         self.ok("brief-add", JOB, "README.md", "the colour is dark grey")
@@ -715,6 +766,57 @@ class RouteTableTest(NextEnv):
         self.ok("advance", JOB)
         self.assertEqual(self.stages(), ["needs-human"])
         self.assert_unblocked_only_by_feedback(3)
+
+    def test_feedback_before_a_second_park_does_not_unblock_it(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
+        self.ok("advance", JOB)
+        self.ok("feedback", JOB, stdin="Use dark grey.\n")
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich grey?\n")
+        self.ok("advance", JOB)
+        self.assertEqual(self.stages(), ["needs-human", "build", "needs-human"])
+        first, second = (datetime.fromisoformat(e["at"].replace("Z", "+00:00")).timestamp()
+                         for e in self.events() if e["to"] == "needs-human")
+        middle = (first + second) / 2
+        os.utime(self.d / "feedback-1.md", (middle, middle))
+        before = self.job_bytes()
+        res = self.job("advance", JOB, "build")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(f"job feedback {JOB}", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+        self.assertEqual(len(self.events()), 3)
+        self.ok("feedback", JOB, stdin="Dark slate.\n")
+        self.assertEqual(self.job_state()["stage"], "build")
+
+    def test_a_torn_events_line_is_refused_naming_the_line(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.ok("advance", JOB)
+        self.write("feedback-1.md", "# Feedback 1\n\nnewer\n")
+        for torn in ('{"kind": "advance", "to": "needs-', '{"kind": "advance", "to": "needs-human"}'):
+            with self.subTest(torn=torn):
+                with (self.d / "events.jsonl").open("a") as f:
+                    f.write(torn + "\n")
+                before = self.job_bytes()
+                for args in (("advance", JOB, "build"), ("feedback", JOB)):
+                    res = self.job(*args, stdin="Go on.\n")
+                    self.assertNotEqual(res.returncode, 0)
+                    self.assertIn(f"{self.d / 'events.jsonl'} line 2 is not an event", res.stderr)
+                    self.assertNotIn("Traceback", res.stderr)
+                    self.assertEqual(self.job_bytes(), before)
+                lines = (self.d / "events.jsonl").read_text().splitlines()
+                (self.d / "events.jsonl").write_text(lines[0] + "\n")
+
+    def test_a_move_that_cannot_be_logged_leaves_job_json_unchanged(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        (self.d / "events.jsonl").mkdir()
+        before = self.job_bytes()
+        res = self.job("advance", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("could not log the move to events.jsonl, so job.json is unchanged", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
 
     def test_a_job_parked_before_events_needs_job_feedback(self):
         self.at("needs-human", pr=5)

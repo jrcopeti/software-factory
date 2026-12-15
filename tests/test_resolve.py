@@ -358,9 +358,10 @@ class ResolveTest(Env):
         self.assertEqual(self.tip(), self.pushed_tip)
         self.assertNotIn("small_conflict", state)
 
-    def test_a_gate_that_writes_no_verdict_asks_for_the_gate(self):
+    def test_a_gate_that_writes_no_verdict_keeps_the_conflict_and_resolve_check_runs_it_again(self):
         wt = self.at_small_conflict()
         self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"})
+        merge = self.git("rev-parse", "HEAD", cwd=wt)
         round_two = self.job_dir(JOB) / "round-2"
         round_two.mkdir()
         round_two.chmod(0o500)  # the gate can't write checks.md, so it exits with no verdict
@@ -369,8 +370,21 @@ class ResolveTest(Env):
         finally:
             round_two.chmod(0o700)
         self.assertNotEqual(res.returncode, 0)
-        self.assertIn(f"run the gate first: factory/bin/gate {JOB}", res.stderr)
-        self.assertEqual(self.job_state()["stage"], "gate")
+        self.assertIn(f"the gate wrote no verdict for the merge commit {merge[:7]}", res.stderr)
+        self.assertIn(f"run `factory/bin/job resolve-check {JOB}`", res.stderr)
+        state = self.job_state()
+        self.assertEqual(state["stage"], "gate")
+        self.assertNotIn("merge", state["small_conflict"])
+        self.assertEqual(self.tip(), self.pushed_tip)
+        nxt = self.job("next", JOB)
+        self.assertEqual(nxt.stdout.splitlines()[:2], ["stage: gate", f"run: factory/bin/job resolve-check {JOB}"])
+        res = self.job("resolve-check", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        state = self.job_state()
+        self.assertEqual(state["stage"], "review")
+        self.assertEqual(state["round"], 2)
+        self.assertEqual(state["small_conflict"]["merge"], merge)
+        self.assertEqual(self.tip(), merge)
 
     def test_origin_moved_is_refused(self):
         wt = self.at_small_conflict()
