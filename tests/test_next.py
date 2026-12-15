@@ -306,7 +306,7 @@ class ParityCheckTest(ParityMixin, NextEnv):
             self.job("advance", JOB, "prose")
 
     def review_without_owners(self, adversarial=None):
-        """A review round with no owners, where review-adversarial.md is missing or says adversarial:
+        """A review round with no owners, where review-adversarial.md is missing or is malformed with this text:
         review -> needs-human is exempt from the parity probes, so the escalation goes through."""
         self.at("review", pr=5)
         state = self.job_state()
@@ -324,6 +324,23 @@ class ParityCheckTest(ParityMixin, NextEnv):
 
     def test_a_malformed_review_without_owners_is_exempt(self):
         self.review_without_owners("VERDICT: CHANGES\n\n## Caused by this change\n1. untagged\n")
+
+    def fenced_review(self, adversarial):
+        """A review round with owners where review-adversarial.md is malformed only once its code fences are read as
+        code: review -> needs-human is exempt, so the escalation goes through."""
+        self.at("review", pr=5)
+        self.review("code", "VERDICT: PASS\n")
+        self.review("adversarial", adversarial)
+        res = self.job("advance", JOB, "needs-human")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+
+    def test_a_review_whose_only_finding_is_fenced_is_exempt(self):
+        self.fenced_review("VERDICT: CHANGES\n\n## Caused by this change\n```\n1. [build] x\n```\n")
+
+    def test_a_fenced_heading_before_the_real_section_is_exempt(self):
+        self.fenced_review("VERDICT: CHANGES\n\n## Summary\n```markdown\n## Caused by this change\n"
+                           "1. [build] <title>\n```\n\n## Caused by this change\n1. untagged finding\n")
 
 
 if __name__ == "__main__":
