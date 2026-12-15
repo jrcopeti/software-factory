@@ -105,3 +105,15 @@ is specced, the step's spec names the file where it lives then.
   `brief-add`.
 - **A deterministic smoke for a `[prose]` finding:** step 9 can't force a reviewer to raise one, so
   the prose-only round with no builder is covered by step 4b's tests, not a live run.
+- **Two `gh pr list` calls per move:** each `job advance` looks up the PR twice. One lookup per
+  move would do. Found in step 4b's review (#263).
+- **The in-memory `_moves` queue:** `advance` queues each move in a module-level list and `save`
+  writes it to `events.jsonl`. A move that is never saved stays queued in that process. Found in
+  step 4b's review (#263).
+- **An event without its move:** `save` appends the event before it writes `job.json`, so if the
+  `job.json` write fails, `events.jsonl` records a move the job never made. The other order lost
+  the event instead. Found in step 4b's review (#263).
+- **"Gated but not pushed" recovery:** SKILL.md's small-conflict `gate` bullet, `job next`'s
+  "report it and stop" line and `resolve-check`, which reruns the gate and pushes from `gate`,
+  describe the recovery of an unpushed resolver merge slightly differently. Found in step 4b's
+  review (#263).
