@@ -84,7 +84,8 @@ Then `/factory run` takes the issues, `concurrency` at a time:
 
 - One script decides every move. After each agent or script, the orchestrator runs `job next`, which prints
   the next stage, what runs there and the prompt, and does what it prints. `job advance` takes only that pick
-  and refuses any other stage, except the owner's own commands. Every transition is logged to
+  and refuses any other stage, except the owner's own moves and `needs-human` for a review still missing or
+  malformed after its retries. Every transition is logged to
   `factory/jobs/<id>/events.jsonl`.
 - `needs-info` waits for an answer on the issue. `needs-human` waits for the owner, and only `job feedback`
   brings the job back. `rejected` ends the job.

@@ -46,8 +46,8 @@ conflict-resolver (conflicts.model) → only on a SMALL-CONFLICT from sync-base 
 ```
 
 A job has at most `max_rounds` rounds; a round is one pass through the builder or the
-prose-writer (or both), the gate and the reviewers. `factory/bin/job next` sends the job to
-`needs-human` instead of another round when the last one fails.
+prose-writer (or both), the gate and the reviewers. `factory/bin/job next` picks
+`needs-human` instead of another round when the last one fails, and `job advance` moves it there.
 
 ## Files
 
@@ -315,9 +315,11 @@ Then:
      holds what the resolver left, and `job` won't try a resolver for this base again, so
      a later `sync-base` or `job merge` refuses or goes to the owner. Report it with the
      refusal and stop: the owner decides what to do with the worktree and the branch.
-   - `gate`: the merge was accepted and gated, but the push failed. The merge commit
-     exists only in the worktree and nothing will push it. Report it and stop: don't run
-     the gate or any review (`job next` prints the same note).
+   - `gate`: the merge was accepted, and either the gate wrote no verdict for it or the push
+     failed; the refusal says which. Report it and stop: don't run the gate or any review.
+     After no verdict, `job next` names `factory/bin/job resolve-check <id>`, which runs the
+     gate again once it can run. After a failed push, the merge commit exists only in the
+     worktree and nothing will push it (`job next` prints a note).
    - `prose`: the merge was accepted, a conflicted file is on `prose_paths`, and
      nothing has been gated or pushed yet: follow `job next`, which names the prose-writer.
    - `build`: the merge was accepted and the gate failed on it: follow `job next`, which names
@@ -433,7 +435,8 @@ new feature, ask.
 
   It saves `feedback-<k>.md` and starts the next round with a fresh round
   budget. This is the only way back from `needs-human`: `job advance <id> build` is refused
-  without a feedback file newer than the job's move into `needs-human`. Then run
+  without a feedback file newer than the job's move into `needs-human`, and refused outright
+  when `events.jsonl` records no such move (a job parked before it existed). Then run
   `factory/bin/job next <id>`: it names the builder with the feedback prompt. Its builder was
   stopped when the job finished, so spawn a new `builder-<id>` told it is resuming, and continue
   like any job.

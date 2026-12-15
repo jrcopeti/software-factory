@@ -1,6 +1,7 @@
 # 9. Each round runs only the work it has
 
-Status: accepted, 2026-12-14
+Status: accepted, 2026-12-14. Amended 2026-12-15 (#263): the exempt moves and prose work rules (A) and (B)
+match the code.
 
 Steps 34 and 34a split a job's files between the builder and the prose-writer, but the round
 around them stayed fixed. Every round ran the builder, then the prose-writer (34a sent every round
@@ -18,8 +19,8 @@ So a round runs only the agents that have work, and one script decides which:
   recorded `checks.sh` runs. `job next` prints the stage, what to run (agents or a script) and the
   prompt line to send. `advance <id>` with no target takes that transition, and `resolve-check`
   uses the same function. Only these happen outside it: the owner's commands (`→ merged`, `job reject`,
-  `job feedback` to build, `job sync-base` from approved to build, `approved → needs-human` for a
-  closed PR or with a reason, `needs-info → intake` when `job queue` sees the author's reply) and the
+  `job feedback` to build, `approved → needs-human` for a closed PR or with a reason,
+  `needs-info → intake` when `job queue` sees the author's reply) and the
   orchestrator's retry rule (`review → needs-human` for a review
   still missing or malformed after one resume and one respawn). The
   orchestrator does what `job next` prints and never probes.
@@ -27,9 +28,10 @@ So a round runs only the agents that have work, and one script decides which:
   An untagged finding, or a `[prose]` one naming no file in `owners.prose`, makes the review
   malformed. The route reads tags, never guesses from text.
 - **The prose-writer runs only when its inputs changed since it last ran.** That is any one of:
-  (A) it hasn't run in this round, and the round is round 1 of a job with prose files or follows a
-  `[prose]` finding; (B) a `brief-add` fact arrived since it ran; (C) a gate failure is pinned on
-  prose, even when it already ran in this round. A builder fix pass
+  (A) in a job with prose files, it has never run (round 1, or a later round when a blocked build
+  kept it from running), or a review in any round since its last run has a `[prose]` finding, so a
+  blocked build in between loses no prose work; (B) `brief_add` has an entry it wasn't given when it
+  last ran; (C) a gate failure is pinned on prose, even when it already ran in this round. A builder fix pass
   never respawns it with nothing to do. When it is skipped, the last `prose.md` ticks stand, and the
   spec reviewer re-checks each `[prose]` criterion every round, reads the prose files for claims the
   round's diff makes false, and files a `[prose]` finding for each.

@@ -19,15 +19,16 @@ failure costs a fix pass, not a round. This fixes what jobs 072 (step 34, #243) 
   target takes what `next` picked, and `resolve-check` uses the same route function. Only these
   moves are made outside it, by the owner's commands or the orchestrator's retry rule: `→ merged`,
   `→ rejected` (`job reject`), `→ build` from needs-human or approved (`job feedback`),
-  `approved → build` (`job sync-base`), `approved → needs-human` (a closed PR or a reason), `needs-info → intake` (`job queue`, on the
+  `approved → needs-human` (a closed PR or a reason), `needs-info → intake` (`job queue`, on the
   author's reply), and `review → needs-human` for a review still missing or malformed after one resume and one respawn.
   ADR 9 has the same list.
 - **Tags, never guesses.** Criteria carry `[build]` or `[prose]` (step 34a), and so does every
   review finding. Nothing is routed from a path found in free text, so step 34a's `mentions_path`
   gate-failure rule goes.
 - **Prose work means the prose-writer's inputs changed since it last ran.** It is any one of:
-  (A) the prose-writer hasn't run in this round, and the round is round 1 of a job with prose files
-  or follows a `[prose]` finding; (B) a `brief-add` fact arrived since `prose.head`; (C) a gate
+  (A) in a job with prose files, the prose-writer has never run (round 1, or a later round when a
+  blocked build kept it from running), or a review in any round since its last run has a `[prose]`
+  finding; (B) `brief_add` has an entry the prose-writer wasn't given when it last ran; (C) a gate
   failure is pinned on prose, even when the prose-writer already ran in this round. This replaces
   34a's "every round", and a builder fix pass never respawns an idle prose-writer. When it is
   skipped, the last `prose.md` ticks stand, and the spec reviewer re-checks every `[prose]` criterion
