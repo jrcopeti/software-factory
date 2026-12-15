@@ -276,4 +276,13 @@ The builder prompt drops the READY-while-failing exception and the stop-again ru
 the tests it touches; the prose-writer never runs the full suite. All 11 agents with Bash now wait
 for a command that is still running before they hand back. Ten new tests in `tests/test_gate.py`
 drive `gate` and `gate --hook` with a fake `checks.sh` that counts its runs. `bash factory/checks.sh`
-passes; reviews are pending.
+passes.
+
+Round 1's reviews found two gaps. The code review found that a `git` failure while recording made
+a stop with `stop_hook_active` exit 2, so the builder could loop; round 2 lets that stop end with
+exit 0 whatever fails, with a test for a missing worktree and one outside any repo. Checks events'
+`at` now has microseconds, as the advance events do. The adversarial review found that with the
+READY-while-failing exception gone, a build whose tests only turn green after a prose edit (a new
+config key pinned by `tests/test_readme_config.py`, say) ends BLOCKED instead of reaching the
+prose-writer. The spec drops the exception on purpose, so the prompt stays; such jobs block until
+step 6 routes a prose-only gate failure to the prose-writer.
