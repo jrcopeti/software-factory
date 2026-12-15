@@ -657,11 +657,11 @@ class OwnersTest(Env):
         self.ok("prose")
         self.assertEqual(self.job_state()["prose"]["files"], ["CHANGELOG.md"])
 
-    def test_round_two_before_any_prose_goes_to_gate(self):
+    def test_round_two_before_any_prose_still_goes_to_prose(self):
         self.at_build(round=2)
         self.build()
-        self.refused("prose", "gate")
-        self.ok("gate")
+        self.refused("gate", "prose")
+        self.ok("prose")
 
     def test_writer_may_commit_a_file_brief_add_added(self):
         self.at_build()

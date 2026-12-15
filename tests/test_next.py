@@ -543,8 +543,10 @@ class RouteTableTest(NextEnv):
         self.assertRegex(new[0]["at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z$")
 
     def reviewed(self, code, n=1, owners=PROSE_OWNERS):
-        """A review round n where review-code.md says code and review-adversarial.md passes."""
-        self.at("review", pr=5, round=n, owners=owners)
+        """A review round n where review-code.md says code and review-adversarial.md passes, and the prose-writer
+        last ran in round 1 when the job has prose files."""
+        prose = {"prose": {"head": "0" * 40, "files": owners["prose"], "mode": "brief", "round": 1, "briefed": 0}}
+        self.at("review", pr=5, round=n, owners=owners, **(prose if owners["prose"] else {}))
         self.write(f"round-{n}/review-code.md", code)
         self.write(f"round-{n}/review-adversarial.md", "VERDICT: PASS\n")
 
@@ -650,13 +652,30 @@ class RouteTableTest(NextEnv):
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.assert_next("gate", GATE, "none")
 
-    def feedback_round(self):
-        """Round 1 blocked at build, the owner's feedback, and a READY build in round 2."""
+    def feedback_round(self, prose_ran=True):
+        """Round 1 blocked at build, after the prose-writer ran in it or before, the owner's feedback, and a READY
+        build in round 2."""
         self.at("build", pr=5, owners=PROSE_OWNERS)
+        if prose_ran:
+            self.write_job(**{**self.job_state(), "prose": {"head": self.head(), "files": ["README.md"],
+                                                            "mode": "brief", "round": 1, "briefed": 0}})
         self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
         self.ok("advance", JOB)
         self.ok("feedback", JOB, stdin="Use dark grey.\n")
         self.ready_build(2)
+
+    def test_a_build_blocked_before_the_writer_first_ran_still_gets_prose(self):
+        self.feedback_round(prose_ran=False)
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+
+    def test_prose_findings_survive_a_blocked_fix_pass(self):
+        self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n2. [prose] README.md reword it\n")
+        self.ok("advance", JOB)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
+        self.ok("advance", JOB)
+        self.ok("feedback", JOB, stdin="Use dark grey.\n")
+        self.ready_build(3)
+        self.assert_next("prose", "prose-writer", "<header> Prose round 3.")
 
     def test_feedback_with_a_brief_add_goes_to_prose(self):
         self.feedback_round()

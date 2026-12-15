@@ -358,6 +358,20 @@ class ResolveTest(Env):
         self.assertEqual(self.tip(), self.pushed_tip)
         self.assertNotIn("small_conflict", state)
 
+    def test_a_gate_that_writes_no_verdict_asks_for_the_gate(self):
+        wt = self.at_small_conflict()
+        self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"})
+        round_two = self.job_dir(JOB) / "round-2"
+        round_two.mkdir()
+        round_two.chmod(0o500)  # the gate can't write checks.md, so it exits with no verdict
+        try:
+            res = self.job("resolve-check", JOB)
+        finally:
+            round_two.chmod(0o700)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(f"run the gate first: factory/bin/gate {JOB}", res.stderr)
+        self.assertEqual(self.job_state()["stage"], "gate")
+
     def test_origin_moved_is_refused(self):
         wt = self.at_small_conflict()
         self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"})

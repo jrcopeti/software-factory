@@ -633,12 +633,14 @@ def start_prose(job, files, mode):
 
 def prose_work(job):
     """Whether a READY build has work for the prose-writer (ADR 9, (A) and (B)): owners.prose is set, and either
-    the writer hasn't run this round and the round is round 1 or follows a review with a [prose] finding, or
-    brief_add has an entry the writer hasn't been given."""
+    the writer has never run (round 1, or a later round when a blocked build kept it from round 1), a review since
+    its last round has a [prose] finding, or brief_add has an entry the writer hasn't been given."""
     if not job["owners"]["prose"]:
         return False
-    last, n = job.get("prose") or {}, job["round"]
-    if last.get("round") != n and (n == 1 or "[prose]" in review_tags(job, n - 1)):
+    last, n = job.get("prose"), job["round"]
+    if last is None:
+        return True
+    if last.get("round") != n and any("[prose]" in review_tags(job, r) for r in range(last.get("round") or 1, n)):
         return True
     return len(job.get("brief_add", [])) > last.get("briefed", 0)
 
@@ -1879,7 +1881,9 @@ def cmd_resolve_check(job):
     job = sync(job)
     if not passed:
         job.pop("small_conflict")
-        save(advance(job, route_next(job)[0]))
+        stage = route_next(job)[0]
+        require(stage != "gate", f"run the gate first: factory/bin/gate {job['id']}")  # it wrote no verdict for HEAD
+        save(advance(job, stage))
         raise Refused(f"The gate failed on the merge commit {merge[:7]}; the job is {job['stage']}. See round-{job['round']}/checks.md.")
     git(job, "push", "origin", f"HEAD:refs/heads/{job['branch']}")
     sc["merge"] = merge
