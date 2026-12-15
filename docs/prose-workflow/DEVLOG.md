@@ -117,3 +117,26 @@ as "tag none". The refusal now names the whole bracketed token, and a test cover
 
 The next adversarial review found that a `## ` line in a code fence ended the criteria section early,
 so later criteria went unchecked. The check now unfences the spec before cutting the section.
+
+## 2026-12-15: step 4a built (#261)
+
+`factory/bin/job next <job>` prints `stage:`, `run:` and `prompt:` for a job and changes nothing.
+One route function, `route_next`, holds today's routing from `advance`'s checks and the factory
+skill's "Advancing a job" rules: what each stage moves to, which agent or script runs there and the
+one prompt line, with the literal `<header>` token. The build, prose and intake checks are
+read-only copies of `advance`'s, without its `git fetch`. `route_owners` is split so its checks
+(`check_owners_route`) run without the `brief-add.md` write, and `advance` keeps its code and
+behaviour. `next` reads `job.json` without taking the job's lock, so it writes no `.lock` file.
+An approved job names `resolve-check` only while its `small_conflict` has no `merge` key, as
+`job queue` does, since a recorded merge has already been judged.
+
+A `ParityMixin` in `tests/harness.py` runs on every `job advance` call in `TransitionTest`,
+`NoMergeTest`, `BranchNameTest`, `ProseTest`, `ProseConflictTest`, `OwnersTest` and `ResolveTest`.
+Before the call it runs `job next`, then tries every other non-exempt target from `TRANSITIONS` and
+asserts a refusal with `job.json` unchanged. After it, it asserts the named target was accepted.
+The exempt list sits in the mixin, one comment per entry. New tests in `tests/test_next.py` cover
+each state in the spec through the CLI, asserting the three lines, `job.json` bytes, no file
+written in the job folder, only read-only `gh` calls and no origin ref moved, then advancing to the
+named stage. A guard test patches the route to name `gate` where `prose` is right and asserts the
+parity check fails. The probes make the three parity test files slower. The builder wrote the
+GLOSSARY Next entry and the CHANGELOG line, since neither file is in the live `prose_paths`.
