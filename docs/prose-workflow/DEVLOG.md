@@ -208,3 +208,35 @@ manual advance count as the record was the other option.
 The owner also took `GLOSSARY.md` out of `prose_paths`, as `CHANGELOG.md` was in #257, so from 4b
 on the builder writes GLOSSARY rows and the prose-writer writes only files still in `prose_paths`.
 The planning entry above says glossary terms land through the prose-writer, which no longer holds.
+
+## 2026-12-15: step 4b routes every move by job next (#263)
+
+`job advance <id>` now takes the stage `job next` picks, and `job advance <id> <stage>` refuses any
+stage `next` didn't pick, printing `next`'s `stage:`, `run:` and `prompt:` lines. The exempt moves
+live in one list in `factory/bin/job`, one comment each: `→ merged`, `job reject`, `job feedback`
+back to build, `approved → needs-human`, `needs-info → intake`, and `review → needs-human` while a
+review is still missing or malformed. The owner's commands and `resolve-check` call `advance()`
+directly; `resolve-check` now takes each of its three moves from the route function instead of
+picking its own. The build, prose and intake → spec checks exist once, and `advance` and the
+route call the same function. `advance` keeps only the side effects.
+
+The route follows ADR 9. A READY build goes to prose only with prose work: round 1, a round after a
+review with a `[prose]` finding, or a `brief-add` entry the writer hasn't been given. `start_prose`
+records the round and the number of `brief_add` entries in `job.json` `prose`, so a builder fix pass
+never respawns an idle writer. A review whose findings are all `[prose]` goes `review → prose`, a
+new transition that starts the round, records `prose` and writes `brief-add.md`; any `[build]`
+finding goes to the builder, and the round limit sends CHANGES to needs-human whatever the tags.
+
+Every move `advance()` saves appends one line to `factory/jobs/<id>/events.jsonl` (`at`, `kind`,
+`from`, `to`, `round`). Its only reader is the unblock rule: `needs-human → build` needs a feedback
+file newer than the last move into needs-human. A job parked before this shipped has no such
+line, so `job advance` refuses and names `job feedback`, which keeps today's newer-than-decision.md
+rule.
+
+SKILL.md's per-stage sections became one loop: `job next`, then `job advance <id>` when the stage
+changes, then what `run:` names with the prompt. It keeps the retry budget, the reviewer rules, the
+approve, pr-body, pr-tour and auto-merge steps, and the small-conflict steps; **Resuming.** now
+runs `job next`, which carries the small-conflict resume order. `ParityMixin` and its guard test
+went, since `advance` itself refuses what `next` didn't pick. Fixtures that relied on prose in every
+round now add a `brief-add` fact or expect the gate, and the review and escalate tests read the
+route's refusal. `bash factory/checks.sh` passes.
