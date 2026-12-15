@@ -240,3 +240,9 @@ runs `job next`, which carries the small-conflict resume order. `ParityMixin` an
 went, since `advance` itself refuses what `next` didn't pick. Fixtures that relied on prose in every
 round now add a `brief-add` fact or expect the gate, and the review and escalate tests read the
 route's refusal. `bash factory/checks.sh` passes.
+
+The adversarial review of round 1 found two gaps, both fixed in round 2. A BLOCKED build could lose prose
+work: rule (A) looked only at round 1 and round n-1, and feedback always starts a new round. Now the
+writer runs when it has never run, or when any review since its last round has a `[prose]` finding.
+`resolve-check` printed "gate → gate is not a legal transition" when the gate wrote no verdict, and it
+prints "run the gate first" again.
