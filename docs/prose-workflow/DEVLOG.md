@@ -80,8 +80,9 @@ New tests in `tests/test_reviews.py` drive `job advance` on an untagged finding,
 `[prose]` finding naming no prose file and a CHANGES review with no findings, each refused with
 `job.json` unchanged. Valid `[build]` and `[prose]` findings advance to `build`, an all-PASS round
 advances to `approve`, an adversarial `[build] [PROVED]` finding is well formed, and `needs-human`
-is allowed while a tag is bad. The builder wrote the `GLOSSARY.md` Finding tag entry, since
-`GLOSSARY.md` isn't in the live `prose_paths`.
+is allowed while a tag is bad. The builder wrote the `GLOSSARY.md` Finding tag entry, since the
+main checkout's local `factory/config.json`, which `advance` reads, doesn't list `GLOSSARY.md` in
+`prose_paths`, though the committed one does.
 
 The adversarial review found that a numbered line or a `## ` heading pasted in a code fence was
 read as a finding or as the section's end, so the findings scan now indents fenced lines first.
@@ -139,7 +140,8 @@ each state in the spec through the CLI, asserting the three lines, `job.json` by
 written in the job folder, only read-only `gh` calls and no origin ref moved, then advancing to the
 named stage. A guard test patches the route to name `gate` where `prose` is right and asserts the
 parity check fails. The probes make the three parity test files slower. The builder wrote the
-GLOSSARY Next entry and the CHANGELOG line, since neither file is in the live `prose_paths`.
+GLOSSARY Next entry and the CHANGELOG line, since the main checkout's local `factory/config.json`,
+which `advance` reads, lists neither in `prose_paths`, though the committed one lists `GLOSSARY.md`.
 
 The adversarial review found that the mixin keyed the `review → needs-human` exemption on `next`
 naming reviewers in `run:`, which the no-owners rule replaces with `none`, so a job with no
@@ -161,3 +163,17 @@ number.
 The fourth adversarial review found that an unknown job or issue number now stopped the test with
 `SystemExit` from `resolve`'s `die`, so the CLI's refusal never came back. The mixin now passes
 such a call straight to the real `advance`, and two tests check its `no job` refusal.
+
+The owner's review of the PR found routing bugs that the parity check couldn't see, because
+`advance` accepts the same moves. A build fix round now runs the builder until the branch has a
+commit after `round_head`, instead of reading the last round's `STATUS: READY` as done, and its
+prompt names the feedback, reviews or gate failure it fixes. An approved job with a recorded small
+conflict follows the skill's Resuming order: a dirty or mid-merge worktree runs nothing, an
+untouched HEAD respawns the conflict-resolver with the rebuilt `SMALL-CONFLICT` line, and only a
+new commit runs `resolve-check`. A failed `gh` or `git` call raises `ToolFailed`, so `next` exits
+non-zero with the error instead of printing it as a prompt. The gate reports an unpushed resolver
+merge before it looks at `checks.md`. A missing `build.md` or `prose.md` gets the round prompt.
+`next` reads the branch on origin with `git ls-remote`, so a push from elsewhere is seen without a
+fetch. New tests in `tests/test_next.py` cover each fix and the no-owners, stale-gate, approve and
+accepted-merge routes. The GLOSSARY Next entry now says the stage may be the current one and that
+the prompt can be `none` or a note.
