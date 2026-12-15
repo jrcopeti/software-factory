@@ -4,7 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from tests.harness import SOURCE, Env
+from tests.harness import SOURCE, Env, ParityMixin
 
 JOB = "001-add-dark-mode"
 BRANCH = "feat/issue-1-add-dark-mode-to"
@@ -12,7 +12,7 @@ GREEN = {"status": "COMPLETED", "conclusion": "SUCCESS"}
 SEED = {"notes.txt": "a\n", "other.txt": "x\n"}
 
 
-class ResolveTest(Env):
+class ResolveTest(ParityMixin, Env):
     def setUp(self):
         super().setUp()
         self.push_to_main(SEED)

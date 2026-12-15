@@ -80,8 +80,9 @@ New tests in `tests/test_reviews.py` drive `job advance` on an untagged finding,
 `[prose]` finding naming no prose file and a CHANGES review with no findings, each refused with
 `job.json` unchanged. Valid `[build]` and `[prose]` findings advance to `build`, an all-PASS round
 advances to `approve`, an adversarial `[build] [PROVED]` finding is well formed, and `needs-human`
-is allowed while a tag is bad. The builder wrote the `GLOSSARY.md` Finding tag entry, since
-`GLOSSARY.md` isn't in the live `prose_paths`.
+is allowed while a tag is bad. The builder wrote the `GLOSSARY.md` Finding tag entry, since the
+main checkout's local `factory/config.json`, which `advance` reads, doesn't list `GLOSSARY.md` in
+`prose_paths`, though the committed one does.
 
 The adversarial review found that a numbered line or a `## ` heading pasted in a code fence was
 read as a finding or as the section's end, so the findings scan now indents fenced lines first.
@@ -117,3 +118,69 @@ as "tag none". The refusal now names the whole bracketed token, and a test cover
 
 The next adversarial review found that a `## ` line in a code fence ended the criteria section early,
 so later criteria went unchecked. The check now unfences the spec before cutting the section.
+
+## 2026-12-15: step 4a built (#261)
+
+`factory/bin/job next <job>` prints `stage:`, `run:` and `prompt:` for a job and changes nothing.
+One route function, `route_next`, holds today's routing from `advance`'s checks and the factory
+skill's "Advancing a job" rules: what each stage moves to, which agent or script runs there and the
+one prompt line, with the literal `<header>` token. The build, prose and intake checks are
+read-only copies of `advance`'s, without its `git fetch`. `route_owners` is split so its checks
+(`check_owners_route`) run without the `brief-add.md` write, and `advance` keeps its code and
+behaviour. `next` reads `job.json` without taking the job's lock, so it writes no `.lock` file.
+An approved job names `resolve-check` only while its `small_conflict` has no `merge` key, as
+`job queue` does, since a recorded merge has already been judged.
+
+A `ParityMixin` in `tests/harness.py` runs on every `job advance` call in `TransitionTest`,
+`NoMergeTest`, `BranchNameTest`, `ProseTest`, `ProseConflictTest`, `OwnersTest` and `ResolveTest`.
+Before the call it runs `job next`, then tries every other non-exempt target from `TRANSITIONS` and
+asserts a refusal with `job.json` unchanged. After it, it asserts the named target was accepted.
+The exempt list sits in the mixin, one comment per entry. New tests in `tests/test_next.py` cover
+each state in the spec through the CLI, asserting the three lines, `job.json` bytes, no file
+written in the job folder, only read-only `gh` calls and no origin ref moved, then advancing to the
+named stage. A guard test patches the route to name `gate` where `prose` is right and asserts the
+parity check fails. The probes make the three parity test files slower. The builder wrote the
+GLOSSARY Next entry and the CHANGELOG line, since the main checkout's local `factory/config.json`,
+which `advance` reads, lists neither in `prose_paths`, though the committed one lists `GLOSSARY.md`.
+
+The adversarial review found that the mixin keyed the `review → needs-human` exemption on `next`
+naming reviewers in `run:`, which the no-owners rule replaces with `none`, so a job with no
+`owners` and a missing review was probed and escalated. The mixin now reads the review files for
+a missing one, a first line with no verdict or an untagged CHANGES finding, and two tests cover it.
+
+The next adversarial review found that this copy of the malformed-review rule skipped code fences,
+so a review malformed only once its fences are read as code was probed. The mixin now runs `job`'s
+own `missing_reviews` and `malformed_reviews`, exec'd from the test repo's copy, and two tests cover
+a fenced-only finding and a fenced heading before the real section.
+
+The third adversarial review found that the mixin read `factory/jobs/<arg>/job.json` with the raw
+argument, so `advance` by issue number crashed with `FileNotFoundError` before any check ran. After
+the owner's feedback, the mixin resolves the argument once with `job`'s own `resolve`, from the same
+exec'd module, reads state and runs `next` and the probes with the resolved id, and keeps the
+original argument for the real `advance`. Two tests cover an accepted and a refused move by issue
+number.
+
+The fourth adversarial review found that an unknown job or issue number now stopped the test with
+`SystemExit` from `resolve`'s `die`, so the CLI's refusal never came back. The mixin now passes
+such a call straight to the real `advance`, and two tests check its `no job` refusal.
+
+The owner's review of the PR found routing bugs that the parity check couldn't see, because
+`advance` accepts the same moves. A build fix round now runs the builder until the branch has a
+commit after `round_head`, instead of reading the last round's `STATUS: READY` as done, and its
+prompt names the feedback, reviews or gate failure it fixes. An approved job with a recorded small
+conflict follows the skill's Resuming order: a dirty or mid-merge worktree runs nothing, an
+untouched HEAD respawns the conflict-resolver with the rebuilt `SMALL-CONFLICT` line, and only a
+new commit runs `resolve-check`. A failed `gh` or `git` call raises `ToolFailed`, so `next` exits
+non-zero with the error instead of printing it as a prompt. The gate reports an unpushed resolver
+merge before it looks at `checks.md`. A missing `build.md` or `prose.md` gets the round prompt.
+`next` reads the branch on origin with `git ls-remote`, so a push from elsewhere is seen without a
+fetch. New tests in `tests/test_next.py` cover each fix and the no-owners, stale-gate, approve and
+accepted-merge routes. The GLOSSARY Next entry now says the stage may be the current one and that
+the prompt can be `none` or a note.
+
+The next adversarial review found that a status file left from an earlier round still decided the
+route: feedback on a blocked build went back to `needs-human`, and a later prose round read the last
+round's prose.md. A `STATUS: BLOCKED` build.md now counts only when it was written after the files
+that began the round (spec.md, the feedback, round n-1's files). A prose.md counts only when it
+is newer than brief-add.md, any resolver report and round n-1's files. Otherwise the agent runs
+with the round prompt. Three tests cover it.

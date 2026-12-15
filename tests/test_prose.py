@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from tests import test_resolve
-from tests.harness import Env
+from tests.harness import Env, ParityMixin
 
 JOB = "001-add-dark-mode"
 BRANCH = "feat/issue-1-add-dark-mode-to"
@@ -13,7 +13,7 @@ BRANCH = "feat/issue-1-add-dark-mode-to"
 PR = {"number": 5, "url": "https://example.invalid/pull/5"}
 
 
-class ProseTest(Env):
+class ProseTest(ParityMixin, Env):
     def setUp(self):
         super().setUp()
         self.set_config(prose_paths=["README.md"])
@@ -331,7 +331,7 @@ class ProseTest(Env):
         self.assertEqual(self.stage(), "gate")
 
 
-class ProseConflictTest(Env):
+class ProseConflictTest(ParityMixin, Env):
     """The small-conflict path, with the setup borrowed from ResolveTest so that class doesn't run twice."""
     ResolveTest = test_resolve.ResolveTest
 
@@ -429,7 +429,7 @@ class ProseConflictTest(Env):
         self.assertNotEqual(prose["head"], self.job_state()["small_conflict"]["merge"])
 
 
-class OwnersTest(Env):
+class OwnersTest(ParityMixin, Env):
     """Prose ownership by the spec's `## Files`, through `job owners` and `advance`."""
 
     def setUp(self):

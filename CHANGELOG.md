@@ -28,6 +28,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Added
 
+- `job next <job>` prints where a job should be next (maybe the stage it is in), the agents or script to run there,
+  and the prompt line or a note, and changes nothing ([#261](https://github.com/jrcopeti/software-factory/pull/261)).
 - The factory can rewrite a PR body with the pr skill, installed as `pr-body` and turned on with
   `pr_body.enabled`. `job pr-body` posts the body only after the brain leak check, gitleaks and the private-values
   check pass. `NOTICE` credits the copy ([#208](https://github.com/jrcopeti/software-factory/pull/208)).

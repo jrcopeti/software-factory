@@ -1,0 +1,584 @@
+import unittest
+from pathlib import Path
+
+from tests.harness import Env, ParityMixin
+
+JOB = "001-add-dark-mode"
+BRANCH = "feat/issue-1-add-dark-mode-to"
+ROUTED = {"reviewers": {"code": "sonnet", "adversarial": "sonnet"}}
+PR = {"number": 5, "url": "https://example.invalid/pull/5"}
+OWNERS = {"prose": [], "build": ["app.py"]}
+READ_ONLY_GH = (["pr", "list"], ["pr", "view"], ["issue", "view"])
+NO_OWNERS = f"{JOB} has no owners in job.json: it was specced before step 34, so reject it and file the issue again"
+
+
+class NextEnv(Env):
+    """A job with a pushed branch and an open PR, set up in any stage."""
+
+    def setUp(self):
+        super().setUp()
+        self.set_config(prose_paths=["README.md"])
+        self.add_issue(1, "Add dark mode to the app")
+        self.fixtures["pr_list"] = [PR]
+        self.save_fixtures()
+        self.set_pr(5)
+        self.d = self.job_dir(JOB)
+
+    # ---- states
+
+    def at(self, stage, **fields):
+        """A job in stage with a worktree whose one commit is pushed and an open PR."""
+        self.wt = self.make_worktree(JOB, BRANCH)
+        self.commit(self.wt, {"app.py": "x = 1\n"})
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        job = {"stage": stage, "branch": BRANCH, "round": 1, "worktree": str(self.wt), "agents": ROUTED,
+               "round_head": self.git("rev-parse", "origin/main"), "owners": OWNERS, **fields}
+        self.write_job(**job)
+        for n in range(1, job["round"] + 1):
+            (self.d / f"round-{n}").mkdir(exist_ok=True)
+
+    def head(self):
+        return self.git("rev-parse", "HEAD", cwd=self.wt)
+
+    def write(self, name, text):
+        (self.d / name).write_text(text)
+
+    def checks(self, gate, n=1):
+        self.write(f"round-{n}/checks.md", f"GATE: {gate}\nCOMMIT: {self.head()}\n")
+        self.write(f"round-{n}/checks.log", "app.py: test failed\n")
+
+    def to_prose(self):
+        self.at("build", owners={"prose": ["README.md"], "build": ["app.py"]})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assertEqual(self.job("advance", JOB, "prose").returncode, 0)
+
+    def review(self, r, text):
+        self.write(f"round-1/review-{r}.md", text)
+
+    def drop_owners(self):
+        state = self.job_state()
+        state.pop("owners")
+        self.write_job(**state)
+
+    def ok(self, *args, stdin=None):
+        res = self.job(*args, stdin=stdin)
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def prose_round_two(self, prose_md):
+        """A job in prose round 1 with an open PR and this prose.md."""
+        self.to_prose()
+        self.write_job(**{**self.job_state(), "pr": 5})
+        self.write("prose.md", prose_md)
+
+    def push(self, files):
+        """A commit on the worktree, pushed."""
+        self.commit(self.wt, files)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+
+    def assert_fails(self, text):
+        """next exits non-zero with text in its error and prints no route."""
+        res = self.job("next", JOB)
+        self.assertNotEqual(res.returncode, 0, res.stdout)
+        self.assertIn(text, res.stderr)
+        self.assertNotIn("stage:", res.stdout)
+
+    # ---- the check
+
+    def snapshot(self):
+        files = {p.relative_to(self.d): p.read_bytes() for p in self.d.rglob("*") if p.is_file()}
+        refs = self.git("for-each-ref", "--format=%(refname) %(objectname)", cwd=self.origin)
+        return self.job_bytes(), files, refs, len(self.gh_calls())
+
+    def assert_next(self, stage, run, prompt, advance=True):
+        """next prints these lines and changes nothing; advance accepts the named stage when it is a move."""
+        old = self.job_state()["stage"]
+        job_json, files, refs, calls = self.snapshot()
+        res = self.job("next", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout.splitlines(), [f"stage: {stage}", f"run: {run}", f"prompt: {prompt}"])
+        after = self.snapshot()
+        self.assertEqual(after[0], job_json, "next changed job.json")
+        self.assertEqual(after[1], files, "next wrote a file in the job folder")
+        self.assertEqual(after[2], refs, "next moved an origin ref")
+        for call in self.gh_calls()[calls:]:
+            self.assertIn(call[:2], READ_ONLY_GH, f"next made a gh call that isn't read-only: {call}")
+        if advance and stage != old:
+            res = self.job("advance", JOB, stage)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(self.job_state()["stage"], stage)
+
+
+class NextTest(NextEnv):
+    """`job next` prints the stage, the run and the prompt, and changes nothing."""
+
+    # ---- intake
+
+    def test_intake_without_intake_md(self):
+        self.write_job()
+        self.assert_next("intake", "intake", "<header>")
+
+    def test_intake_accept_unrouted(self):
+        self.write_job()
+        self.write_intake()
+        self.assert_next("intake", f"factory/bin/route {JOB}", "none")
+
+    def test_intake_accept_routed(self):
+        self.write_job(agents=ROUTED)
+        self.write_intake()
+        self.assert_next("spec", "spec-writer", "<header>")
+
+    def test_intake_needs_info(self):
+        self.write_job()
+        self.write_intake(decision="NEEDS-INFO")
+        self.assert_next("needs-info", "none", "none")
+
+    def test_intake_reject(self):
+        self.write_job()
+        self.write_intake(decision="REJECT")
+        self.assert_next("rejected", "none", "none")
+
+    def test_needs_info(self):
+        self.write_job(stage="needs-info")
+        self.assert_next("needs-info", "none", "none")
+
+    # ---- spec
+
+    def spec(self, brief="## Docs brief\nnone\n"):
+        self.at("spec", round=0)
+        self.write("spec.md", "# Spec\n\n## Files\napp.py\n\n" + brief
+                   + "\n## Acceptance criteria\n1. [build] app.py works. Verify: run it\n")
+
+    def test_spec_valid(self):
+        self.spec()
+        self.assert_next("build", "builder", "<header> Build round 1.")
+
+    def test_spec_refused(self):
+        self.spec(brief="")
+        self.assert_next("spec", "spec-writer", "spec.md has no `## Docs brief` section: write `none` "
+                                                "or one `### <path>` per prose file")
+
+    # ---- build
+
+    def test_build_ready_to_prose_with_a_brief_add(self):
+        self.at("build", owners={"prose": ["README.md"], "build": ["app.py"]})
+        self.assertEqual(self.job("brief-add", JOB, "README.md", "a new flag").returncode, 0)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 1.", advance=False)
+        self.assertFalse((self.d / "brief-add.md").exists())
+        self.assert_next("prose", "prose-writer", "<header> Prose round 1.")
+        self.assertTrue((self.d / "brief-add.md").exists())
+
+    def test_build_ready_to_gate(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_build_ready_with_an_unticked_criterion(self):
+        self.at("build")
+        self.write("spec.md", "# Spec\n\n## Acceptance criteria\n1. [build] app.py works. Verify: run it\n")
+        self.write("build.md", "STATUS: READY\n\n## Acceptance criteria\n1. [ ] [build] app.py works\n")
+        self.assert_next("build", "builder", "build.md leaves the spec's [build] acceptance criteria 1 unticked: "
+                                             "list each as `<n>. [x] [build] <criterion>: <evidence>` under "
+                                             "`## Acceptance criteria`")
+
+    def test_build_blocked(self):
+        self.at("build")
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.assert_next("needs-human", "none", "none")
+
+    def test_build_ready_without_owners(self):
+        self.at("build")
+        state = self.job_state()
+        state.pop("owners")
+        self.write_job(**state)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("build", "none", NO_OWNERS)
+
+    def test_build_blocked_without_owners(self):
+        self.at("build")
+        self.drop_owners()
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.assert_next("needs-human", "none", "none")
+
+    def test_build_round_one_without_build_md(self):
+        self.at("build")
+        self.assert_next("build", "builder", "<header> Build round 1.")
+
+    def test_build_round_one_with_no_commit(self):
+        self.at("build")
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("build", "builder", "<header> Build round 1.")
+
+    def test_build_fix_round_after_review_changes_runs_the_builder(self):
+        self.changes(1)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assertEqual(self.job("advance", JOB, "build").returncode, 0)
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
+        self.push({"app.py": "x = 2\n"})
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_build_fix_round_after_a_gate_failure_runs_the_builder(self):
+        self.at("gate", pr=5)
+        self.checks("FAIL")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assertEqual(self.job("advance", JOB, "build").returncode, 0)
+        self.assert_next("build", "builder", "<header> Build round 2. The gate failed: read round-1/checks.md "
+                                             "and checks.log, fix it, push, and update build.md.")
+
+    def test_build_fix_round_after_feedback_runs_the_builder(self):
+        self.at("needs-human", pr=5)
+        self.checks("FAIL")
+        self.write("decision.md", "ESCALATE\n\nThe owner decides.\n")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        res = self.job("feedback", JOB, stdin="Rename it.\n")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assert_next("build", "builder", "<header> Build round 2. The user gave feedback: read feedback-1.md "
+                                             "and address it, push, and update build.md for round 2.")
+
+    def test_feedback_on_a_blocked_build_runs_the_builder(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
+        self.ok("advance", JOB, "needs-human")
+        self.ok("feedback", JOB, stdin="Use dark grey.\n")
+        self.assert_next("build", "builder", "<header> Build round 2. The user gave feedback: read feedback-1.md "
+                                             "and address it, push, and update build.md for round 2.")
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstill stuck\n")
+        self.assert_next("needs-human", "none", "none")
+
+    def test_build_with_a_push_from_elsewhere(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        other = self.tmp / "other"
+        self.git("clone", "-q", "--branch", BRANCH, str(self.origin), str(other), cwd=self.tmp)
+        self.commit(other, {"app.py": "x = 3\n"})
+        self.git("push", "-q", "origin", BRANCH, cwd=other)
+        remote = self.git("rev-parse", "HEAD", cwd=other)
+        self.assert_next("build", "builder", f"{BRANCH} isn't pushed: local {self.head()[:7]}, origin {remote[:7]}")
+
+    def test_build_with_gh_failing(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.fixtures["fail"] = [["pr", "list"]]
+        self.save_fixtures()
+        self.assert_fails("HTTP 401: Bad credentials")
+
+    # ---- prose
+
+    def test_prose_ready(self):
+        self.to_prose()
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 1\nchecked\n")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_prose_blocked(self):
+        self.to_prose()
+        self.write("prose.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.assert_next("needs-human", "none", "none")
+
+    def test_prose_ready_without_a_round_log(self):
+        self.to_prose()
+        self.write("prose.md", "STATUS: READY\n\n## Log\nchecked\n")
+        self.assert_next("prose", "prose-writer", "prose.md has no `### Round 1` under `## Log`: "
+                                                  "the writer must rewrite prose.md for this round")
+
+    def test_prose_without_prose_md(self):
+        self.to_prose()
+        self.assert_next("prose", "prose-writer", "<header> Prose round 1.")
+
+    def test_a_blocked_prose_md_from_an_earlier_round_does_not_skip_the_writer(self):
+        self.prose_round_two("STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.ok("advance", JOB, "needs-human")
+        self.ok("feedback", JOB, stdin="Unblocked: say it plainly.\n")
+        self.push({"app.py": "x = 2\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("advance", JOB, "prose")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+
+    def test_a_ready_prose_md_from_an_earlier_round_gets_the_round_prompt(self):
+        self.prose_round_two("STATUS: READY\n\n## Log\n### Round 1\nchecked\n")
+        self.ok("advance", JOB, "gate")
+        self.checks("FAIL")
+        self.ok("advance", JOB, "build")
+        self.push({"app.py": "x = 2\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("advance", JOB, "prose")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 2\nchecked\n")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_prose_with_a_git_failure(self):
+        self.to_prose()
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 1\nchecked\n")
+        state = self.job_state()
+        self.write_job(**{**state, "prose": {**state["prose"], "head": "0" * 40}})
+        self.assert_fails("failed")
+
+    def test_prose_ready_without_owners(self):
+        self.to_prose()
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 1\nchecked\n")
+        self.drop_owners()
+        self.assert_next("prose", "none", NO_OWNERS)
+
+    # ---- gate
+
+    def test_gate_without_checks_md(self):
+        self.at("gate", pr=5)
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_gate_pass(self):
+        self.at("gate", pr=5)
+        self.checks("PASS")
+        self.assert_next("review", "reviewer-code, reviewer-adversarial", "<header> Review round 1.")
+
+    def test_gate_fail_before_the_limit(self):
+        self.at("gate", pr=5)
+        self.checks("FAIL")
+        self.assert_next("build", "builder", "<header> Build round 2. The gate failed: read round-1/checks.md "
+                                             "and checks.log, fix it, push, and update build.md.")
+
+    def test_gate_fail_at_the_limit(self):
+        self.at("gate", pr=5, round=3)
+        self.checks("FAIL", 3)
+        self.assert_next("needs-human", "none", "none")
+
+    def test_gate_with_an_unpushed_small_conflict_merge(self):
+        self.at("gate", pr=5)
+        self.checks("PASS")
+        self.write_job(**{**self.job_state(), "small_conflict": {"base": "a", "head": "b", "files": ["app.py"],
+                                                                 "lines": 2, "small_lines": 20}})
+        self.assert_next("gate", "none", "the merge commit was gated but not pushed: report it and stop")
+
+    def test_gate_with_an_unpushed_small_conflict_merge_and_no_checks_md(self):
+        self.at("gate", pr=5, small_conflict={"base": "a", "head": "b", "files": ["app.py"], "lines": 2,
+                                              "small_lines": 20})
+        self.assert_next("gate", "none", "the merge commit was gated but not pushed: report it and stop")
+
+    def test_gate_with_checks_md_for_another_commit(self):
+        self.at("gate", pr=5)
+        self.write("round-1/checks.md", "GATE: PASS\nCOMMIT: " + self.git("rev-parse", "origin/main") + "\n")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_gate_with_no_gate_verdict(self):
+        self.at("gate", pr=5)
+        self.checks("MAYBE")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_gate_pass_without_owners(self):
+        self.at("gate", pr=5)
+        self.checks("PASS")
+        self.drop_owners()
+        self.assert_next("gate", "none", NO_OWNERS)
+
+    def test_gate_fail_at_the_limit_without_owners(self):
+        self.at("gate", pr=5, round=3)
+        self.checks("FAIL", 3)
+        self.drop_owners()
+        self.assert_next("needs-human", "none", "none")
+
+    # ---- review
+
+    def test_review_missing_and_malformed(self):
+        self.at("review", pr=5)
+        self.review("code", "VERDICT: CHANGES\n\n## Findings\n1. fix it\n")
+        self.assert_next("review", "reviewer-code, reviewer-adversarial",
+                         "reviewer-code: Rewrite round-1/review-code.md: finding 1 has tag none, not [build] or "
+                         "[prose]. reviewer-adversarial: Write round-1/review-adversarial.md now.")
+
+    def test_review_all_pass(self):
+        self.at("review", pr=5)
+        for r in ("code", "adversarial"):
+            self.review(r, "VERDICT: PASS\n")
+        self.assert_next("approve", "approver", "<header> PR: #5. Final round: 1.")
+
+    def changes(self, n):
+        self.at("review", pr=5, round=n)
+        self.write(f"round-{n}/review-code.md", "VERDICT: CHANGES\n\n## Findings\n1. [build] fix it\n")
+        self.write(f"round-{n}/review-adversarial.md", "VERDICT: PASS\n")
+
+    def test_review_changes_before_the_limit(self):
+        self.changes(1)
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
+
+    def test_review_changes_at_the_limit(self):
+        self.changes(3)
+        self.assert_next("needs-human", "none", "none")
+
+    def test_review_all_pass_without_owners(self):
+        self.at("review", pr=5)
+        for r in ("code", "adversarial"):
+            self.review(r, "VERDICT: PASS\n")
+        self.drop_owners()
+        self.assert_next("review", "none", NO_OWNERS)
+
+    # ---- approve and after
+
+    def test_approve_approve(self):
+        self.at("approve", pr=5)
+        self.write("decision.md", "APPROVE\n\nFine.\n")
+        self.assert_next("approved", "none", "none")
+
+    def test_approve_approve_with_an_escalate_path(self):
+        self.at("approve", pr=5)
+        self.commit(self.wt, {".claude/x.md": "x\n"})
+        self.write("decision.md", "APPROVE\n\nFine.\n")
+        self.assert_next("approve", "approver", "Rewrite decision.md as ESCALATE, naming .claude/x.md: "
+                                                "they match protected_paths or escalate_paths.")
+
+    def test_approve_escalate(self):
+        self.at("approve", pr=5)
+        self.write("decision.md", "ESCALATE\n\nThe owner decides.\n")
+        self.assert_next("needs-human", "none", "none")
+
+    def test_approve_without_decision_md(self):
+        self.at("approve", pr=5)
+        self.assert_next("approve", "approver", "<header> PR: #5. Final round: 1.")
+
+    def test_approved_with_a_small_conflict(self):
+        self.at("approved", pr=5, small_conflict={"base": "a", "head": "b", "files": ["app.py"],
+                                                  "lines": 2, "small_lines": 20})
+        self.assert_next("approved", f"factory/bin/job resolve-check {JOB}", "none")
+
+    def test_approved_without_a_small_conflict(self):
+        self.at("approved", pr=5)
+        self.assert_next("approved", "none", "none")
+
+    def small_conflict(self, **fields):
+        """An approved job whose recorded small conflict starts at the worktree's real HEAD."""
+        self.set_config(conflicts={"small_lines": 20, "model": "resolver-model"})
+        self.at("approved", pr=5)
+        sc = {"base": "a" * 40, "head": self.head(), "files": ["app.py"], "lines": 2, "small_lines": 20, **fields}
+        self.write_job(**{**self.job_state(), "small_conflict": sc})
+
+    def test_approved_with_a_small_conflict_in_a_dirty_worktree(self):
+        self.small_conflict()
+        (self.wt / "stray.txt").write_text("x\n")
+        self.assert_next("approved", "none", "the worktree has uncommitted changes or an unfinished merge: have "
+                                             "the owner clean it or run `git merge --abort`, then run next again")
+
+    def test_approved_with_a_small_conflict_mid_merge(self):
+        self.small_conflict()
+        git_dir = self.git("rev-parse", "--absolute-git-dir", cwd=self.wt)
+        (Path(git_dir) / "MERGE_HEAD").write_text(self.head() + "\n")
+        self.assert_next("approved", "none", "the worktree has uncommitted changes or an unfinished merge: have "
+                                             "the owner clean it or run `git merge --abort`, then run next again")
+
+    def test_approved_with_a_small_conflict_the_resolver_never_committed(self):
+        self.small_conflict()
+        self.assert_next("approved", "conflict-resolver",
+                         f"<header> SMALL-CONFLICT {JOB} base={'a' * 40} files=[\"app.py\"] lines=2 small_lines=20 "
+                         "model=resolver-model")
+
+    def test_approved_with_a_small_conflict_the_resolver_committed(self):
+        self.small_conflict()
+        self.commit(self.wt, {"app.py": "x = 4\n"})
+        self.assert_next("approved", f"factory/bin/job resolve-check {JOB}", "none")
+
+    def test_approved_with_an_accepted_small_conflict_merge(self):
+        self.small_conflict(merge="c" * 40)
+        self.assert_next("approved", "none", "none")
+
+    def test_needs_human(self):
+        self.at("needs-human", pr=5)
+        self.assert_next("needs-human", "none", "none")
+
+    def test_merged(self):
+        self.write_job(stage="merged", pr=5)
+        self.assert_next("merged", "none", "none")
+
+    # ---- the command
+
+    def test_unknown_job_is_refused(self):
+        res = self.job("next", "999-nothing")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("no job 999-nothing", res.stderr)
+
+    def test_next_takes_exactly_one_job(self):
+        self.write_job()
+        for args in ((), (JOB, "build")):
+            res = self.job("next", *args)
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("bad arguments", res.stderr)
+
+    def test_help_lists_next(self):
+        self.assertIn("job next <job>", self.job("--help").stdout)
+
+
+class ParityCheckTest(ParityMixin, NextEnv):
+    def test_parity_fails_on_a_wrong_route(self):
+        self.at("build", owners={"prose": ["README.md"], "build": ["app.py"]})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.patch_job('return "prose", "prose-writer", f"<header> Prose round {n}."',
+                       'return "gate", f"factory/bin/gate {jid}", "none"')
+        with self.assertRaises(AssertionError):
+            self.job("advance", JOB, "prose")
+
+    def review_without_owners(self, adversarial=None):
+        """A review round with no owners, where review-adversarial.md is missing or is malformed with this text:
+        review -> needs-human is exempt from the parity probes, so the escalation goes through."""
+        self.at("review", pr=5)
+        state = self.job_state()
+        state.pop("owners")
+        self.write_job(**state)
+        self.review("code", "VERDICT: PASS\n")
+        if adversarial:
+            self.review("adversarial", adversarial)
+        res = self.job("advance", JOB, "needs-human")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+
+    def test_a_missing_review_without_owners_is_exempt(self):
+        self.review_without_owners()
+
+    def test_a_malformed_review_without_owners_is_exempt(self):
+        self.review_without_owners("VERDICT: CHANGES\n\n## Caused by this change\n1. untagged\n")
+
+    def fenced_review(self, adversarial):
+        """A review round with owners where review-adversarial.md is malformed only once its code fences are read as
+        code: review -> needs-human is exempt, so the escalation goes through."""
+        self.at("review", pr=5)
+        self.review("code", "VERDICT: PASS\n")
+        self.review("adversarial", adversarial)
+        res = self.job("advance", JOB, "needs-human")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+
+    def test_a_review_whose_only_finding_is_fenced_is_exempt(self):
+        self.fenced_review("VERDICT: CHANGES\n\n## Caused by this change\n```\n1. [build] x\n```\n")
+
+    def test_a_fenced_heading_before_the_real_section_is_exempt(self):
+        self.fenced_review("VERDICT: CHANGES\n\n## Summary\n```markdown\n## Caused by this change\n"
+                           "1. [build] <title>\n```\n\n## Caused by this change\n1. untagged finding\n")
+
+    def test_advance_by_issue_number(self):
+        self.at("review", pr=5)
+        self.review("code", "VERDICT: PASS\n")
+        self.review("adversarial", "VERDICT: PASS\n")
+        res = self.job("advance", str(self.job_state()["issue"]), "approve")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "approve")
+
+    def test_a_refused_advance_by_issue_number(self):
+        self.at("review", pr=5)
+        self.review("code", "VERDICT: PASS\n")
+        before = self.job_bytes(JOB)
+        res = self.job("advance", str(self.job_state()["issue"]), "approve")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.job_bytes(JOB), before)
+
+    def test_an_unknown_issue_number_is_refused(self):
+        self.at("review", pr=5)
+        res = self.job("advance", "999", "approve")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("no job for issue #999", res.stderr)
+
+    def test_an_unknown_job_id_is_refused(self):
+        self.at("review", pr=5)
+        res = self.job("advance", "999-nope", "approve")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("no job 999-nope", res.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
