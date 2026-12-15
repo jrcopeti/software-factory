@@ -111,3 +111,6 @@ in `tests/test_prose.py` moved to tagged criteria with `Verify:` clauses. The sp
 the factory skill, the `GLOSSARY.md` Spec check and Criterion tag entries and the CHANGELOG state
 the new rules. The builder wrote the GLOSSARY and CHANGELOG lines, since neither is in the live
 `prose_paths`.
+
+The adversarial review found that a leading tag with a space inside, such as `[ prose]`, was reported
+as "tag none". The refusal now names the whole bracketed token, and a test covers it.
