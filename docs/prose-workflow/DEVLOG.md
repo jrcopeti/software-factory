@@ -256,3 +256,7 @@ instead of a traceback. ADR 9 and this plan's Decisions now state rules (A) and 
 has them, and drop the `job sync-base` exempt move, which the code never had. New tests cover a
 handled `[prose]` finding, two parks in needs-human, and the intake, spec, approve and approved
 refusals that `ParityMixin` used to check.
+
+Round 3's adversarial review found two more `events.jsonl` gaps, both fixed in round 4. A line that
+isn't UTF-8 now gets the same line-numbered refusal as a torn one. `save` also adds the missing
+final newline before it appends, so a move never lands on a hand-edited last line.
