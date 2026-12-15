@@ -358,6 +358,18 @@ class ParityCheckTest(ParityMixin, NextEnv):
         self.assertNotEqual(res.returncode, 0)
         self.assertEqual(self.job_bytes(JOB), before)
 
+    def test_an_unknown_issue_number_is_refused(self):
+        self.at("review", pr=5)
+        res = self.job("advance", "999", "approve")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("no job for issue #999", res.stderr)
+
+    def test_an_unknown_job_id_is_refused(self):
+        self.at("review", pr=5)
+        res = self.job("advance", "999-nope", "approve")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("no job 999-nope", res.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

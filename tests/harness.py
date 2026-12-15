@@ -1,6 +1,8 @@
 """Shared helpers: a temp repo with copies of factory/bin/*, a fake `gh` first on PATH, and a local origin."""
 
 import ast
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -265,7 +267,11 @@ class ParityMixin:
         if len(args) != 3 or args[0] != "advance":
             return super().job(*args, stdin=stdin)
         _, arg, target = args
-        job_id = self.script().resolve(arg, lock=False)["id"]  # a job id or an issue number, by job's own rule
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):  # its `die` message; the CLI prints its own
+                job_id = self.script().resolve(arg, lock=False)["id"]  # a job id or an issue number, by job's own rule
+        except SystemExit:  # no such job: nothing to check, so the CLI's own refusal comes back
+            return super().job(*args, stdin=stdin)
         state = json.loads(self.job_bytes(job_id))
         old = state["stage"]
         res = super().job("next", job_id)
