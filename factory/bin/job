@@ -502,10 +502,12 @@ def check_spec_criteria(job, owners):
             items[-1] += "\n" + line
     require(items, "the spec's `## Acceptance criteria` has no numbered criterion: write each as "
                    "`<n>. [build] <criterion>. Verify: <command, page or file>`")
+    tags = []
     for item in items:
         n, text = re.match(r"\s*(\d+)\.\s+(.*)", item, re.S).groups()
-        tag = re.match(r"\[[^\]\s]*\]", text)
+        tag = re.match(r"\[[^\]\n]*\]", text)
         tag = tag.group(0) if tag else None
+        tags.append(tag)
         require(tag in ("[build]", "[prose]"),
                 f"acceptance criterion {n} has tag {tag or 'none'}: start it with exactly [build] or [prose]")
         require("Verify:" in item, f"acceptance criterion {n} has no `Verify:` clause: "
@@ -513,7 +515,7 @@ def check_spec_criteria(job, owners):
         require(tag == "[build]" or owners["prose"],
                 f"acceptance criterion {n} is [prose], but `## Files` has no prose file: retag it [build], "
                 "or add the file to `## Files` and the Docs brief")
-    require(not owners["prose"] or any(re.match(r"\s*\d+\.\s+\[prose\]", i) for i in items),
+    require(not owners["prose"] or "[prose]" in tags,
             f"`## Files` has prose files ({', '.join(owners['prose'])}) but no acceptance criterion is [prose]: "
             "tag the criteria they must meet [prose]")
 

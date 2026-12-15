@@ -46,6 +46,12 @@ class SpecCheckTest(Env):
         self.spec("1. [docs] README.md explains it. Verify: read README.md\n" + PROSE)
         self.refused("criterion 1", "[docs]")
 
+    def test_tag_with_spaces_is_named(self):
+        self.spec(BUILD + "2. [ prose] README.md explains it. Verify: read README.md\n")
+        self.refused("criterion 2", "[ prose]")
+        self.spec(BUILD + "2. [prose docs] README.md explains it. Verify: read README.md\n")
+        self.refused("criterion 2", "[prose docs]")
+
     def test_prose_criterion_without_prose_files_is_refused(self):
         self.spec(BUILD + PROSE, files="app.py", brief="none")
         self.refused("criterion 2", "[build]", "`## Files` and the Docs brief")
