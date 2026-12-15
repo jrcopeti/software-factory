@@ -795,14 +795,14 @@ class ProseStatusWordsTest(unittest.TestCase):
         self.assertIn('<main checkout>/factory/bin/job brief-add <job-id> <path> "<fact>"', builder)
         self.assertNotIn("## Docs brief addendum", builder)
         self.assertRegex(builder, r"Never create, edit, delete or rename a file that matches `prose_paths`")
-        self.assertRegex(builder, r"finish with `STATUS: READY` while `checks.sh` fails")
-        self.assertIn("every failure belongs to a `[prose]` acceptance criterion", builder)
-        self.assertIn("names each failing check and the `[prose]` criterion it\nbelongs to", builder)
+        self.assertNotIn("finish with `STATUS: READY` while `checks.sh` fails", builder)
+        self.assertIn("never the full `checks.sh`", builder)
+        self.assertIn("After a gate failure whose output", builder)
 
-    def test_writer_runs_checks_and_blocks_on_an_unsupported_brief_item(self):
+    def test_writer_never_runs_full_checks_and_blocks_on_an_unsupported_brief_item(self):
         writer = (self.ROOT / ".claude" / "agents" / "prose-writer.md").read_text()
-        self.assertIn("Run `bash <main checkout>/factory/checks.sh`", writer)
-        self.assertRegex(writer, r"`STATUS: READY` only when it passes")
+        self.assertNotIn("bash <main checkout>/factory/checks.sh", writer)
+        self.assertIn("Never run the full `checks.sh`", writer)
         self.assertRegex(writer, r"can't be supported by either brief, the spec or the code, write\s+`STATUS: BLOCKED`")
         self.assertEqual(writer.count("Reword only that text"), 1)
         brief_mode, conflict_mode = writer.split("### Conflict mode")
