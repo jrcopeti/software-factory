@@ -246,3 +246,13 @@ work: rule (A) looked only at round 1 and round n-1, and feedback always starts 
 writer runs when it has never run, or when any review since its last round has a `[prose]` finding.
 `resolve-check` printed "gate → gate is not a legal transition" when the gate wrote no verdict, and it
 prints "run the gate first" again.
+
+The owner's review after round 2 sent the job back for round 3. `resolve-check` stranded a job
+whose gate wrote no verdict: it stayed in gate with `small_conflict` and no merge, and `job next`
+called it gated but unpushed. Now `job next` names `job resolve-check` there, and `resolve-check`
+runs the gate again from gate. `save` appends the event before it writes `job.json`, so a move
+that can't be logged isn't made, and a torn `events.jsonl` line is refused with its line number
+instead of a traceback. ADR 9 and this plan's Decisions now state rules (A) and (B) as the code
+has them, and drop the `job sync-base` exempt move, which the code never had. New tests cover a
+handled `[prose]` finding, two parks in needs-human, and the intake, spec, approve and approved
+refusals that `ParityMixin` used to check.
