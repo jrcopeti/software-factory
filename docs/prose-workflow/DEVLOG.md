@@ -260,3 +260,20 @@ refusals that `ParityMixin` used to check.
 Round 3's adversarial review found two more `events.jsonl` gaps, both fixed in round 4. A line that
 isn't UTF-8 now gets the same line-numbered refusal as a torn one. `save` also adds the missing
 final newline before it appends, so a move never lands on a hand-edited last line.
+
+## 2026-12-15: step 5 built (#264)
+
+The builder's stop hook now runs `checks.sh` on every stop, including one with `stop_hook_active`
+set, and appends a `kind: "checks"` event to the job's `events.jsonl` with the full sha, the checks
+key, the exit code and `source: "hook"`. It records only when the worktree is clean and `HEAD`
+doesn't move during the run. The key is a sha256 over the main checkout's `checks.sh` and the
+values of the top-level `config.json` keys it names as whole words. `gate <id>` reuses the last
+recorded PASS for the worktree's `HEAD` and the current key, skips lines that aren't JSON, and
+otherwise runs `checks.sh` and records it with `source: "gate"`. It always runs the protected-path
+and leak checks, and `checks.md` and `checks.log` say when a run was reused and for which sha.
+
+The builder prompt drops the READY-while-failing exception and the stop-again rule and runs only
+the tests it touches; the prose-writer never runs the full suite. All 11 agents with Bash now wait
+for a command that is still running before they hand back. Ten new tests in `tests/test_gate.py`
+drive `gate` and `gate --hook` with a fake `checks.sh` that counts its runs. `bash factory/checks.sh`
+passes; reviews are pending.
