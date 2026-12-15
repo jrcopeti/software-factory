@@ -74,6 +74,11 @@ class SpecCheckTest(Env):
         res = self.job("advance", JOB, "build")
         self.assertEqual(res.returncode, 0, res.stderr)
 
+    def test_criterion_after_a_fenced_heading_is_checked(self):
+        self.spec(BUILD + "2. [prose] README.md has this heading:\n   ```\n## Install\n   ```\n   Verify: read README.md\n"
+                  "3. [docs] no verify\n")
+        self.refused("criterion 3", "[docs]")
+
     def test_spec_meeting_every_rule_advances_and_saves_owners(self):
         self.spec(BUILD + PROSE)
         res = self.job("advance", JOB, "build")

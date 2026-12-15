@@ -493,10 +493,12 @@ def check_spec_brief(job, owners):
 def check_spec_criteria(job, owners):
     """Each acceptance criterion is tagged exactly [build] or [prose] and has a `Verify:` clause,
     [prose] only with prose files, and at least one [prose] with them."""
-    body = section(job_dir(job["id"]) / "spec.md", "Acceptance criteria") or ""
+    # Unfence before cutting the section, so a `## ` line in a fence doesn't end it. Unfencing the
+    # body again finds the same fences and indents them again, so the lines it leaves alone are outside one.
+    body = section_in(unfenced((job_dir(job["id"]) / "spec.md").read_text()), "Acceptance criteria") or ""
     items = []
     for line, kept in zip(body.split("\n"), unfenced(body).split("\n")):
-        if line == kept and re.match(r"\s*\d+\.\s", line):  # unfenced changes only fenced lines
+        if line == kept and re.match(r"\s*\d+\.\s", line):
             items.append(line)
         elif items:
             items[-1] += "\n" + line
