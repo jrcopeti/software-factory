@@ -1,5 +1,6 @@
 """Shared helpers: a temp repo with copies of factory/bin/*, a fake `gh` first on PATH, and a local origin."""
 
+import ast
 import json
 import os
 import shutil
@@ -212,3 +213,54 @@ class Env(unittest.TestCase):
                 path.write_text(content)
         self.git("add", "-A", cwd=worktree)
         self.git("commit", "-q", "-m", message, cwd=worktree)
+
+
+def transitions():
+    """`TRANSITIONS` from factory/bin/job, read from its source rather than imported."""
+    tree = ast.parse((SOURCE / "factory" / "bin" / "job").read_text())
+    return next(ast.literal_eval(node.value) for node in tree.body
+                if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "TRANSITIONS")
+
+
+TRANSITIONS = transitions()
+
+
+class ParityMixin:
+    """Before each `job advance`, checks that `advance` refuses every non-exempt target but the one `job next`
+    names, with job.json unchanged; after it, that the named target was accepted."""
+
+    def exempt(self, old, new, job, run):
+        """Moves the orchestrator or the owner makes for reasons `job next` doesn't route."""
+        sc = job.get("small_conflict") or {}
+        return any((
+            new == "merged",  # the owner merged the PR on GitHub
+            new == "rejected" and old in {"needs-info", "needs-human", "approved"},  # `job reject`, the owner's call
+            new == "build" and old in {"needs-human", "approved"},  # `job feedback`, the owner's call
+            (old, new) == ("approved", "needs-human"),  # a PR closed without merging, or an escalation
+            (old, new) == ("review", "needs-human") and run.startswith("reviewer-"),  # a review still missing or malformed
+            (old, new) == ("needs-info", "intake"),  # `job queue`, on the author's reply
+            old == "gate" and sc and "merge" not in sc,  # an unpushed gated merge: the skill reports and stops
+        ))
+
+    def job(self, *args, stdin=None):
+        if len(args) != 3 or args[0] != "advance":
+            return super().job(*args, stdin=stdin)
+        _, job_id, target = args
+        state = json.loads(self.job_bytes(job_id))
+        old = state["stage"]
+        res = super().job("next", job_id)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        lines = res.stdout.splitlines()
+        self.assertEqual([l.split(": ", 1)[0] for l in lines], ["stage", "run", "prompt"], res.stdout)
+        named, run = lines[0].split(": ", 1)[1], lines[1].split(": ", 1)[1]
+        for other in sorted(TRANSITIONS.get(old, set()) - {named}):
+            if self.exempt(old, other, state, run):
+                continue
+            before = self.job_bytes(job_id)
+            probe = super().job("advance", job_id, other)
+            self.assertNotEqual(probe.returncode, 0, f"next names {named}, but advance accepted {old} → {other}")
+            self.assertEqual(self.job_bytes(job_id), before, f"a refused advance {old} → {other} changed job.json")
+        res = super().job(*args, stdin=stdin)
+        if target == named != old:
+            self.assertEqual(res.returncode, 0, f"next names {named}, but advance refused it: {res.stderr}")
+        return res

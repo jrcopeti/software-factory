@@ -24,6 +24,7 @@ Usage:
                                  exits 3 with a SMALL-CONFLICT line when a small conflict goes to the resolver agent
   job resolve-check <job>        check the resolver's merge commit of a small conflict, gate and push it, then review it;
                                  when it fixes a public prose file, stop at prose for the prose-writer instead
+  job next <job>                 print the stage a job should move to, what runs there and the prompt line; changes nothing
   job sync <job>                 refresh reviews, gate and cost from the job's files
   job summary [<job>...]         table of jobs: issue, stage, PR, cost, time
 
@@ -122,12 +123,12 @@ def job_dir(job_id):
 _locks = {}
 
 
-def load(job_id):
-    """Read a job, holding its lock until this process exits."""
+def load(job_id, lock=True):
+    """Read a job, holding its lock until this process exits, or without the lock for a read-only command."""
     path = job_dir(job_id) / "job.json"
     if not path.exists():
         die(f"no job {job_id}")
-    if job_id not in _locks:
+    if lock and job_id not in _locks:
         _locks[job_id] = open(job_dir(job_id) / ".lock", "w")
         fcntl.flock(_locks[job_id], fcntl.LOCK_EX)
     return json.loads(path.read_text())
@@ -140,10 +141,10 @@ def save(job):
     tmp.replace(path)
 
 
-def all_jobs():
+def all_jobs(lock=True):
     if not JOBS.exists():
         return []
-    return [load(p.name) for p in sorted(JOBS.iterdir()) if (p / "job.json").exists()]
+    return [load(p.name, lock) for p in sorted(JOBS.iterdir()) if (p / "job.json").exists()]
 
 
 def running(jobs):
@@ -181,13 +182,13 @@ def require_slot(job_id):
             f"concurrency {CONCURRENCY} reached; running: {', '.join(busy)}")
 
 
-def resolve(arg):
+def resolve(arg, lock=True):
     if arg.isdigit():
-        matches = [j for j in all_jobs() if j["issue"] == int(arg)]
+        matches = [j for j in all_jobs(lock) if j["issue"] == int(arg)]
         if not matches:
             die(f"no job for issue #{arg}")
         return matches[0]
-    return load(arg)
+    return load(arg, lock)
 
 
 def first_line(path):
@@ -549,10 +550,9 @@ def write_brief_add(job):
     (job_dir(job["id"]) / "brief-add.md").write_text("\n".join(lines).rstrip("\n") + "\n")
 
 
-def route_owners(job, stage):
-    """Refuse the wrong target, gate when owners.prose is empty and prose otherwise.
-    Refuses a malformed owners or brief_add, a leftover `## Docs brief` line in build.md, and a gate failure
-    naming a prose file with no brief_add entry from this round. On prose, writes brief-add.md."""
+def check_owners_route(job):
+    """Refuse a malformed owners or brief_add, a leftover `## Docs brief` line in build.md, and a gate failure
+    naming a prose file with no brief_add entry from this round. Returns owners.prose and writes nothing."""
     check_owners_state(job)
     leftover = [l.strip() for l in (job_dir(job["id"]) / "build.md").read_text().splitlines()
                 if l.startswith("## Docs brief")]
@@ -573,6 +573,13 @@ def route_owners(job, stage):
             raise Refused(f"round-{n - 1}/checks.md or checks.log names {', '.join(lacking)}, so prose caused the gate "
                           f"failure: run `job brief-add {job['id']} {lacking[0]} \"<fact>\"` in this round, "
                           "naming the failing check")
+    return prose
+
+
+def route_owners(job, stage):
+    """Refuse the wrong target, gate when owners.prose is empty and prose otherwise, after check_owners_route.
+    On prose, writes brief-add.md."""
+    prose = check_owners_route(job)
     if stage == "gate":
         require(not prose, f"this job needs the prose-writer: advance {job['id']} prose")
         return None
@@ -910,6 +917,160 @@ def advance(job, stage, why=None):
     job["stage"] = stage
     job["ended"] = now() if stage in TERMINAL | WAITING else None
     return job
+
+
+def pushed_refusal(job):
+    """advance's refusal when HEAD isn't origin/<branch>, without its fetch."""
+    head = git(job, "rev-parse", "HEAD").stdout.strip()
+    res = git(job, "rev-parse", f"origin/{job['branch']}", check=False)
+    remote = res.stdout.strip() if res.returncode == 0 else ""
+    require(head == remote, f"{job['branch']} isn't pushed: local {head[:7]}, origin {remote[:7] or 'missing'}")
+
+
+def check_build_ready(job):
+    """The checks advance build → gate|prose makes after STATUS: READY, read-only; returns owners.prose."""
+    require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
+    require(int(git(job, "rev-list", "--count", f"origin/{BASE}..HEAD").stdout) > 0,
+            f"{job['branch']} has no commits on top of origin/{BASE}")
+    pushed_refusal(job)
+    if not job["pr"]:
+        prs = gh_json("pr", "list", "--head", job["branch"], "--state", "open", "--json", "number,url")
+        require(len(prs) == 1, f"expected one open PR from {job['branch']}, found {len(prs)}")
+    edited = round_prose_files(job)
+    require(not edited, f"the round's commits change prose files ({', '.join(edited)}): the builder must not edit them, "
+                        f"so pass the facts with `job brief-add {job['id']} <path> <fact>` instead")
+    require_ticked(job, "build.md", "build")
+    return check_owners_route(job)
+
+
+def check_prose_ready(job):
+    """The checks advance prose → gate makes, read-only."""
+    d = job_dir(job["id"])
+    status = first_line(d / "prose.md")
+    require(status == "STATUS: READY", f"prose.md starts with {status!r}, not STATUS: READY")
+    require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
+    pushed_refusal(job)
+    require_ticked(job, "prose.md", "prose")
+    log = section(d / "prose.md", "Log") or ""
+    require(re.search(rf"^### Round {job['round']}(?!\d)", log, re.M),
+            f"prose.md has no `### Round {job['round']}` under `## Log`: the writer must rewrite prose.md for this round")
+    outside = [p for p in changed_paths(job, f"{job['prose']['head']}..HEAD") if p not in job["prose"]["files"]]
+    require(not outside, f"the prose-writer's commits change files outside prose.files: {', '.join(outside)}")
+
+
+def check_spec_ready(job):
+    """The checks advance intake → spec makes on an ACCEPT, without its fetch."""
+    kind = job["intake"]["type"]
+    require(kind in BRANCH_TYPES, f"intake.md says TYPE: {kind}, not one of {', '.join(BRANCH_TYPES)}")
+    branch = f"{kind}/issue-{job['issue']}-{slugify(job['title'])}"
+    stale = run(["git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"], check=False).returncode == 0
+    stale = stale or bool(run(["git", "ls-remote", "--heads", "origin", branch]).stdout.strip())
+    require(not stale, f"{branch} already exists, here or on origin, left by an earlier "
+                       f"attempt at #{job['issue']}; delete it, then advance again")
+
+
+def stage_route(job):
+    """(stage, run, prompt) for a synced job, before the no-owners rule."""
+    old, n, jid, d = job["stage"], job["round"], job["id"], job_dir(job["id"])
+    last = n >= job["round_limit"]
+    if old == "intake":
+        decision = header(d / "intake.md").get("DECISION") if (d / "intake.md").exists() else None
+        if decision == "NEEDS-INFO":
+            return "needs-info", "none", "none"
+        if decision == "REJECT":
+            return "rejected", "none", "none"
+        if decision != "ACCEPT":
+            return "intake", "intake", "<header>"
+        if not job["agents"]:
+            return "intake", f"factory/bin/route {jid}", "none"
+        try:
+            check_spec_ready(job)
+        except Refused as e:
+            return "intake", "none", str(e)
+        return "spec", "spec-writer", "<header>"
+    if old == "spec":
+        try:
+            owners = spec_owners(job)
+            check_spec_brief(job, owners)
+            check_spec_criteria(job, owners)
+        except Refused as e:
+            return "spec", "spec-writer", str(e)
+        return "build", "builder", f"<header> Build round {n + 1}."
+    if old == "build":
+        status = first_line(d / "build.md")
+        if status == "STATUS: BLOCKED":
+            return "needs-human", "none", "none"
+        if "owners" not in job:
+            return "build", "none", no_owners(job)
+        if status != "STATUS: READY":
+            return "build", "builder", f"build.md starts with {status!r}, not STATUS: READY"
+        try:
+            prose = check_build_ready(job)
+        except Refused as e:
+            return "build", "builder", str(e)
+        if prose:
+            return "prose", "prose-writer", f"<header> Prose round {n}."
+        return "gate", f"factory/bin/gate {jid}", "none"
+    if old == "prose":
+        if first_line(d / "prose.md") == "STATUS: BLOCKED":
+            return "needs-human", "none", "none"
+        try:
+            check_prose_ready(job)
+        except Refused as e:
+            return "prose", "prose-writer", str(e)
+        return "gate", f"factory/bin/gate {jid}", "none"
+    if old == "gate":
+        checks = round_dir(job) / "checks.md"
+        h = header(checks) if checks.exists() else {}
+        if h.get("COMMIT") != git(job, "rev-parse", "HEAD").stdout.strip() or h.get("GATE") not in ("PASS", "FAIL"):
+            return "gate", f"factory/bin/gate {jid}", "none"
+        sc = job.get("small_conflict")
+        if sc and "merge" not in sc:
+            return "gate", "none", "the merge commit was gated but not pushed: report it and stop"
+        if h["GATE"] == "PASS":
+            return "review", ", ".join(f"reviewer-{r}" for r in reviewers(job)), f"<header> Review round {n}."
+        if last:
+            return "needs-human", "none", "none"
+        return ("build", "builder", f"<header> Build round {n + 1}. The gate failed: read round-{n}/checks.md and "
+                                    "checks.log, fix it, push, and update build.md.")
+    if old == "review":
+        missing, bad = missing_reviews(job), malformed_reviews(job)
+        if missing or bad:
+            todo = [r for r in reviewers(job) if r in missing or r in bad]
+            lines = [f"reviewer-{r}: Write round-{n}/review-{r}.md now." if r in missing
+                     else f"reviewer-{r}: Rewrite round-{n}/review-{r}.md: {bad[r]}." for r in todo]
+            return "review", ", ".join(f"reviewer-{r}" for r in todo), " ".join(lines)
+        if not any(v == "CHANGES" for v in job["reviews"].values()):
+            return "approve", "approver", f"<header> PR: #{job['pr']}. Final round: {n}."
+        if last:
+            return "needs-human", "none", "none"
+        return ("build", "builder", f"<header> Build round {n + 1}. Round {n} reviews are in round-{n}/. "
+                                    f"Address every VERDICT: CHANGES, push, and update build.md for round {n + 1}.")
+    if old == "approve":
+        line = first_line(d / "decision.md")
+        if line == "ESCALATE":
+            return "needs-human", "none", "none"
+        if line != "APPROVE":
+            return "approve", "approver", f"<header> PR: #{job['pr']}. Final round: {n}."
+        hits = path_matches(job)
+        if hits:
+            return ("approve", "approver", f"Rewrite decision.md as ESCALATE, naming {', '.join(hits)}: "
+                                           "they match protected_paths or escalate_paths.")
+        return "approved", "none", "none"
+    if old == "approved":
+        sc = job.get("small_conflict")
+        if sc and "merge" not in sc:
+            return "approved", f"factory/bin/job resolve-check {jid}", "none"
+    return old, "none", "none"
+
+
+def route_next(job):
+    """The stage a synced job should move to now, what runs there and its one-line prompt, by today's rules.
+    Reads files, git and gh; writes nothing, fetches nothing and moves nothing."""
+    stage, agent, prompt = stage_route(job)
+    if "owners" not in job and job["stage"] in {"build", "prose", "gate", "review"} and stage != "needs-human":
+        stage, agent, prompt = job["stage"], "none", no_owners(job)
+    return stage, agent, re.sub(r"\s*\n\s*", " ", prompt)
 
 
 # ---- Commands --------------------------------------------------------------
@@ -1710,6 +1871,9 @@ def main(argv):
             cmd_sync_base(sync(resolve(args[0])))
         elif cmd == "resolve-check" and len(args) == 1:
             cmd_resolve_check(sync(resolve(args[0])))
+        elif cmd == "next" and len(args) == 1:
+            stage, agent, prompt = route_next(sync(resolve(args[0], lock=False)))
+            print(f"stage: {stage}\nrun: {agent}\nprompt: {prompt}")
         elif cmd == "sync" and len(args) == 1:
             job = sync(resolve(args[0]))
             save(job)
