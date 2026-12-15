@@ -25,6 +25,9 @@ under Upgrading. Each entry links to the pull request that made it.
   finish or reject such jobs before you update ([#258](https://github.com/jrcopeti/software-factory/pull/258)).
 - A job in `spec` whose `spec.md` has an untagged criterion or one without `Verify:` is refused by `advance <id> build`
   until the spec is rewritten ([#260](https://github.com/jrcopeti/software-factory/pull/260)).
+- A job parked in `needs-human` before you update has no move recorded in `events.jsonl`, so `job advance <id> build`
+  refuses it: unblock it with `job feedback`. A custom orchestrator must follow `job next`, because `job advance`
+  refuses any other stage ([#263](https://github.com/jrcopeti/software-factory/pull/263)).
 
 ### Added
 
@@ -38,6 +41,11 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- `job advance <id>` takes the stage `job next` picks, and refuses any other stage except the owner's commands and
+  the review retry rule. Every transition is logged to `factory/jobs/<id>/events.jsonl`. The prose-writer runs only
+  with prose work (its first round, a round after a `[prose]` finding, or new `brief-add` facts), and a review with only
+  `[prose]` findings goes to it without the builder. A `needs-human` job comes back only through `job feedback`
+  ([#263](https://github.com/jrcopeti/software-factory/pull/263)).
 - `advance <id> build` now checks the spec's acceptance criteria. Each starts with exactly `[build]` or `[prose]` and
   has a `Verify:` clause. A `[prose]` criterion needs a prose file in `## Files`, and prose files need a `[prose]`
   criterion ([#260](https://github.com/jrcopeti/software-factory/pull/260)).

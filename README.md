@@ -82,18 +82,25 @@ Then `/factory run` takes the issues, `concurrency` at a time:
 
 ![The pipeline: planning files issues, which run through intake, spec, build, gate, review, approve and approved to merged. A failed gate or review goes through a fix round back to build. Intake, build, gate, review, approve and approved can park at needs-human, intake at needs-info, and intake, needs-info, needs-human and approved can end at rejected. The owner merges an approved PR, or the factory does when auto_merge is on](docs/assets/pipeline.png)
 
-- `needs-info` waits for an answer on the issue. `needs-human` waits for the owner. `rejected` ends
-  the job.
+- One script decides every move. After each agent or script, the orchestrator runs `job next`, which prints
+  the next stage, what runs there and the prompt, and does what it prints. `job advance` takes only that pick
+  and refuses any other stage, except the owner's own moves and `needs-human` for a review still missing or
+  malformed after its retries. Every transition is logged to
+  `factory/jobs/<id>/events.jsonl`.
+- `needs-info` waits for an answer on the issue. `needs-human` waits for the owner, and only `job feedback`
+  brings the job back. `rejected` ends the job.
 - The builder never edits a file on `prose_paths`. The spec's `## Files` and `## Docs brief` name the prose
   files, and the builder passes facts it learns from the code with `job brief-add`. A path the spec missed
-  joins the list. These files together are `owners.prose` in `job.json`. In a job with prose files, the
-  prose-writer writes them with the humanizer skill every round, before the gate, and ticks the `[prose]`
-  acceptance criteria. `job` refuses to move a job from `build` to the prose or gate stage while a `[build]`
+  joins the list. These files together are `owners.prose` in `job.json`. The prose-writer writes them
+  with the humanizer skill before the gate, and ticks the `[prose]` acceptance criteria. It runs only when
+  there is prose work: the first round it can run in a job with prose files, a round after a `[prose]` review finding, or new
+  `brief-add` facts, not every round. `job` refuses to move a job from `build` to the prose or gate stage while a `[build]`
   criterion is unticked, and from `prose` to the gate while a `[prose]` one is. It also refuses a builder edit to
   those files and a writer commit outside them.
 - The gate runs the project's checks. The review is a round of reviewers picked from the issue's
   risk and the surfaces it touches (code, spec, adversarial, security, and UX and UI when `frontend` is
-  on). If a reviewer fails the PR, the builder fixes it and a new round runs, up to `max_rounds`.
+  on). If a reviewer fails the PR, a new round runs, up to `max_rounds`: the builder fixes `[build]` findings,
+  and a review with only `[prose]` findings goes to the prose-writer without the builder.
 - The approver either recommends the PR or escalates it to the owner. A PR with more than
   `pr_tour.when_files_over` files that goes to the owner also gets a pr-tour, a guided reading order.
   When `pr_body.enabled` is on, an agent rewrites the PR body with the pr-body skill after the approver

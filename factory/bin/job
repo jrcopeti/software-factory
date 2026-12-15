@@ -10,7 +10,8 @@ auto_merge in config.json: then only `job merge` merges, and only a safe PR.
 Usage:
   job queue                      what /factory run should do with each labeled issue
   job create <issue>             new job for an open `factory` issue; prints the job id
-  job advance <job> <stage>      move a job to <stage>, or refuse
+  job advance <job> [<stage>]    without <stage>, move a job to the stage `job next` picks; a <stage> next didn't
+                                 pick is refused unless the move is exempt (the owner's commands, the review retry rule)
   job feedback <job>             needs-human → build, with your feedback (stdin) as feedback-<k>.md
   job reject <job>               needs-info or needs-human → rejected, with your reason (stdin) as rejection.md
   job brain-add <job> <path>     record one more brain note in the job's job.json, at the job's pinned commit
@@ -59,7 +60,7 @@ TRANSITIONS = {
     "build": {"gate", "prose", "needs-human"},
     "prose": {"gate", "needs-human"},
     "gate": {"review", "build", "needs-human"},
-    "review": {"approve", "build", "needs-human"},
+    "review": {"approve", "build", "prose", "needs-human"},
     "approve": {"approved", "needs-human"},
     "approved": {"build", "rejected", "needs-human", "gate", "prose"},
     "needs-human": {"build", "rejected"},
@@ -138,11 +139,48 @@ def load(job_id, lock=True):
     return json.loads(path.read_text())
 
 
+_moves = []  # (job id, from, to, at) for each advance() move not saved yet
+
+
 def save(job):
+    """Append one events.jsonl line for each move advance() made on job since the last save, then write job.json.
+    A failed append refuses before job.json changes, so no saved move goes unlogged."""
     path = job_dir(job["id"]) / "job.json"
+    moves = [m for m in _moves if m[0] == job["id"]]
+    lines = "".join(json.dumps({"at": at, "kind": "advance", "from": old, "to": new, "round": job["round"]}) + "\n"
+                    for _, old, new, at in moves)
+    if lines:
+        try:
+            with (job_dir(job["id"]) / "events.jsonl").open("ab+") as f:
+                if f.seek(0, os.SEEK_END):
+                    f.seek(-1, os.SEEK_END)
+                    if f.read(1) != b"\n":  # a hand edit dropped the final newline
+                        lines = "\n" + lines
+                f.write(lines.encode())
+        except OSError as e:
+            raise Refused(f"could not log the move to events.jsonl, so job.json is unchanged: {e}")
+    for move in moves:
+        _moves.remove(move)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(job, indent=2) + "\n")
     tmp.replace(path)
+
+
+def last_move_into(job, stage):
+    """The POSIX time of the last move into stage that events.jsonl records, or None.
+    Refuses on a line that isn't an event, naming the file and the line."""
+    path = job_dir(job["id"]) / "events.jsonl"
+    times = []
+    for i, raw in enumerate(path.read_bytes().split(b"\n") if path.exists() else [], 1):
+        if not raw.strip():
+            continue
+        try:
+            event = json.loads(raw.decode())
+            if event.get("kind") == "advance" and event.get("to") == stage:
+                times.append(datetime.fromisoformat(event["at"].replace("Z", "+00:00")).timestamp())
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise Refused(f"{path} line {i} is not an event: fix or remove that line")
+    return times[-1] if times else None
 
 
 def all_jobs(lock=True):
@@ -585,18 +623,6 @@ def check_owners_route(job):
     return prose
 
 
-def route_owners(job, stage):
-    """Refuse the wrong target, gate when owners.prose is empty and prose otherwise, after check_owners_route.
-    On prose, writes brief-add.md."""
-    prose = check_owners_route(job)
-    if stage == "gate":
-        require(not prose, f"this job needs the prose-writer: advance {job['id']} prose")
-        return None
-    require(prose, f"no prose is needed this round: advance {job['id']} gate")
-    write_brief_add(job)
-    return prose
-
-
 CRITERION = re.compile(r"^\s*(\d+)\.\s+\[(build|prose)\]", re.M)
 TICK = re.compile(r"^\s*(\d+)\.\s+\[( |x|X)\]\s+\[(build|prose)\]", re.M)
 
@@ -619,8 +645,24 @@ def require_ticked(job, name, tag):
 
 
 def start_prose(job, files, mode):
-    """Enter prose: record the files and the head the writer starts from."""
-    job["prose"] = {"head": git(job, "rev-parse", "HEAD").stdout.strip(), "files": files, "mode": mode}
+    """Enter prose: record the files, the head the writer starts from, the round, and how many brief_add
+    entries it is given."""
+    job["prose"] = {"head": git(job, "rev-parse", "HEAD").stdout.strip(), "files": files, "mode": mode,
+                    "round": job["round"], "briefed": len(job.get("brief_add", []))}
+
+
+def prose_work(job):
+    """Whether a READY build has work for the prose-writer (ADR 9, (A) and (B)): owners.prose is set, and either
+    the writer has never run (round 1, or a later round when a blocked build kept it from round 1), a review since
+    its last round has a [prose] finding, or brief_add has an entry the writer hasn't been given."""
+    if not job["owners"]["prose"]:
+        return False
+    last, n = job.get("prose"), job["round"]
+    if last is None:
+        return True
+    if last.get("round") != n and any("[prose]" in review_tags(job, r) for r in range(last.get("round") or 1, n)):
+        return True
+    return len(job.get("brief_add", [])) > last.get("briefed", 0)
 
 
 def pr_state(job):
@@ -648,6 +690,41 @@ def unfenced(text):
     return "\n".join(lines)
 
 
+def findings_heading(r):
+    return "Caused by this change" if r == "adversarial" else "Findings"
+
+
+def review_findings(r, path):
+    """(number, tag or None, text) for each numbered finding under review-<r>.md's findings heading."""
+    body = section_in(unfenced(path.read_text()), findings_heading(r)) or ""
+    found = []
+    for finding in re.split(r"^(?=\d+\. )", body, flags=re.M):
+        if re.match(r"\d+\. ", finding):
+            n, _, text = finding.partition(". ")
+            tag = re.match(r"\[[^\]\s]*\]", text)
+            found.append((n, tag.group(0) if tag else None, finding))
+    return found
+
+
+def review_tags(job, n):
+    """The tags of the findings in round n's VERDICT: CHANGES reviews."""
+    rd = round_dir(job, n)
+    return {tag for r in (reviewers(job) if job["agents"] else [])
+            if re.fullmatch(r"VERDICT:\s*CHANGES", first_line(rd / f"review-{r}.md") or "")
+            for _, tag, _ in review_findings(r, rd / f"review-{r}.md")}
+
+
+def review_target(job):
+    """Where a review round goes once every routed review is in and well-formed: approve when all pass,
+    needs-human at the round limit, build for any [build] finding, else prose."""
+    tags = review_tags(job, job["round"])
+    if not tags:
+        return "approve"
+    if job["round"] >= job["round_limit"]:
+        return "needs-human"
+    return "build" if "[build]" in tags else "prose"
+
+
 def review_problem(job, r, path):
     """Why review-<r>.md is malformed, or None: no verdict on the first line,
     or a CHANGES review whose findings aren't each tagged [build] or [prose]."""
@@ -656,17 +733,11 @@ def review_problem(job, r, path):
         return "no verdict on the first line"
     if verdict.group(1) == "PASS":
         return None
-    heading = "Caused by this change" if r == "adversarial" else "Findings"
-    body = section_in(unfenced(path.read_text()), heading) or ""
-    findings = re.split(r"^(?=\d+\. )", body, flags=re.M)
-    findings = [f for f in findings if re.match(r"\d+\. ", f)]
+    findings = review_findings(r, path)
     if not findings:
-        return f"no tagged finding under `## {heading}`"
+        return f"no tagged finding under `## {findings_heading(r)}`"
     prose = (job.get("owners") or {}).get("prose", [])
-    for finding in findings:
-        n, _, text = finding.partition(". ")
-        tag = re.match(r"\[[^\]\s]*\]", text)
-        tag = tag.group(0) if tag else None
+    for n, tag, finding in findings:
         if tag not in ("[build]", "[prose]"):
             return f"finding {n} has tag {tag or 'none'}, not [build] or [prose]"
         if tag == "[prose]" and not any(p in finding for p in prose):
@@ -685,15 +756,9 @@ def malformed_reviews(job):
 
 def check_reviews_done(job):
     missing = missing_reviews(job)
-    steps = "".join(f"\n  {r}: resume it with SendMessage to write review-{r}.md; if still missing, respawn it once; "
-                    "then advance the job to needs-human (it is allowed while the review is missing or malformed)"
-                    for r in missing)
-    require(not missing, f"round {job['round']} is missing reviews from: {', '.join(missing)}{steps}")
+    require(not missing, f"round {job['round']} is missing reviews from: {', '.join(missing)}")
     bad = malformed_reviews(job)
-    steps = "".join(f"\n  {r}: resume it with SendMessage to rewrite review-{r}.md: {why}; "
-                    "if still malformed, respawn it once; then advance the job to needs-human "
-                    "(it is allowed while the review is missing or malformed)" for r, why in bad.items())
-    require(not bad, "malformed reviews: " + ", ".join(f"review-{r}.md" for r in bad) + steps)
+    require(not bad, "malformed reviews: " + ", ".join(f"review-{r}.md: {why}" for r, why in bad.items()))
 
 
 def next_round(job):
@@ -708,10 +773,18 @@ def no_owners(job):
     return f"{job['id']} has no owners in job.json: it was specced before step 34, so reject it and file the issue again"
 
 
-def advance(job, stage, why=None):
+def require_legal(job, stage):
     old = job["stage"]
     require(stage in TRANSITIONS.get(old, set()) or (stage == "merged" and old not in TERMINAL),
             f"{job['id']}: {old} → {stage} is not a legal transition")
+
+
+def advance(job, stage, why=None):
+    """Check and make one move, with its side effects. The CLI's `job advance` first checks the move is the one
+    `job next` picks, or exempt (route_target). `job feedback`, `job reject`, `job queue`, `job merge`,
+    `job resolve-check` and hand_to_owner call this directly."""
+    old = job["stage"]
+    require_legal(job, stage)
     require("owners" in job or old not in {"build", "prose", "gate", "review"} or stage in {"needs-human", "merged"},
             no_owners(job))
     d = job_dir(job["id"])
@@ -753,6 +826,7 @@ def advance(job, stage, why=None):
         title = f"### Factory intake: {decision}"
         if stage == "spec":
             require(job["agents"], "route the job first: factory/bin/route " + job["id"])
+            branch = check_spec_ready(job)
             i = job["intake"]
             title += f" (risk {i['risk']}, surfaces: {', '.join(i['surfaces']) or 'none'})"
         comment("issue", job["issue"], f"{title}\n\n{intake_body()}")
@@ -761,15 +835,8 @@ def advance(job, stage, why=None):
         elif stage == "rejected":
             label("issue", job["issue"], remove=LABELS["queue"])
         else:
-            kind = job["intake"]["type"]
-            require(kind in BRANCH_TYPES, f"intake.md says TYPE: {kind}, not one of {', '.join(BRANCH_TYPES)}")
-            job["branch"] = f"{kind}/issue-{job['issue']}-{slugify(job['title'])}"
+            job["branch"] = branch
             run(["git", "fetch", "origin", BASE])
-            stale = run(["git", "show-ref", "--verify", "--quiet", f"refs/heads/{job['branch']}"],
-                        check=False).returncode == 0
-            stale = stale or bool(run(["git", "ls-remote", "--heads", "origin", job["branch"]]).stdout.strip())
-            require(not stale, f"{job['branch']} already exists, here or on origin, left by an earlier "
-                               f"attempt at #{job['issue']}; delete it, then advance again")
             Path(job["worktree"]).parent.mkdir(parents=True, exist_ok=True)
             run(["git", "worktree", "add", "-b", job["branch"], job["worktree"], f"origin/{BASE}"])
 
@@ -789,26 +856,16 @@ def advance(job, stage, why=None):
         next_round(job)
 
     elif old == "build" and stage in {"gate", "prose"}:
-        status = first_line(d / "build.md")
-        require(status == "STATUS: READY", f"build.md starts with {status!r}, not STATUS: READY")
-        require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
-        require(int(git(job, "rev-list", "--count", f"origin/{BASE}..HEAD").stdout) > 0,
-                f"{job['branch']} has no commits on top of origin/{BASE}")
-        git(job, "fetch", "origin", job["branch"], check=False)
-        head = git(job, "rev-parse", "HEAD").stdout.strip()
-        res = git(job, "rev-parse", f"origin/{job['branch']}", check=False)
-        remote = res.stdout.strip() if res.returncode == 0 else ""
-        require(head == remote, f"{job['branch']} isn't pushed: local {head[:7]}, origin {remote[:7] or 'missing'}")
+        prose = check_build_ready(job)
+        if stage == "gate":
+            require(not prose_work(job), f"this round has prose work: advance {job['id']} prose")
+        else:
+            require(prose_work(job), f"no prose is needed this round: advance {job['id']} gate")
         if not job["pr"]:
-            prs = gh_json("pr", "list", "--head", job["branch"], "--state", "open", "--json", "number,url")
-            require(len(prs) == 1, f"expected one open PR from {job['branch']}, found {len(prs)}")
-            job["pr"], job["pr_url"] = prs[0]["number"], prs[0]["url"]
-        edited = round_prose_files(job)
-        require(not edited, f"the round's commits change prose files ({', '.join(edited)}): the builder must not edit them, "
-                            f"so pass the facts with `job brief-add {job['id']} <path> <fact>` instead")
-        require_ticked(job, "build.md", "build")
-        prose = route_owners(job, stage)
+            pr = open_pr(job)
+            job["pr"], job["pr_url"] = pr["number"], pr["url"]
         if stage == "prose":
+            write_brief_add(job)
             start_prose(job, prose, "brief")
 
     elif old == "build":  # → needs-human
@@ -817,21 +874,7 @@ def advance(job, stage, why=None):
         escalate(job, "The builder is blocked:\n\n" + (section(d / "build.md", "Blocked") or "(no Blocked section)"))
 
     elif old == "prose" and stage == "gate":
-        status = first_line(d / "prose.md")
-        require(status == "STATUS: READY", f"prose.md starts with {status!r}, not STATUS: READY")
-        require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
-        git(job, "fetch", "origin", job["branch"], check=False)
-        head = git(job, "rev-parse", "HEAD").stdout.strip()
-        res = git(job, "rev-parse", f"origin/{job['branch']}", check=False)
-        remote = res.stdout.strip() if res.returncode == 0 else ""
-        require(head == remote, f"{job['branch']} isn't pushed: local {head[:7]}, origin {remote[:7] or 'missing'}")
-        require_ticked(job, "prose.md", "prose")
-        log = section(d / "prose.md", "Log") or ""
-        require(re.search(rf"^### Round {job['round']}(?!\d)", log, re.M),
-                f"prose.md has no `### Round {job['round']}` under `## Log`: the writer must rewrite prose.md for this round")
-        paths = changed_paths(job, f"{job['prose']['head']}..HEAD")
-        outside = [p for p in paths if p not in job["prose"]["files"]]
-        require(not outside, f"the prose-writer's commits change files outside prose.files: {', '.join(outside)}")
+        check_prose_ready(job)
 
     elif old == "prose":  # → needs-human
         status = first_line(d / "prose.md")
@@ -866,19 +909,17 @@ def advance(job, stage, why=None):
 
     elif old == "review":
         check_reviews_done(job)
+        want = review_target(job)
+        require(stage == want, f"round {job['round']} of {job['round_limit']}: the reviews send the job to {want}")
         changes = [r for r, v in job["reviews"].items() if v == "CHANGES"]
-        if stage == "approve":
-            require(not changes, f"reviews want CHANGES: {', '.join(changes)}")
-        else:
-            require(changes, "every review passed")
-            last = job["round"] >= job["round_limit"]
-            require(last == (stage == "needs-human"),
-                    f"round {job['round']} of {job['round_limit']}: go to {'needs-human' if last else 'build'}")
-            if last:
-                escalate(job, f"Review rounds exhausted. Outstanding CHANGES in round-{job['round']}/ "
-                              f"from: {', '.join(changes)}.")
-            else:
-                next_round(job)
+        if stage == "needs-human":
+            escalate(job, f"Review rounds exhausted. Outstanding CHANGES in round-{job['round']}/ "
+                          f"from: {', '.join(changes)}.")
+        elif stage in {"build", "prose"}:
+            next_round(job)
+        if stage == "prose":
+            start_prose(job, job["owners"]["prose"], "brief")
+            write_brief_add(job)
 
     elif old == "approve":
         want = "APPROVE" if stage == "approved" else "ESCALATE"
@@ -900,9 +941,11 @@ def advance(job, stage, why=None):
             start_prose(job, matching(job["small_conflict"]["files"], CONFIG.get("prose_paths", [])), "conflict")
 
     elif old in {"needs-human", "approved"}:
-        feedback = sorted(d.glob("feedback-*.md"))
-        require(feedback and feedback[-1].stat().st_mtime > (d / "decision.md").stat().st_mtime,
-                "use `job feedback` to send a job back to the builder")
+        # feedback newer than the last move into needs-human, or than decision.md when none is recorded
+        since = last_move_into(job, "needs-human") if old == "needs-human" else None
+        since = (d / "decision.md").stat().st_mtime if since is None else since
+        require(any(f.stat().st_mtime > since for f in d.glob("feedback-*.md")),
+                f"use `job feedback {job['id']}` to send a job back to the builder")
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
         next_round(job)
         label("issue", job["issue"], remove=LABELS["needs_human"] if old == "needs-human" else LABELS["approved"])
@@ -925,6 +968,8 @@ def advance(job, stage, why=None):
 
     job["stage"] = stage
     job["ended"] = now() if stage in TERMINAL | WAITING else None
+    _moves.append((job["id"], old, stage, datetime.now(timezone.utc).isoformat(timespec="microseconds")
+                   .replace("+00:00", "Z")))
     return job
 
 
@@ -935,16 +980,24 @@ def pushed_refusal(job):
     require(head == remote, f"{job['branch']} isn't pushed: local {head[:7]}, origin {remote[:7] or 'missing'}")
 
 
+def open_pr(job):
+    """The one open PR from the job's branch, or refuse."""
+    prs = gh_json("pr", "list", "--head", job["branch"], "--state", "open", "--json", "number,url")
+    require(len(prs) == 1, f"expected one open PR from {job['branch']}, found {len(prs)}")
+    return prs[0]
+
+
 def check_build_ready(job):
-    """The checks advance build → gate|prose makes after STATUS: READY, read-only, reading the branch on origin
-    with ls-remote; returns owners.prose."""
+    """Whether a build may leave for gate or prose, read-only, reading the branch on origin with ls-remote;
+    returns owners.prose. advance and the route both call it."""
+    status = first_line(job_dir(job["id"]) / "build.md")
+    require(status == "STATUS: READY", f"build.md starts with {status!r}, not STATUS: READY")
     require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
     require(int(git(job, "rev-list", "--count", f"origin/{BASE}..HEAD").stdout) > 0,
             f"{job['branch']} has no commits on top of origin/{BASE}")
     pushed_refusal(job)
     if not job["pr"]:
-        prs = gh_json("pr", "list", "--head", job["branch"], "--state", "open", "--json", "number,url")
-        require(len(prs) == 1, f"expected one open PR from {job['branch']}, found {len(prs)}")
+        open_pr(job)
     edited = round_prose_files(job)
     require(not edited, f"the round's commits change prose files ({', '.join(edited)}): the builder must not edit them, "
                         f"so pass the facts with `job brief-add {job['id']} <path> <fact>` instead")
@@ -953,7 +1006,8 @@ def check_build_ready(job):
 
 
 def check_prose_ready(job):
-    """The checks advance prose → gate makes, read-only, reading the branch on origin with ls-remote."""
+    """Whether prose may go to gate, read-only, reading the branch on origin with ls-remote.
+    advance and the route both call it."""
     d = job_dir(job["id"])
     status = first_line(d / "prose.md")
     require(status == "STATUS: READY", f"prose.md starts with {status!r}, not STATUS: READY")
@@ -968,7 +1022,8 @@ def check_prose_ready(job):
 
 
 def check_spec_ready(job):
-    """The checks advance intake → spec makes on an ACCEPT, without its fetch of the base."""
+    """Whether an ACCEPTed intake may go to spec: a known TYPE and no branch left from an earlier attempt.
+    Returns the job's branch name. advance and the route both call it."""
     kind = job["intake"]["type"]
     require(kind in BRANCH_TYPES, f"intake.md says TYPE: {kind}, not one of {', '.join(BRANCH_TYPES)}")
     branch = f"{kind}/issue-{job['issue']}-{slugify(job['title'])}"
@@ -976,6 +1031,7 @@ def check_spec_ready(job):
     stale = stale or bool(run(["git", "ls-remote", "--heads", "origin", branch]).stdout.strip())
     require(not stale, f"{branch} already exists, here or on origin, left by an earlier "
                        f"attempt at #{job['issue']}; delete it, then advance again")
+    return branch
 
 
 def builder_ran(job):
@@ -1056,15 +1112,13 @@ def stage_route(job):
             return "build", "none", "none"  # route_next says why
         if status is None or not builder_ran(job):
             return "build", "builder", build_prompt(job, n)
-        if status != "STATUS: READY":
-            return "build", "builder", f"build.md starts with {status!r}, not STATUS: READY"
         try:
-            prose = check_build_ready(job)
+            check_build_ready(job)
         except ToolFailed:
             raise
         except Refused as e:
             return "build", "builder", str(e)
-        if prose:
+        if prose_work(job):
             return "prose", "prose-writer", f"<header> Prose round {n}."
         return "gate", f"factory/bin/gate {jid}", "none"
     if old == "prose":  # a prose.md from before this round began (brief-add.md, a resolver report, round n-1)
@@ -1083,11 +1137,14 @@ def stage_route(job):
         return "gate", f"factory/bin/gate {jid}", "none"
     if old == "gate":
         sc = job.get("small_conflict")
-        if sc and "merge" not in sc:
-            return "gate", "none", "the merge commit was gated but not pushed: report it and stop"
         checks = round_dir(job) / "checks.md"
         h = header(checks) if checks.exists() else {}
-        if h.get("COMMIT") != git(job, "rev-parse", "HEAD").stdout.strip() or h.get("GATE") not in ("PASS", "FAIL"):
+        verdict = h.get("COMMIT") == git(job, "rev-parse", "HEAD").stdout.strip() and h.get("GATE") in ("PASS", "FAIL")
+        if sc and "merge" not in sc:  # resolve-check runs the gate on its merge commit, then pushes it
+            if not verdict:
+                return "gate", f"factory/bin/job resolve-check {jid}", "none"
+            return "gate", "none", "the merge commit was gated but not pushed: report it and stop"
+        if not verdict:
             return "gate", f"factory/bin/gate {jid}", "none"
         if h["GATE"] == "PASS":
             return "review", ", ".join(f"reviewer-{r}" for r in reviewers(job)), f"<header> Review round {n}."
@@ -1101,11 +1158,14 @@ def stage_route(job):
             lines = [f"reviewer-{r}: Write round-{n}/review-{r}.md now." if r in missing
                      else f"reviewer-{r}: Rewrite round-{n}/review-{r}.md: {bad[r]}." for r in todo]
             return "review", ", ".join(f"reviewer-{r}" for r in todo), " ".join(lines)
-        if not any(v == "CHANGES" for v in job["reviews"].values()):
+        target = review_target(job)
+        if target == "approve":
             return "approve", "approver", f"<header> PR: #{job['pr']}. Final round: {n}."
-        if last:
+        if target == "needs-human":
             return "needs-human", "none", "none"
-        return "build", "builder", build_prompt(job, n + 1)
+        if target == "build":
+            return "build", "builder", build_prompt(job, n + 1)
+        return "prose", "prose-writer", f"<header> Prose round {n + 1}."
     if old == "approve":
         line = first_line(d / "decision.md")
         if line == "ESCALATE":
@@ -1119,6 +1179,11 @@ def stage_route(job):
         return "approved", "none", "none"
     if old == "approved":
         sc = job.get("small_conflict")
+        if sc and sc.get("checked") and sc["checked"] == git(job, "rev-parse", "HEAD").stdout.strip():
+            # resolve-check accepted the merge commit: prose when it fixed a prose file, else gate
+            if matching(sc["files"], CONFIG.get("prose_paths", [])):
+                return "prose", "prose-writer", f"<header> Prose round {n + 1}."
+            return "gate", f"factory/bin/gate {jid}", "none"
         if sc and "merge" not in sc:  # the skill's Resuming order for a resolver merge waiting for resolve-check
             if git(job, "status", "--porcelain").stdout.strip() or \
                     git(job, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0:
@@ -1133,12 +1198,49 @@ def stage_route(job):
 
 
 def route_next(job):
-    """The stage a synced job should be next, what runs there and its one-line prompt, by today's rules.
+    """The stage a synced job should be next, what runs there and its one-line prompt: the only route.
     Reads files, git and gh; writes nothing, moves nothing, and never fetches: it reads origin with ls-remote."""
     stage, agent, prompt = stage_route(job)
     if "owners" not in job and job["stage"] in {"build", "prose", "gate", "review"} and stage != "needs-human":
         stage, agent, prompt = job["stage"], "none", no_owners(job)
     return stage, agent, re.sub(r"\s*\n\s*", " ", prompt)
+
+
+def exempt(job, stage):
+    """Whether job's move to stage is one `job next` doesn't route (ADR 9). advance() still checks each one."""
+    old = job["stage"]
+    return any((
+        stage == "merged",  # `advance <id> merged` from any open stage: needs the PR merged on GitHub
+        # `advance <id> rejected`: needs rejection.md
+        stage == "rejected" and old in {"needs-info", "needs-human", "approved"},
+        stage == "build" and old in {"needs-human", "approved"},  # `advance <id> build`: needs a newer feedback file
+        (old, stage) == ("approved", "needs-human"),  # `advance <id> needs-human`: needs the PR closed unmerged
+        (old, stage) == ("needs-info", "intake"),  # `advance <id> intake`: once the author replied
+        (old, stage) == ("review", "needs-human")  # `advance <id> needs-human`: a review still missing or malformed
+        and bool(missing_reviews(job) or malformed_reviews(job)),
+    ))
+
+
+def route_target(job, stage=None):
+    """The stage `job advance` moves a synced job to: `job next`'s pick, or stage when it is that pick or an
+    exempt move. Refuses anything else, and no stage when next picks the stage the job is in."""
+    jid, old = job["id"], job["stage"]
+    if stage is not None:
+        require_legal(job, stage)
+        if exempt(job, stage):
+            if (old, stage) == ("needs-human", "build"):
+                require(last_move_into(job, "needs-human") is not None,
+                        f"events.jsonl records no move of {jid} into needs-human: use `job feedback {jid}` "
+                        "to send it back to the builder")
+            return stage
+    named, agent, prompt = route_next(job)
+    lines = f"\nstage: {named}\nrun: {agent}\nprompt: {prompt}"
+    if stage is None:
+        require(named != old, f"{jid}: next picks {old}, the stage it is in, so there is no move{lines}")
+        return named
+    require(stage == named, f"{jid}: next picks {named}, not {stage}: run `job advance {jid}` "
+                            f"or follow `job next {jid}`{lines}")
+    return stage
 
 
 # ---- Commands --------------------------------------------------------------
@@ -1776,32 +1878,45 @@ def check_resolution(job, sc):
 def cmd_resolve_check(job):
     """Accept or refuse the resolver agent's merge commit of a small conflict; an accepted one is gated, pushed and reviewed."""
     sc = job.get("small_conflict")
-    require(job["stage"] == "approved" and sc, f"{job['id']} has no small conflict waiting for its resolver")
+    resuming = job["stage"] == "gate" and sc and "merge" not in sc  # a gate that wrote no verdict last time
+    require((job["stage"] == "approved" or resuming) and sc,
+            f"{job['id']} has no small conflict waiting for its resolver")
     require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
-    why = check_resolution(job, sc)
-    if why:
-        resolve_refused(job, why)
+    if resuming:  # the merge commit was accepted and the round began at it
+        require(git(job, "rev-parse", "HEAD").stdout.strip() == job["round_head"],
+                f"HEAD isn't the merge commit {job['round_head'][:7]} resolve-check accepted: report it and stop")
+    else:
+        why = check_resolution(job, sc)
+        if why:
+            resolve_refused(job, why)
     git(job, "fetch", "origin", job["branch"])
     remote = git(job, "rev-parse", f"origin/{job['branch']}").stdout.strip()
     require(remote == sc["head"], f"{job['branch']} on origin ({remote[:7]}) isn't the head the conflict was found at ({sc['head'][:7]})")
     merge = git(job, "rev-parse", "HEAD").stdout.strip()
-    sc["checked"] = merge
-    if matching(sc["files"], CONFIG.get("prose_paths", [])):
-        sc["merge"] = merge
-        save(advance(sync(job), "prose"))
-        print(f"{job['id']}: merge {merge[:7]} fixes public prose; the job is in prose and the prose-writer runs next")
-        return
-    save(advance(sync(job), "gate"))
+    if not resuming:
+        sc["checked"] = merge
+        job = sync(job)
+        stage = route_next(job)[0]
+        if stage == "prose":
+            sc["merge"] = merge
+            save(advance(job, stage))
+            print(f"{job['id']}: merge {merge[:7]} fixes public prose; the job is in prose and the prose-writer "
+                  "runs next")
+            return
+        save(advance(job, stage))
     passed = run([sys.executable, str(BIN / "gate"), job["id"]], check=False).returncode == 0
     job = sync(job)
     if not passed:
-        last = job["round"] >= job["round_limit"]
         job.pop("small_conflict")
-        save(advance(job, "needs-human" if last else "build"))
+        stage = route_next(job)[0]
+        # no verdict for HEAD: job.json keeps small_conflict, so this command can run the gate again
+        require(stage != "gate", f"the gate wrote no verdict for the merge commit {merge[:7]}; the job stays in gate: "
+                                 f"fix what stopped the gate, then run `factory/bin/job resolve-check {job['id']}`")
+        save(advance(job, stage))
         raise Refused(f"The gate failed on the merge commit {merge[:7]}; the job is {job['stage']}. See round-{job['round']}/checks.md.")
     git(job, "push", "origin", f"HEAD:refs/heads/{job['branch']}")
     sc["merge"] = merge
-    save(advance(job, "review"))
+    save(advance(job, route_next(job)[0]))
     print(f"{job['id']}: pushed merge {merge[:7]} to {job['branch']}; review it, the merge commit only")
 
 
@@ -1919,10 +2034,10 @@ def main(argv):
             cmd_brief_add(resolve(args[0]), args[1], args[2])
         elif cmd == "owners" and len(args) == 1:
             cmd_owners(resolve(args[0]))
-        elif cmd == "advance" and len(args) == 2:
+        elif cmd == "advance" and len(args) in (1, 2):
             job = sync(resolve(args[0]))
             brain_drift(job)
-            job = advance(job, args[1])
+            job = advance(job, route_target(job, args[1] if len(args) == 2 else None))
             save(sync(job))
             print(f"{job['id']}: {job['stage']} (round {job['round']})")
         elif cmd == "feedback" and len(args) == 1:

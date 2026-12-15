@@ -1,7 +1,10 @@
+import json
+import os
 import unittest
+from datetime import datetime
 from pathlib import Path
 
-from tests.harness import Env, ParityMixin
+from tests.harness import TRANSITIONS, Env
 
 JOB = "001-add-dark-mode"
 BRANCH = "feat/issue-1-add-dark-mode-to"
@@ -10,6 +13,8 @@ PR = {"number": 5, "url": "https://example.invalid/pull/5"}
 OWNERS = {"prose": [], "build": ["app.py"]}
 READ_ONLY_GH = (["pr", "list"], ["pr", "view"], ["issue", "view"])
 NO_OWNERS = f"{JOB} has no owners in job.json: it was specced before step 34, so reject it and file the issue again"
+PROSE_OWNERS = {"prose": ["README.md"], "build": ["app.py"]}
+GATE = f"factory/bin/gate {JOB}"
 
 
 class NextEnv(Env):
@@ -292,6 +297,7 @@ class NextTest(NextEnv):
         self.ok("feedback", JOB, stdin="Unblocked: say it plainly.\n")
         self.push({"app.py": "x = 2\n"})
         self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("brief-add", JOB, "README.md", "say it plainly")
         self.ok("advance", JOB, "prose")
         self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
 
@@ -302,6 +308,7 @@ class NextTest(NextEnv):
         self.ok("advance", JOB, "build")
         self.push({"app.py": "x = 2\n"})
         self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("brief-add", JOB, "README.md", "a new flag")
         self.ok("advance", JOB, "prose")
         self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
         self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 2\nchecked\n")
@@ -352,7 +359,7 @@ class NextTest(NextEnv):
     def test_gate_with_an_unpushed_small_conflict_merge_and_no_checks_md(self):
         self.at("gate", pr=5, small_conflict={"base": "a", "head": "b", "files": ["app.py"], "lines": 2,
                                               "small_lines": 20})
-        self.assert_next("gate", "none", "the merge commit was gated but not pushed: report it and stop")
+        self.assert_next("gate", f"factory/bin/job resolve-check {JOB}", "none")
 
     def test_gate_with_checks_md_for_another_commit(self):
         self.at("gate", pr=5)
@@ -505,18 +512,379 @@ class NextTest(NextEnv):
         self.assertIn("job next <job>", self.job("--help").stdout)
 
 
-class ParityCheckTest(ParityMixin, NextEnv):
-    def test_parity_fails_on_a_wrong_route(self):
-        self.at("build", owners={"prose": ["README.md"], "build": ["app.py"]})
+class RouteTableTest(NextEnv):
+    """ADR 9's route table: `job advance` takes the stage `job next` picks, refuses every other one, and logs the move."""
+
+    def events(self):
+        path = self.d / "events.jsonl"
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    def assert_route(self, stage, run):
+        """next names stage and run; each other target is refused with job.json unchanged and no event;
+        `advance <id>` takes stage and logs exactly one event for it."""
+        old = self.job_state()["stage"]
+        self.assert_refused(stage, run, TRANSITIONS[old] - {stage})
+        before = self.events()
+        self.ok("advance", JOB)
+        state = self.job_state()
+        self.assertEqual(state["stage"], stage)
+        new = self.events()[len(before):]
+        self.assertEqual(len(new), 1, new)
+        self.assertEqual(set(new[0]), {"at", "kind", "from", "to", "round"})
+        self.assertEqual([new[0][k] for k in ("kind", "from", "to", "round")], ["advance", old, stage, state["round"]])
+        self.assertRegex(new[0]["at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z$")
+
+    def assert_refused(self, stage, run, targets):
+        """next names stage and run, and advance refuses each of targets with job.json unchanged and no event."""
+        lines = self.job("next", JOB).stdout.splitlines()
+        self.assertEqual(lines[:2], [f"stage: {stage}", f"run: {run}"])
+        for other in sorted(targets):
+            with self.subTest(refused=other):
+                before, events = self.job_bytes(), self.events()
+                res = self.job("advance", JOB, other)
+                self.assertNotEqual(res.returncode, 0, f"next picks {stage}, but advance took {other}")
+                self.assertIn(f"stage: {stage}", res.stderr)
+                self.assertEqual(self.job_bytes(), before)
+                self.assertEqual(self.events(), events)
+
+    def reviewed(self, code, n=1, owners=PROSE_OWNERS):
+        """A review round n where review-code.md says code and review-adversarial.md passes, and the prose-writer
+        last ran in round 1 when the job has prose files."""
+        prose = {"prose": {"head": "0" * 40, "files": owners["prose"], "mode": "brief", "round": 1, "briefed": 0}}
+        self.at("review", pr=5, round=n, owners=owners, **(prose if owners["prose"] else {}))
+        self.write(f"round-{n}/review-code.md", code)
+        self.write(f"round-{n}/review-adversarial.md", "VERDICT: PASS\n")
+
+    def ready_build(self, n):
+        """The builder's round n: a pushed commit and a READY build.md."""
+        self.push({"app.py": f"x = {n}0\n"})
         self.write("build.md", "STATUS: READY\n\n# Build\n")
-        self.patch_job('return "prose", "prose-writer", f"<header> Prose round {n}."',
-                       'return "gate", f"factory/bin/gate {jid}", "none"')
-        with self.assertRaises(AssertionError):
-            self.job("advance", JOB, "prose")
+
+    # ---- one test per row
+
+    def test_build_ready_with_prose_work_goes_to_prose(self):
+        self.at("build", owners=PROSE_OWNERS)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_route("prose", "prose-writer")
+
+    def test_build_ready_without_prose_work_goes_to_gate(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_route("gate", GATE)
+
+    def test_prose_ready_goes_to_gate(self):
+        self.to_prose()
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 1\nchecked\n")
+        self.assert_route("gate", GATE)
+
+    def test_build_blocked_goes_to_needs_human(self):
+        self.at("build")
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.assert_route("needs-human", "none")
+
+    def test_prose_blocked_goes_to_needs_human(self):
+        self.to_prose()
+        self.write("prose.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.assert_route("needs-human", "none")
+
+    def test_gate_pass_goes_to_review(self):
+        self.at("gate", pr=5)
+        self.checks("PASS")
+        self.assert_route("review", "reviewer-code, reviewer-adversarial")
+
+    def test_gate_fail_before_the_limit_goes_to_build(self):
+        self.at("gate", pr=5)
+        self.checks("FAIL")
+        self.assert_route("build", "builder")
+
+    def test_gate_fail_at_the_limit_goes_to_needs_human(self):
+        self.at("gate", pr=5, round=3)
+        self.checks("FAIL", 3)
+        self.assert_route("needs-human", "none")
+
+    def test_review_all_pass_goes_to_approve(self):
+        self.reviewed("VERDICT: PASS\n")
+        self.assert_route("approve", "approver")
+
+    def test_review_changes_with_only_build_findings_goes_to_build(self):
+        self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n")
+        self.assert_route("build", "builder")
+
+    def test_review_changes_with_build_and_prose_findings_goes_to_build_then_prose(self):
+        self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n2. [prose] README.md reword it\n")
+        self.assert_route("build", "builder")
+        self.ready_build(2)
+        self.assert_route("prose", "prose-writer")
+
+    def test_review_changes_with_only_prose_findings_goes_to_prose(self):
+        self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [prose] README.md reword it\n")
+        self.assert_route("prose", "prose-writer")
+
+    def test_review_changes_at_the_limit_with_only_prose_findings_goes_to_needs_human(self):
+        self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [prose] README.md reword it\n", n=3)
+        self.assert_route("needs-human", "none")
+
+    # ---- the stages outside the table
+
+    def test_intake_accept_goes_to_spec(self):
+        self.write_job(agents=ROUTED)
+        self.write_intake()
+        self.assert_route("spec", "spec-writer")
+
+    def test_spec_valid_goes_to_build(self):
+        self.at("spec", round=0)
+        self.write("spec.md", "# Spec\n\n## Files\napp.py\n\n## Docs brief\nnone\n"
+                              "\n## Acceptance criteria\n1. [build] app.py works. Verify: run it\n")
+        self.assert_route("build", "builder")
+
+    def test_spec_refused_stays_in_spec(self):
+        self.at("spec", round=0)
+        self.write("spec.md", "# Spec\n\n## Files\napp.py\n")
+        self.assert_refused("spec", "spec-writer", {"build"})
+
+    def test_approve_approve_goes_to_approved(self):
+        self.at("approve", pr=5)
+        self.write("decision.md", "APPROVE\n\nFine.\n")
+        self.assert_route("approved", "none")
+
+    def test_approve_escalate_goes_to_needs_human(self):
+        self.at("approve", pr=5)
+        self.write("decision.md", "ESCALATE\n\nThe owner decides.\n")
+        self.assert_route("needs-human", "none")
+
+    def test_approved_refuses_the_gate_and_prose(self):
+        self.at("approved", pr=5)
+        self.assert_refused("approved", "none", {"gate", "prose"})
+
+    # ---- the cases ADR 9 is for
+
+    def stages(self):
+        return [e["to"] for e in self.events()]
+
+    def test_a_round_with_only_build_findings_skips_prose(self):
+        self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n")
+        self.ok("advance", JOB)
+        self.ready_build(2)
+        self.assert_next("gate", GATE, "none", advance=False)
+        self.ok("advance", JOB)
+        self.assertEqual(self.stages(), ["build", "gate"])
+        self.assertEqual(self.job_state()["round"], 2)
+
+    def test_a_round_with_only_prose_findings_skips_the_builder(self):
+        self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [prose] README.md reword it\n")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.", advance=False)
+        self.ok("advance", JOB)
+        self.assertEqual(self.job_state()["round"], 2)
+        self.assertEqual((self.d / "brief-add.md").read_text(), "# Brief additions\n\nnone\n")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 2\nreworded\n")
+        self.assert_next("gate", GATE, "none", advance=False)
+        self.ok("advance", JOB)
+        self.assertEqual(self.stages(), ["prose", "gate"])
+
+    def test_a_ready_fix_pass_after_the_writer_ran_this_round_goes_to_gate(self):
+        self.at("build", owners=PROSE_OWNERS)
+        self.write_job(**{**self.job_state(), "prose": {"head": self.head(), "files": ["README.md"],
+                                                        "mode": "brief", "round": 1, "briefed": 0}})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("gate", GATE, "none")
+
+    def feedback_round(self, prose_ran=True):
+        """Round 1 blocked at build, after the prose-writer ran in it or before, the owner's feedback, and a READY
+        build in round 2."""
+        self.at("build", pr=5, owners=PROSE_OWNERS)
+        if prose_ran:
+            self.write_job(**{**self.job_state(), "prose": {"head": self.head(), "files": ["README.md"],
+                                                            "mode": "brief", "round": 1, "briefed": 0}})
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
+        self.ok("advance", JOB)
+        self.ok("feedback", JOB, stdin="Use dark grey.\n")
+        self.ready_build(2)
+
+    def test_a_build_blocked_before_the_writer_first_ran_still_gets_prose(self):
+        self.feedback_round(prose_ran=False)
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+
+    def test_prose_findings_survive_a_blocked_fix_pass(self):
+        self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n2. [prose] README.md reword it\n")
+        self.ok("advance", JOB)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
+        self.ok("advance", JOB)
+        self.ok("feedback", JOB, stdin="Use dark grey.\n")
+        self.ready_build(3)
+        self.assert_next("prose", "prose-writer", "<header> Prose round 3.")
+
+    def test_prose_findings_the_writer_handled_do_not_send_a_later_build_to_prose(self):
+        self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n2. [prose] README.md reword it\n")
+        self.ok("advance", JOB)
+        self.ready_build(2)
+        self.ok("advance", JOB)
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 2\nreworded\n")
+        self.ok("advance", JOB)
+        self.checks("FAIL", 2)
+        self.ok("advance", JOB)
+        self.ready_build(3)
+        self.assert_next("gate", GATE, "none", advance=False)
+        self.ok("advance", JOB)
+        self.assertEqual(self.stages(), ["build", "prose", "gate", "build", "gate"])
+
+    def test_feedback_with_a_brief_add_goes_to_prose(self):
+        self.feedback_round()
+        self.ok("brief-add", JOB, "README.md", "the colour is dark grey")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+
+    def test_feedback_without_a_brief_add_goes_to_gate(self):
+        self.feedback_round()
+        self.assert_next("gate", GATE, "none")
+
+    # ---- unblocking a needs-human job
+
+    def assert_unblocked_only_by_feedback(self, n):
+        """A needs-human job with feedback-1.md older than its move there: advance build is refused, job feedback works."""
+        self.write("feedback-1.md", "# Feedback 1\n\nold\n")
+        old = self.events()[-1]["at"]
+        os.utime(self.d / "feedback-1.md", (0, 0))
+        before = self.job_bytes()
+        res = self.job("advance", JOB, "build")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(f"job feedback {JOB}", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+        self.assertEqual(self.events()[-1]["at"], old)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assert_next("build", "builder", f"<header> Build round {n + 1}. The user gave feedback: read "
+                                             f"feedback-2.md and address it, push, and update build.md for round {n + 1}.")
+
+    def test_a_blocked_build_comes_back_only_through_feedback(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.ok("advance", JOB)
+        self.assertEqual(self.stages(), ["needs-human"])
+        self.assert_unblocked_only_by_feedback(1)
+
+    def test_a_review_at_the_limit_comes_back_only_through_feedback(self):
+        self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n", n=3)
+        self.ok("advance", JOB)
+        self.assertEqual(self.stages(), ["needs-human"])
+        self.assert_unblocked_only_by_feedback(3)
+
+    def test_feedback_before_a_second_park_does_not_unblock_it(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
+        self.ok("advance", JOB)
+        self.ok("feedback", JOB, stdin="Use dark grey.\n")
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich grey?\n")
+        self.ok("advance", JOB)
+        self.assertEqual(self.stages(), ["needs-human", "build", "needs-human"])
+        first, second = (datetime.fromisoformat(e["at"].replace("Z", "+00:00")).timestamp()
+                         for e in self.events() if e["to"] == "needs-human")
+        middle = (first + second) / 2
+        os.utime(self.d / "feedback-1.md", (middle, middle))
+        before = self.job_bytes()
+        res = self.job("advance", JOB, "build")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(f"job feedback {JOB}", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+        self.assertEqual(len(self.events()), 3)
+        self.ok("feedback", JOB, stdin="Dark slate.\n")
+        self.assertEqual(self.job_state()["stage"], "build")
+
+    def test_a_torn_events_line_is_refused_naming_the_line(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.ok("advance", JOB)
+        self.write("feedback-1.md", "# Feedback 1\n\nnewer\n")
+        for torn in ('{"kind": "advance", "to": "needs-', '{"kind": "advance", "to": "needs-human"}'):
+            with self.subTest(torn=torn):
+                with (self.d / "events.jsonl").open("a") as f:
+                    f.write(torn + "\n")
+                before = self.job_bytes()
+                for args in (("advance", JOB, "build"), ("feedback", JOB)):
+                    res = self.job(*args, stdin="Go on.\n")
+                    self.assertNotEqual(res.returncode, 0)
+                    self.assertIn(f"{self.d / 'events.jsonl'} line 2 is not an event", res.stderr)
+                    self.assertNotIn("Traceback", res.stderr)
+                    self.assertEqual(self.job_bytes(), before)
+                lines = (self.d / "events.jsonl").read_text().splitlines()
+                (self.d / "events.jsonl").write_text(lines[0] + "\n")
+
+    def test_a_line_that_is_not_utf8_is_refused_naming_the_line(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.ok("advance", JOB)
+        self.write("feedback-1.md", "# Feedback 1\n\nnewer\n")
+        with (self.d / "events.jsonl").open("ab") as f:
+            f.write(b'{"kind": "advance", "to": "build", "note": "caf\xe9"}\n')  # saved as Latin-1 by an editor
+        before = self.job_bytes()
+        res = self.job("advance", JOB, "build")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(f"{self.d / 'events.jsonl'} line 2 is not an event", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+
+    def test_an_events_file_without_a_final_newline_keeps_one_event_per_line(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.ok("advance", JOB)
+        path = self.d / "events.jsonl"
+        path.write_text(path.read_text().rstrip("\n"))  # an editor that drops the final newline
+        self.ok("feedback", JOB, stdin="Use dark grey.\n")
+        self.assertEqual(self.stages(), ["needs-human", "build"])
+        for event in self.events():
+            self.assertEqual(set(event), {"at", "kind", "from", "to", "round"})
+
+    def test_a_move_that_cannot_be_logged_leaves_job_json_unchanged(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        (self.d / "events.jsonl").mkdir()
+        before = self.job_bytes()
+        res = self.job("advance", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("could not log the move to events.jsonl, so job.json is unchanged", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+
+    def test_a_job_parked_before_events_needs_job_feedback(self):
+        self.at("needs-human", pr=5)
+        self.write("decision.md", "ESCALATE\n\nThe owner decides.\n")
+        self.write("feedback-1.md", "# Feedback 1\n\nnewer than decision.md\n")
+        before = self.job_bytes()
+        res = self.job("advance", JOB, "build")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(f"use `job feedback {JOB}`", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+        self.assertFalse((self.d / "events.jsonl").exists())
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.job_state()["stage"], "build")
+        self.assertEqual(self.stages(), ["build"])
+
+    # ---- no move, no event
+
+    def test_advance_without_a_stage_refuses_when_next_keeps_the_stage(self):
+        self.at("build")
+        before = self.job_bytes()
+        self.assert_next("build", "builder", "<header> Build round 1.")
+        res = self.job("advance", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("next picks build, the stage it is in", res.stderr)
+        for line in ("stage: build", "run: builder", "prompt: <header> Build round 1."):
+            self.assertIn(line, res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+        self.assertFalse((self.d / "events.jsonl").exists())
+
+    def test_next_and_a_refused_advance_write_no_event(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("next", JOB)
+        self.assertNotEqual(self.job("advance", JOB, "prose").returncode, 0)
+        self.assertFalse((self.d / "events.jsonl").exists())
+
+
+class AdvanceByIdTest(NextEnv):
+    """`job advance` by job id or issue number, and the review retry rule's exempt escalation."""
 
     def review_without_owners(self, adversarial=None):
         """A review round with no owners, where review-adversarial.md is missing or is malformed with this text:
-        review -> needs-human is exempt from the parity probes, so the escalation goes through."""
+        review -> needs-human is exempt from the route, so the escalation goes through."""
         self.at("review", pr=5)
         state = self.job_state()
         state.pop("owners")

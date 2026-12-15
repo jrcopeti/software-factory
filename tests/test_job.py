@@ -3,14 +3,14 @@ import re
 import sys
 import unittest
 
-from tests.harness import SOURCE, Env, ParityMixin
+from tests.harness import SOURCE, Env
 
 JOB = "001-add-dark-mode"
 BRANCH = "feat/issue-1-add-dark-mode-to"
 ROUTED = {"reviewers": {"code": "sonnet", "adversarial": "sonnet"}}
 
 
-class TransitionTest(ParityMixin, Env):
+class TransitionTest(Env):
     def test_legal_intake_to_spec(self):
         self.add_issue(1, "Add dark mode to the app")
         self.write_job()
@@ -54,11 +54,11 @@ class TransitionTest(ParityMixin, Env):
         before = self.job_bytes()
         res = self.job("advance", JOB, "spec")
         self.assertNotEqual(res.returncode, 0)
-        self.assertIn("DECISION: REJECT", res.stderr)
+        self.assertIn("next picks rejected, not spec", res.stderr)
         self.assertEqual(self.job_bytes(), before)
 
 
-class NoMergeTest(ParityMixin, Env):
+class NoMergeTest(Env):
     def test_pr_merge_only_inside_job_merge(self):
         pattern = re.compile(r"""pr["',\s]+merge\b""")
         for script in (SOURCE / "factory" / "bin").iterdir():
@@ -277,7 +277,7 @@ class ConcurrencyTest(Env):
             invalid_values_are_refused(self)
 
 
-class BranchNameTest(ParityMixin, Env):
+class BranchNameTest(Env):
     def accepted_job(self, **intake):
         self.add_issue(1, "Add dark mode to the app")
         self.write_job(agents=ROUTED)

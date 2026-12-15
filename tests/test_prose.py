@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from tests import test_resolve
-from tests.harness import Env, ParityMixin
+from tests.harness import Env
 
 JOB = "001-add-dark-mode"
 BRANCH = "feat/issue-1-add-dark-mode-to"
@@ -13,7 +13,7 @@ BRANCH = "feat/issue-1-add-dark-mode-to"
 PR = {"number": 5, "url": "https://example.invalid/pull/5"}
 
 
-class ProseTest(ParityMixin, Env):
+class ProseTest(Env):
     def setUp(self):
         super().setUp()
         self.set_config(prose_paths=["README.md"])
@@ -126,13 +126,13 @@ class ProseTest(ParityMixin, Env):
         self.assertEqual(self.advance("build").returncode, 0)
         self.assertEqual(self.job_state()["round_head"], self.head())
 
-    def test_round_two_with_only_code_still_goes_through_prose(self):
+    def test_round_two_with_only_code_goes_to_gate(self):
         self.writer_commits_then_gate_fails()
         self.build({"app.py": "x = 2\n"})
-        self.assertNotEqual(self.advance("gate").returncode, 0)
-        res = self.advance("prose")
+        self.assertNotEqual(self.advance("prose").returncode, 0)
+        res = self.advance("gate")
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(self.stage(), "prose")
+        self.assertEqual(self.stage(), "gate")
 
     def test_round_two_builder_edit_to_the_writers_file_is_still_refused(self):
         self.writer_commits_then_gate_fails()
@@ -236,12 +236,13 @@ class ProseTest(ParityMixin, Env):
         self.fail_gate()
         self.assertEqual(self.advance("build").returncode, 0)
         self.build({"app.py": "x = 3\n"})
+        self.assertEqual(self.job("brief-add", JOB, "README.md", "a new flag").returncode, 0)
         self.assertEqual(self.advance("prose").returncode, 0)
         self.assertTrue((self.job_dir(JOB) / "prose.md").exists())
         self.assertEqual(sorted(p.name for p in self.job_dir(JOB).glob("prose*.md")), ["prose.md"])
         res = self.advance("gate")
         self.assertNotEqual(res.returncode, 0)
-        self.assertIn("### Round 2", res.stderr)
+        self.assertIn("Prose round 2.", res.stderr)
         self.assertEqual(self.stage(), "prose")
         self.write_prose(log=[1, 2])
         res = self.advance("gate")
@@ -331,7 +332,7 @@ class ProseTest(ParityMixin, Env):
         self.assertEqual(self.stage(), "gate")
 
 
-class ProseConflictTest(ParityMixin, Env):
+class ProseConflictTest(Env):
     """The small-conflict path, with the setup borrowed from ResolveTest so that class doesn't run twice."""
     ResolveTest = test_resolve.ResolveTest
 
@@ -429,7 +430,7 @@ class ProseConflictTest(ParityMixin, Env):
         self.assertNotEqual(prose["head"], self.job_state()["small_conflict"]["merge"])
 
 
-class OwnersTest(ParityMixin, Env):
+class OwnersTest(Env):
     """Prose ownership by the spec's `## Files`, through `job owners` and `advance`."""
 
     def setUp(self):
@@ -583,12 +584,11 @@ class OwnersTest(ParityMixin, Env):
         self.assertNotIn("brief_add", state)
         self.assertEqual((self.d / "brief-add.md").read_text(), "# Brief additions\n\nnone\n")
 
-    def test_round_two_after_a_real_gate_failure_goes_to_prose_with_no_finding(self):
+    def test_round_two_after_a_real_gate_failure_goes_to_gate_with_no_finding(self):
         self.after_real_gate_failure("app.py: test failed\n")
         self.build()
-        self.refused("gate", "prose")
-        self.ok("prose")
-        self.assertEqual(self.job_state()["prose"]["files"], ["README.md"])
+        self.refused("prose", "gate")
+        self.ok("gate")
 
     def test_brief_add_appends_entries_and_adds_a_missed_prose_file(self):
         self.at_build()
@@ -697,7 +697,7 @@ class OwnersTest(ParityMixin, Env):
     def test_a_longer_path_needs_no_brief_add(self):
         self.after_real_gate_failure("templates/README.md and README.md.bak and xREADME.md\n")
         self.build()
-        self.ok("prose")
+        self.ok("gate")
 
     def test_passed_gate_or_a_failure_naming_no_prose_file_needs_no_brief_add(self):
         self.after_first_prose()
@@ -705,7 +705,7 @@ class OwnersTest(ParityMixin, Env):
         for gate, log in (("PASS", "README.md: line too long\n"), ("FAIL", "app.py: test failed\n")):
             (self.d / "round-1" / "checks.md").write_text(f"GATE: {gate}\nCOMMIT: x\n")
             (self.d / "round-1" / "checks.log").write_text(log)
-            self.ok("prose")
+            self.ok("gate")
             self.write_job(**{**self.job_state(), "stage": "build"})
 
     def test_gate_failure_in_checks_md_only_needs_a_brief_add(self):
@@ -784,9 +784,8 @@ class ProseStatusWordsTest(unittest.TestCase):
     def test_writer_and_skill_name_ready_and_blocked_not_done(self):
         skill = (self.ROOT / ".claude" / "skills" / "factory" / "SKILL.md").read_text()
         [listing] = [l for l in skill.splitlines() if "/prose.md" in l]
-        branch = re.search(r"\*\*prose\.\*\*.*?\n\*\*gate\.\*\*", skill, re.S).group(0)
         writer = (self.ROOT / ".claude" / "agents" / "prose-writer.md").read_text()
-        for text in (writer, listing, branch):
+        for text in (writer, listing):
             self.assertIn("STATUS: READY", text)
             self.assertIn("STATUS: BLOCKED" if text is not listing else "BLOCKED", text)
             self.assertNotIn("STATUS: " + "DONE", text)

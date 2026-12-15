@@ -4,7 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from tests.harness import SOURCE, Env, ParityMixin
+from tests.harness import SOURCE, Env
 
 JOB = "001-add-dark-mode"
 BRANCH = "feat/issue-1-add-dark-mode-to"
@@ -12,7 +12,7 @@ GREEN = {"status": "COMPLETED", "conclusion": "SUCCESS"}
 SEED = {"notes.txt": "a\n", "other.txt": "x\n"}
 
 
-class ResolveTest(ParityMixin, Env):
+class ResolveTest(Env):
     def setUp(self):
         super().setUp()
         self.push_to_main(SEED)
@@ -87,7 +87,8 @@ class ResolveTest(ParityMixin, Env):
         self.assertEqual(state["stage"], "prose")
         self.assertEqual(state["small_conflict"]["merge"], merge)
         self.assertNotIn("checked", state["small_conflict"])
-        self.assertEqual(state["prose"], {"head": merge, "files": ["notes.txt"], "mode": "conflict"})
+        self.assertEqual(state["prose"], {"head": merge, "files": ["notes.txt"], "mode": "conflict", "round": 2,
+                                          "briefed": 0})
         self.assertEqual(state["round_head"], merge)
         self.assertEqual(state["round"], 2)
         self.assertEqual(self.tip(), self.pushed_tip)
@@ -356,6 +357,34 @@ class ResolveTest(ParityMixin, Env):
         self.assertEqual((state["stage"], state["round"]), ("build", 3))
         self.assertEqual(self.tip(), self.pushed_tip)
         self.assertNotIn("small_conflict", state)
+
+    def test_a_gate_that_writes_no_verdict_keeps_the_conflict_and_resolve_check_runs_it_again(self):
+        wt = self.at_small_conflict()
+        self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"})
+        merge = self.git("rev-parse", "HEAD", cwd=wt)
+        round_two = self.job_dir(JOB) / "round-2"
+        round_two.mkdir()
+        round_two.chmod(0o500)  # the gate can't write checks.md, so it exits with no verdict
+        try:
+            res = self.job("resolve-check", JOB)
+        finally:
+            round_two.chmod(0o700)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(f"the gate wrote no verdict for the merge commit {merge[:7]}", res.stderr)
+        self.assertIn(f"run `factory/bin/job resolve-check {JOB}`", res.stderr)
+        state = self.job_state()
+        self.assertEqual(state["stage"], "gate")
+        self.assertNotIn("merge", state["small_conflict"])
+        self.assertEqual(self.tip(), self.pushed_tip)
+        nxt = self.job("next", JOB)
+        self.assertEqual(nxt.stdout.splitlines()[:2], ["stage: gate", f"run: factory/bin/job resolve-check {JOB}"])
+        res = self.job("resolve-check", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        state = self.job_state()
+        self.assertEqual(state["stage"], "review")
+        self.assertEqual(state["round"], 2)
+        self.assertEqual(state["small_conflict"]["merge"], merge)
+        self.assertEqual(self.tip(), merge)
 
     def test_origin_moved_is_refused(self):
         wt = self.at_small_conflict()

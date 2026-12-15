@@ -52,12 +52,14 @@ _Avoid_: step, phase
 **Next**:
 What `job next <job>` prints for a job, as three lines. `stage:` is where the job should be next, which may be the
 stage it is already in. `run:` is the agents or script to run there, or `none`. `prompt:` is the line to send, with
-`<header>` still to fill in, or a note to the orchestrator when nothing runs. It changes nothing.
+`<header>` still to fill in, or a note to the orchestrator when nothing runs. It changes nothing. It is the only
+route: `job advance <job>` takes its pick, and refuses any other stage unless the move is exempt (the owner's
+commands, and the orchestrator's retry rule for a missing or malformed review).
 _Avoid_: plan. Don't confuse it with `factory/bin/route`, which picks the agents.
 
 **Prose-writer**:
-The agent that runs in the `prose` stage, between build and gate, in every round where `owners.prose` is
-non-empty. It writes the files in `owners.prose` from the spec's Docs brief, `brief-add.md`, the spec and the
+The agent that runs in the `prose` stage, before the gate, only in a round with prose work: the first round it can run in a job
+with prose files, a round after a review with a `[prose]` finding, or a round with new `brief-add` facts. It writes the files in `owners.prose` from the spec's Docs brief, `brief-add.md`, the spec and the
 diff with the humanizer skill, states only claims they support, and runs the checks. It ticks the `[prose]`
 acceptance criteria in `prose.md`, which has the same shape as `build.md`, with a Log. After a small-conflict fix it only rewords what the branch changed and never changes a claim.
 _Avoid_: copy editor
@@ -72,7 +74,8 @@ _Avoid_: docs plan, prose request
 A fact the builder learns from the code and passes to the prose-writer. `job brief-add <id> <path> <fact>`
 appends `{round, path, fact}` to `brief_add` in `job.json`. It works only in the `build` stage, only for a job
 with `owners`, and only for a path on `prose_paths`. A path not yet in `owners.prose` joins it. No command
-edits or removes an entry. `advance build → prose` writes the entries to `brief-add.md` for the prose-writer.
+edits or removes an entry. `advance build → prose` and `advance review → prose` write the entries to
+`brief-add.md` for the prose-writer.
 After a gate failure whose log names a prose file, the current round needs an entry for that file.
 _Avoid_: Docs brief addendum
 

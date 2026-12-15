@@ -159,9 +159,9 @@ class ConflictResolverAgentTest(unittest.TestCase):
         actions = {
             "`needs-human`": "Report it and stop.",
             "`approved`, unchanged": "Report it with the refusal and stop",
-            "`gate`": "don't run **gate** or any review",
-            "`prose`": "go to **prose**, then **gate**",
-            "`build`": "go to **build** with the gate's failure",
+            "`gate`": "don't run the gate or any review",
+            "`prose`": "follow `job next`, which names the prose-writer",
+            "`build`": "follow `job next`, which names the builder with the gate's failure",
             "`review`": "go to step 3",
         }
         for label, action in actions.items():
@@ -184,20 +184,18 @@ class ConflictResolverAgentTest(unittest.TestCase):
         self.assertIn("Never pass `--no-verify`", self.text)
         self.assertIn("when a commit hook rejects the merge, abort it and reply `BLOCKED`", self.text)
 
-    def test_resuming_runs_resolve_check_for_a_merge_head(self):
+    def test_resuming_follows_job_next_for_a_resolver_merge(self):
         self.assertIn("resolver merge waiting for resolve-check", self.resuming)
-        self.assertIn("HEAD isn't `small_conflict.head`", self.resuming)
-        self.assertIn("factory/bin/job resolve-check <n>", self.resuming)
+        self.assertIn("run `factory/bin/job next <id>` and follow it", self.resuming)
+        self.assertIn("`run: factory/bin/job resolve-check <id>`", self.resuming)
 
-    def test_resuming_sends_a_dirty_tree_to_the_owner_then_respawns(self):
-        self.assertIn("git status --porcelain", self.resuming)
-        self.assertIn("MERGE_HEAD", self.resuming)
+    def test_resuming_sends_a_dirty_tree_to_the_owner(self):
         self.assertIn("git merge --abort", self.resuming)
-        self.assertIn("start nothing for that job. Once the owner says it is clean, respawn `resolver-<id>`", self.resuming)
+        self.assertIn("start nothing for that job. Once the owner says it is clean, run `job next` again", self.resuming)
 
-    def test_resuming_respawns_for_a_clean_tree_at_the_recorded_head(self):
-        self.assertIn("HEAD is still `small_conflict.head`", self.resuming)
-        self.assertIn("never committed: respawn `resolver-<id>`", self.resuming)
+    def test_resuming_respawns_the_resolver_with_the_rebuilt_line_once(self):
+        self.assertIn("`run: conflict-resolver` with the rebuilt `SMALL-CONFLICT` line", self.resuming)
+        self.assertIn("Respawn `resolver-<id>`", self.resuming)
         self.assertIn("It isn't a second attempt", self.resuming)
 
     def test_resuming_never_cleans_the_worktree(self):

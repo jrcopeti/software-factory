@@ -1,15 +1,12 @@
 """Shared helpers: a temp repo with copies of factory/bin/*, a fake `gh` first on PATH, and a local origin."""
 
 import ast
-import contextlib
-import io
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
-import types
 import unittest
 from pathlib import Path
 
@@ -229,70 +226,3 @@ def transitions():
 
 TRANSITIONS = transitions()
 
-
-class ParityMixin:
-    """Before each `job advance`, checks that `advance` refuses every non-exempt target but the one `job next`
-    names, with job.json unchanged. After it, when the test advanced to the named stage, checks that it was
-    accepted. An unknown job skips the checks, so the CLI's own refusal comes back."""
-
-    def script(self):
-        """The test repo's factory/bin/job, exec'd as a module so its rules are used, not a second copy that can drift."""
-        script = self.repo / "factory" / "bin" / "job"
-        module = types.ModuleType("job")
-        module.__file__ = str(script)
-        sys.path.insert(0, str(script.parent))  # for its `import leakcheck`
-        try:
-            exec(compile(script.read_text(), str(script), "exec"), module.__dict__)
-        finally:
-            sys.path.remove(str(script.parent))
-        return module
-
-    def review_open(self, job):
-        """Whether a routed review this round is missing or malformed, by factory/bin/job's own missing_reviews and
-        malformed_reviews."""
-        module = self.script()
-        return bool(module.missing_reviews(job) or module.malformed_reviews(job))
-
-    def exempt(self, old, new, job):
-        """Moves the orchestrator or the owner makes for reasons `job next` doesn't route."""
-        sc = job.get("small_conflict") or {}
-        return any((
-            new == "merged",  # the owner merged the PR on GitHub
-            new == "rejected" and old in {"needs-info", "needs-human", "approved"},  # `job reject`, the owner's call
-            new == "build" and old in {"needs-human", "approved"},  # `job feedback`, the owner's call
-            (old, new) == ("approved", "needs-human"),  # a PR closed without merging, or an escalation
-            (old, new) == ("review", "needs-human") and self.review_open(job),  # a review still missing or malformed
-            (old, new) == ("needs-info", "intake"),  # `job queue`, on the author's reply
-            old == "gate" and sc and "merge" not in sc,  # an unpushed gated merge: the skill reports and stops
-        ))
-
-    def job(self, *args, stdin=None):
-        if len(args) != 3 or args[0] != "advance":
-            return super().job(*args, stdin=stdin)
-        _, arg, target = args
-        module, err = self.script(), io.StringIO()
-        try:
-            with contextlib.redirect_stderr(err):  # its `die` message; the CLI prints its own
-                job_id = module.resolve(arg, lock=False)["id"]  # a job id or an issue number, by job's own rule
-        except SystemExit:
-            if not err.getvalue().startswith("job: no job"):
-                raise
-            return super().job(*args, stdin=stdin)  # no such job: nothing to check
-        state = json.loads(self.job_bytes(job_id))
-        old = state["stage"]
-        res = super().job("next", job_id)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        lines = res.stdout.splitlines()
-        self.assertEqual([l.split(": ", 1)[0] for l in lines], ["stage", "run", "prompt"], res.stdout)
-        named = lines[0].split(": ", 1)[1]
-        for other in sorted(TRANSITIONS.get(old, set()) - {named}):
-            if self.exempt(old, other, state):
-                continue
-            before = self.job_bytes(job_id)
-            probe = super().job("advance", job_id, other)
-            self.assertNotEqual(probe.returncode, 0, f"next names {named}, but advance accepted {old} → {other}")
-            self.assertEqual(self.job_bytes(job_id), before, f"a refused advance {old} → {other} changed job.json")
-        res = super().job(*args, stdin=stdin)
-        if target == named != old:
-            self.assertEqual(res.returncode, 0, f"next names {named}, but advance refused it: {res.stderr}")
-        return res
