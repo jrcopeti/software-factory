@@ -19,7 +19,8 @@ So a round runs only the agents that have work, and one script decides which:
   prompt line to send. `advance <id>` with no target takes that transition, and `resolve-check`
   uses the same function. Only these happen outside it: the owner's commands (`→ merged`, `job reject`,
   `job feedback` to build, `job sync-base` from approved to build, `approved → needs-human` for a
-  closed PR or with a reason) and the orchestrator's retry rule (`review → needs-human` for a review
+  closed PR or with a reason, `needs-info → intake` when `job queue` sees the author's reply) and the
+  orchestrator's retry rule (`review → needs-human` for a review
   still missing or malformed after one resume and one respawn). The
   orchestrator does what `job next` prints and never probes.
 - **Findings are tagged like criteria.** Every review finding starts with `[build]` or `[prose]`.
