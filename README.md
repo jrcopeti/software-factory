@@ -22,7 +22,8 @@ https://github.com/jrcopeti/software-factory/blob/main/INSTALL.md
 The agent checks the project, runs the installer from the newest release tag, fills in the three
 profile files with you ([templates/README.md](templates/README.md) says what goes in each), verifies
 the result and hands you the branch to merge. You need Python 3.10 or newer first on your PATH and
-`gh` logged in. To update later, ask it for the "Updating later" section of the same guide.
+`gh` logged in. The factory works with SHA-1 Git repositories for now: `preflight` fails on any other
+object format. To update later, ask it for the "Updating later" section of the same guide.
 `install.sh … doctor . --check-update` checks the install and says whether a newer release exists.
 `doctor` also prints one line about the brain: off, its commit and how far behind it is as of the last fetch, or a problem when the path is gone.
 
@@ -93,8 +94,9 @@ Then `/factory run` takes the issues, `concurrency` at a time:
   files, and the builder passes facts it learns from the code with `job brief-add`. A path the spec missed
   joins the list. These files together are `owners.prose` in `job.json`. The prose-writer writes them
   with the humanizer skill before the gate, and ticks the `[prose]` acceptance criteria. It runs only when
-  there is prose work: the first round it can run in a job with prose files, a round after a `[prose]` review finding, or new
-  `brief-add` facts, not every round. `job` refuses to move a job from `build` to the prose or gate stage while a `[build]`
+  there is prose work: the first round it can run in a job with prose files, a round after a `[prose]` review finding, new
+  `brief-add` facts, or a gate failure pinned on prose (a fix pass where only prose files changed since the last
+  recorded `checks.sh` pass), not every round. `job` refuses to move a job from `build` to the prose or gate stage while a `[build]`
   criterion is unticked, and from `prose` to the gate while a `[prose]` one is. It also refuses a builder edit to
   those files and a writer commit outside them.
 - The builder's stop hook runs `factory/checks.sh` on every stop. The hook and the gate record a run for
@@ -128,7 +130,7 @@ it on the branch, the PR body and the commit messages, and the factory runs it b
 it posts. The factory only reads the brain, apart from `preflight` fast-forwarding a clean checkout.
 
 The brain is off until `brain.path` is set. The [Configuration](#configuration) table lists its
-settings, [INSTALL.md](INSTALL.md) has an optional step to turn it on, and item 16 in
+settings, [INSTALL.md](INSTALL.md) has an optional step to turn it on, and item 17 in
 [templates/README.md](templates/README.md) says what each setting does. `doctor` reports its state
 (see the [Quick start](#quick-start)). What the brain does not protect against is in the
 [threat model](docs/threat-model.md).

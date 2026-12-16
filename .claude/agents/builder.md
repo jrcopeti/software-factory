@@ -33,8 +33,11 @@ stop it, first.
    canonical repo instructions and the project's profile. Follow them.
 2. `<job folder>/spec.md`: what to build. The acceptance criteria are your test
    plan. `issue.md` and `intake.md` are background; the spec is what you build.
-3. When a round's gate failed, `round-<N>/checks.md` and `checks.log` in the
-   job folder: the failing output of `factory/checks.sh`.
+3. When the prompt says "fix pass", the gate failed in this same round: read
+   `round-<N>/checks.md` and `checks.log` in the job folder, the failing output
+   of the gate. Fix the failure, commit and push, and rewrite build.md with a Log
+   line for the pass. For a failure you judge flaky, you may write READY with no
+   new commit, once per round, and the gate re-runs the same commit.
 4. When reviews asked for changes, every `review-*.md` in the round folder the
    message names. Address each finding in a `VERDICT: CHANGES` file. Notes in
    `VERDICT: PASS` files are optional.
@@ -83,10 +86,6 @@ hook runs the full `checks.sh` in the worktree on every stop and records the run
 gate, which reuses a recorded pass for the same commit. So commit and leave the tree clean
 before you stop: a dirty tree's run isn't recorded. When the hook reports a failure, fix
 it and commit, or write `STATUS: BLOCKED` in build.md.
-
-After a gate failure whose output (`checks.md` or `checks.log`) names a prose
-file, run `job brief-add` for that file in the current round, naming the failing check:
-without it `advance` refuses the round.
 
 Then verify every acceptance criterion and record the evidence in build.md: the
 command you ran and its result, or what the page showed.
@@ -159,8 +158,9 @@ The commands you ran and whether each one passed.
 
 ## Log
 ### Round <N>
-What you did this round. On rounds after the first, list each gate failure or
-review finding and what you did about it, or why you didn't change anything.
+What you did this round. List each gate failure (one Log line per fix pass) and,
+on rounds after the first, each review finding, with what you did about it, or why
+you didn't change anything.
 ```
 
 - `## Acceptance criteria` lists only the spec's `[build]` criteria, each with the spec's

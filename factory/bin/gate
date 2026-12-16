@@ -25,16 +25,15 @@ result still stands.
 """
 
 import fnmatch
-import hashlib
 import json
 import os
-import re
 import subprocess
 import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import checkskey
 import leakcheck
 
 REPO = Path(__file__).resolve().parents[2]
@@ -129,14 +128,6 @@ def run_checks(worktree):
     return res.returncode, res.stdout + res.stderr, int(time.monotonic() - start)
 
 
-def checks_key():
-    """sha256 over the main checkout's checks.sh and the config.json values of the top-level keys it names."""
-    script = CHECKS.read_bytes()
-    text = script.decode(errors="replace")
-    named = {k: v for k, v in CONFIG.items() if re.search(rf"(?<!\w){re.escape(k)}(?!\w)", text)}
-    return hashlib.sha256(script + b"\0" + json.dumps(named, sort_keys=True).encode()).hexdigest()
-
-
 def tree_state(worktree):
     """(HEAD sha, `git status --porcelain` output with untracked files)."""
     return (git(worktree, "rev-parse", "HEAD").strip(),
@@ -145,7 +136,7 @@ def tree_state(worktree):
 
 def recorded_run(job_id, worktree, source):
     """Run checks.sh and append a checks event to events.jsonl when the tree is clean and unchanged throughout."""
-    key = checks_key()
+    key = checkskey.checks_key(CHECKS, CONFIG)
     head, status = tree_state(worktree)
     code, log, seconds = run_checks(worktree)
     if status == "" and tree_state(worktree) == (head, status):
@@ -171,7 +162,7 @@ def recorded_pass(job_id, sha, key):
     for raw in path.read_bytes().split(b"\n") if path.exists() else []:
         try:
             event = json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):  # some Pythons raise RecursionError on deep nesting
             continue
         if (isinstance(event, dict) and event.get("kind") == "checks" and event.get("sha") == sha
                 and event.get("key") == key and type(event.get("exit")) is int and event["exit"] == 0):
@@ -188,7 +179,7 @@ def gate(job_id):
     commit = git(worktree, "rev-parse", "HEAD").strip()
     protected = protected_changes(worktree)
     leaks, leak_checked = leak_check(worktree, job)
-    reused = recorded_pass(job_id, commit, checks_key())
+    reused = recorded_pass(job_id, commit, checkskey.checks_key(CHECKS, CONFIG))
     if reused:
         code = 0
         note = (f"checks.sh was not run again: a PASS was recorded for commit {commit} "

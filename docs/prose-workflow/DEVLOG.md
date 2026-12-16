@@ -293,3 +293,47 @@ give their verdict, and a stop with `stop_hook_active` says when its run wasn't 
 more tests pin the sha match, the protected-path check on a reused pass, a run that commits or
 leaves a file, exit values that aren't the integer 0, unreadable lines before a pass, the restored
 final newline and an unwritable `events.jsonl`.
+
+## 2026-12-16: step 6 built (#266)
+
+A gate failure is now a fix pass inside its round. `job next` pins it on the files changed between
+the last commit with a recorded `checks.sh` PASS under the current checks key and the failed commit,
+or the merge base when there is none. A line whose sha isn't 40 lowercase hex never reaches `git`.
+When every changed file is in `owners.prose`, the new `gate → prose` move hands the fix to the
+prose-writer in a new `fix` mode. Anything else, or no change at all, goes to the builder.
+`job.json` records `fix: {head, passes, rerun}`, and `next_round` clears it. The failure that would
+start pass `max_fix_passes + 1` goes to needs-human, and `round_limit` no longer applies to a gate
+failure. One re-run of the failed commit is allowed per round, for a flaky failure. During a fix
+pass the builder's prose-edit check starts at `fix.head`, so the writer's earlier commits in the
+round don't refuse it. `checks_key()` moved to `factory/bin/checkskey.py`, which `gate` and `job`
+both import. Step 34a's gate-failure `brief-add` rule and its tests are gone.
+
+A brief-mode prose run inside a fix pass (the builder's fix added a `brief-add` fact) keeps the
+usual prose prompt. Only a `fix`-mode run gets the fix-pass prompt. Twenty new tests in
+`tests/test_fix_pass.py` drive `gate` and `job` with a `checks.sh` whose result depends on the
+worktree, and the gate-failure tests in `test_next`, `test_prose` and `test_resolve` now expect a
+fix pass in the same round.
+
+Round 1's adversarial review found that a deeply nested line in `events.jsonl` made `json` raise
+`RecursionError` on Python 3.12, which crashed `job next` instead of skipping the line. Round 2
+skips it in the pin and in the gate's reuse lookup, which had the same crash, with a test.
+Round 2's adversarial review found that a re-run moved to `gate` with the earlier FAIL for the same
+commit still in `checks.md`, so a `job next` before the gate ran sent the job back to the builder.
+Round 3 sets that `checks.md` and `checks.log` aside as `checks-rerun.*` on the move, so the route
+runs the gate again.
+
+Round 4 followed the owner's feedback from an extra review of #266. The pin now skips a PASS on the
+failed commit itself, so a leak or protected-path failure in a prose file goes to the prose-writer
+instead of always to the builder. `fix.rerun` records who used the re-run, `build` or `prose`, and
+only that agent is refused a second one. The fix prompt names the commit the pin compared against.
+`job` refuses a missing or malformed `max_fix_passes` by name, and `preflight` fails on a repository
+that isn't SHA-1, since the pin only takes 40-hex shas. New tests cover a prose fix pass end to
+end, the prose-side re-run, `advance` to a stage the pin didn't pick, fix pass 2, a PASS on a
+commit a force-push dropped, and file order.
+Round 4's reviews found that keeping only the first agent's name let the prose-writer re-run the
+same commit without limit after the builder's re-run, since a re-run never counts as a new pass.
+Round 5 makes `fix.rerun` a list of the agents that re-ran, so each gets one re-run per round, with
+a test that loops the `brief-add` path twice.
+Round 5's code review found ADR 9 still giving one re-run and `max_fix_passes + 2` gates per round.
+Round 6 updates the ADR to one re-run per agent and `max_fix_passes + 3` gates, and adds an Open
+entry for row 6 (d)'s "once per round".

@@ -52,7 +52,8 @@ runs it again.
 - Exit 0 only when the branch is good enough to review. Exit non-zero on any failure.
 - Keep `set -euo pipefail`. Make it non-interactive and deterministic: no watch modes, no prompts.
 - Never rewrite files: no `--fix`, no formatter in write mode. Check mode only.
-- Keep it fast. It runs at least once per round, and a job can have `max_rounds` rounds.
+- Keep it fast. It runs at least once per round, and a job can have `max_rounds` rounds. A gate
+  failure can run it again in up to `max_fix_passes` fix passes in the same round.
 - Take the commands from the project's own docs and CI: `AGENTS.md` or `CLAUDE.md`, the package
   scripts, the `Makefile`, `pyproject.toml`, `.github/workflows/`. Use what CI runs.
 - If a fresh worktree needs dependencies installed first, write that setup in `AGENTS.md`. The
@@ -78,14 +79,16 @@ Go through the keys in this order:
    `job merge` merges an approved PR with green checks that touches neither path list
    ([ADR 6](../docs/adr/0006-auto-merge-is-opt-in.md)). Your repo needs CI checks on PRs for that.
 4. **`max_rounds`**: build rounds per job before it comes to you.
-5. **`conflicts.small_lines`** and **`conflicts.model`**: the largest merge conflict (in lines) one
+5. **`max_fix_passes`**: how many fix passes a gate failure gets within one round before the
+   job comes to you.
+6. **`conflicts.small_lines`** and **`conflicts.model`**: the largest merge conflict (in lines) one
    resolver agent may fix, and the model that resolver runs on. The `conflicts` block is optional.
-6. **`base_branch`**: the branch PRs target and jobs branch from. Use the repo's default branch:
+7. **`base_branch`**: the branch PRs target and jobs branch from. Use the repo's default branch:
    `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`.
-7. **`frontend`**: `true` only when the project renders pages people use. It adds the UX and UI
+8. **`frontend`**: `true` only when the project renders pages people use. It adds the UX and UI
    reviewers and gives agents ports. It also needs `agent-browser` on PATH
    (`npm install -g agent-browser`, then `agent-browser install`), and `preflight` fails without it.
-8. **`labels`**: the four label names. The queue label is the trust boundary: only issues with it
+9. **`labels`**: the four label names. The queue label is the trust boundary: only issues with it
    run, so only people you trust should be able to add it. Each label must exist on GitHub, or
    `preflight` fails. Create them from the config:
 
@@ -95,30 +98,30 @@ Go through the keys in this order:
      while read -r label; do grep -qxF -- "$label" <<<"$have" || gh label create "$label"; done
    ```
 
-9. **`branch_types`**: the Conventional Commits types a job branch may have. Intake picks one per
-   issue, and `job` refuses any other.
-10. **`models`, `pr_tour`, `routing`, `surface_reviewers`**: the model for each agent, as a model
+10. **`branch_types`**: the Conventional Commits types a job branch may have. Intake picks one per
+    issue, and `job` refuses any other.
+11. **`models`, `pr_tour`, `routing`, `surface_reviewers`**: the model for each agent, as a model
     alias the Agent tool accepts. `models` also holds `plan-epic` and `add-step`, the planning
     skills that run in your own session. `pr_tour.model` is the model for the reading tour, and
     `pr_tour.when_files_over` is how many files a PR needs before it gets one. `routing` has one entry
     per risk level intake can give, and `surface_reviewers` one per surface. Each reviewer named in
     them must have a `.claude/agents/reviewer-<name>.md`. Read the next section before you change a model.
-11. **`protected_paths`**: files no job may change. Keep `factory/checks.sh` and
+12. **`protected_paths`**: files no job may change. Keep `factory/checks.sh` and
     `factory/config.json` on it. Add your CI, git hooks and secret-scan rules. Don't add code or
     tests the factory is meant to change: a job that must touch one can only stop.
-12. **`escalate_paths`**: files a job may change, but whose PR always goes to you and never merges
+13. **`escalate_paths`**: files a job may change, but whose PR always goes to you and never merges
     by itself: the agent and skill prompts, `factory/project.md`, `CLAUDE.md`, and any doc you want
     to approve line by line. `job merge` refuses to run while this list is empty.
-13. **`ports`**: only used with `frontend` on. A job's builder gets `base + step * job number`,
+14. **`ports`**: only used with `frontend` on. A job's builder gets `base + step * job number`,
     and its UX and UI reviewers the next two ports. Move `base` if that range is busy on your
     machine.
-14. **`prices_usd_per_mtok`**: the price per million tokens of each model id the agents run on,
+15. **`prices_usd_per_mtok`**: the price per million tokens of each model id the agents run on,
     used for each job's cost. Every model id that shows up in a job needs a row, or
     `factory/bin/job` stops with `no price for model` when it updates the job. Check the prices against Anthropic's published
     pricing when you install.
-15. **`prices_checked`**: the date you last checked those prices, as `YYYY-MM-DD`. Nothing reads it:
+16. **`prices_checked`**: the date you last checked those prices, as `YYYY-MM-DD`. Nothing reads it:
     it tells you when to check again.
-16. **`brain`**: optional, off while `path` is `null`. Apart from `preflight` fast-forwarding a clean
+17. **`brain`**: optional, off while `path` is `null`. Apart from `preflight` fast-forwarding a clean
     checkout, the factory never writes to the brain.
     - `path` is where your private second brain is cloned. It must start with `~/`, because this
       file is public and an absolute path fails `preflight`. `preflight` checks it, fetches it and

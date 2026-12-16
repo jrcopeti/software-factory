@@ -52,6 +52,12 @@ class NextEnv(Env):
         self.write(f"round-{n}/checks.md", f"GATE: {gate}\nCOMMIT: {self.head()}\n")
         self.write(f"round-{n}/checks.log", "app.py: test failed\n")
 
+    def past_max_fix_passes(self):
+        """A job in gate whose fix passes are used up, with a failed gate on a new commit."""
+        self.set_config(max_fix_passes=1)
+        self.at("gate", pr=5, fix={"head": self.git("rev-parse", "origin/main"), "passes": 1, "rerun": []})
+        self.checks("FAIL")
+
     def to_prose(self):
         self.at("build", owners={"prose": ["README.md"], "build": ["app.py"]})
         self.write("build.md", "STATUS: READY\n\n# Build\n")
@@ -224,13 +230,15 @@ class NextTest(NextEnv):
         self.push({"app.py": "x = 2\n"})
         self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
 
-    def test_build_fix_round_after_a_gate_failure_runs_the_builder(self):
+    def test_build_fix_pass_after_a_gate_failure_runs_the_builder(self):
         self.at("gate", pr=5)
-        self.checks("FAIL")
         self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.checks("FAIL")
         self.assertEqual(self.job("advance", JOB, "build").returncode, 0)
-        self.assert_next("build", "builder", "<header> Build round 2. The gate failed: read round-1/checks.md "
-                                             "and checks.log, fix it, push, and update build.md.")
+        self.assertEqual(self.job_state()["round"], 1)
+        self.assert_next("build", "builder", "<header> Build round 1, fix pass 1. The gate failed: read round-1/checks.md "
+                                             "and checks.log, fix it, push, and update build.md. It is yours because of the files changed "
+                                             f"since the merge base {self.git('rev-parse', 'origin/main')[:7]}.")
 
     def test_build_fix_round_after_feedback_runs_the_builder(self):
         self.at("needs-human", pr=5)
@@ -301,7 +309,7 @@ class NextTest(NextEnv):
         self.ok("advance", JOB, "prose")
         self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
 
-    def test_a_ready_prose_md_from_an_earlier_round_gets_the_round_prompt(self):
+    def test_a_ready_prose_md_from_before_a_fix_pass_gets_the_prose_prompt(self):
         self.prose_round_two("STATUS: READY\n\n## Log\n### Round 1\nchecked\n")
         self.ok("advance", JOB, "gate")
         self.checks("FAIL")
@@ -310,8 +318,8 @@ class NextTest(NextEnv):
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.ok("brief-add", JOB, "README.md", "a new flag")
         self.ok("advance", JOB, "prose")
-        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
-        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 2\nchecked\n")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 1.")
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 1\nchecked\n")
         self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
 
     def test_prose_with_a_git_failure(self):
@@ -338,15 +346,15 @@ class NextTest(NextEnv):
         self.checks("PASS")
         self.assert_next("review", "reviewer-code, reviewer-adversarial", "<header> Review round 1.")
 
-    def test_gate_fail_before_the_limit(self):
+    def test_gate_fail_starts_a_fix_pass(self):
         self.at("gate", pr=5)
         self.checks("FAIL")
-        self.assert_next("build", "builder", "<header> Build round 2. The gate failed: read round-1/checks.md "
-                                             "and checks.log, fix it, push, and update build.md.")
+        self.assert_next("build", "builder", "<header> Build round 1, fix pass 1. The gate failed: read round-1/checks.md "
+                                             "and checks.log, fix it, push, and update build.md. It is yours because of the files changed "
+                                             f"since the merge base {self.git('rev-parse', 'origin/main')[:7]}.")
 
-    def test_gate_fail_at_the_limit(self):
-        self.at("gate", pr=5, round=3)
-        self.checks("FAIL", 3)
+    def test_gate_fail_past_max_fix_passes(self):
+        self.past_max_fix_passes()
         self.assert_next("needs-human", "none", "none")
 
     def test_gate_with_an_unpushed_small_conflict_merge(self):
@@ -377,9 +385,8 @@ class NextTest(NextEnv):
         self.drop_owners()
         self.assert_next("gate", "none", NO_OWNERS)
 
-    def test_gate_fail_at_the_limit_without_owners(self):
-        self.at("gate", pr=5, round=3)
-        self.checks("FAIL", 3)
+    def test_gate_fail_past_max_fix_passes_without_owners(self):
+        self.past_max_fix_passes()
         self.drop_owners()
         self.assert_next("needs-human", "none", "none")
 
@@ -592,14 +599,13 @@ class RouteTableTest(NextEnv):
         self.checks("PASS")
         self.assert_route("review", "reviewer-code, reviewer-adversarial")
 
-    def test_gate_fail_before_the_limit_goes_to_build(self):
+    def test_gate_fail_goes_to_a_build_fix_pass(self):
         self.at("gate", pr=5)
         self.checks("FAIL")
         self.assert_route("build", "builder")
 
-    def test_gate_fail_at_the_limit_goes_to_needs_human(self):
-        self.at("gate", pr=5, round=3)
-        self.checks("FAIL", 3)
+    def test_gate_fail_past_max_fix_passes_goes_to_needs_human(self):
+        self.past_max_fix_passes()
         self.assert_route("needs-human", "none")
 
     def test_review_all_pass_goes_to_approve(self):

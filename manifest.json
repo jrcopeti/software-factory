@@ -18,6 +18,7 @@
     ".claude/skills/plan-epic/SKILL.md",
     ".claude/skills/plan-epic/scripts/sync-issues.py",
     ".claude/skills/pr-body/SKILL.md",
+    "factory/bin/checkskey.py",
     "factory/bin/dashboard",
     "factory/bin/gate",
     "factory/bin/job",

@@ -42,6 +42,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import checkskey
 import leakcheck
 
 REPO = Path(__file__).resolve().parents[2]
@@ -59,7 +60,7 @@ TRANSITIONS = {
     "spec": {"build"},
     "build": {"gate", "prose", "needs-human"},
     "prose": {"gate", "needs-human"},
-    "gate": {"review", "build", "needs-human"},
+    "gate": {"review", "build", "prose", "needs-human"},
     "review": {"approve", "build", "prose", "needs-human"},
     "approve": {"approved", "needs-human"},
     "approved": {"build", "rejected", "needs-human", "gate", "prose"},
@@ -476,9 +477,10 @@ def round_base(job):
 
 
 def round_prose_files(job):
-    """Prose files this round changed, from the round's first HEAD (the merge base for an older job).
-    A file that equals what a merge in the round brought in from the base branch isn't the round's."""
-    start = round_base(job)
+    """Prose files this round changed, from the round's first HEAD (the merge base for an older job), or from
+    fix.head once a gate failure in this round started a fix pass. A file that equals what a merge in the round
+    brought in from the base branch isn't the round's."""
+    start = job["fix"]["head"] if job.get("fix") else round_base(job)
     paths = matching(changed_paths(job, f"{start}..HEAD"), CONFIG.get("prose_paths", []))
     merges = git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()
     merged = [sha for line in merges for sha in line.split()[2:]
@@ -492,11 +494,6 @@ def check_path(path, where):
     require(not (set(path) & set("*?[\\ \t\n\r") or set(path.split("/")) & {"", ".", ".."}),
             f"the {where} path {path!r} can never match: use a repo-relative path with no glob, backslash, "
             "whitespace, or empty, . or .. segment")
-
-
-def mentions_path(text, path):
-    """Whether text names path as a whole path, not as part of a longer one such as templates/README.md."""
-    return re.search(rf"(?<![\w./-]){re.escape(path)}(?![\w/-]|\.\w)", text) is not None
 
 
 def spec_owners(job):
@@ -598,29 +595,15 @@ def write_brief_add(job):
 
 
 def check_owners_route(job):
-    """Refuse a malformed owners or brief_add, a leftover `## Docs brief` line in build.md, and a gate failure
-    naming a prose file with no brief_add entry from this round. Returns owners.prose and writes nothing."""
+    """Refuse a malformed owners or brief_add and a leftover `## Docs brief` line in build.md.
+    Returns owners.prose and writes nothing."""
     check_owners_state(job)
     leftover = [l.strip() for l in (job_dir(job["id"]) / "build.md").read_text().splitlines()
                 if l.startswith("## Docs brief")]
     if leftover:
         raise Refused(f"build.md has {leftover[0]!r}, but this job's prose facts go through "
                       f"`job brief-add {job['id']} <path> <fact>`: remove that section")
-    prose = job["owners"]["prose"]
-    n = job["round"]
-    last = round_dir(job, n - 1) if n > 1 else None
-    if last is not None and (last / "checks.md").exists() and header(last / "checks.md").get("GATE") == "FAIL":
-        require((last / "checks.log").exists(),
-                f"round-{n - 1}/checks.md says GATE: FAIL but round-{n - 1}/checks.log is missing, so advance "
-                "can't tell whether prose caused it: restore the log, or have the builder write STATUS: BLOCKED")
-        out = (last / "checks.md").read_text() + "\n" + (last / "checks.log").read_text()
-        added = {e["path"] for e in job.get("brief_add", []) if e["round"] == n}
-        lacking = [p for p in prose if mentions_path(out, p) and p not in added]
-        if lacking:
-            raise Refused(f"round-{n - 1}/checks.md or checks.log names {', '.join(lacking)}, so prose caused the gate "
-                          f"failure: run `job brief-add {job['id']} {lacking[0]} \"<fact>\"` in this round, "
-                          "naming the failing check")
-    return prose
+    return job["owners"]["prose"]
 
 
 CRITERION = re.compile(r"^\s*(\d+)\.\s+\[(build|prose)\]", re.M)
@@ -725,6 +708,92 @@ def review_target(job):
     return "build" if "[build]" in tags else "prose"
 
 
+def last_pass(job, f):
+    """The commit of the last recorded checks.sh PASS under the current key that is an ancestor of f, not f itself
+    (a gate can fail on a commit whose checks.sh passed), or None. A line that isn't such a record, or whose sha
+    isn't 40 lowercase hex, is skipped."""
+    path = job_dir(job["id"]) / "events.jsonl"
+    key = checkskey.checks_key(FACTORY / "checks.sh", CONFIG)
+    for raw in reversed(path.read_bytes().split(b"\n") if path.exists() else []):
+        try:
+            event = json.loads(raw)
+        except (ValueError, RecursionError):  # some Pythons raise RecursionError on deep nesting
+            continue
+        if not (isinstance(event, dict) and event.get("kind") == "checks" and event.get("key") == key
+                and type(event.get("exit")) is int and event["exit"] == 0):
+            continue
+        sha = event.get("sha")
+        if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha) and sha != f and \
+                git(job, "merge-base", "--is-ancestor", sha, f, check=False).returncode == 0:
+            return sha
+    return None
+
+
+def fix_pin(job, f):
+    """(stage, since) for a gate failure on commit f: prose when every file changed since the last recorded PASS
+    (or the merge base) is in owners.prose, else build, including when nothing changed. since names that commit."""
+    start = last_pass(job, f)
+    since = f"{start[:7]}, the last recorded checks.sh pass" if start else None
+    if not start:
+        start = git(job, "merge-base", "HEAD", f"origin/{BASE}").stdout.strip()
+        since = f"the merge base {start[:7]}"
+    changed = changed_paths(job, f"{start}..{f}")
+    prose = (job.get("owners") or {}).get("prose", [])
+    return ("prose" if changed and all(p in prose for p in changed) else "build"), since
+
+
+def max_fix_passes():
+    """max_fix_passes from config.json, or a refusal naming the key when it isn't a positive whole number."""
+    value = CONFIG.get("max_fix_passes")
+    require(isinstance(value, int) and not isinstance(value, bool) and value >= 1,
+            f"max_fix_passes must be a positive whole number (1 or more) in factory/config.json, not {value!r}"
+            if "max_fix_passes" in CONFIG else "factory/config.json has no max_fix_passes: add it, a positive whole number")
+    return value
+
+
+def fix_target(job):
+    """(stage, k, since) for a failed gate on HEAD: k is the fix pass it starts, the same one for a re-run of
+    fix.head; needs-human past max_fix_passes, else the pin and the commit it compared against."""
+    f, fix = git(job, "rev-parse", "HEAD").stdout.strip(), job.get("fix")
+    k = (fix["passes"] if fix["head"] == f else fix["passes"] + 1) if fix else 1
+    if k > max_fix_passes():
+        return "needs-human", k, None
+    stage, since = fix_pin(job, f)
+    return stage, k, since
+
+
+def fix_prompt(stage, n, k, since):
+    """The builder's or prose-writer's prompt for fix pass k of round n, pinned on the files changed since since."""
+    pinned = f" It is yours because of the files changed since {since}."
+    if stage == "build":
+        return (f"<header> Build round {n}, fix pass {k}. The gate failed: read round-{n}/checks.md and checks.log, "
+                f"fix it, push, and update build.md.{pinned}")
+    return (f"<header> Prose round {n}, fix pass {k}. The gate failed: read round-{n}/checks.md and checks.log, "
+            f"fix it inside prose.files, run the failing test, push, and update prose.md.{pinned}")
+
+
+def is_rerun(job, stage):
+    """Whether a move to gate re-runs fix.head unchanged. Refuses it when stage (build or prose) already used
+    its one re-run this round."""
+    fix = job.get("fix")
+    if not fix or git(job, "rev-parse", "HEAD").stdout.strip() != fix["head"]:
+        return False
+    require(stage not in fix["rerun"], f"HEAD is still {fix['head'][:7]}, the commit the gate failed on, and your "
+                                       f"one re-run is used this round: commit a fix and push it, or write STATUS: "
+                                       f"BLOCKED in {stage}.md")
+    return True
+
+
+def start_rerun(job, stage):
+    """Record that stage (build or prose) used its one re-run this round, and set the failed checks.md and
+    checks.log aside as checks-rerun.*, so the route runs the gate on the same commit."""
+    job["fix"]["rerun"].append(stage)
+    for ext in ("md", "log"):
+        old = round_dir(job) / f"checks.{ext}"
+        if old.exists():
+            old.replace(round_dir(job) / f"checks-rerun.{ext}")
+
+
 def review_problem(job, r, path):
     """Why review-<r>.md is malformed, or None: no verdict on the first line,
     or a CHANGES review whose findings aren't each tagged [build] or [prose]."""
@@ -767,6 +836,7 @@ def next_round(job):
     round_dir(job).mkdir(exist_ok=True)
     job["gate"] = None
     job["reviews"] = {}
+    job.pop("fix", None)
 
 
 def no_owners(job):
@@ -859,6 +929,8 @@ def advance(job, stage, why=None):
         prose = check_build_ready(job)
         if stage == "gate":
             require(not prose_work(job), f"this round has prose work: advance {job['id']} prose")
+            if is_rerun(job, "build"):
+                start_rerun(job, "build")
         else:
             require(prose_work(job), f"no prose is needed this round: advance {job['id']} gate")
         if not job["pr"]:
@@ -875,6 +947,8 @@ def advance(job, stage, why=None):
 
     elif old == "prose" and stage == "gate":
         check_prose_ready(job)
+        if is_rerun(job, "prose"):
+            start_rerun(job, "prose")
 
     elif old == "prose":  # → needs-human
         status = first_line(d / "prose.md")
@@ -892,14 +966,15 @@ def advance(job, stage, why=None):
             job["reviews"] = {r: "pending" for r in reviewers(job)}
         else:
             require(h.get("GATE") == "FAIL", "the gate passed")
-            last = job["round"] >= job["round_limit"]
-            require(last == (stage == "needs-human"),
-                    f"round {job['round']} of {job['round_limit']}: go to {'needs-human' if last else 'build'}")
-            if last:
-                escalate(job, f"The gate failed in round {job['round']}, the last allowed round. "
+            want, k, _ = fix_target(job)
+            require(stage == want, f"the gate failed on {h['COMMIT'][:7]}: go to {want}")
+            if stage == "needs-human":
+                escalate(job, f"The gate failed in round {job['round']} after the allowed fix passes (max_fix_passes). "
                               f"See round-{job['round']}/checks.md.")
             else:
-                next_round(job)
+                job["fix"] = {"head": h["COMMIT"], "passes": k, "rerun": (job.get("fix") or {}).get("rerun", [])}
+                if stage == "prose":
+                    start_prose(job, job["owners"]["prose"], "fix")
 
     elif old == "review" and stage == "needs-human" and (missing_reviews(job) or malformed_reviews(job)):
         missing, bad = missing_reviews(job), malformed_reviews(job)
@@ -1051,8 +1126,8 @@ def written_this_round(path, earlier):
 
 
 def build_prompt(job, n):
-    """The builder's prompt for round n, with what a fix pass is for: the owner's feedback when it came after
-    everything in round n-1, else round n-1's CHANGES reviews, else its failed gate."""
+    """The builder's prompt for round n, with what the round is for: the owner's feedback when it came after
+    everything in round n-1, else round n-1's CHANGES reviews."""
     prompt = f"<header> Build round {n}."
     if n == 1:
         return prompt
@@ -1063,9 +1138,6 @@ def build_prompt(job, n):
     if any(first_line(p) == "VERDICT: CHANGES" for p in files if p.name.startswith("review-")):
         return (f"{prompt} Round {n - 1} reviews are in round-{n - 1}/. "
                 f"Address every VERDICT: CHANGES, push, and update build.md for round {n}.")
-    checks = round_dir(job, n - 1) / "checks.md"
-    if checks.exists() and header(checks).get("GATE") == "FAIL":
-        return f"{prompt} The gate failed: read round-{n - 1}/checks.md and checks.log, fix it, push, and update build.md."
     return prompt
 
 
@@ -1073,7 +1145,8 @@ def stage_route(job):
     """(stage, run, prompt) for a synced job. route_next then applies the no-owners rule; build returns early
     without owners, because its checks read them. A gh or git failure raises ToolFailed, never a route."""
     old, n, jid, d = job["stage"], job["round"], job["id"], job_dir(job["id"])
-    last = n >= job["round_limit"]
+    fix = job.get("fix")
+    failed = [round_dir(job) / "checks.md"] if fix else []  # a fix pass's agent writes after the failed gate
     if old == "intake":
         decision = header(d / "intake.md").get("DECISION") if (d / "intake.md").exists() else None
         if decision == "NEEDS-INFO":
@@ -1103,33 +1176,40 @@ def stage_route(job):
         return "build", "builder", f"<header> Build round {n + 1}."
     if old == "build":
         status = first_line(d / "build.md")
-        earlier = [d / "spec.md", *d.glob("feedback-*.md"), *earlier_round_files(job, n)]
-        if status == "STATUS: BLOCKED" and not written_this_round(d / "build.md", earlier):
-            status = None  # blocked in an earlier round; a READY one needs a commit this round, below
+        earlier = [d / "spec.md", *d.glob("feedback-*.md"), *earlier_round_files(job, n), *failed]
+        if (fix or status == "STATUS: BLOCKED") and not written_this_round(d / "build.md", earlier):
+            status = None  # before the failed gate, or blocked in an earlier round; a READY one needs a commit,
+            # below, except in a fix pass, where READY with no commit is the round's one re-run
         if status == "STATUS: BLOCKED":
             return "needs-human", "none", "none"
         if "owners" not in job:
             return "build", "none", "none"  # route_next says why
-        if status is None or not builder_ran(job):
+        if status is None and fix:
+            return "build", "builder", fix_prompt("build", n, fix["passes"], fix_pin(job, fix["head"])[1])
+        if status is None or not (fix or builder_ran(job)):
             return "build", "builder", build_prompt(job, n)
         try:
             check_build_ready(job)
+            if prose_work(job):
+                return "prose", "prose-writer", f"<header> Prose round {n}."
+            is_rerun(job, "build")
         except ToolFailed:
             raise
         except Refused as e:
             return "build", "builder", str(e)
-        if prose_work(job):
-            return "prose", "prose-writer", f"<header> Prose round {n}."
         return "gate", f"factory/bin/gate {jid}", "none"
     if old == "prose":  # a prose.md from before this round began (brief-add.md, a resolver report, round n-1)
-        earlier = [d / "brief-add.md", *d.glob("resolver-*.md"), *earlier_round_files(job, n)]
+        earlier = [d / "brief-add.md", *d.glob("resolver-*.md"), *earlier_round_files(job, n), *failed]
         status = first_line(d / "prose.md") if written_this_round(d / "prose.md", earlier) else None
         if status == "STATUS: BLOCKED":
             return "needs-human", "none", "none"
         if status is None:
+            if fix and job["prose"]["mode"] == "fix":
+                return "prose", "prose-writer", fix_prompt("prose", n, fix["passes"], fix_pin(job, fix["head"])[1])
             return "prose", "prose-writer", f"<header> Prose round {n}."
         try:
             check_prose_ready(job)
+            is_rerun(job, "prose")
         except ToolFailed:
             raise
         except Refused as e:
@@ -1148,9 +1228,10 @@ def stage_route(job):
             return "gate", f"factory/bin/gate {jid}", "none"
         if h["GATE"] == "PASS":
             return "review", ", ".join(f"reviewer-{r}" for r in reviewers(job)), f"<header> Review round {n}."
-        if last:
+        target, k, since = fix_target(job)
+        if target == "needs-human":
             return "needs-human", "none", "none"
-        return "build", "builder", build_prompt(job, n + 1)
+        return target, "builder" if target == "build" else "prose-writer", fix_prompt(target, n, k, since)
     if old == "review":
         missing, bad = missing_reviews(job), malformed_reviews(job)
         if missing or bad:
