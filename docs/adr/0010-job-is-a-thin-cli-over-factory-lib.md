@@ -1,0 +1,43 @@
+# 10. `job` is a thin CLI over `factory/lib/`
+
+Status: accepted, 2026-12-17
+
+`factory/bin/job` grew to 2,224 lines in one file and changed in 86 commits in December 2026. It
+held the job files, the GitHub and git calls, the routes, the moves, conflict resolution, the brain
+pin and the cost count together, and any function could call any other. A change to one stage was
+made twice, in `advance` and in `stage_route`. Every job that touched the
+file conflicted with every other one, and a reviewer had to read the whole file to trust a diff.
+
+So the code moves into a package, `factory/lib/`, and three rules hold it in shape:
+
+- **`factory/bin/` holds only executables.** Each one puts `factory/` on `sys.path` and imports from
+  `lib`. `factory/bin/job` keeps the usage text and the dispatch from a command to its function, and
+  nothing else.
+- **Imports point one way.** The modules are in one ordered list, and a module imports only from
+  modules earlier in it: `config`, `checkskey`, `leakcheck`, `reports` and `conflicts`, then `tools`,
+  then `paths` and `store`, then `issue`, `cost`, `brain` and `reviews`, then `owners`, `stages`,
+  `syncbase` and `commands`. `tests/test_lib_layers.py` holds the list and fails on an import that
+  points the other way, and on a module over 400 lines.
+- **A stage's route and its move live in one module.** `factory/lib/stages/` has one module per
+  stage (`intake`, `spec`, `build`, `prose`, `gate`, `review`, `approve`) and one, `waiting`, for
+  `needs-info`, `needs-human` and `approved`. Each has two functions: `route(job)` returns what
+  `job next` prints, and `move(job, to)` checks and makes the move. A dict maps a stage to its
+  module. What happens on entering any stage (the comment and label for `needs-human` and
+  `approved`, the worktree cleanup, the event line) stays once in `advance`. Inside the package the
+  order is `shared` (what more than one stage calls), then the stage modules, which never import
+  each other, then `machine` (the dict, `advance` and the route functions).
+
+[ADR 9](0009-each-round-runs-only-the-work-it-has.md) stands: `job next` is still the only route,
+and `advance` still checks a move before it makes it. This ADR only says where that code lives.
+
+`store` is the one module that reads and writes `job.json` and `events.jsonl`. `gate` and
+`preflight` go through it and read `config.json` through `config`.
+
+Plain modules and a dict were chosen over a `Stage` base class with a subclass per stage: nothing
+varies between stages that a base class would hold, and two functions are less to learn. `gh` and
+`git` are not passed in as parameters. The tests run `job` as a subprocess with a fake `gh` on
+PATH, and a second way to swap them would be a seam with one adapter.
+
+The cost is more files in the manifest, a `sys.path` line in each script, and a target project
+that must run `software-factory update` to get the layout: the update adds `factory/lib/` and
+removes the files that moved out of `factory/bin/`.

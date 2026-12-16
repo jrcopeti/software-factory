@@ -1,0 +1,47 @@
+# Job refactor: devlog
+
+## 2026-12-17: Job refactor planned (steps 0 to 9)
+
+`factory/bin/job` had grown to 2,224 lines and changed in 86 commits since 2026-12-01 (3,059 lines
+added, 835 removed). The owner found it hard to build on and hard to review, and asked for smaller
+modules, fewer tangled parts, and whether to move to Python.
+
+The research found there is nothing to migrate: `job` and every script beside it are already
+Python 3 with only the standard library. Reading the file and its call graph found the real
+problems. Each stage's rules are written twice, in `advance` (210 lines) and `stage_route` (135
+lines). `save` works only through the module lists `_moves` and `_renames` that `advance` fills.
+Any function calls `gh`, `git` and `CONFIG` directly. Conflict resolution, the brain pin and the
+cost count share the file with the state machine. `gate` writes `events.jsonl` and reads `job.json`
+itself, `preflight` and `job` each keep a copy of `MODEL_NAME`, and `factory/bin/route` shells out
+to `job` twice for a table lookup, through a `job agents` command nothing else calls.
+
+The first module map had import cycles. `owners` and `reviews` both needed the git-diff helpers, so
+those became a leaf module, `paths`. The conflict code split in two: the text merging is pure, and
+`sync-base` and `resolve-check` call `advance`, so they sit above the stages. That fixed the order
+of the steps too: a module can't import from the `job` script, so the moves go bottom-up.
+
+The grill settled these. The modules live in a `factory/lib/` package and `factory/bin/` keeps only
+executables. Steps 1 to 6 only move code, with the tests unedited as the check: about 8,900 test
+lines drive `job` as a subprocess with a fake `gh`. Step 7 puts each stage's route and move in one
+module, as plain functions looked up in a dict, and ADR 9 stands. Step 8 folds `route` into
+`job route`. Step 9 makes `store` the one owner of the job files and `config` the one reader of
+`config.json`. `gh` and `git` are not injected, and the large test files are not split here. The
+steps run one at a time, in order. The owner put the release on hold.
+
+Three things came up while writing the plan. `factory/checks.sh` is a protected path, so the owner
+adds `factory/lib/` to its syntax loop before step 0. A `config` module was added to the map as a
+leaf, so the paths and `CONFIG` have one home from step 0 on. And a new test,
+`tests/test_lib_layers.py`, holds the import order and the 400-line cap, so the shape is checked by
+a script and not by a reviewer's eye.
+
+ADR 10 records the layout, and the glossary gains Move. Both are in the plan PR.
+
+The plan's code review found thirteen things, all fixed before the PR opened. The stage sets
+(`TRANSITIONS`, `TERMINAL`, `PARKED`, `WAITING`) go to `store` in step 2, because `running` reads
+them. `leakcheck` comes before `tools` in the order, because `leak_refusal` calls it. `config`
+indexes no key, so `preflight` can import it with a broken `config.json`; the names that index one
+(`LABELS`, `BASE`, `CONCURRENCY`, `BRANCH_TYPES`) go to `tools`. Step 0 widens the two guard tests
+in `tests/test_job.py` to `factory/lib/`, or they would pass on nothing once the code moved. Step 7
+got a `shared` module below the stage modules and a `machine` module above them, to keep them out
+of an import cycle. Step 9 keeps `preflight`'s warning for a `job.json` it can't read, leaves the
+`job` help text alone and leaves `dashboard` out. #138's cutoff moved to before step 0.
