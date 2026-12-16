@@ -20,6 +20,8 @@ commit sha, the checks key, the exit code and its source) when the worktree is c
 doesn't move during the run. The checks key hashes the main checkout's checks.sh and the values
 of the config.json keys it names. The gate reuses a recorded PASS for the same sha and key instead
 of running checks.sh again, and records its own runs the same way. It never reuses a failure.
+Recording is best effort: when events.jsonl can't be written, a stderr line says so and the run's
+result still stands.
 """
 
 import fnmatch
@@ -150,12 +152,15 @@ def recorded_run(job_id, worktree, source):
         at = datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
         event = {"at": at, "kind": "checks", "sha": head, "key": key, "exit": code, "source": source}
         line = json.dumps(event) + "\n"
-        with (FACTORY / "jobs" / job_id / "events.jsonl").open("ab+") as f:
-            if f.seek(0, os.SEEK_END):
-                f.seek(-1, os.SEEK_END)
-                if f.read(1) != b"\n":  # a hand edit dropped the final newline
-                    line = "\n" + line
-            f.write(line.encode())
+        try:
+            with (FACTORY / "jobs" / job_id / "events.jsonl").open("ab+") as f:
+                if f.seek(0, os.SEEK_END):
+                    f.seek(-1, os.SEEK_END)
+                    if f.read(1) != b"\n":  # a hand edit dropped the final newline
+                        line = "\n" + line
+                f.write(line.encode())
+        except OSError as e:  # recording is best effort: the run's result still counts
+            print(f"gate: the checks.sh run was not recorded: {e}", file=sys.stderr)
     return code, log, seconds
 
 
@@ -229,6 +234,7 @@ def hook():
         code, log, _ = recorded_run(job_id, job["worktree"], "hook")
     except (SystemExit, OSError):
         if event.get("stop_hook_active"):
+            print("gate: this stop's checks.sh run was not recorded, so the gate will run checks.sh itself", file=sys.stderr)
             sys.exit(0)  # the second stop always ends; the gate decides
         raise
     if code != 0 and not event.get("stop_hook_active"):
