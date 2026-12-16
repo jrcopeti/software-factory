@@ -394,3 +394,7 @@ branch's own commits were listed without `-z`, so a file whose name git quotes (
 matched and its revert still counted as merged in; and a round after one that ended without reviews
 (at the gate or blocked) could get `spec` alone for code no reviewer read. Round 4 reads that list with
 `-z`, and names every routed reviewer when round n-1 has no review file.
+Round 4's adversarial review found that a builder could undo reviewed code inside its own merge
+commit of the base, in a file the base never touched, and the round still read as prose-only. Round 5
+drops a merged file only when the base side also changed it since the merge base, which also covers
+the same gap in `round_prose_files`.
