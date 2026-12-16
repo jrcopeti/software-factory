@@ -130,3 +130,23 @@ is specced, the step's spec names the file where it lives then.
   the PR, so a forged line can't merge a red branch unseen, but the factory gate's PASS then proves
   less than it says. A fix could keep the records out of the agents' reach, or sign them. Found in
   step 5's review (#264).
+- **A forged `source` in the gate's report:** the gate writes a reused record's `source` into
+  `checks.md`, `checks.log` and its `GATE:` line without checking it. A JSON string can hold `\n`,
+  so a forged line can add a fake section, such as `## Protected paths` "None changed.", that the
+  reviewers and the approver read. `job`'s header parsing stops at the first blank line, so the
+  `GATE:` and `COMMIT:` values can't be faked. Accepting only `"hook"` or `"gate"` and treating
+  anything else as no match would close it. Found in an extra security review of step 5 (#264).
+- **A clean tree that hides changes:** the hook and the gate record a run when
+  `git status --porcelain --untracked-files=all` prints nothing, but status stays empty for a file
+  marked `--skip-worktree` or `--assume-unchanged` and then edited, for paths a sparse checkout
+  leaves off disk, for files excluded through `.git/info/exclude` or `.gitignore`, and when
+  `core.fsmonitor` reports no change. So a recorded PASS can come from a run that didn't test the
+  commit. The gate had the same blind spot before step 5, but the record now stands in for a
+  later run. A fix could refuse to record when `git ls-files -v` shows those flags or sparse
+  checkout is on, or run the checks in a fresh `git worktree add --detach <sha>`. Found in an
+  extra security review of step 5 (#264).
+- **A builder process still running during the hook's run:** the hook's `checks.sh` run happens
+  while the builder's session is alive, and the tree is compared only before and after the run.
+  A process the builder left in the background (a test run, a file watcher) can change a tracked
+  file mid-run and restore it, and the PASS still counts. Today only the agents' "still running"
+  rule guards it. Found in an extra security review of step 5 (#264).
