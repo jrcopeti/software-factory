@@ -496,8 +496,8 @@ def not_from_base(job, start, paths):
     merges = [line.split() for line in git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()]
     merged = [(sha, changed_paths(job, f"{m[1]}..{m[0]}")) for m in merges for sha in m[2:]
               if git(job, "merge-base", "--is-ancestor", sha, f"origin/{BASE}", check=False).returncode == 0]
-    own = set(git(job, "log", "--no-merges", "--no-renames", "--name-only", "--format=", "HEAD", f"^{start}",
-                  f"^origin/{BASE}").stdout.splitlines()) if merged else set()
+    own = set(git(job, "log", "--no-merges", "--no-renames", "--name-only", "-z", "--format=", "HEAD", f"^{start}",
+                  f"^origin/{BASE}").stdout.split("\0")) if merged else set()
     return [p for p in paths if p in own or not any(p in touched and git(job, "diff", "--quiet", sha, "HEAD", "--", p,
                                                     check=False).returncode == 0 for sha, touched in merged)]
 
@@ -512,8 +512,8 @@ def round_prose_files(job):
 
 def pick_reviewers(job):
     """The reviewers for the round about to be reviewed, in routing order: every routed one in round 1 or when the
-    round changed a file outside owners.prose (a merge from the base doesn't count), else spec plus each that said
-    VERDICT: CHANGES last round, or every routed one when that leaves none."""
+    round changed a file outside owners.prose (a merge from the base doesn't count) or last round wrote no review,
+    else spec plus each that said VERDICT: CHANGES last round, or every routed one when that leaves none."""
     routed, n = reviewers(job), job["round"]
     if n <= 1:
         return routed
@@ -525,6 +525,8 @@ def pick_reviewers(job):
     if not_from_base(job, start, [p for p in paths if p not in prose]):
         return routed
     last = round_dir(job, n - 1)
+    if not any((last / f"review-{r}.md").exists() for r in routed):  # last round's code never reached review
+        return routed
     picked = [r for r in routed if r == "spec"
               or re.fullmatch(r"VERDICT:\s*CHANGES", first_line(last / f"review-{r}.md") or "")]
     return picked or routed
