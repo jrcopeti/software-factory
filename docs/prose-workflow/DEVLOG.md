@@ -313,3 +313,7 @@ usual prose prompt. Only a `fix`-mode run gets the fix-pass prompt. Nine new tes
 `tests/test_fix_pass.py` drive `gate` and `job` with a `checks.sh` whose result depends on the
 worktree, and the gate-failure tests in `test_next`, `test_prose` and `test_resolve` now expect a
 fix pass in the same round.
+
+Round 1's adversarial review found that a deeply nested line in `events.jsonl` made `json` raise
+`RecursionError` on Python 3.12, which crashed `job next` instead of skipping the line. Round 2
+skips it in the pin and in the gate's reuse lookup, which had the same crash, with a test.

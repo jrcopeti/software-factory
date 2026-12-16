@@ -158,8 +158,9 @@ The commands you ran and whether each one passed.
 
 ## Log
 ### Round <N>
-What you did this round. On rounds after the first, list each gate failure or
-review finding and what you did about it, or why you didn't change anything.
+What you did this round. List each gate failure (one Log line per fix pass) and,
+on rounds after the first, each review finding, with what you did about it, or why
+you didn't change anything.
 ```
 
 - `## Acceptance criteria` lists only the spec's `[build]` criteria, each with the spec's
