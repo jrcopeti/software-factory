@@ -85,6 +85,13 @@ class FewerReviewersTest(NextEnv):
         self.assertEqual(self.job_state()["stage"], "approve")
         self.assertEqual(self.job_state()["reviews"], {"code": "PASS", "spec": "PASS"})
 
+    def test_deleting_branch_code_after_a_base_merge_names_every_routed_reviewer(self):
+        self.round_two(code=PASS)
+        self.base_commit({"other.py": "y = 1\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.push({"app.py": None, "README.md": "# Reworded\n"})
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
     def test_a_picked_reviewers_malformed_review_is_reported(self):
         self.round_two()
         self.push({"README.md": "# Reworded\n"})
@@ -111,6 +118,13 @@ class FewerReviewersTest(NextEnv):
 
     def test_a_resolver_round_that_settled_code_its_own_way_names_every_routed_reviewer(self):
         self.resolver_round("x = 'both'\n")
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
+    def test_a_resolver_round_whose_gate_failed_first_names_every_routed_reviewer(self):
+        self.resolver_round("x = 'both'\n")
+        sc = self.job_state()["small_conflict"]
+        self.write_job(**{**self.job_state(), "fix": {"head": sc["merge"], "passes": 1, "rerun": []}})
+        self.push({"README.md": "# Reworded\n"})
         self.gate_passes(EVERY, ["code", "spec", "adversarial"])
 
     def test_a_resolver_round_that_took_the_base_names_spec(self):
