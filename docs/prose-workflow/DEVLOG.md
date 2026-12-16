@@ -348,3 +348,7 @@ way the `approved → gate|prose` branch already did. With the old file left in 
 was fixed by hand. Two tests in `tests/test_next.py` send an escalated and an approved job back with
 `job feedback`, check the old decision is set aside, and drive the next round through gate and
 review to `approve`, where `job next` names the approver. Both fail without the fix.
+Round 1's adversarial review found that a `gh` or `git` failure during the move left `decision.md`
+already renamed, so every retry of `job feedback` on an `approved` job crashed. Round 2 renames it
+only after those calls, with tests for both stages, and points `builder.md` at `decision-<N>.md`,
+since the feedback-round builder no longer finds `decision.md`.
