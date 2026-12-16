@@ -92,6 +92,21 @@ class FewerReviewersTest(NextEnv):
         self.push({"app.py": None, "README.md": "# Reworded\n"})
         self.gate_passes(EVERY, ["code", "spec", "adversarial"])
 
+    def test_reverting_reviewed_code_before_a_base_merge_names_every_routed_reviewer(self):
+        self.round_two(code=PASS)
+        self.base_commit({"core.py": "a = 1\nb = 1\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.push({"core.py": "a = 2\nb = 1\n"})  # round 1's reviewed change
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.push({"core.py": "a = 1\nb = 1\n"})  # round 2 reverts it
+        seed = self.repo / ".worktrees" / "seed"
+        self.commit(seed, {"core.py": "a = 1\nb = 2\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
     def test_a_picked_reviewers_malformed_review_is_reported(self):
         self.round_two()
         self.push({"README.md": "# Reworded\n"})
@@ -125,6 +140,10 @@ class FewerReviewersTest(NextEnv):
         sc = self.job_state()["small_conflict"]
         self.write_job(**{**self.job_state(), "fix": {"head": sc["merge"], "passes": 1, "rerun": []}})
         self.push({"README.md": "# Reworded\n"})
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
+    def test_a_resolver_round_that_kept_the_branch_side_names_every_routed_reviewer(self):
+        self.resolver_round("x = 1\n")
         self.gate_passes(EVERY, ["code", "spec", "adversarial"])
 
     def test_a_resolver_round_that_took_the_base_names_spec(self):
