@@ -1021,11 +1021,12 @@ def advance(job, stage, why=None):
         since = (d / "decision.md").stat().st_mtime if since is None else since
         require(any(f.stat().st_mtime > since for f in d.glob("feedback-*.md")),
                 f"use `job feedback {job['id']}` to send a job back to the builder")
-        if (d / "decision.md").exists():
-            (d / "decision.md").rename(d / f"decision-{job['round']}.md")  # the approver writes a new one
+        parked = job["round"]
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
         next_round(job)
         label("issue", job["issue"], remove=LABELS["needs_human"] if old == "needs-human" else LABELS["approved"])
+        if (d / "decision.md").exists():  # after the calls that can fail, so a retry still finds it
+            (d / "decision.md").rename(d / f"decision-{parked}.md")  # the approver writes a new one
 
     if stage in {"needs-human", "approved"}:
         heading = "needs a human" if stage == "needs-human" else "approved, the owner merges"

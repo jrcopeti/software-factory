@@ -887,6 +887,29 @@ class RouteTableTest(NextEnv):
     def test_feedback_on_an_approved_job_runs_the_approver_again(self):
         self.assert_feedback_runs_the_approver_again("approved", "APPROVE\n\nFine.\n")
 
+    def assert_a_failed_feedback_keeps_the_decision(self, stage, decision):
+        """A job in stage whose feedback move fails on gh keeps decision.md, so job feedback can be retried."""
+        self.at(stage, pr=5)
+        self.write("decision.md", decision)
+        self.fixtures["fail"] = [["issue", "edit"]]
+        self.save_fixtures()
+        res = self.job("feedback", JOB, stdin="Go on.\n")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.job_state()["stage"], stage)
+        self.assertEqual((self.d / "decision.md").read_text(), decision)
+        self.fixtures["fail"] = []
+        self.save_fixtures()
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.job_state()["stage"], "build")
+        self.assertEqual((self.d / "decision-1.md").read_text(), decision)
+        self.assertFalse((self.d / "decision.md").exists())
+
+    def test_a_failed_feedback_on_an_approved_job_keeps_the_decision(self):
+        self.assert_a_failed_feedback_keeps_the_decision("approved", "APPROVE\n\nFine.\n")
+
+    def test_a_failed_feedback_on_an_escalated_job_keeps_the_decision(self):
+        self.assert_a_failed_feedback_keeps_the_decision("needs-human", "ESCALATE\n\nThe owner decides.\n")
+
     # ---- no move, no event
 
     def test_advance_without_a_stage_refuses_when_next_keeps_the_stage(self):
