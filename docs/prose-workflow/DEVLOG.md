@@ -337,3 +337,14 @@ a test that loops the `brief-add` path twice.
 Round 5's code review found ADR 9 still giving one re-run and `max_fix_passes + 2` gates per round.
 Round 6 updates the ADR to one re-run per agent and `max_fix_passes + 3` gates, and adds an Open
 entry for row 6 (d)'s "once per round".
+
+## 2026-12-16: step 6a built (#268)
+
+`job feedback` on a `needs-human` or `approved` job now renames `decision.md` to `decision-<round>.md`
+in `advance`'s feedback branch, after the feedback-freshness check and before `next_round`, the same
+way the `approved → gate|prose` branch already did. With the old file left in place, `job next` in
+`approve` read its stale first line: an `ESCALATE` sent the job straight back to `needs-human` and an
+`APPROVE` to `approved`, so the approver never ran. Job 080 hit this after the owner's feedback and
+was fixed by hand. Two tests in `tests/test_next.py` send an escalated and an approved job back with
+`job feedback`, check the old decision is set aside, and drive the next round through gate and
+review to `approve`, where `job next` names the approver. Both fail without the fix.
