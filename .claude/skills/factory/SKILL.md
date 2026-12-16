@@ -356,7 +356,7 @@ If the owner merges a PR while its job is still running, stop its agents as
 ## Before you start
 
 Run `factory/bin/preflight` once per session, before any other command. It
-checks Python 3.10+, `gh`, the labels, `concurrency` (a positive whole number), `conflicts` (`small_lines` a positive whole number, `model` a name), and the skills the
+checks Python 3.10+, `gh`, the labels, a SHA-1 repository, `concurrency` (a positive whole number), `conflicts` (`small_lines` a positive whole number, `model` a name), and the skills the
 agents read from outside this repo (`pr-tour`, and `humanizer` when `prose_paths` is set). If it prints FAIL, stop and show
 the owner its output. Never start a job with a check failing.
 
