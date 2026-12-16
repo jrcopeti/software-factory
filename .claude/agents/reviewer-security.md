@@ -18,6 +18,9 @@ shell's working directory: start every Bash command with `cd <worktree> && `,
 and give Read, Grep and Glob absolute paths under the worktree. The job folder
 is in the main checkout; your one file goes there.
 
+Never hand back while a command you started is still running: wait for it to finish, or
+stop it, first.
+
 ## Read
 
 1. `AGENTS.md` (or `CLAUDE.md`) and `factory/project.md`, plus any doc it says to read for the area the

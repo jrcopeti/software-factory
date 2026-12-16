@@ -3,7 +3,7 @@
 
 Usage:
   gate <job-id>            write round-N/checks.md; exit 0 on PASS, 1 on FAIL
-  gate --hook              builder SubagentStop hook: run the checks once, exit 2 on failure
+  gate --hook              builder Stop hook: run the checks on every stop, exit 2 on a first failing stop
 
 The gate runs the main checkout's factory/checks.sh inside the job's worktree,
 so a branch can't change the checks it is judged by. It also fails when the
@@ -14,13 +14,25 @@ When config.json `brain.path` is set, it also fails when the branch's added line
 a commit message copy a run of `brain.leak_words` words from the files `brain.rules`, `brain.index`, `brain.context` and
 `brain.leak_extra` match, not every text file in the brain (see leakcheck.py); the
 `## Leak check` section of checks.md names the brain file, the phrase and where it was found.
+
+The hook records each checks.sh run in the job's events.jsonl (a `kind: "checks"` line with the
+commit sha, the checks key, the exit code and its source) when the worktree is clean and HEAD
+doesn't move during the run. The checks key hashes the main checkout's checks.sh and the values
+of the config.json keys it names. The gate reuses a recorded PASS for the same sha and key instead
+of running checks.sh again, and records its own runs the same way. It never reuses a failure.
+Recording is best effort: when events.jsonl can't be written, a stderr line says so and the run's
+result still stands.
 """
 
 import fnmatch
+import hashlib
 import json
+import os
+import re
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import leakcheck
@@ -117,6 +129,56 @@ def run_checks(worktree):
     return res.returncode, res.stdout + res.stderr, int(time.monotonic() - start)
 
 
+def checks_key():
+    """sha256 over the main checkout's checks.sh and the config.json values of the top-level keys it names."""
+    script = CHECKS.read_bytes()
+    text = script.decode(errors="replace")
+    named = {k: v for k, v in CONFIG.items() if re.search(rf"(?<!\w){re.escape(k)}(?!\w)", text)}
+    return hashlib.sha256(script + b"\0" + json.dumps(named, sort_keys=True).encode()).hexdigest()
+
+
+def tree_state(worktree):
+    """(HEAD sha, `git status --porcelain` output with untracked files)."""
+    return (git(worktree, "rev-parse", "HEAD").strip(),
+            git(worktree, "status", "--porcelain", "--untracked-files=all"))
+
+
+def recorded_run(job_id, worktree, source):
+    """Run checks.sh and append a checks event to events.jsonl when the tree is clean and unchanged throughout."""
+    key = checks_key()
+    head, status = tree_state(worktree)
+    code, log, seconds = run_checks(worktree)
+    if status == "" and tree_state(worktree) == (head, status):
+        at = datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+        event = {"at": at, "kind": "checks", "sha": head, "key": key, "exit": code, "source": source}
+        line = json.dumps(event) + "\n"
+        try:
+            with (FACTORY / "jobs" / job_id / "events.jsonl").open("ab+") as f:
+                if f.seek(0, os.SEEK_END):
+                    f.seek(-1, os.SEEK_END)
+                    if f.read(1) != b"\n":  # a hand edit dropped the final newline
+                        line = "\n" + line
+                f.write(line.encode())
+        except OSError as e:  # recording is best effort: the run's result still counts
+            print(f"gate: the checks.sh run was not recorded: {e}", file=sys.stderr)
+    return code, log, seconds
+
+
+def recorded_pass(job_id, sha, key):
+    """The last checks event in events.jsonl that passed for sha under key, or None. Unreadable lines are skipped."""
+    path = FACTORY / "jobs" / job_id / "events.jsonl"
+    found = None
+    for raw in path.read_bytes().split(b"\n") if path.exists() else []:
+        try:
+            event = json.loads(raw)
+        except ValueError:
+            continue
+        if (isinstance(event, dict) and event.get("kind") == "checks" and event.get("sha") == sha
+                and event.get("key") == key and type(event.get("exit")) is int and event["exit"] == 0):
+            found = event
+    return found
+
+
 def gate(job_id):
     job = json.loads((FACTORY / "jobs" / job_id / "job.json").read_text())
     worktree = job["worktree"]
@@ -126,13 +188,20 @@ def gate(job_id):
     commit = git(worktree, "rev-parse", "HEAD").strip()
     protected = protected_changes(worktree)
     leaks, leak_checked = leak_check(worktree, job)
-    code, log, seconds = run_checks(worktree)
+    reused = recorded_pass(job_id, commit, checks_key())
+    if reused:
+        code = 0
+        note = (f"checks.sh was not run again: a PASS was recorded for commit {commit} "
+                f"by the {reused.get('source')} under the same checks key.")
+        log = note + "\n"
+    else:
+        code, log, seconds = recorded_run(job_id, worktree, "gate")
     verdict = "PASS" if code == 0 and not protected and not leaks else "FAIL"
     name = "checks"
     (round_dir / f"{name}.log").write_text(log)
     tail = "\n".join(log.rstrip().splitlines()[-TAIL:])
     summary = [
-        f"checks.sh {'passed' if code == 0 else f'failed with exit {code}'} in {seconds}s",
+        note if reused else f"checks.sh {'passed' if code == 0 else f'failed with exit {code}'} in {seconds}s",
         f"Protected paths: {'changed: ' + ', '.join(protected) if protected else 'none changed'}",
         *([f"Leak check: {'found ' + str(len(leaks)) if leaks else 'nothing found'}"] if leak_checked else []),
         f"Commit {commit[:7]}",
@@ -143,9 +212,12 @@ def gate(job_id):
         "## Protected paths\n"
         + ("\n".join(f"- {p}" for p in protected) if protected else "None changed.")
         + ("\n\n## Leak check\n" + ("\n".join(f"- {l}" for l in leaks) if leaks else "Nothing found.") if leak_checked else "")
-        + f"\n\n## checks.sh\nExit {code} in {seconds}s. Last {TAIL} lines of {name}.log:\n\n```\n{tail}\n```\n"
+        + (f"\n\n## checks.sh\n{note}\n" if reused else
+           f"\n\n## checks.sh\nExit {code} in {seconds}s. Last {TAIL} lines of {name}.log:\n\n```\n{tail}\n```\n")
     )
-    print(f"GATE: {verdict} ({job_id} round {job['round']}, checks.sh exit {code} in {seconds}s"
+    run = (f"checks.sh reused from the {reused.get('source')}'s PASS for {commit[:7]}" if reused
+           else f"checks.sh exit {code} in {seconds}s")
+    print(f"GATE: {verdict} ({job_id} round {job['round']}, {run}"
           + (f", protected paths changed: {', '.join(protected)}" if protected else "")
           + (f", leak check: {'; '.join(leaks)}" if leaks else "") + ")")
     sys.exit(0 if verdict == "PASS" else 1)
@@ -153,15 +225,19 @@ def gate(job_id):
 
 def hook():
     event = json.load(sys.stdin)
-    if event.get("stop_hook_active"):
-        sys.exit(0)  # one nudge per stop; the gate decides
     with open(Path(event["agent_transcript_path"]).expanduser()) as f:
         content = json.loads(f.readline())["message"]["content"]
     prompt = content if isinstance(content, str) else " ".join(b.get("text", "") for b in content)
     job_id = prompt.split("Job: ", 1)[1].split(".", 1)[0]
     job = json.loads((FACTORY / "jobs" / job_id / "job.json").read_text())
-    code, log, _ = run_checks(job["worktree"])
-    if code != 0:
+    try:
+        code, log, _ = recorded_run(job_id, job["worktree"], "hook")
+    except (SystemExit, OSError):
+        if event.get("stop_hook_active"):
+            print("gate: this stop's checks.sh run was not recorded, so the gate will run checks.sh itself", file=sys.stderr)
+            sys.exit(0)  # the second stop always ends; the gate decides
+        raise
+    if code != 0 and not event.get("stop_hook_active"):
         tail = "\n".join(log.rstrip().splitlines()[-40:])
         print(f"factory/checks.sh fails in your worktree (exit {code}). The gate will reject this "
               f"build. Fix it, or write STATUS: BLOCKED in build.md if you can't.\n\n{tail}",

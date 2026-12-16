@@ -85,8 +85,8 @@ Then `/factory run` takes the issues, `concurrency` at a time:
 - One script decides every move. After each agent or script, the orchestrator runs `job next`, which prints
   the next stage, what runs there and the prompt, and does what it prints. `job advance` takes only that pick
   and refuses any other stage, except the owner's own moves and `needs-human` for a review still missing or
-  malformed after its retries. Every transition is logged to
-  `factory/jobs/<id>/events.jsonl`.
+  malformed after its retries. Every transition is logged to `factory/jobs/<id>/events.jsonl`, and so is
+  each `checks.sh` run made on a clean worktree whose HEAD doesn't move during the run.
 - `needs-info` waits for an answer on the issue. `needs-human` waits for the owner, and only `job feedback`
   brings the job back. `rejected` ends the job.
 - The builder never edits a file on `prose_paths`. The spec's `## Files` and `## Docs brief` name the prose
@@ -97,8 +97,14 @@ Then `/factory run` takes the issues, `concurrency` at a time:
   `brief-add` facts, not every round. `job` refuses to move a job from `build` to the prose or gate stage while a `[build]`
   criterion is unticked, and from `prose` to the gate while a `[prose]` one is. It also refuses a builder edit to
   those files and a writer commit outside them.
-- The gate runs the project's checks. The review is a round of reviewers picked from the issue's
-  risk and the surfaces it touches (code, spec, adversarial, security, and UX and UI when `frontend` is
+- The builder's stop hook runs `factory/checks.sh` on every stop. The hook and the gate record a run for
+  the commit only when the worktree is clean (no changed or untracked files) and HEAD doesn't move during
+  the run. Recording is best effort: when `events.jsonl` can't be written, they print a line on stderr
+  and still give their verdict. The gate reuses a recorded pass for the same commit and the same
+  `checks.sh` (and the config keys it names), and runs `checks.sh` itself only when it finds none. A
+  recorded failure is never reused. The gate always runs the protected-path check, and runs the leak
+  check when `brain.path` is set in `config.json`.
+  The review is a round of reviewers picked from the issue's risk and the surfaces it touches (code, spec, adversarial, security, and UX and UI when `frontend` is
   on). If a reviewer fails the PR, a new round runs, up to `max_rounds`: the builder fixes `[build]` findings,
   and a review with only `[prose]` findings goes to the prose-writer without the builder.
 - The approver either recommends the PR or escalates it to the owner. A PR with more than
