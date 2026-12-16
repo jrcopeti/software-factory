@@ -175,3 +175,9 @@ is specced, the step's spec names the file where it lives then.
   shared re-run either refused the agent that never used it or let one agent re-run without limit.
   ADR 9's gate budget is updated to `max_fix_passes + 3` per round. The row is left as written for
   the owner to reword. Found in step 6's review (#266).
+- **Step 7's both-sides base merge:** when the base and the branch both changed a file and the
+  builder's merge of the base keeps the base's version, the branch's reviewed change is dropped,
+  and `not_from_base` counts the file as merged in. If nothing else in the round is outside
+  `owners.prose`, only `spec` reviews it. Requirements 3 and 4 allow this. A fix could count a
+  merged file as the branch's whenever the merge result differs from the branch side. Found in
+  step 7's round 5 review (#269).

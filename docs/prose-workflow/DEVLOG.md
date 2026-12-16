@@ -398,3 +398,6 @@ Round 4's adversarial review found that a builder could undo reviewed code insid
 commit of the base, in a file the base never touched, and the round still read as prose-only. Round 5
 drops a merged file only when the base side also changed it since the merge base, which also covers
 the same gap in `round_prose_files`.
+Round 5's adversarial review passed and named one case the spec allows: a base merge that keeps the
+base's version of a file both sides changed drops the branch's reviewed change, and the round can
+get `spec` alone. The owner put it in the plan's Open list.
