@@ -910,9 +910,8 @@ class RouteTableTest(NextEnv):
     def test_a_failed_feedback_on_an_escalated_job_keeps_the_decision(self):
         self.assert_a_failed_feedback_keeps_the_decision("needs-human", "ESCALATE\n\nThe owner decides.\n")
 
-    def test_a_feedback_whose_save_fails_can_be_retried(self):
-        self.at("approved", pr=5)
-        self.write("decision.md", "APPROVE\n\nFine.\n")
+    def refuse_feedback_on_save(self):
+        """Runs job feedback with an events.jsonl that can't be appended, so save refuses the move."""
         events = self.d / "events.jsonl"
         events.write_text("")
         os.chmod(events, 0o444)
@@ -923,10 +922,30 @@ class RouteTableTest(NextEnv):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("could not log the move to events.jsonl", res.stderr)
         self.assertEqual(self.job_state()["stage"], "approved")
+
+    def test_a_feedback_whose_save_is_refused_renames_nothing(self):
+        self.at("approved", pr=5)
+        self.write("decision.md", "APPROVE\n\nFine.\n")
+        self.refuse_feedback_on_save()
+        self.assertEqual((self.d / "decision.md").read_text(), "APPROVE\n\nFine.\n")
+        self.assertFalse((self.d / "decision-1.md").exists())
         self.ok("feedback", JOB, stdin="Go on.\n")
         self.assertEqual(self.job_state()["stage"], "build")
         self.assertEqual((self.d / "decision-1.md").read_text(), "APPROVE\n\nFine.\n")
         self.assertFalse((self.d / "decision.md").exists())
+
+    def test_a_refused_feedback_leaves_the_conflict_path_working(self):
+        self.set_config(conflicts={"small_lines": 20, "model": "resolver-model"})
+        self.at("approved", pr=5)
+        sc = {"base": "a" * 40, "head": self.head(), "files": ["app.py"], "lines": 2, "small_lines": 20}
+        self.write_job(**{**self.job_state(), "small_conflict": sc})
+        self.write("decision.md", "APPROVE\n\nFine.\n")
+        self.refuse_feedback_on_save()
+        state = self.job_state()
+        state["small_conflict"]["checked"] = self.head()  # what resolve-check records before it advances
+        self.write_job(**state)
+        self.ok("advance", JOB, "gate")
+        self.assertEqual(self.job_state()["stage"], "gate")
 
     # ---- no move, no event
 
