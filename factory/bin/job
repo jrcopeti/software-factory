@@ -491,12 +491,15 @@ def round_base(job):
 
 def not_from_base(job, start, paths):
     """The paths, leaving out each file a merge in start..HEAD brought in from a commit already on the base branch:
-    one the merge changed from its first parent that still equals that commit's version."""
+    one the merge changed from its first parent, no non-merge commit of the branch in the span touched, and that
+    still equals that commit's version."""
     merges = [line.split() for line in git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()]
     merged = [(sha, changed_paths(job, f"{m[1]}..{m[0]}")) for m in merges for sha in m[2:]
               if git(job, "merge-base", "--is-ancestor", sha, f"origin/{BASE}", check=False).returncode == 0]
-    return [p for p in paths if not any(p in touched and git(job, "diff", "--quiet", sha, "HEAD", "--", p,
-                                                             check=False).returncode == 0 for sha, touched in merged)]
+    own = set(git(job, "log", "--no-merges", "--no-renames", "--name-only", "--format=", "HEAD", f"^{start}",
+                  f"^origin/{BASE}").stdout.splitlines()) if merged else set()
+    return [p for p in paths if p in own or not any(p in touched and git(job, "diff", "--quiet", sha, "HEAD", "--", p,
+                                                    check=False).returncode == 0 for sha, touched in merged)]
 
 
 def round_prose_files(job):
@@ -515,9 +518,11 @@ def pick_reviewers(job):
     if n <= 1:
         return routed
     sc = job.get("small_conflict") or {}
-    start = sc["head"] if sc.get("merge") and sc["merge"] == job.get("round_head") else round_base(job)
+    resolver = sc.get("merge") and sc["merge"] == job.get("round_head")  # the round began at a resolver's merge
+    start = sc["head"] if resolver else round_base(job)
     prose = (job.get("owners") or {}).get("prose", [])
-    if not_from_base(job, start, [p for p in changed_paths(job, f"{start}..HEAD") if p not in prose]):
+    paths = changed_paths(job, f"{start}..HEAD") + (sc["files"] if resolver else [])  # a conflict kept as the branch's
+    if not_from_base(job, start, [p for p in paths if p not in prose]):
         return routed
     last = round_dir(job, n - 1)
     picked = [r for r in routed if r == "spec"
