@@ -330,3 +330,7 @@ only that agent is refused a second one. The fix prompt names the commit the pin
 that isn't SHA-1, since the pin only takes 40-hex shas. New tests cover a prose fix pass end to
 end, the prose-side re-run, `advance` to a stage the pin didn't pick, fix pass 2, a PASS on a
 commit a force-push dropped, and file order.
+Round 4's reviews found that keeping only the first agent's name let the prose-writer re-run the
+same commit without limit after the builder's re-run, since a re-run never counts as a new pass.
+Round 5 makes `fix.rerun` a list of the agents that re-ran, so each gets one re-run per round, with
+a test that loops the `brief-add` path twice.
