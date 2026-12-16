@@ -317,3 +317,7 @@ fix pass in the same round.
 Round 1's adversarial review found that a deeply nested line in `events.jsonl` made `json` raise
 `RecursionError` on Python 3.12, which crashed `job next` instead of skipping the line. Round 2
 skips it in the pin and in the gate's reuse lookup, which had the same crash, with a test.
+Round 2's adversarial review found that a re-run moved to `gate` with the earlier FAIL for the same
+commit still in `checks.md`, so a `job next` before the gate ran sent the job back to the builder.
+Round 3 sets that `checks.md` and `checks.log` aside as `checks-rerun.*` on the move, so the route
+runs the gate again.
