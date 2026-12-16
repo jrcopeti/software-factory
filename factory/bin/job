@@ -743,12 +743,22 @@ def review_tags(job, n):
             for _, tag, _ in review_findings(r, rd / f"review-{r}.md")}
 
 
+def head_moved(job):
+    """Why HEAD isn't the commit the round's checks.md gated, or None when it is."""
+    checks = round_dir(job) / "checks.md"
+    gated = header(checks).get("COMMIT") if checks.exists() else None
+    if gated == git(job, "rev-parse", "HEAD").stdout.strip():
+        return None
+    return f"HEAD isn't the commit round {job['round']}'s checks.md gated ({(gated or 'none')[:7]})"
+
+
 def review_target(job):
-    """Where a review round goes once every routed review is in and well-formed: approve when all pass,
-    needs-human at the round limit, build for any [build] finding, else prose."""
+    """Where a review round goes once every routed review is in and well-formed: approve when all pass on the
+    gated commit, needs-human when HEAD moved after the gate or at the round limit, build for any [build] finding,
+    else prose."""
     tags = review_tags(job, job["round"])
     if not tags:
-        return "approve"
+        return "needs-human" if head_moved(job) else "approve"
     if job["round"] >= job["round_limit"]:
         return "needs-human"
     return "build" if "[build]" in tags else "prose"
@@ -1032,13 +1042,11 @@ def advance(job, stage, why=None):
         check_reviews_done(job)
         want = review_target(job)
         require(stage == want, f"round {job['round']} of {job['round_limit']}: the reviews send the job to {want}")
-        if stage == "approve":  # code pushed during review was never gated, and maybe never reviewed
-            checks = round_dir(job) / "checks.md"
-            gated = header(checks).get("COMMIT") if checks.exists() else None
-            require(gated == git(job, "rev-parse", "HEAD").stdout.strip(),
-                    f"HEAD isn't the commit round {job['round']}'s checks.md gated ({(gated or 'none')[:7]})")
         changes = [r for r, v in job["reviews"].items() if v == "CHANGES"]
-        if stage == "needs-human":
+        if stage == "needs-human" and not review_tags(job, job["round"]):  # code pushed during review
+            escalate(job, f"{head_moved(job)}: a commit reached the branch after the gate, so the reviews passed "
+                          "code that was never gated. Give feedback to build it again, or reject the job.")
+        elif stage == "needs-human":
             escalate(job, f"Review rounds exhausted. Outstanding CHANGES in round-{job['round']}/ "
                           f"from: {', '.join(changes)}.")
         elif stage in {"build", "prose"}:
