@@ -21,8 +21,10 @@ class FewerReviewersTest(NextEnv):
             self.write(f"round-1/review-{r}.md", text)
 
     def base_commit(self, files):
-        """A commit on origin/main, fetched into the worktree."""
-        seed = self.make_worktree("seed", "test/seed")
+        """A commit on origin/main, fetched into the worktree, from the seed worktree (made on first use)."""
+        seed = self.repo / ".worktrees" / "seed"
+        if not seed.exists():
+            self.make_worktree("seed", "test/seed")
         self.commit(seed, files)
         self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
         self.git("fetch", "-q", "origin", cwd=self.wt)
@@ -92,19 +94,32 @@ class FewerReviewersTest(NextEnv):
         self.push({"app.py": None, "README.md": "# Reworded\n"})
         self.gate_passes(EVERY, ["code", "spec", "adversarial"])
 
-    def test_reverting_reviewed_code_before_a_base_merge_names_every_routed_reviewer(self):
+    def revert_before_base_merge(self, name):
+        """Round 2 reverts round 1's reviewed change to name, then merges a base commit to name, and edits prose."""
         self.round_two(code=PASS)
-        self.base_commit({"core.py": "a = 1\nb = 1\n"})
+        self.base_commit({name: "a = 1\nb = 1\n"})
         self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
-        self.push({"core.py": "a = 2\nb = 1\n"})  # round 1's reviewed change
+        self.push({name: "a = 2\nb = 1\n"})  # round 1's reviewed change
         self.write_job(**{**self.job_state(), "round_head": self.head()})
-        self.push({"core.py": "a = 1\nb = 1\n"})  # round 2 reverts it
-        seed = self.repo / ".worktrees" / "seed"
-        self.commit(seed, {"core.py": "a = 1\nb = 2\n"})
-        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
-        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.push({name: "a = 1\nb = 1\n"})  # round 2 reverts it
+        self.base_commit({name: "a = 1\nb = 2\n"})
         self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
         self.push({"README.md": "# Reworded\n"})
+
+    def test_reverting_reviewed_code_before_a_base_merge_names_every_routed_reviewer(self):
+        self.revert_before_base_merge("core.py")
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
+    def test_reverting_reviewed_code_in_a_non_ascii_file_before_a_base_merge_names_every_routed_reviewer(self):
+        self.revert_before_base_merge("código.py")
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
+    def test_a_prose_only_round_after_a_round_with_no_review_names_every_routed_reviewer(self):
+        self.round_two(code=PASS)
+        self.push({"app.py": "x = 2\n"})  # round 2's code, then the gate escalates: round 2 has no reviews
+        self.write_job(**{**self.job_state(), "round": 3, "round_limit": 6, "round_head": self.head()})
+        (self.d / "round-3").mkdir()
+        self.push({"README.md": "# Reworded\n"})  # round 3, after the owner's feedback
         self.gate_passes(EVERY, ["code", "spec", "adversarial"])
 
     def test_a_picked_reviewers_malformed_review_is_reported(self):
