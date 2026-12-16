@@ -118,6 +118,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- `job feedback` on a `needs-human` or `approved` job now sets the old `decision.md` aside as
+  `decision-<N>.md`, so the approver runs again ([#268](https://github.com/jrcopeti/software-factory/pull/268)).
 - `job merge` syncs a PR that has no checks because it conflicts with its base, so a small conflict reaches the
   resolver. Protected and escalate paths are refused before any sync
   ([#186](https://github.com/jrcopeti/software-factory/pull/186)).
