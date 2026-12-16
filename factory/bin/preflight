@@ -3,8 +3,8 @@
 
 Usage: preflight [--planning] [--offline] [--leaks]
 
-Checks Python 3.10+, gh logged in, the factory labels, concurrency, the conflicts block, and the
-skills the agents read outside this repo: pr-tour, and humanizer when
+Checks Python 3.10+, gh logged in, the factory labels, a SHA-1 repository, concurrency, the
+conflicts block, and the skills the agents read outside this repo: pr-tour, and humanizer when
 `prose_paths` is not empty. --planning also checks the grilling and
 domain-modeling skills that plan-epic calls. Prints one line per check and
 exits 1 if any fails. With `frontend` true it also checks `agent-browser` is on PATH.
@@ -249,6 +249,10 @@ def main(argv):
             have = set(res.stdout.split())
             for label in CONFIG["labels"].values():
                 check(f"label {label}", label in have, f"gh label create {label}")
+    fmt = subprocess.run(["git", "rev-parse", "--show-object-format"], cwd=REPO, capture_output=True, text=True)
+    check("git repository uses SHA-1", fmt.stdout.strip() == "sha1",
+          f"this repository's object format is {fmt.stdout.strip() or 'unreadable'}: the factory works with SHA-1 "
+          "Git repositories for now")
     n = CONFIG["concurrency"]
     check("concurrency is a positive whole number", isinstance(n, int) and not isinstance(n, bool) and n >= 1,
           "set concurrency to a positive whole number (1 or more) in factory/config.json")
