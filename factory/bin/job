@@ -490,13 +490,13 @@ def round_base(job):
 
 
 def not_from_base(job, start, paths):
-    """The paths, leaving out each file that equals the version a merge in start..HEAD brought in from a commit
-    already on the base branch."""
-    merges = git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()
-    merged = [sha for line in merges for sha in line.split()[2:]
+    """The paths, leaving out each file a merge in start..HEAD brought in from a commit already on the base branch:
+    one the merge changed from its first parent that still equals that commit's version."""
+    merges = [line.split() for line in git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()]
+    merged = [(sha, changed_paths(job, f"{m[1]}..{m[0]}")) for m in merges for sha in m[2:]
               if git(job, "merge-base", "--is-ancestor", sha, f"origin/{BASE}", check=False).returncode == 0]
-    return [p for p in paths if all(git(job, "diff", "--quiet", sha, "HEAD", "--", p, check=False).returncode
-                                    for sha in merged)]
+    return [p for p in paths if not any(p in touched and git(job, "diff", "--quiet", sha, "HEAD", "--", p,
+                                                             check=False).returncode == 0 for sha, touched in merged)]
 
 
 def round_prose_files(job):
@@ -2028,7 +2028,7 @@ def cmd_resolve_check(job):
     passed = run([sys.executable, str(BIN / "gate"), job["id"]], check=False).returncode == 0
     job = sync(job)
     if not passed:
-        job.pop("small_conflict")
+        sc["merge"] = merge  # the fix pass's round began at the merge, so the reviewer pick measures from sc["head"]
         stage = route_next(job)[0]
         # no verdict for HEAD: job.json keeps small_conflict, so this command can run the gate again
         require(stage != "gate", f"the gate wrote no verdict for the merge commit {merge[:7]}; the job stays in gate: "
