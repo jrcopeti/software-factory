@@ -334,3 +334,6 @@ Round 4's reviews found that keeping only the first agent's name let the prose-w
 same commit without limit after the builder's re-run, since a re-run never counts as a new pass.
 Round 5 makes `fix.rerun` a list of the agents that re-ran, so each gets one re-run per round, with
 a test that loops the `brief-add` path twice.
+Round 5's code review found ADR 9 still giving one re-run and `max_fix_passes + 2` gates per round.
+Round 6 updates the ADR to one re-run per agent and `max_fix_passes + 3` gates, and adds an Open
+entry for row 6 (d)'s "once per round".

@@ -157,3 +157,8 @@ is specced, the step's spec names the file where it lives then.
 - **SHA-256 support:** GitHub's SHA-256 repositories are in public preview since 2026-12-03. The
   pin's 40-hex check in `job` and `preflight`'s object-format check are the places to change. Found
   in an extra review of step 6 (#266).
+- **Step 6's re-run wording:** row 6 (d) says a re-run of `fix.head` is allowed once per round. As
+  built, each agent (the builder and the prose-writer) gets one re-run per round, since a single
+  shared re-run either refused the agent that never used it or let one agent re-run without limit.
+  ADR 9's gate budget is updated to `max_fix_passes + 3` per round. The row is left as written for
+  the owner to reword. Found in step 6's review (#266).
