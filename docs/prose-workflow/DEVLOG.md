@@ -309,7 +309,7 @@ round don't refuse it. `checks_key()` moved to `factory/bin/checkskey.py`, which
 both import. Step 34a's gate-failure `brief-add` rule and its tests are gone.
 
 A brief-mode prose run inside a fix pass (the builder's fix added a `brief-add` fact) keeps the
-usual prose prompt; only a `fix`-mode run gets the fix-pass prompt. Nine new tests in
+usual prose prompt. Only a `fix`-mode run gets the fix-pass prompt. Nine new tests in
 `tests/test_fix_pass.py` drive `gate` and `job` with a `checks.sh` whose result depends on the
 worktree, and the gate-failure tests in `test_next`, `test_prose` and `test_resolve` now expect a
 fix pass in the same round.

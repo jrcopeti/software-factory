@@ -754,7 +754,7 @@ def fix_prompt(stage, n, k):
 
 
 def is_rerun(job, name):
-    """Whether a move to gate re-runs fix.head unchanged; refuses it when this round's one re-run is used.
+    """Whether a move to gate re-runs fix.head unchanged. Refuses it when this round's one re-run is used.
     name is the agent's file, build.md or prose.md."""
     fix = job.get("fix")
     if not fix or git(job, "rev-parse", "HEAD").stdout.strip() != fix["head"]:
