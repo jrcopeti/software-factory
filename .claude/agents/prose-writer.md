@@ -84,7 +84,10 @@ its last pass.
 - Fix the failure inside `prose.files` only.
 - Run the failing test before you hand back: that single test, never the full `checks.sh`.
 - Re-check and tick every `[prose]` acceptance criterion.
-- Commit and push, then add a Log entry for the fix pass under `### Round <N>` in prose.md.
+- Commit and push, then add a line for the fix pass under the existing `### Round <N>` heading in
+  prose.md's Log. Never add a second `### Round <N>` heading.
+- For a failure you judge flaky, you may write READY with no new commit, once per round, and the
+  gate re-runs the same commit. A second time is refused: commit a fix or write `STATUS: BLOCKED`.
 - When the failure can't be fixed inside `prose.files`, write `STATUS: BLOCKED` and name it.
 
 ## Commit and push

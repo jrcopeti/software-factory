@@ -32,7 +32,7 @@ route (script)       → reviewers + models from risk/surfaces via config.json
 worktree             → <type>/issue-<n>-<slug> from origin/<base>, type from intake
 spec-writer (models.spec-writer) → spec.md
 builder (models.builder)     → commits; the first push opens a draft PR "Closes #<n>"; updates the epic's PLAN/DEVLOG
-prose-writer (models.prose-writer) → only in a round with prose work (the first round it can run in a job with prose files, a round after a [prose] finding, new brief-add facts): writes them with the humanizer skill and only supported claims, ticks the [prose] criteria
+prose-writer (models.prose-writer) → only in a round with prose work (the first round it can run in a job with prose files, a round after a [prose] finding, new brief-add facts, a gate failure pinned on prose): writes them with the humanizer skill and only supported claims, ticks the [prose] criteria
 gate (script)        → checks.sh; a FAIL is a fix pass in the same round, no reviewers spawned: `job next` gives it to the
                        builder or the prose-writer, up to `max_fix_passes` passes, then needs-human
 reviewers (routing, surface_reviewers)   → code + spec + adversarial always, security on that surface, ux + ui only with a frontend;
