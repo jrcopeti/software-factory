@@ -59,7 +59,8 @@ _Avoid_: plan. Don't confuse it with `factory/bin/route`, which picks the agents
 
 **Prose-writer**:
 The agent that runs in the `prose` stage, before the gate, only in a round with prose work: the first round it can run in a job
-with prose files, a round after a review with a `[prose]` finding, or a round with new `brief-add` facts. It writes the files in `owners.prose` from the spec's Docs brief, `brief-add.md`, the spec and the
+with prose files, a round after a review with a `[prose]` finding, a round with new `brief-add` facts, or a gate
+failure pinned on prose. It writes the files in `owners.prose` from the spec's Docs brief, `brief-add.md`, the spec and the
 diff with the humanizer skill and states only claims they support. It never runs the full `checks.sh`, which
 the gate runs, but it may run a single test that reads a file it changed. It ticks the `[prose]`
 acceptance criteria in `prose.md`, which has the same shape as `build.md`, with a Log. After a small-conflict fix it only rewords what the branch changed and never changes a claim.
@@ -77,7 +78,6 @@ appends `{round, path, fact}` to `brief_add` in `job.json`. It works only in the
 with `owners`, and only for a path on `prose_paths`. A path not yet in `owners.prose` joins it. No command
 edits or removes an entry. `advance build → prose` and `advance review → prose` write the entries to
 `brief-add.md` for the prose-writer.
-After a gate failure whose log names a prose file, the current round needs an entry for that file.
 _Avoid_: Docs brief addendum
 
 **Owners**:
@@ -107,12 +107,22 @@ a `VERDICT: CHANGES` review with a missing or bad tag, or with no finding, as ma
 _Avoid_: finding owner
 
 **Round**:
-One build, gate and review pass inside a job.
+One build, gate and review pass inside a job. Gate fix passes happen inside the round, so rounds
+count review rounds.
 _Avoid_: iteration, attempt
 
 **Gate**:
 The deterministic check between build and review: the profile's checks and the protected paths.
 _Avoid_: CI, tests
+
+**Fix pass**:
+What a gate failure starts, inside the same round. `job next` pins the failure on the files changed
+since the last commit with a recorded `checks.sh` pass under the current checks key, or since the base
+when there is none. When only prose files changed, the prose-writer fixes it. Anything else, or no
+change at all, goes to the builder. After `max_fix_passes` passes in a round, the job goes to
+`needs-human`. Once per round, the same commit can go back to the gate unchanged, for a flaky failure.
+`job.json` records the pass as `fix`, and the next round clears it.
+_Avoid_: fix round
 
 **Auto-merge**:
 An opt-in setting, off by default, that lets `job merge` merge an approved pull request that has green
