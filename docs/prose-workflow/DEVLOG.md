@@ -410,3 +410,7 @@ every reviewer. New tests pin that an old job in `review` with empty `reviews` n
 reviewer, and that a review file from a reviewer the round didn't pick is ignored. Existing tests
 that advance `review → approve` now write a `checks.md` for HEAD. The dashboard still draws every
 routed reviewer's chip, now an Open entry in the plan.
+Round 6's adversarial review found that refusal a dead end: `job next` still named `approve`, and
+no other move out of `review` was allowed. Round 7 makes the route agree: with every review passed
+and HEAD past the gated commit, `job next` and `advance` pick `needs-human`, and the decision names
+the gated commit.
