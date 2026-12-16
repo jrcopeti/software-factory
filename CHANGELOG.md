@@ -43,8 +43,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
-- Later rounds run fewer reviewers. Round 1, any round that changed a file outside the job's prose files, and any round
-  after one with no reviews run every routed reviewer. A file a base merge brought in doesn't count as a change when the
+- Later rounds run fewer reviewers. Round 1, any round that changed a file outside the job's prose files, any round
+  after one with no reviews, and any round that doesn't start at the commit the last round's gate passed run every routed
+  reviewer. A file a base merge brought in doesn't count as a change when the
   base changed it, the file still equals the base's version, and none of the branch's own commits in the round
   touched it. Any other round runs `spec` plus each reviewer that said `VERDICT: CHANGES` in the round before, and
   `review → approve` needs only their reviews, on the commit the gate passed; a commit pushed during review sends the

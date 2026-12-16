@@ -414,3 +414,7 @@ Round 6's adversarial review found that refusal a dead end: `job next` still nam
 no other move out of `review` was allowed. Round 7 makes the route agree: with every review passed
 and HEAD past the gated commit, `job next` and `advance` pick `needs-human`, and the decision names
 the gated commit.
+Round 7's adversarial review found the pushed code could still reach a reduced pick: with a CHANGES
+review the job went on to prose or build, and after `job feedback` the next round started at the
+pushed commit, so its pick saw no code change and named `spec` alone. Round 8 names every routed
+reviewer when a round doesn't start at the commit the last round's gate passed.

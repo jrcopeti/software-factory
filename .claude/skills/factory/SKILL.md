@@ -39,7 +39,8 @@ reviewers (routing, surface_reviewers)   → code + spec + adversarial always, s
                        parallel, WAIT FOR ALL; a [build] finding → builder, only [prose] findings → prose-writer; then gate → reviewers
                        (a later round that changed only prose runs spec and the reviewers that said CHANGES; a file
                        the base changed, still at the version a base merge brought in and untouched by the branch's
-                       own commits, doesn't count; a round after one with no reviews runs every reviewer)
+                       own commits, doesn't count; a round after one with no reviews, or that doesn't start at the
+                       commit the last gate passed, runs every reviewer)
 approver (models.approver)      → APPROVE: PR ready, decision as PR comment, label labels.approved
                        ESCALATE: PR ready, decision as PR comment, label labels.needs_human
 pr-tour (pr_tour.model)     → on ESCALATE, and on APPROVE unless the factory merged the PR, when the PR changes more than `pr_tour.when_files_over` files: a reading tour for the owner
