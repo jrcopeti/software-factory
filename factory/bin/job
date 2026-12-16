@@ -491,10 +491,11 @@ def round_base(job):
 
 def not_from_base(job, start, paths):
     """The paths, leaving out each file a merge in start..HEAD brought in from a commit already on the base branch:
-    one the merge changed from its first parent, no non-merge commit of the branch in the span touched, and that
-    still equals that commit's version."""
+    one the merge changed from its first parent and the base side changed since the merge base, that no non-merge
+    commit of the branch in the span touched, and that still equals that commit's version."""
     merges = [line.split() for line in git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()]
-    merged = [(sha, changed_paths(job, f"{m[1]}..{m[0]}")) for m in merges for sha in m[2:]
+    merged = [(sha, set(changed_paths(job, f"{m[1]}..{m[0]}")) & set(changed_paths(job, f"{m[1]}...{sha}")))
+              for m in merges for sha in m[2:]
               if git(job, "merge-base", "--is-ancestor", sha, f"origin/{BASE}", check=False).returncode == 0]
     own = set(git(job, "log", "--no-merges", "--no-renames", "--name-only", "-z", "--format=", "HEAD", f"^{start}",
                   f"^origin/{BASE}").stdout.split("\0")) if merged else set()
