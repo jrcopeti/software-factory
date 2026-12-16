@@ -79,7 +79,8 @@ under Upgrading. Each entry links to the pull request that made it.
   to a `[prose]` one. Every round of a job with prose files goes through the prose-writer. `prose.md` has
   `build.md`'s shape, with a Log, and is no longer renamed to `prose-<k>.md`. The builder passes facts with `job brief-add` ([#245](https://github.com/jrcopeti/software-factory/pull/245)).
 - The spec's `## Files` and `## Docs brief` now decide the prose files, and `job owners` splits them by
-  `prose_paths` into `owners.prose`. `advance` refuses a leftover `## Docs brief` in `build.md` for these jobs
+  `prose_paths` into `owners.prose`. A `job brief-add` for a prose file the spec missed adds that file to
+  `owners.prose`. `advance` refuses a leftover `## Docs brief` in `build.md` for these jobs
   ([#243](https://github.com/jrcopeti/software-factory/pull/243)).
 - `preflight` checks for `agent-browser` when `frontend` is true. A UI or UX reviewer that can't open a changed page
   writes CHANGES when the branch is the cause. When the environment is, its Summary starts with "not looked at in
