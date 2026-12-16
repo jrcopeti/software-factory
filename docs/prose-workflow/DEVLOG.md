@@ -361,3 +361,20 @@ queues the rename in `advance` and makes it in `save`, after `job.json` is writt
 renames nothing, and drops round 3's fallback. Two tests cover a refused save and the conflict path
 after it; both fail on round 3's code. The same order in the `approved → gate|prose` branch is left
 as an Open entry in PLAN.md.
+
+## 2026-12-16: step 7 built (#269)
+
+`job next` and `advance gate → review` now pick the round's reviewers instead of naming every routed
+one. Round 1, and a round that changed a file outside `owners.prose` since `round_head`, get every
+routed reviewer. Any other round, including one where the builder committed nothing, gets `spec`
+plus each reviewer whose last-round review said `VERDICT: CHANGES`, so an unfixed `[build]` finding
+is always checked again. `job.reviews` holds the picked set, and `sync`, `missing_reviews`,
+`malformed_reviews`, the current round's `review_tags` and the review retry list read it through
+one `round_reviewers` helper, so `review → approve` passes with only the picked reviews. The
+base-merge rule from `round_prose_files` moved into a shared `not_from_base` helper, so the pick and
+the prose check drop the same merged-in files. Two calls the plan didn't spell out: an empty
+`job.reviews` means every routed reviewer, so a job saved before this change can't approve with no
+review, and a resolver's merge round is measured from `small_conflict.head`, the head before the
+merge, so a conflict settled differently from the base gets every routed reviewer while one that
+took the base's version doesn't. `tests/test_fewer_reviewers.py` drives each case through
+`job next` and `job advance`; no existing test needed a change.
