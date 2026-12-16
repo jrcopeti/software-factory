@@ -42,8 +42,9 @@ stop it, first.
    message names. Address each finding in a `VERDICT: CHANGES` file. Notes in
    `VERDICT: PASS` files are optional.
 5. When the prompt names a `feedback-*.md` file, read it: the user's feedback
-   after the job escalated. Read `decision.md` and every round folder too, so
-   you know the history. The feedback comes before the reviews and the spec
+   after the job escalated. Read `decision-<N>.md` (the decision the feedback
+   answers, set aside by `job feedback`) and every round folder too, so you
+   know the history. The feedback comes before the reviews and the spec
    where they disagree.
 6. Only when `<job folder>/job.json` has a `brain` key (without it, read no brain
    at all): the spec's `## Brain context` section, then the guidelines it lists
