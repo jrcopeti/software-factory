@@ -401,6 +401,7 @@ class NextTest(NextEnv):
 
     def test_review_all_pass(self):
         self.at("review", pr=5)
+        self.checks("PASS")
         for r in ("code", "adversarial"):
             self.review(r, "VERDICT: PASS\n")
         self.assert_next("approve", "approver", "<header> PR: #5. Final round: 1.")
@@ -610,6 +611,7 @@ class RouteTableTest(NextEnv):
 
     def test_review_all_pass_goes_to_approve(self):
         self.reviewed("VERDICT: PASS\n")
+        self.checks("PASS")
         self.assert_route("approve", "approver")
 
     def test_review_changes_with_only_build_findings_goes_to_build(self):
@@ -1011,6 +1013,7 @@ class AdvanceByIdTest(NextEnv):
 
     def test_advance_by_issue_number(self):
         self.at("review", pr=5)
+        self.checks("PASS")
         self.review("code", "VERDICT: PASS\n")
         self.review("adversarial", "VERDICT: PASS\n")
         res = self.job("advance", str(self.job_state()["issue"]), "approve")

@@ -130,6 +130,8 @@ class TaggedFindingsTest(Env):
 
     def test_all_pass_without_findings_goes_to_approve(self):
         self.setup_round()
+        head = self.git("rev-parse", "HEAD", cwd=self.repo / ".worktrees" / JOB)
+        (self.job_dir(JOB) / "round-1" / "checks.md").write_text(f"GATE: PASS\nCOMMIT: {head}\n")
         res = self.job("advance", JOB, "approve")
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.job_state()["stage"], "approve")

@@ -170,7 +170,7 @@ class FewerReviewersTest(NextEnv):
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
         merge = self.head()
         sc = {"base": self.git("rev-parse", "origin/main"), "head": head, "files": ["app.py"], "lines": 2,
-              "small_lines": 20, "merge": merge}
+              "small_lines": 20, "merge": merge, "round": 2}
         self.write_job(**{**self.job_state(), "round_head": merge, "small_conflict": sc})
 
     def test_a_resolver_round_that_settled_code_its_own_way_names_every_routed_reviewer(self):
@@ -191,6 +191,52 @@ class FewerReviewersTest(NextEnv):
     def test_a_resolver_round_that_took_the_base_names_spec(self):
         self.resolver_round("x = 'base'\n")
         self.gate_passes("reviewer-spec", ["spec"])
+
+    def test_the_round_after_a_resolver_round_is_not_measured_from_before_the_merge(self):
+        self.resolver_round("x = 'both'\n")
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+        for r in ("code", "spec"):
+            self.write(f"round-2/review-{r}.md", PASS)
+        self.write("round-2/review-adversarial.md",
+                   "VERDICT: CHANGES\n\n## Caused by this change\n1. [prose] README.md reword it\n")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 3.")
+        self.assertEqual(self.job_state()["round_head"], self.job_state()["small_conflict"]["merge"])
+        self.write_job(**{**self.job_state(), "stage": "gate"})
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes("reviewer-spec, reviewer-adversarial", ["spec", "adversarial"])
+
+    def test_approve_is_refused_when_head_moved_after_the_gate(self):
+        self.round_two()
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
+        self.write("round-2/review-code.md", PASS)
+        self.write("round-2/review-spec.md", PASS)
+        gated = self.head()
+        self.push({"app.py": "x = 3\n"})  # code pushed during review
+        res = self.job("advance", JOB, "approve")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(f"HEAD isn't the commit round 2's checks.md gated ({gated[:7]})", res.stderr)
+        self.assertEqual(self.job_state()["stage"], "review")
+
+    def test_an_old_job_in_review_with_no_picked_set_needs_every_routed_reviewer(self):
+        self.at("review", pr=5, agents=ROUTED, reviews={})
+        self.checks("PASS")
+        self.write("round-1/review-spec.md", PASS)
+        self.assert_next("review", "reviewer-code, reviewer-adversarial",
+                         "reviewer-code: Write round-1/review-code.md now. "
+                         "reviewer-adversarial: Write round-1/review-adversarial.md now.")
+        self.ok("sync", JOB)
+        self.assertEqual(self.job_state()["reviews"], {"code": "pending", "spec": "PASS", "adversarial": "pending"})
+
+    def test_a_review_from_a_reviewer_the_round_did_not_pick_is_ignored(self):
+        self.round_two()
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
+        self.write("round-2/review-code.md", PASS)
+        self.write("round-2/review-spec.md", PASS)
+        self.write("round-2/review-adversarial.md", "VERDICT: CHANGES\n\n## Caused by this change\n1. [build] no\n")
+        self.assert_next("approve", "approver", "<header> PR: #5. Final round: 2.")
+        self.assertEqual(self.job_state()["reviews"], {"code": "PASS", "spec": "PASS"})
 
 
 if __name__ == "__main__":
