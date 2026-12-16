@@ -273,6 +273,12 @@ def reviewers(job):
     return list(job["agents"]["reviewers"])
 
 
+def round_reviewers(job):
+    """The current round's reviewers: the routed ones that are keys of job.reviews, in routing order, or every
+    routed one when that leaves none."""
+    return [r for r in reviewers(job) if r in (job.get("reviews") or {})] or reviewers(job)
+
+
 # ---- Issue → issue.md ------------------------------------------------------
 
 
@@ -429,8 +435,9 @@ def sync(job):
         gate = header(rd / "checks.md").get("GATE") if (rd / "checks.md").exists() else None
         job["gate"] = gate
         if job["agents"] and job["stage"] in {"review", "approve", "approved", "merged", "needs-human"}:
+            names = round_reviewers(job)
             job["reviews"] = {}
-            for r in reviewers(job):
+            for r in names:
                 line = first_line(rd / f"review-{r}.md")
                 m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", line or "")
                 job["reviews"][r] = m.group(1) if m else ("pending" if line is None else "invalid")
@@ -482,17 +489,40 @@ def round_base(job):
     return job.get("round_head") or git(job, "merge-base", "HEAD", f"origin/{BASE}").stdout.strip()
 
 
-def round_prose_files(job):
-    """Prose files this round changed, from the round's first HEAD (the merge base for an older job), or from
-    fix.head once a gate failure in this round started a fix pass. A file that equals what a merge in the round
-    brought in from the base branch isn't the round's."""
-    start = job["fix"]["head"] if job.get("fix") else round_base(job)
-    paths = matching(changed_paths(job, f"{start}..HEAD"), CONFIG.get("prose_paths", []))
+def not_from_base(job, start, paths):
+    """The paths, leaving out each file that equals the version a merge in start..HEAD brought in from a commit
+    already on the base branch."""
     merges = git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()
     merged = [sha for line in merges for sha in line.split()[2:]
               if git(job, "merge-base", "--is-ancestor", sha, f"origin/{BASE}", check=False).returncode == 0]
     return [p for p in paths if all(git(job, "diff", "--quiet", sha, "HEAD", "--", p, check=False).returncode
                                     for sha in merged)]
+
+
+def round_prose_files(job):
+    """Prose files this round changed, from the round's first HEAD (the merge base for an older job), or from
+    fix.head once a gate failure in this round started a fix pass. A file that equals what a merge in the round
+    brought in from the base branch isn't the round's."""
+    start = job["fix"]["head"] if job.get("fix") else round_base(job)
+    return not_from_base(job, start, matching(changed_paths(job, f"{start}..HEAD"), CONFIG.get("prose_paths", [])))
+
+
+def pick_reviewers(job):
+    """The reviewers for the round about to be reviewed, in routing order: every routed one in round 1 or when the
+    round changed a file outside owners.prose (a merge from the base doesn't count), else spec plus each that said
+    VERDICT: CHANGES last round, or every routed one when that leaves none."""
+    routed, n = reviewers(job), job["round"]
+    if n <= 1:
+        return routed
+    sc = job.get("small_conflict") or {}
+    start = sc["head"] if sc.get("merge") and sc["merge"] == job.get("round_head") else round_base(job)
+    prose = (job.get("owners") or {}).get("prose", [])
+    if not_from_base(job, start, [p for p in changed_paths(job, f"{start}..HEAD") if p not in prose]):
+        return routed
+    last = round_dir(job, n - 1)
+    picked = [r for r in routed if r == "spec"
+              or re.fullmatch(r"VERDICT:\s*CHANGES", first_line(last / f"review-{r}.md") or "")]
+    return picked or routed
 
 
 def check_path(path, where):
@@ -660,7 +690,7 @@ def pr_state(job):
 
 def missing_reviews(job):
     rd = round_dir(job)
-    return [r for r in reviewers(job) if not (rd / f"review-{r}.md").exists()]
+    return [r for r in round_reviewers(job) if not (rd / f"review-{r}.md").exists()]
 
 
 def unfenced(text):
@@ -696,9 +726,11 @@ def review_findings(r, path):
 
 
 def review_tags(job, n):
-    """The tags of the findings in round n's VERDICT: CHANGES reviews."""
+    """The tags of the findings in round n's VERDICT: CHANGES reviews: the round's reviewers for the current round,
+    every routed one for an earlier round, where a reviewer that wasn't picked wrote no file."""
     rd = round_dir(job, n)
-    return {tag for r in (reviewers(job) if job["agents"] else [])
+    names = [] if not job["agents"] else round_reviewers(job) if n == job["round"] else reviewers(job)
+    return {tag for r in names
             if re.fullmatch(r"VERDICT:\s*CHANGES", first_line(rd / f"review-{r}.md") or "")
             for _, tag, _ in review_findings(r, rd / f"review-{r}.md")}
 
@@ -824,7 +856,7 @@ def review_problem(job, r, path):
 def malformed_reviews(job):
     """Each malformed review in the round, with its reason."""
     rd = round_dir(job)
-    found = {r: review_problem(job, r, rd / f"review-{r}.md") for r in reviewers(job)
+    found = {r: review_problem(job, r, rd / f"review-{r}.md") for r in round_reviewers(job)
              if (rd / f"review-{r}.md").exists()}
     return {r: why for r, why in found.items() if why}
 
@@ -969,7 +1001,7 @@ def advance(job, stage, why=None):
                 "checks.md was written for another commit; run the gate again")
         if stage == "review":
             require(h.get("GATE") == "PASS", "the gate didn't pass")
-            job["reviews"] = {r: "pending" for r in reviewers(job)}
+            job["reviews"] = {r: "pending" for r in pick_reviewers(job)}
         else:
             require(h.get("GATE") == "FAIL", "the gate passed")
             want, k, _ = fix_target(job)
@@ -1235,7 +1267,7 @@ def stage_route(job):
         if not verdict:
             return "gate", f"factory/bin/gate {jid}", "none"
         if h["GATE"] == "PASS":
-            return "review", ", ".join(f"reviewer-{r}" for r in reviewers(job)), f"<header> Review round {n}."
+            return "review", ", ".join(f"reviewer-{r}" for r in pick_reviewers(job)), f"<header> Review round {n}."
         target, k, since = fix_target(job)
         if target == "needs-human":
             return "needs-human", "none", "none"
@@ -1243,7 +1275,7 @@ def stage_route(job):
     if old == "review":
         missing, bad = missing_reviews(job), malformed_reviews(job)
         if missing or bad:
-            todo = [r for r in reviewers(job) if r in missing or r in bad]
+            todo = [r for r in round_reviewers(job) if r in missing or r in bad]
             lines = [f"reviewer-{r}: Write round-{n}/review-{r}.md now." if r in missing
                      else f"reviewer-{r}: Rewrite round-{n}/review-{r}.md: {bad[r]}." for r in todo]
             return "review", ", ".join(f"reviewer-{r}" for r in todo), " ".join(lines)
