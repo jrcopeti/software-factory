@@ -514,13 +514,17 @@ def pick_reviewers(job):
     """The reviewers for the round about to be reviewed, in routing order: every routed one in round 1 or when the
     round changed a file outside owners.prose that not_from_base keeps, or last round wrote no review, else spec
     plus each that said VERDICT: CHANGES last round, or every routed one when that leaves none. A resolver round
-    (small_conflict.round) is measured from the head before the merge and counts the conflicted files too."""
+    (small_conflict.round) is measured from the head before the merge and counts the conflicted files too. A round
+    that doesn't start at the commit last round's gate passed (code pushed during review) gets every routed one."""
     routed, n = reviewers(job), job["round"]
     if n <= 1:
         return routed
     sc = job.get("small_conflict") or {}
     resolver = sc.get("round") == n  # the round began at a resolver's merge
     start = sc["head"] if resolver else round_base(job)
+    gated = round_dir(job, n - 1) / "checks.md"
+    if not gated.exists() or header(gated).get("COMMIT") != start:  # code reached the branch after last round's gate
+        return routed
     prose = (job.get("owners") or {}).get("prose", [])
     paths = changed_paths(job, f"{start}..HEAD") + (sc["files"] if resolver else [])  # a conflict kept as the branch's
     if not_from_base(job, start, [p for p in paths if p not in prose]):
@@ -754,8 +758,8 @@ def head_moved(job):
 
 def review_target(job):
     """Where a review round goes once every routed review is in and well-formed: approve when all pass on the
-    gated commit, needs-human when HEAD moved after the gate or at the round limit, build for any [build] finding,
-    else prose."""
+    gated commit, needs-human when all pass but HEAD moved after the gate, or at the round limit, build for any
+    [build] finding, else prose. The next round's pick names every reviewer when HEAD moved."""
     tags = review_tags(job, job["round"])
     if not tags:
         return "needs-human" if head_moved(job) else "approve"
