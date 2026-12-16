@@ -21,6 +21,7 @@
     "factory/bin/dashboard",
     "factory/bin/gate",
     "factory/bin/job",
+    "factory/bin/checkskey.py",
     "factory/bin/leakcheck.py",
     "factory/bin/preflight",
     "factory/bin/route",
