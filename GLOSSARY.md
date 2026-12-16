@@ -118,10 +118,13 @@ _Avoid_: CI, tests
 **Fix pass**:
 What a gate failure starts, inside the same round. `job next` pins the failure on the files changed
 since the last commit with a recorded `checks.sh` pass under the current checks key, or since the base
-when there is none. When only prose files changed, the prose-writer fixes it. Anything else, or no
-change at all, goes to the builder. After `max_fix_passes` passes in a round, the job goes to
-`needs-human`. Once per round, the same commit can go back to the gate unchanged, for a flaky failure.
-`job.json` records the pass as `fix`, and the next round clears it.
+when there is none. It skips a pass recorded on the failed commit itself, so a leak-check or
+protected-path failure in a prose file still goes to the prose-writer. When only prose files changed,
+the prose-writer fixes it. Anything else, or no change at all, goes to the builder. A gate failure after
+`max_fix_passes` passes in a round sends the job to `needs-human`. Once per round, the same commit can
+go back to the gate unchanged, for a flaky failure. `fix.rerun` in `job.json` records which agent
+(`build` or `prose`) used that re-run, and only that agent is refused a second one. `job.json` records
+the pass as `fix`, and the next round clears it.
 _Avoid_: fix round
 
 **Auto-merge**:
