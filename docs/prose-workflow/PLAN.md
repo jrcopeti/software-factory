@@ -178,6 +178,11 @@ is specced, the step's spec names the file where it lives then.
 - **Step 7's both-sides base merge:** when the base and the branch both changed a file and the
   builder's merge of the base keeps the base's version, the branch's reviewed change is dropped,
   and `not_from_base` counts the file as merged in. If nothing else in the round is outside
-  `owners.prose`, only `spec` reviews it. Requirements 3 and 4 allow this. A fix could count a
-  merged file as the branch's whenever the merge result differs from the branch side. Found in
-  step 7's round 5 review (#269).
+  `owners.prose`, only `spec` reviews it. Step 7's spec allows this: a file that equals the version
+  a merge in the round brought in from a commit already on the base isn't a change of the round. A
+  fix could count a merged file as the branch's whenever the merge result differs from the branch
+  side. Found in step 7's round 5 review (#269).
+- **The dashboard's reviewer chips after step 7:** `factory/dashboard.html` draws a chip for every
+  routed reviewer (`job.agents.reviewers`), not for the round's picked set (`job.reviews`). In a
+  round that runs fewer reviewers, the ones not picked show as pending, and the round never shows
+  as settled. It is a UI change, left for a later step. Found in #269's review.

@@ -377,7 +377,7 @@ the prose check drop the same merged-in files. Two calls the plan didn't spell o
 review, and a resolver's merge round is measured from `small_conflict.head`, the head before the
 merge, so a conflict settled differently from the base gets every routed reviewer while one that
 took the base's version doesn't. `tests/test_fewer_reviewers.py` drives each case through
-`job next` and `job advance`; no existing test needed a change.
+`job next` and `job advance`.
 Round 1's adversarial review found two gaps. A resolver round whose gate failed on the merge commit
 lost `small_conflict`, so a later prose-only fix got `spec` alone; `resolve-check` now keeps it with
 `merge` set. And after any base merge, a code file the branch deleted or reverted to the base's
@@ -401,3 +401,12 @@ the same gap in `round_prose_files`.
 Round 5's adversarial review passed and named one case the spec allows: a base merge that keeps the
 base's version of a file both sides changed drops the branch's reviewed change, and the round can
 get `spec` alone. The owner put it in the plan's Open list.
+Round 6 follows the owner's PR review. `review → approve` now refuses when HEAD isn't the commit
+the round's `checks.md` gated, so code pushed during review can't reach approve under a reduced
+pick. The resolver round is marked by `small_conflict.round`, set when `approved → gate|prose`
+starts it: before, `small_conflict.merge == round_head` also matched the round after it, whose
+`round_head` is still the merge commit, so that round counted the conflicted files again and got
+every reviewer. New tests pin that an old job in `review` with empty `reviews` needs every routed
+reviewer, and that a review file from a reviewer the round didn't pick is ignored. Existing tests
+that advance `review → approve` now write a `checks.md` for HEAD. The dashboard still draws every
+routed reviewer's chip, now an Open entry in the plan.
