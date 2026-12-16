@@ -355,7 +355,7 @@ class ResolveTest(Env):
         self.assertNotEqual(res.returncode, 0)
         state = self.job_state()
         self.assertEqual((state["stage"], state["round"]), ("build", 2))
-        self.assertEqual(state["fix"], {"head": self.git("rev-parse", "HEAD", cwd=wt), "passes": 1, "rerun": None})
+        self.assertEqual(state["fix"], {"head": self.git("rev-parse", "HEAD", cwd=wt), "passes": 1, "rerun": []})
         self.assertEqual(self.tip(), self.pushed_tip)
         self.assertNotIn("small_conflict", state)
 

@@ -55,7 +55,7 @@ class NextEnv(Env):
     def past_max_fix_passes(self):
         """A job in gate whose fix passes are used up, with a failed gate on a new commit."""
         self.set_config(max_fix_passes=1)
-        self.at("gate", pr=5, fix={"head": self.git("rev-parse", "origin/main"), "passes": 1, "rerun": None})
+        self.at("gate", pr=5, fix={"head": self.git("rev-parse", "origin/main"), "passes": 1, "rerun": []})
         self.checks("FAIL")
 
     def to_prose(self):

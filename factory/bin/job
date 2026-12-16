@@ -743,6 +743,7 @@ def fix_pin(job, f):
 
 
 def max_fix_passes():
+    """max_fix_passes from config.json, or a refusal naming the key when it isn't a positive whole number."""
     value = CONFIG.get("max_fix_passes")
     require(isinstance(value, int) and not isinstance(value, bool) and value >= 1,
             f"max_fix_passes must be a positive whole number (1 or more) in factory/config.json, not {value!r}"
@@ -773,20 +774,20 @@ def fix_prompt(stage, n, k, since):
 
 def is_rerun(job, stage):
     """Whether a move to gate re-runs fix.head unchanged. Refuses it when stage (build or prose) already used
-    this round's re-run."""
+    its one re-run this round."""
     fix = job.get("fix")
     if not fix or git(job, "rev-parse", "HEAD").stdout.strip() != fix["head"]:
         return False
-    require(fix.get("rerun") != stage, f"HEAD is still {fix['head'][:7]}, the commit the gate failed on, and this "
-                                       f"round's one re-run is used: commit a fix and push it, or write STATUS: "
+    require(stage not in fix["rerun"], f"HEAD is still {fix['head'][:7]}, the commit the gate failed on, and your "
+                                       f"one re-run is used this round: commit a fix and push it, or write STATUS: "
                                        f"BLOCKED in {stage}.md")
     return True
 
 
 def start_rerun(job, stage):
-    """Record that stage (build or prose) used the round's one re-run, unless the other agent already did, and set
-    the failed checks.md and checks.log aside as checks-rerun.*, so the route runs the gate on the same commit."""
-    job["fix"]["rerun"] = job["fix"].get("rerun") or stage
+    """Record that stage (build or prose) used its one re-run this round, and set the failed checks.md and
+    checks.log aside as checks-rerun.*, so the route runs the gate on the same commit."""
+    job["fix"]["rerun"].append(stage)
     for ext in ("md", "log"):
         old = round_dir(job) / f"checks.{ext}"
         if old.exists():
@@ -971,7 +972,7 @@ def advance(job, stage, why=None):
                 escalate(job, f"The gate failed in round {job['round']} after the allowed fix passes (max_fix_passes). "
                               f"See round-{job['round']}/checks.md.")
             else:
-                job["fix"] = {"head": h["COMMIT"], "passes": k, "rerun": (job.get("fix") or {}).get("rerun")}
+                job["fix"] = {"head": h["COMMIT"], "passes": k, "rerun": (job.get("fix") or {}).get("rerun", [])}
                 if stage == "prose":
                     start_prose(job, job["owners"]["prose"], "fix")
 
