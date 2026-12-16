@@ -150,3 +150,10 @@ is specced, the step's spec names the file where it lives then.
   A process the builder left in the background (a test run, a file watcher) can change a tracked
   file mid-run and restore it, and the PASS still counts. Today only the agents' "still running"
   rule guards it. Found in an extra security review of step 5 (#264).
+- **A `gh` outage costs a fix pass:** when the PR body can't be read, the gate's leak check reports
+  it as a finding, so the gate FAILs and the failure starts a fix pass. This predates step 6. It needs
+  a decision on how infrastructure errors fit the gate's verdicts. Found in an extra review of step 6
+  (#266).
+- **SHA-256 support:** GitHub's SHA-256 repositories are in public preview since 2026-12-03. The
+  pin's 40-hex check in `job` and `preflight`'s object-format check are the places to change. Found
+  in an extra review of step 6 (#266).
