@@ -293,3 +293,23 @@ give their verdict, and a stop with `stop_hook_active` says when its run wasn't 
 more tests pin the sha match, the protected-path check on a reused pass, a run that commits or
 leaves a file, exit values that aren't the integer 0, unreadable lines before a pass, the restored
 final newline and an unwritable `events.jsonl`.
+
+## 2026-12-16: step 6 built (#266)
+
+A gate failure is now a fix pass inside its round. `job next` pins it on the files changed between
+the last commit with a recorded `checks.sh` PASS under the current checks key and the failed commit,
+or the merge base when there is none. A line whose sha isn't 40 lowercase hex never reaches `git`.
+When every changed file is in `owners.prose`, the new `gate → prose` move hands the fix to the
+prose-writer in a new `fix` mode. Anything else, or no change at all, goes to the builder.
+`job.json` records `fix: {head, passes, rerun}`, and `next_round` clears it. The failure that would
+start pass `max_fix_passes + 1` goes to needs-human, and `round_limit` no longer applies to a gate
+failure. One re-run of the failed commit is allowed per round, for a flaky failure. During a fix
+pass the builder's prose-edit check starts at `fix.head`, so the writer's earlier commits in the
+round don't refuse it. `checks_key()` moved to `factory/bin/checkskey.py`, which `gate` and `job`
+both import. Step 34a's gate-failure `brief-add` rule and its tests are gone.
+
+A brief-mode prose run inside a fix pass (the builder's fix added a `brief-add` fact) keeps the
+usual prose prompt; only a `fix`-mode run gets the fix-pass prompt. Nine new tests in
+`tests/test_fix_pass.py` drive `gate` and `job` with a `checks.sh` whose result depends on the
+worktree, and the gate-failure tests in `test_next`, `test_prose` and `test_resolve` now expect a
+fix pass in the same round.

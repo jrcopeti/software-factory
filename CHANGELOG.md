@@ -28,6 +28,8 @@ under Upgrading. Each entry links to the pull request that made it.
 - A job parked in `needs-human` before you update has no move recorded in `events.jsonl`, so `job advance <id> build`
   refuses it: unblock it with `job feedback`. A custom orchestrator must follow `job next`, because `job advance`
   refuses any other stage ([#263](https://github.com/jrcopeti/software-factory/pull/263)).
+- Add `max_fix_passes` to `factory/config.json`, or `job` fails on a gate failure
+  ([#266](https://github.com/jrcopeti/software-factory/pull/266)).
 
 ### Added
 
@@ -41,6 +43,11 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- A gate failure is a fix pass inside the round, not a new round. It is pinned on the files changed since the last
+  commit with a recorded `checks.sh` pass: prose-only changes go to the prose-writer, and anything else goes to the
+  builder. It runs up to `max_fix_passes` times and then goes to `needs-human`, with one re-run of an unchanged commit
+  per round. The rule that made the builder `brief-add` a prose file named in the gate log is gone
+  ([#266](https://github.com/jrcopeti/software-factory/pull/266)).
 - The builder's stop hook runs `checks.sh` on every stop and records each run on a clean, unchanged worktree in
   `factory/jobs/<id>/events.jsonl`. The gate reuses a recorded pass for the same commit and checks key (the main
   checkout's `checks.sh` and the config keys it names) and still runs the protected-path check, and the leak check
