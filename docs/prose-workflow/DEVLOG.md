@@ -418,3 +418,18 @@ Round 7's adversarial review found the pushed code could still reach a reduced p
 review the job went on to prose or build, and after `job feedback` the next round started at the
 pushed commit, so its pick saw no code change and named `spec` alone. Round 8 names every routed
 reviewer when a round doesn't start at the commit the last round's gate passed.
+
+## 2026-12-16: step 8 built (#270)
+
+In brief mode the prose-writer now reads every file in `prose.files` for claims the branch diff
+makes false and fixes each one even when the Docs brief doesn't name it, with only supported claims,
+and lists each fix under `## Changes` in `prose.md`. The wording matches `reviewer-spec`'s "makes
+false", so the writer's duty and the reviewer's read the same. Conflict mode stays reword-only, and
+`factory/conventions.md` Public prose states the rule in one bullet. A new test in
+`tests/test_prose.py` pins the rule in brief mode, its absence from conflict mode, and the
+conventions bullet. `CHANGELOG.md` was the builder's, not the prose-writer's: the step's row said
+the Docs brief would ask the prose-writer, but `CHANGELOG.md` isn't on `prose_paths`. The #243 and
+#245 Changed entries no longer mention the addendum, which stays only in the #245 Upgrading line.
+Other stale Unreleased lines without "addendum" were left for a small CHANGELOG cleanup: the #245
+sentence that every round goes through the prose-writer, and the #220 entry about a `## Docs brief`
+in `build.md`.
