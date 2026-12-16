@@ -5,6 +5,7 @@
     "enabled": true
   },
   "max_rounds": 3,
+  "max_fix_passes": 2,
   "conflicts": {
     "small_lines": 20,
     "model": "sonnet"
@@ -75,7 +76,7 @@
       "ui": "sonnet"
     },
     "security": {
-      "security": "sonnet"
+      "security": "opus"
     }
   },
   "protected_paths": [
