@@ -505,21 +505,21 @@ def not_from_base(job, start, paths):
 
 def round_prose_files(job):
     """Prose files this round changed, from the round's first HEAD (the merge base for an older job), or from
-    fix.head once a gate failure in this round started a fix pass. A file that equals what a merge in the round
-    brought in from the base branch isn't the round's."""
+    fix.head once a gate failure in this round started a fix pass, less the files not_from_base leaves out."""
     start = job["fix"]["head"] if job.get("fix") else round_base(job)
     return not_from_base(job, start, matching(changed_paths(job, f"{start}..HEAD"), CONFIG.get("prose_paths", [])))
 
 
 def pick_reviewers(job):
     """The reviewers for the round about to be reviewed, in routing order: every routed one in round 1 or when the
-    round changed a file outside owners.prose (a merge from the base doesn't count) or last round wrote no review,
-    else spec plus each that said VERDICT: CHANGES last round, or every routed one when that leaves none."""
+    round changed a file outside owners.prose that not_from_base keeps, or last round wrote no review, else spec
+    plus each that said VERDICT: CHANGES last round, or every routed one when that leaves none. A resolver round
+    (small_conflict.round) is measured from the head before the merge and counts the conflicted files too."""
     routed, n = reviewers(job), job["round"]
     if n <= 1:
         return routed
     sc = job.get("small_conflict") or {}
-    resolver = sc.get("merge") and sc["merge"] == job.get("round_head")  # the round began at a resolver's merge
+    resolver = sc.get("round") == n  # the round began at a resolver's merge
     start = sc["head"] if resolver else round_base(job)
     prose = (job.get("owners") or {}).get("prose", [])
     paths = changed_paths(job, f"{start}..HEAD") + (sc["files"] if resolver else [])  # a conflict kept as the branch's
@@ -1032,6 +1032,11 @@ def advance(job, stage, why=None):
         check_reviews_done(job)
         want = review_target(job)
         require(stage == want, f"round {job['round']} of {job['round_limit']}: the reviews send the job to {want}")
+        if stage == "approve":  # code pushed during review was never gated, and maybe never reviewed
+            checks = round_dir(job) / "checks.md"
+            gated = header(checks).get("COMMIT") if checks.exists() else None
+            require(gated == git(job, "rev-parse", "HEAD").stdout.strip(),
+                    f"HEAD isn't the commit round {job['round']}'s checks.md gated ({(gated or 'none')[:7]})")
         changes = [r for r, v in job["reviews"].items() if v == "CHANGES"]
         if stage == "needs-human":
             escalate(job, f"Review rounds exhausted. Outstanding CHANGES in round-{job['round']}/ "
@@ -1057,6 +1062,7 @@ def advance(job, stage, why=None):
         job["small_conflict"].pop("checked")
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
         next_round(job)
+        job["small_conflict"]["round"] = job["round"]  # the resolver round, which pick_reviewers measures from head
         label("issue", job["issue"], remove=LABELS["approved"])
         if stage == "prose":
             start_prose(job, matching(job["small_conflict"]["files"], CONFIG.get("prose_paths", [])), "conflict")
@@ -2036,7 +2042,7 @@ def cmd_resolve_check(job):
     passed = run([sys.executable, str(BIN / "gate"), job["id"]], check=False).returncode == 0
     job = sync(job)
     if not passed:
-        sc["merge"] = merge  # the fix pass's round began at the merge, so the reviewer pick measures from sc["head"]
+        sc["merge"] = merge  # the round began at the merge and the fix pass stays in it: the pick measures from head
         stage = route_next(job)[0]
         # no verdict for HEAD: job.json keeps small_conflict, so this command can run the gate again
         require(stage != "gate", f"the gate wrote no verdict for the merge commit {merge[:7]}; the job stays in gate: "
