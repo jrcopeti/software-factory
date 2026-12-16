@@ -123,3 +123,10 @@ is specced, the step's spec names the file where it lives then.
   move it prints the usual `<header>` line. `job next` can't tell "no agent has run yet" from "the
   agent ran and wrote nothing", so the orchestrator has to send the usual header on a first spawn.
   Found in step 5's run (#264).
+- **A forged checks record:** `factory/bin/gate` skips `checks.sh` when `events.jsonl` holds a
+  `kind: "checks"` PASS for the same sha and key, and any agent with Bash can append such a line to
+  its job's file. An agent that sets PATH or the environment for its own stop hook can also get an
+  honest-looking PASS. The builder already controls the worktree, and CI still runs `checks.sh` on
+  the PR, so a forged line can't merge a red branch unseen, but the factory gate's PASS then proves
+  less than it says. A fix could keep the records out of the agents' reach, or sign them. Found in
+  step 5's review (#264).
