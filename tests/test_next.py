@@ -863,6 +863,30 @@ class RouteTableTest(NextEnv):
         self.assertEqual(self.job_state()["stage"], "build")
         self.assertEqual(self.stages(), ["build"])
 
+    def assert_feedback_runs_the_approver_again(self, stage, decision):
+        """A job in stage with this decision.md, sent back with feedback: the decision is set aside and the
+        approver runs after the next round passes review."""
+        self.at(stage, pr=5)
+        self.write("decision.md", decision)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual((self.d / "decision-1.md").read_text(), decision)
+        self.assertFalse((self.d / "decision.md").exists())
+        self.ready_build(2)
+        self.ok("advance", JOB)
+        self.checks("PASS", 2)
+        self.ok("advance", JOB)
+        self.write("round-2/review-code.md", "VERDICT: PASS\n")
+        self.write("round-2/review-adversarial.md", "VERDICT: PASS\n")
+        self.ok("advance", JOB)
+        self.assertEqual(self.stages(), ["build", "gate", "review", "approve"])
+        self.assert_next("approve", "approver", "<header> PR: #5. Final round: 2.")
+
+    def test_feedback_on_an_escalated_job_runs_the_approver_again(self):
+        self.assert_feedback_runs_the_approver_again("needs-human", "ESCALATE\n\nThe owner decides.\n")
+
+    def test_feedback_on_an_approved_job_runs_the_approver_again(self):
+        self.assert_feedback_runs_the_approver_again("approved", "APPROVE\n\nFine.\n")
+
     # ---- no move, no event
 
     def test_advance_without_a_stage_refuses_when_next_keeps_the_stage(self):
