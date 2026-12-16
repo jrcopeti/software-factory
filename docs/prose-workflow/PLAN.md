@@ -117,3 +117,9 @@ is specced, the step's spec names the file where it lives then.
   "report it and stop" line and `resolve-check`, which reruns the gate and pushes from `gate`,
   describe the recovery of an unpushed resolver merge slightly differently. Found in step 4b's
   review (#263).
+- **A retry prompt on the first spawn:** right after `job advance` moves a job into `spec` or
+  `review`, `job next` prints a retry prompt as if an agent had already run: "spec.md doesn't
+  exist" for the spec-writer, and "Write round-N/review-<r>.md now." for each reviewer. Before the
+  move it prints the usual `<header>` line. `job next` can't tell "no agent has run yet" from "the
+  agent ran and wrote nothing", so the orchestrator has to send the usual header on a first spawn.
+  Found in step 5's run (#264).
