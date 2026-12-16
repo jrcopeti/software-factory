@@ -122,6 +122,33 @@ class FewerReviewersTest(NextEnv):
         self.push({"README.md": "# Reworded\n"})  # round 3, after the owner's feedback
         self.gate_passes(EVERY, ["code", "spec", "adversarial"])
 
+    def undo_inside_base_merge(self, name, before, undo):
+        """Round 2 undoes round 1's reviewed change to name inside its merge of a base commit that doesn't touch name,
+        setting it to undo, or deleting it when undo is None, and edits prose."""
+        self.round_two(code=PASS)
+        if before is not None:
+            self.base_commit({name: before})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.push({name: "reviewed = 2\n"})  # round 1's reviewed change
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.base_commit({"other.py": "y = 1\n"})
+        self.git("merge", "-q", "--no-commit", "--no-ff", "origin/main", cwd=self.wt)
+        if undo is None:
+            self.git("rm", "-q", name, cwd=self.wt)
+        else:
+            (self.wt / name).write_text(undo)
+            self.git("add", name, cwd=self.wt)
+        self.git("commit", "-q", "--no-edit", cwd=self.wt)
+        self.push({"README.md": "# Reworded\n"})
+
+    def test_reverting_reviewed_code_inside_a_base_merge_names_every_routed_reviewer(self):
+        self.undo_inside_base_merge("core.py", "reviewed = 1\n", "reviewed = 1\n")
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
+    def test_deleting_a_reviewed_file_inside_a_base_merge_names_every_routed_reviewer(self):
+        self.undo_inside_base_merge("feature.py", None, None)
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
     def test_a_picked_reviewers_malformed_review_is_reported(self):
         self.round_two()
         self.push({"README.md": "# Reworded\n"})
