@@ -389,3 +389,8 @@ that kept the branch's side of a code conflict left no change since `small_confl
 builder's revert of reviewed code was dropped when a later base merge landed the file on the base's
 version. Round 3 adds the conflicted files to a resolver round's paths, and the base-merge rule keeps
 any file a non-merge commit of the branch touched in the span.
+Round 3's adversarial review found two more, and the owner's feedback asked round 4 to fix both: the
+branch's own commits were listed without `-z`, so a file whose name git quotes (non-ASCII, `"`) never
+matched and its revert still counted as merged in; and a round after one that ended without reviews
+(at the gate or blocked) could get `spec` alone for code no reviewer read. Round 4 reads that list with
+`-z`, and names every routed reviewer when round n-1 has no review file.
