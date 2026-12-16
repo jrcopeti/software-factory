@@ -357,7 +357,7 @@ class ResolveTest(Env):
         self.assertEqual((state["stage"], state["round"]), ("build", 2))
         self.assertEqual(state["fix"], {"head": self.git("rev-parse", "HEAD", cwd=wt), "passes": 1, "rerun": []})
         self.assertEqual(self.tip(), self.pushed_tip)
-        self.assertNotIn("small_conflict", state)
+        self.assertEqual(state["small_conflict"]["merge"], self.git("rev-parse", "HEAD", cwd=wt))
 
     def test_a_gate_that_writes_no_verdict_keeps_the_conflict_and_resolve_check_runs_it_again(self):
         wt = self.at_small_conflict()

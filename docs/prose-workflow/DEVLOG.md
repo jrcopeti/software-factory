@@ -361,3 +361,60 @@ queues the rename in `advance` and makes it in `save`, after `job.json` is writt
 renames nothing, and drops round 3's fallback. Two tests cover a refused save and the conflict path
 after it; both fail on round 3's code. The same order in the `approved → gate|prose` branch is left
 as an Open entry in PLAN.md.
+
+## 2026-12-16: step 7 built (#269)
+
+`job next` and `advance gate → review` now pick the round's reviewers instead of naming every routed
+one. Round 1, and a round that changed a file outside `owners.prose` since `round_head`, get every
+routed reviewer. Any other round, including one where the builder committed nothing, gets `spec`
+plus each reviewer whose last-round review said `VERDICT: CHANGES`, so an unfixed `[build]` finding
+is always checked again. `job.reviews` holds the picked set, and `sync`, `missing_reviews`,
+`malformed_reviews`, the current round's `review_tags` and the review retry list read it through
+one `round_reviewers` helper, so `review → approve` passes with only the picked reviews. The
+base-merge rule from `round_prose_files` moved into a shared `not_from_base` helper, so the pick and
+the prose check drop the same merged-in files. Two calls the plan didn't spell out: an empty
+`job.reviews` means every routed reviewer, so a job saved before this change can't approve with no
+review, and a resolver's merge round is measured from `small_conflict.head`, the head before the
+merge, so a conflict settled differently from the base gets every routed reviewer while one that
+took the base's version doesn't. `tests/test_fewer_reviewers.py` drives each case through
+`job next` and `job advance`.
+Round 1's adversarial review found two gaps. A resolver round whose gate failed on the merge commit
+lost `small_conflict`, so a later prose-only fix got `spec` alone; `resolve-check` now keeps it with
+`merge` set. And after any base merge, a code file the branch deleted or reverted to the base's
+version was dropped as merged in; the base-merge rule now drops only files the merge itself changed,
+for the pick and for `round_prose_files` alike.
+Round 2 also changed one assertion in `tests/test_resolve.py`, which expected `small_conflict` gone
+after a failed gate on the merge commit. Round 2's adversarial review found two more gaps: a resolver
+that kept the branch's side of a code conflict left no change since `small_conflict.head`, and a
+builder's revert of reviewed code was dropped when a later base merge landed the file on the base's
+version. Round 3 adds the conflicted files to a resolver round's paths, and the base-merge rule keeps
+any file a non-merge commit of the branch touched in the span.
+Round 3's adversarial review found two more, and the owner's feedback asked round 4 to fix both: the
+branch's own commits were listed without `-z`, so a file whose name git quotes (non-ASCII, `"`) never
+matched and its revert still counted as merged in; and a round after one that ended without reviews
+(at the gate or blocked) could get `spec` alone for code no reviewer read. Round 4 reads that list with
+`-z`, and names every routed reviewer when round n-1 has no review file.
+Round 4's adversarial review found that a builder could undo reviewed code inside its own merge
+commit of the base, in a file the base never touched, and the round still read as prose-only. Round 5
+drops a merged file only when the base side also changed it since the merge base, which also covers
+the same gap in `round_prose_files`.
+Round 5's adversarial review passed and named one case the spec allows: a base merge that keeps the
+base's version of a file both sides changed drops the branch's reviewed change, and the round can
+get `spec` alone. The owner put it in the plan's Open list.
+Round 6 follows the owner's PR review. `review → approve` now refuses when HEAD isn't the commit
+the round's `checks.md` gated, so code pushed during review can't reach approve under a reduced
+pick. The resolver round is marked by `small_conflict.round`, set when `approved → gate|prose`
+starts it: before, `small_conflict.merge == round_head` also matched the round after it, whose
+`round_head` is still the merge commit, so that round counted the conflicted files again and got
+every reviewer. New tests pin that an old job in `review` with empty `reviews` needs every routed
+reviewer, and that a review file from a reviewer the round didn't pick is ignored. Existing tests
+that advance `review → approve` now write a `checks.md` for HEAD. The dashboard still draws every
+routed reviewer's chip, now an Open entry in the plan.
+Round 6's adversarial review found that refusal a dead end: `job next` still named `approve`, and
+no other move out of `review` was allowed. Round 7 makes the route agree: with every review passed
+and HEAD past the gated commit, `job next` and `advance` pick `needs-human`, and the decision names
+the gated commit.
+Round 7's adversarial review found the pushed code could still reach a reduced pick: with a CHANGES
+review the job went on to prose or build, and after `job feedback` the next round started at the
+pushed commit, so its pick saw no code change and named `spec` alone. Round 8 names every routed
+reviewer when a round doesn't start at the commit the last round's gate passed.

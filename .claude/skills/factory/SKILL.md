@@ -37,6 +37,10 @@ gate (script)        → checks.sh; a FAIL is a fix pass in the same round, no r
                        builder or the prose-writer, up to `max_fix_passes` passes, then needs-human
 reviewers (routing, surface_reviewers)   → code + spec + adversarial always, security on that surface, ux + ui only with a frontend;
                        parallel, WAIT FOR ALL; a [build] finding → builder, only [prose] findings → prose-writer; then gate → reviewers
+                       (a later round that changed only prose runs spec and the reviewers that said CHANGES; a file
+                       the base changed, still at the version a base merge brought in and untouched by the branch's
+                       own commits, doesn't count; a round after one with no reviews, or that doesn't start at the
+                       commit the last gate passed, runs every reviewer)
 approver (models.approver)      → APPROVE: PR ready, decision as PR comment, label labels.approved
                        ESCALATE: PR ready, decision as PR comment, label labels.needs_human
 pr-tour (pr_tour.model)     → on ESCALATE, and on APPROVE unless the factory merged the PR, when the PR changes more than `pr_tour.when_files_over` files: a reading tour for the owner
@@ -71,7 +75,7 @@ through the scripts. `factory/jobs/` is gitignored runtime state.
 <repo>/factory/jobs/<job-id>/brief-add.md               the brief_add entries for the prose-writer, written by `advance build → prose` and `advance review → prose`
 <repo>/factory/jobs/<job-id>/prose.md                   the prose-writer's STATUS: READY or BLOCKED, shaped like build.md, with a Log
 <repo>/factory/jobs/<job-id>/round-<N>/checks.md        the gate's verdict for round N
-<repo>/factory/jobs/<job-id>/round-<N>/review-<r>.md    one per routed reviewer
+<repo>/factory/jobs/<job-id>/round-<N>/review-<r>.md    one per reviewer `job next` names
 <repo>/factory/jobs/<job-id>/decision.md                APPROVE or ESCALATE
 <repo>/factory/jobs/<job-id>/pr-body.md                 the pr-body agent's PR body, posted by `job pr-body`
 <repo>/factory/jobs/<job-id>/feedback-<k>.md            the owner's feedback on a needs-human or approved job
@@ -342,7 +346,7 @@ Then:
    `git rev-parse --short HEAD`. When the merge was refused (`needs-human` after a refusal,
    or `approved` unchanged), the first line is exactly
    `BLOCKED: resolver ended without a report`.
-3. **Review the merge commit only.** Tell every routed reviewer to review the diff of
+3. **Review the merge commit only.** Tell every reviewer `job next` names to review the diff of
    `job.json` `small_conflict.merge` against each of its parents, not the whole PR, plus
    the prose-writer's commits after `prose.head` when the prose-writer ran. After that the job
    goes on as usual through `job next`: review files, `CHANGES` to the builder or the

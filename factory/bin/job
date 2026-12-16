@@ -273,6 +273,12 @@ def reviewers(job):
     return list(job["agents"]["reviewers"])
 
 
+def round_reviewers(job):
+    """The current round's reviewers: the routed ones that are keys of job.reviews, in routing order, or every
+    routed one when that leaves none."""
+    return [r for r in reviewers(job) if r in (job.get("reviews") or {})] or reviewers(job)
+
+
 # ---- Issue → issue.md ------------------------------------------------------
 
 
@@ -429,8 +435,9 @@ def sync(job):
         gate = header(rd / "checks.md").get("GATE") if (rd / "checks.md").exists() else None
         job["gate"] = gate
         if job["agents"] and job["stage"] in {"review", "approve", "approved", "merged", "needs-human"}:
+            names = round_reviewers(job)
             job["reviews"] = {}
-            for r in reviewers(job):
+            for r in names:
                 line = first_line(rd / f"review-{r}.md")
                 m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", line or "")
                 job["reviews"][r] = m.group(1) if m else ("pending" if line is None else "invalid")
@@ -482,17 +489,52 @@ def round_base(job):
     return job.get("round_head") or git(job, "merge-base", "HEAD", f"origin/{BASE}").stdout.strip()
 
 
+def not_from_base(job, start, paths):
+    """The paths, leaving out each file a merge in start..HEAD brought in from a commit already on the base branch:
+    one the merge changed from its first parent and the base side changed since the merge base, that no non-merge
+    commit of the branch in the span touched, and that still equals that commit's version."""
+    merges = [line.split() for line in git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()]
+    merged = [(sha, set(changed_paths(job, f"{m[1]}..{m[0]}")) & set(changed_paths(job, f"{m[1]}...{sha}")))
+              for m in merges for sha in m[2:]
+              if git(job, "merge-base", "--is-ancestor", sha, f"origin/{BASE}", check=False).returncode == 0]
+    own = set(git(job, "log", "--no-merges", "--no-renames", "--name-only", "-z", "--format=", "HEAD", f"^{start}",
+                  f"^origin/{BASE}").stdout.split("\0")) if merged else set()
+    return [p for p in paths if p in own or not any(p in touched and git(job, "diff", "--quiet", sha, "HEAD", "--", p,
+                                                    check=False).returncode == 0 for sha, touched in merged)]
+
+
 def round_prose_files(job):
     """Prose files this round changed, from the round's first HEAD (the merge base for an older job), or from
-    fix.head once a gate failure in this round started a fix pass. A file that equals what a merge in the round
-    brought in from the base branch isn't the round's."""
+    fix.head once a gate failure in this round started a fix pass, less the files not_from_base leaves out."""
     start = job["fix"]["head"] if job.get("fix") else round_base(job)
-    paths = matching(changed_paths(job, f"{start}..HEAD"), CONFIG.get("prose_paths", []))
-    merges = git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()
-    merged = [sha for line in merges for sha in line.split()[2:]
-              if git(job, "merge-base", "--is-ancestor", sha, f"origin/{BASE}", check=False).returncode == 0]
-    return [p for p in paths if all(git(job, "diff", "--quiet", sha, "HEAD", "--", p, check=False).returncode
-                                    for sha in merged)]
+    return not_from_base(job, start, matching(changed_paths(job, f"{start}..HEAD"), CONFIG.get("prose_paths", [])))
+
+
+def pick_reviewers(job):
+    """The reviewers for the round about to be reviewed, in routing order: every routed one in round 1 or when the
+    round changed a file outside owners.prose that not_from_base keeps, or last round wrote no review, else spec
+    plus each that said VERDICT: CHANGES last round, or every routed one when that leaves none. A resolver round
+    (small_conflict.round) is measured from the head before the merge and counts the conflicted files too. A round
+    that doesn't start at the commit last round's gate passed (code pushed during review) gets every routed one."""
+    routed, n = reviewers(job), job["round"]
+    if n <= 1:
+        return routed
+    sc = job.get("small_conflict") or {}
+    resolver = sc.get("round") == n  # the round began at a resolver's merge
+    start = sc["head"] if resolver else round_base(job)
+    gated = round_dir(job, n - 1) / "checks.md"
+    if not gated.exists() or header(gated).get("COMMIT") != start:  # code reached the branch after last round's gate
+        return routed
+    prose = (job.get("owners") or {}).get("prose", [])
+    paths = changed_paths(job, f"{start}..HEAD") + (sc["files"] if resolver else [])  # a conflict kept as the branch's
+    if not_from_base(job, start, [p for p in paths if p not in prose]):
+        return routed
+    last = round_dir(job, n - 1)
+    if not any((last / f"review-{r}.md").exists() for r in routed):  # last round's code never reached review
+        return routed
+    picked = [r for r in routed if r == "spec"
+              or re.fullmatch(r"VERDICT:\s*CHANGES", first_line(last / f"review-{r}.md") or "")]
+    return picked or routed
 
 
 def check_path(path, where):
@@ -660,7 +702,7 @@ def pr_state(job):
 
 def missing_reviews(job):
     rd = round_dir(job)
-    return [r for r in reviewers(job) if not (rd / f"review-{r}.md").exists()]
+    return [r for r in round_reviewers(job) if not (rd / f"review-{r}.md").exists()]
 
 
 def unfenced(text):
@@ -696,19 +738,31 @@ def review_findings(r, path):
 
 
 def review_tags(job, n):
-    """The tags of the findings in round n's VERDICT: CHANGES reviews."""
+    """The tags of the findings in round n's VERDICT: CHANGES reviews: the round's reviewers for the current round,
+    every routed one for an earlier round, where a reviewer that wasn't picked wrote no file."""
     rd = round_dir(job, n)
-    return {tag for r in (reviewers(job) if job["agents"] else [])
+    names = [] if not job["agents"] else round_reviewers(job) if n == job["round"] else reviewers(job)
+    return {tag for r in names
             if re.fullmatch(r"VERDICT:\s*CHANGES", first_line(rd / f"review-{r}.md") or "")
             for _, tag, _ in review_findings(r, rd / f"review-{r}.md")}
 
 
+def head_moved(job):
+    """Why HEAD isn't the commit the round's checks.md gated, or None when it is."""
+    checks = round_dir(job) / "checks.md"
+    gated = header(checks).get("COMMIT") if checks.exists() else None
+    if gated == git(job, "rev-parse", "HEAD").stdout.strip():
+        return None
+    return f"HEAD isn't the commit round {job['round']}'s checks.md gated ({(gated or 'none')[:7]})"
+
+
 def review_target(job):
-    """Where a review round goes once every routed review is in and well-formed: approve when all pass,
-    needs-human at the round limit, build for any [build] finding, else prose."""
+    """Where a review round goes once every routed review is in and well-formed: approve when all pass on the
+    gated commit, needs-human when all pass but HEAD moved after the gate, or at the round limit, build for any
+    [build] finding, else prose. The next round's pick names every reviewer when HEAD moved."""
     tags = review_tags(job, job["round"])
     if not tags:
-        return "approve"
+        return "needs-human" if head_moved(job) else "approve"
     if job["round"] >= job["round_limit"]:
         return "needs-human"
     return "build" if "[build]" in tags else "prose"
@@ -824,7 +878,7 @@ def review_problem(job, r, path):
 def malformed_reviews(job):
     """Each malformed review in the round, with its reason."""
     rd = round_dir(job)
-    found = {r: review_problem(job, r, rd / f"review-{r}.md") for r in reviewers(job)
+    found = {r: review_problem(job, r, rd / f"review-{r}.md") for r in round_reviewers(job)
              if (rd / f"review-{r}.md").exists()}
     return {r: why for r, why in found.items() if why}
 
@@ -969,7 +1023,7 @@ def advance(job, stage, why=None):
                 "checks.md was written for another commit; run the gate again")
         if stage == "review":
             require(h.get("GATE") == "PASS", "the gate didn't pass")
-            job["reviews"] = {r: "pending" for r in reviewers(job)}
+            job["reviews"] = {r: "pending" for r in pick_reviewers(job)}
         else:
             require(h.get("GATE") == "FAIL", "the gate passed")
             want, k, _ = fix_target(job)
@@ -993,7 +1047,10 @@ def advance(job, stage, why=None):
         want = review_target(job)
         require(stage == want, f"round {job['round']} of {job['round_limit']}: the reviews send the job to {want}")
         changes = [r for r, v in job["reviews"].items() if v == "CHANGES"]
-        if stage == "needs-human":
+        if stage == "needs-human" and not review_tags(job, job["round"]):  # code pushed during review
+            escalate(job, f"{head_moved(job)}: a commit reached the branch after the gate, so the reviews passed "
+                          "code that was never gated. Give feedback to build it again, or reject the job.")
+        elif stage == "needs-human":
             escalate(job, f"Review rounds exhausted. Outstanding CHANGES in round-{job['round']}/ "
                           f"from: {', '.join(changes)}.")
         elif stage in {"build", "prose"}:
@@ -1017,6 +1074,7 @@ def advance(job, stage, why=None):
         job["small_conflict"].pop("checked")
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
         next_round(job)
+        job["small_conflict"]["round"] = job["round"]  # the resolver round, which pick_reviewers measures from head
         label("issue", job["issue"], remove=LABELS["approved"])
         if stage == "prose":
             start_prose(job, matching(job["small_conflict"]["files"], CONFIG.get("prose_paths", [])), "conflict")
@@ -1235,7 +1293,7 @@ def stage_route(job):
         if not verdict:
             return "gate", f"factory/bin/gate {jid}", "none"
         if h["GATE"] == "PASS":
-            return "review", ", ".join(f"reviewer-{r}" for r in reviewers(job)), f"<header> Review round {n}."
+            return "review", ", ".join(f"reviewer-{r}" for r in pick_reviewers(job)), f"<header> Review round {n}."
         target, k, since = fix_target(job)
         if target == "needs-human":
             return "needs-human", "none", "none"
@@ -1243,7 +1301,7 @@ def stage_route(job):
     if old == "review":
         missing, bad = missing_reviews(job), malformed_reviews(job)
         if missing or bad:
-            todo = [r for r in reviewers(job) if r in missing or r in bad]
+            todo = [r for r in round_reviewers(job) if r in missing or r in bad]
             lines = [f"reviewer-{r}: Write round-{n}/review-{r}.md now." if r in missing
                      else f"reviewer-{r}: Rewrite round-{n}/review-{r}.md: {bad[r]}." for r in todo]
             return "review", ", ".join(f"reviewer-{r}" for r in todo), " ".join(lines)
@@ -1996,7 +2054,7 @@ def cmd_resolve_check(job):
     passed = run([sys.executable, str(BIN / "gate"), job["id"]], check=False).returncode == 0
     job = sync(job)
     if not passed:
-        job.pop("small_conflict")
+        sc["merge"] = merge  # the round began at the merge and the fix pass stays in it: the pick measures from head
         stage = route_next(job)[0]
         # no verdict for HEAD: job.json keeps small_conflict, so this command can run the gate again
         require(stage != "gate", f"the gate wrote no verdict for the merge commit {merge[:7]}; the job stays in gate: "
