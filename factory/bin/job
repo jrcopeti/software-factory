@@ -764,6 +764,16 @@ def is_rerun(job, name):
     return True
 
 
+def start_rerun(job):
+    """Use the round's one re-run, and set the failed checks.md and checks.log aside as checks-rerun.*,
+    so the route runs the gate on the same commit instead of reading the old verdict."""
+    job["fix"]["rerun"] = True
+    for ext in ("md", "log"):
+        old = round_dir(job) / f"checks.{ext}"
+        if old.exists():
+            old.replace(round_dir(job) / f"checks-rerun.{ext}")
+
+
 def review_problem(job, r, path):
     """Why review-<r>.md is malformed, or None: no verdict on the first line,
     or a CHANGES review whose findings aren't each tagged [build] or [prose]."""
@@ -900,7 +910,7 @@ def advance(job, stage, why=None):
         if stage == "gate":
             require(not prose_work(job), f"this round has prose work: advance {job['id']} prose")
             if is_rerun(job, "build.md"):
-                job["fix"]["rerun"] = True
+                start_rerun(job)
         else:
             require(prose_work(job), f"no prose is needed this round: advance {job['id']} gate")
         if not job["pr"]:
@@ -918,7 +928,7 @@ def advance(job, stage, why=None):
     elif old == "prose" and stage == "gate":
         check_prose_ready(job)
         if is_rerun(job, "prose.md"):
-            job["fix"]["rerun"] = True
+            start_rerun(job)
 
     elif old == "prose":  # → needs-human
         status = first_line(d / "prose.md")

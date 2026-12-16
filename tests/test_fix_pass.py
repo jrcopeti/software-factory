@@ -191,6 +191,9 @@ class FixPassTest(Env):
         self.assertEqual(self.next()[:2], ["stage: gate", f"run: factory/bin/gate {JOB}"])
         self.ok("advance", JOB, "gate")
         self.assertTrue(self.job_state()["fix"]["rerun"])
+        # the old FAIL is set aside, so next runs the gate again instead of reading it
+        self.assertEqual(self.next()[:2], ["stage: gate", f"run: factory/bin/gate {JOB}"])
+        self.assertTrue((self.d / "round-1" / "checks-rerun.md").exists())
         self.run_gate("FAIL")
         state = self.assert_fix("build", "builder", build_fix(1))
         self.assertTrue(state["fix"]["rerun"])
