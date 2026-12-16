@@ -7,7 +7,8 @@
 set -euo pipefail
 
 echo "== python syntax"
-for f in factory/bin/* .claude/skills/*/scripts/*.py; do
+for f in factory/bin/* factory/lib/*.py factory/lib/*/*.py .claude/skills/*/scripts/*.py; do
+  [ -f "$f" ] || continue
   if head -1 "$f" | grep -q python || [ "${f##*.}" = py ]; then
     python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f"
   fi
