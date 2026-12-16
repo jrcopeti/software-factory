@@ -47,10 +47,10 @@ So a round runs only the agents that have work, and one script decides which:
 - **A gate failure is a fix pass, not a round.** It is pinned on the files changed since the last
   commit with a recorded PASS under the current key. Only prose files sends it to the
   prose-writer; anything else, or no change at all (a failing merge from the base), sends it to the
-  builder. It stays in the round, up to `max_fix_passes`, and one re-run with no new commit is
-  allowed for a flaky failure. Rounds count only review rounds, so a job runs at most
-  `max_rounds × (max_fix_passes + 2)` gates (per round: the first gate, the fix passes and the one
-  re-run).
+  builder. It stays in the round, up to `max_fix_passes`, and each agent (the builder and the
+  prose-writer) may re-run the failed commit once with no new commit, for a flaky failure. Rounds
+  count only review rounds, so a job runs at most `max_rounds × (max_fix_passes + 3)` gates (per
+  round: the first gate, the fix passes and the two re-runs).
 - **Later rounds run fewer reviewers.** Every routed reviewer runs in round 1 and in any round where
   the job changed non-prose files (a merge from the base doesn't count). A prose-only round runs
   the spec reviewer and each reviewer that said CHANGES last round, so an unfixed `[build]` finding
