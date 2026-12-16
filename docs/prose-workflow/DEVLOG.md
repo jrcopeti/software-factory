@@ -433,3 +433,7 @@ the Docs brief would ask the prose-writer, but `CHANGELOG.md` isn't on `prose_pa
 Other stale Unreleased lines without "addendum" were left for a small CHANGELOG cleanup: the #245
 sentence that every round goes through the prose-writer, and the #220 entry about a `## Docs brief`
 in `build.md`.
+Round 1's adversarial review found the test still passed with the rule moved out of brief mode into
+the section every mode reads, and that the #243 rewording dropped a fact that still ships. Round 2
+reads brief mode from its own heading and fails on a "makes false" anywhere else in the prompt body,
+and the #243 entry again says a `job brief-add` for a prose file the spec missed adds it to `owners.prose`.
