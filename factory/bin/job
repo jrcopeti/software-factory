@@ -141,11 +141,13 @@ def load(job_id, lock=True):
 
 
 _moves = []  # (job id, from, to, at) for each advance() move not saved yet
+_renames = []  # (job id, from, to) for each file an advance() move renames once it is saved
 
 
 def save(job):
-    """Append one events.jsonl line for each move advance() made on job since the last save, then write job.json.
-    A failed append refuses before job.json changes, so no saved move goes unlogged."""
+    """Append one events.jsonl line for each move advance() made on job since the last save, write job.json,
+    then make the moves' renames. A failed append refuses before job.json changes, so no saved move goes
+    unlogged and a refused move renames nothing."""
     path = job_dir(job["id"]) / "job.json"
     moves = [m for m in _moves if m[0] == job["id"]]
     lines = "".join(json.dumps({"at": at, "kind": "advance", "from": old, "to": new, "round": job["round"]}) + "\n"
@@ -165,6 +167,10 @@ def save(job):
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(job, indent=2) + "\n")
     tmp.replace(path)
+    for rename in [r for r in _renames if r[0] == job["id"]]:
+        if rename[1].exists():
+            rename[1].rename(rename[2])
+        _renames.remove(rename)
 
 
 def last_move_into(job, stage):
@@ -1021,9 +1027,11 @@ def advance(job, stage, why=None):
         since = (d / "decision.md").stat().st_mtime if since is None else since
         require(any(f.stat().st_mtime > since for f in d.glob("feedback-*.md")),
                 f"use `job feedback {job['id']}` to send a job back to the builder")
+        parked = job["round"]
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
         next_round(job)
         label("issue", job["issue"], remove=LABELS["needs_human"] if old == "needs-human" else LABELS["approved"])
+        _renames.append((job["id"], d / "decision.md", d / f"decision-{parked}.md"))  # the approver writes a new one
 
     if stage in {"needs-human", "approved"}:
         heading = "needs a human" if stage == "needs-human" else "approved, the owner merges"

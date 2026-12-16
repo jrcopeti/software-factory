@@ -863,6 +863,90 @@ class RouteTableTest(NextEnv):
         self.assertEqual(self.job_state()["stage"], "build")
         self.assertEqual(self.stages(), ["build"])
 
+    def assert_feedback_runs_the_approver_again(self, stage, decision):
+        """A job in stage with this decision.md, sent back with feedback: the decision is set aside and the
+        approver runs after the next round passes review."""
+        self.at(stage, pr=5)
+        self.write("decision.md", decision)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual((self.d / "decision-1.md").read_text(), decision)
+        self.assertFalse((self.d / "decision.md").exists())
+        self.ready_build(2)
+        self.ok("advance", JOB)
+        self.checks("PASS", 2)
+        self.ok("advance", JOB)
+        self.write("round-2/review-code.md", "VERDICT: PASS\n")
+        self.write("round-2/review-adversarial.md", "VERDICT: PASS\n")
+        self.ok("advance", JOB)
+        self.assertEqual(self.stages(), ["build", "gate", "review", "approve"])
+        self.assert_next("approve", "approver", "<header> PR: #5. Final round: 2.")
+
+    def test_feedback_on_an_escalated_job_runs_the_approver_again(self):
+        self.assert_feedback_runs_the_approver_again("needs-human", "ESCALATE\n\nThe owner decides.\n")
+
+    def test_feedback_on_an_approved_job_runs_the_approver_again(self):
+        self.assert_feedback_runs_the_approver_again("approved", "APPROVE\n\nFine.\n")
+
+    def assert_a_failed_feedback_keeps_the_decision(self, stage, decision):
+        """A job in stage whose feedback move fails on gh keeps decision.md, so job feedback can be retried."""
+        self.at(stage, pr=5)
+        self.write("decision.md", decision)
+        self.fixtures["fail"] = [["issue", "edit"]]
+        self.save_fixtures()
+        res = self.job("feedback", JOB, stdin="Go on.\n")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.job_state()["stage"], stage)
+        self.assertEqual((self.d / "decision.md").read_text(), decision)
+        self.fixtures["fail"] = []
+        self.save_fixtures()
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.job_state()["stage"], "build")
+        self.assertEqual((self.d / "decision-1.md").read_text(), decision)
+        self.assertFalse((self.d / "decision.md").exists())
+
+    def test_a_failed_feedback_on_an_approved_job_keeps_the_decision(self):
+        self.assert_a_failed_feedback_keeps_the_decision("approved", "APPROVE\n\nFine.\n")
+
+    def test_a_failed_feedback_on_an_escalated_job_keeps_the_decision(self):
+        self.assert_a_failed_feedback_keeps_the_decision("needs-human", "ESCALATE\n\nThe owner decides.\n")
+
+    def refuse_feedback_on_save(self):
+        """Runs job feedback with an events.jsonl that can't be appended, so save refuses the move."""
+        events = self.d / "events.jsonl"
+        events.write_text("")
+        os.chmod(events, 0o444)
+        try:
+            res = self.job("feedback", JOB, stdin="Go on.\n")
+        finally:
+            os.chmod(events, 0o644)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("could not log the move to events.jsonl", res.stderr)
+        self.assertEqual(self.job_state()["stage"], "approved")
+
+    def test_a_feedback_whose_save_is_refused_renames_nothing(self):
+        self.at("approved", pr=5)
+        self.write("decision.md", "APPROVE\n\nFine.\n")
+        self.refuse_feedback_on_save()
+        self.assertEqual((self.d / "decision.md").read_text(), "APPROVE\n\nFine.\n")
+        self.assertFalse((self.d / "decision-1.md").exists())
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.job_state()["stage"], "build")
+        self.assertEqual((self.d / "decision-1.md").read_text(), "APPROVE\n\nFine.\n")
+        self.assertFalse((self.d / "decision.md").exists())
+
+    def test_a_refused_feedback_leaves_the_conflict_path_working(self):
+        self.set_config(conflicts={"small_lines": 20, "model": "resolver-model"})
+        self.at("approved", pr=5)
+        sc = {"base": "a" * 40, "head": self.head(), "files": ["app.py"], "lines": 2, "small_lines": 20}
+        self.write_job(**{**self.job_state(), "small_conflict": sc})
+        self.write("decision.md", "APPROVE\n\nFine.\n")
+        self.refuse_feedback_on_save()
+        state = self.job_state()
+        state["small_conflict"]["checked"] = self.head()  # what resolve-check records before it advances
+        self.write_job(**state)
+        self.ok("advance", JOB, "gate")
+        self.assertEqual(self.job_state()["stage"], "gate")
+
     # ---- no move, no event
 
     def test_advance_without_a_stage_refuses_when_next_keeps_the_stage(self):
