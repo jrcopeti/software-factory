@@ -144,6 +144,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `concurrency` | `1` | Jobs that run at the same time |
 | `auto_merge.enabled` | `false` | The factory merges approved PRs itself ([ADR 6](docs/adr/0006-auto-merge-is-opt-in.md)) |
 | `max_rounds` | `3` | Build rounds per job before it goes to `needs-human` |
+| `max_fix_passes` | `2` | Fix passes after a gate failure within one round before the job goes to `needs-human` |
 | `conflicts.small_lines` | `20` | Optional `conflicts` block: largest conflict (in lines) `job sync-base` hands to a resolver agent |
 | `conflicts.model` | `sonnet` | Model for that resolver |
 | `base_branch` | `main` | The branch PRs target |
