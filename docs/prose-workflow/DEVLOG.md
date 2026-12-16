@@ -355,3 +355,9 @@ since the feedback-round builder no longer finds `decision.md`.
 Round 2's adversarial review found the same crash when the `events.jsonl` append in `save` failed,
 which runs after the rename. Round 3 makes the feedback check fall back to the newest set-aside
 `decision-<N>.md` when `decision.md` is gone, with a test for a retry after a failed append.
+Round 3's adversarial review showed the refused move still renamed `decision.md`, and an `approved`
+job left that way crashed `resolve-check` on a small conflict. After the owner's feedback, round 4
+queues the rename in `advance` and makes it in `save`, after `job.json` is written, so a refused move
+renames nothing, and drops round 3's fallback. Two tests cover a refused save and the conflict path
+after it; both fail on round 3's code. The same order in the `approved → gate|prose` branch is left
+as an Open entry in PLAN.md.
