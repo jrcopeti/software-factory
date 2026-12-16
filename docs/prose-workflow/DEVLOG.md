@@ -352,3 +352,6 @@ Round 1's adversarial review found that a `gh` or `git` failure during the move 
 already renamed, so every retry of `job feedback` on an `approved` job crashed. Round 2 renames it
 only after those calls, with tests for both stages, and points `builder.md` at `decision-<N>.md`,
 since the feedback-round builder no longer finds `decision.md`.
+Round 2's adversarial review found the same crash when the `events.jsonl` append in `save` failed,
+which runs after the rename. Round 3 makes the feedback check fall back to the newest set-aside
+`decision-<N>.md` when `decision.md` is gone, with a test for a retry after a failed append.
