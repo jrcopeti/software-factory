@@ -715,7 +715,7 @@ def last_pass(job, f):
     for raw in reversed(path.read_bytes().split(b"\n") if path.exists() else []):
         try:
             event = json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):  # some Pythons raise RecursionError on deep nesting
             continue
         if not (isinstance(event, dict) and event.get("kind") == "checks" and event.get("key") == key
                 and type(event.get("exit")) is int and event["exit"] == 0):

@@ -134,6 +134,16 @@ class FixPassTest(Env):
         self.assert_fix("build", "builder", build_fix(1))  # no usable PASS, so from the base
         self.assertFalse(out.exists())
 
+    def test_a_deeply_nested_line_is_skipped(self):
+        self.push({"app.py": "x = 1\n"})
+        events = self.d / "events.jsonl"
+        events.write_text("[" * 100000 + "\n")
+        self.run_gate("PASS")  # the gate's reuse lookup skips it too
+        self.push({"README.md": "BROKEN\n"})
+        self.run_gate("FAIL")
+        events.write_text(events.read_text() + "[" * 100000 + "]" * 100000 + "\n")
+        self.assert_fix("prose", "prose-writer", prose_fix(1))
+
     # ---- passes in the round
 
     def test_a_builder_fix_pass_after_the_writers_commits_is_not_refused(self):
