@@ -55,7 +55,7 @@ class NextEnv(Env):
     def past_max_fix_passes(self):
         """A job in gate whose fix passes are used up, with a failed gate on a new commit."""
         self.set_config(max_fix_passes=1)
-        self.at("gate", pr=5, fix={"head": self.git("rev-parse", "origin/main"), "passes": 1, "rerun": False})
+        self.at("gate", pr=5, fix={"head": self.git("rev-parse", "origin/main"), "passes": 1, "rerun": None})
         self.checks("FAIL")
 
     def to_prose(self):
@@ -237,7 +237,8 @@ class NextTest(NextEnv):
         self.assertEqual(self.job("advance", JOB, "build").returncode, 0)
         self.assertEqual(self.job_state()["round"], 1)
         self.assert_next("build", "builder", "<header> Build round 1, fix pass 1. The gate failed: read round-1/checks.md "
-                                             "and checks.log, fix it, push, and update build.md.")
+                                             "and checks.log, fix it, push, and update build.md. It is yours because of the files changed "
+                                             f"since the merge base {self.git('rev-parse', 'origin/main')[:7]}.")
 
     def test_build_fix_round_after_feedback_runs_the_builder(self):
         self.at("needs-human", pr=5)
@@ -349,7 +350,8 @@ class NextTest(NextEnv):
         self.at("gate", pr=5)
         self.checks("FAIL")
         self.assert_next("build", "builder", "<header> Build round 1, fix pass 1. The gate failed: read round-1/checks.md "
-                                             "and checks.log, fix it, push, and update build.md.")
+                                             "and checks.log, fix it, push, and update build.md. It is yours because of the files changed "
+                                             f"since the merge base {self.git('rev-parse', 'origin/main')[:7]}.")
 
     def test_gate_fail_past_max_fix_passes(self):
         self.past_max_fix_passes()
