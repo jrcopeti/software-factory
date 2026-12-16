@@ -37,7 +37,9 @@ gate (script)        → checks.sh; a FAIL is a fix pass in the same round, no r
                        builder or the prose-writer, up to `max_fix_passes` passes, then needs-human
 reviewers (routing, surface_reviewers)   → code + spec + adversarial always, security on that surface, ux + ui only with a frontend;
                        parallel, WAIT FOR ALL; a [build] finding → builder, only [prose] findings → prose-writer; then gate → reviewers
-                       (a later round that changed only prose runs spec and the reviewers that said CHANGES)
+                       (a later round that changed only prose runs spec and the reviewers that said CHANGES; a file
+                       the base changed, still at the version a base merge brought in and untouched by the branch's
+                       own commits, doesn't count; a round after one with no reviews runs every reviewer)
 approver (models.approver)      → APPROVE: PR ready, decision as PR comment, label labels.approved
                        ESCALATE: PR ready, decision as PR comment, label labels.needs_human
 pr-tour (pr_tour.model)     → on ESCALATE, and on APPROVE unless the factory merged the PR, when the PR changes more than `pr_tour.when_files_over` files: a reading tour for the owner

@@ -43,9 +43,11 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
-- Later rounds run fewer reviewers. Round 1, and any round that changed a file outside the job's prose files, run every
-  routed reviewer; a merge from the base doesn't count as a change. Any other round runs `spec` plus each reviewer that
-  said `VERDICT: CHANGES` in the round before, and `review → approve` needs only their reviews
+- Later rounds run fewer reviewers. Round 1, any round that changed a file outside the job's prose files, and any round
+  after one with no reviews run every routed reviewer. A file a base merge brought in doesn't count as a change when the
+  base changed it, the file still equals the base's version, and none of the branch's own commits in the round
+  touched it. Any other round runs `spec` plus each reviewer that said `VERDICT: CHANGES` in the round before, and
+  `review → approve` needs only their reviews, on the commit the gate passed
   ([#269](https://github.com/jrcopeti/software-factory/pull/269)).
 - A gate failure is a fix pass inside the round, not a new round. It is pinned on the files changed since the last
   commit with a recorded `checks.sh` pass: prose-only changes go to the prose-writer, and anything else goes to the
