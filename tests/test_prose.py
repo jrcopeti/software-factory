@@ -760,10 +760,11 @@ class ProseStatusWordsTest(unittest.TestCase):
 
     def test_writer_fixes_stale_claims_in_brief_mode_only(self):
         writer = (self.ROOT / ".claude" / "agents" / "prose-writer.md").read_text()
-        brief_mode, conflict_mode = writer.split("### Conflict mode")
+        body = writer.split("\n---\n", 1)[1]
+        brief_mode = body.split("### Brief mode", 1)[1].split("### Conflict mode", 1)[0]
         rule = [l for l in brief_mode.splitlines() if "makes false" in l and "even when the brief doesn't name" in l]
         self.assertTrue(rule)
-        self.assertNotIn("makes false", conflict_mode)
+        self.assertEqual(body.count("makes false"), brief_mode.count("makes false"))
         conventions = (self.ROOT / "factory" / "conventions.md").read_text()
         public_prose = conventions.split("## Public prose", 1)[1].split("\n## ", 1)[0]
         self.assertIn("makes false", public_prose)
