@@ -163,6 +163,13 @@ is specced, the step's spec names the file where it lives then.
   of them fails, the job stays `approved` with no `decision.md` and every retry of `resolve-check`
   crashes. It predates step 6a, which fixed the same order in the feedback branch. Found in #267's
   review.
+- **A stale `decision.md` after a saved feedback move:** step 6a's `save` writes `job.json` and
+  then renames `decision.md`. If the process dies between the two, or the rename fails (only seen
+  with a directory at `decision-<N>.md`), the job is in `build` with the old decision. At `approve`
+  a stale `ESCALATE` skips the approver, and a stale `APPROVE` moves the job to `approved` without
+  a new approval, which `job merge` can then merge. A fix could set aside any `decision.md` on the
+  move into `approve`, since the approver hasn't run yet there; that would also cover jobs parked
+  before step 6a. Found in #267's review.
 - **Step 6's re-run wording:** row 6 (d) says a re-run of `fix.head` is allowed once per round. As
   built, each agent (the builder and the prose-writer) gets one re-run per round, since a single
   shared re-run either refused the agent that never used it or let one agent re-run without limit.
