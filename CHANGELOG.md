@@ -41,9 +41,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
-- The builder's stop hook runs `checks.sh` on every stop and records each run in
+- The builder's stop hook runs `checks.sh` on every stop and records each run on a clean, unchanged worktree in
   `factory/jobs/<id>/events.jsonl`. The gate reuses a recorded pass for the same commit and checks key (the main
-  checkout's `checks.sh` and the config keys it names) and still runs the protected-path and leak checks. The
+  checkout's `checks.sh` and the config keys it names) and still runs the protected-path check, and the leak check
+  when `brain.path` is set. The
   builder and the prose-writer no longer run the full suite themselves
   ([#264](https://github.com/jrcopeti/software-factory/pull/264)).
 - `job advance <id>` takes the stage `job next` picks, and refuses any other stage except the owner's commands and
