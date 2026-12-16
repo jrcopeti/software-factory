@@ -378,3 +378,8 @@ review, and a resolver's merge round is measured from `small_conflict.head`, the
 merge, so a conflict settled differently from the base gets every routed reviewer while one that
 took the base's version doesn't. `tests/test_fewer_reviewers.py` drives each case through
 `job next` and `job advance`; no existing test needed a change.
+Round 1's adversarial review found two gaps. A resolver round whose gate failed on the merge commit
+lost `small_conflict`, so a later prose-only fix got `spec` alone; `resolve-check` now keeps it with
+`merge` set. And after any base merge, a code file the branch deleted or reverted to the base's
+version was dropped as merged in; the base-merge rule now drops only files the merge itself changed,
+for the pick and for `round_prose_files` alike.
