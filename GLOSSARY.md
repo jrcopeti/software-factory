@@ -57,6 +57,14 @@ route: `job advance <job>` takes its pick, and refuses any other stage unless th
 commands, and the orchestrator's retry rule for a missing or malformed review).
 _Avoid_: plan. Don't confuse it with `factory/bin/route`, which picks the agents.
 
+**Move**:
+One change of a job's stage. `job advance` makes it, and so do the commands that change a stage
+(`job queue`, `job feedback`, `job reject`, `job merge`, `job resolve-check`), each after checking the
+files that justify it. A move that fails its checks is refused and changes nothing. Most moves are the
+one **Next** picks. The exempt moves are the owner's commands and the orchestrator's retry rule for a
+missing or malformed review.
+_Avoid_: hop, jump
+
 **Prose-writer**:
 The agent that runs in the `prose` stage, before the gate, only in a round with prose work: the first round it can run in a job
 with prose files, a round after a review with a `[prose]` finding, a round with new `brief-add` facts, or a gate
