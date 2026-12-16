@@ -1,0 +1,122 @@
+"""ADR 9's fewer reviewers: round 1 and a round that changed code run every routed reviewer; a prose-only round
+runs spec plus each reviewer that said VERDICT: CHANGES last round."""
+
+import unittest
+
+from tests.test_next import BRANCH, JOB, OWNERS, PROSE_OWNERS, NextEnv
+
+ROUTED = {"reviewers": {"code": "sonnet", "spec": "sonnet", "adversarial": "sonnet"}}
+EVERY = "reviewer-code, reviewer-spec, reviewer-adversarial"
+PASS = "VERDICT: PASS\n"
+CODE_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n"
+
+
+class FewerReviewersTest(NextEnv):
+
+    def round_two(self, owners=PROSE_OWNERS, code=CODE_CHANGES, spec=PASS, adversarial=PASS):
+        """A job in gate in round 2, its round starting at the worktree's HEAD, with these round-1 reviews."""
+        self.at("gate", pr=5, round=2, agents=ROUTED, owners=owners)
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        for r, text in {"code": code, "spec": spec, "adversarial": adversarial}.items():
+            self.write(f"round-1/review-{r}.md", text)
+
+    def base_commit(self, files):
+        """A commit on origin/main, fetched into the worktree."""
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, files)
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+
+    def gate_passes(self, run, reviews):
+        """next at a passed gate names run, and advance sets job.reviews to reviews, all pending."""
+        self.checks("PASS", self.job_state()["round"])
+        self.assert_next("review", run, f"<header> Review round {self.job_state()['round']}.")
+        self.assertEqual(self.job_state()["reviews"], {r: "pending" for r in reviews})
+
+    def test_round_one_names_every_routed_reviewer(self):
+        self.at("gate", pr=5, agents=ROUTED)
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
+    def test_prose_only_round_names_spec_and_the_reviewers_that_said_changes(self):
+        self.round_two(code=PASS,
+                       adversarial="VERDICT: CHANGES\n\n## Caused by this change\n1. [prose] README.md reword it\n")
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes("reviewer-spec, reviewer-adversarial", ["spec", "adversarial"])
+
+    def test_prose_only_round_leaves_out_a_reviewer_that_passed(self):
+        self.round_two()
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
+
+    def test_a_code_change_names_every_routed_reviewer(self):
+        self.round_two()
+        self.push({"README.md": "# Reworded\n", "app.py": "x = 2\n"})
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
+    def test_code_merged_in_from_the_base_counts_as_prose_only(self):
+        self.round_two()
+        self.base_commit({"other.py": "y = 1\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
+
+    def test_a_build_finding_is_rechecked_when_the_builder_committed_nothing(self):
+        self.round_two(owners=OWNERS)
+        self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
+
+    def test_no_spec_and_no_changes_names_every_routed_reviewer(self):
+        self.round_two(code=PASS)
+        self.write_job(**{**self.job_state(), "agents": {"reviewers": {"code": "sonnet", "adversarial": "sonnet"}}})
+        self.gate_passes("reviewer-code, reviewer-adversarial", ["code", "adversarial"])
+
+    def test_approve_with_only_the_picked_reviews(self):
+        self.round_two()
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
+        self.write("round-2/review-spec.md", PASS)
+        self.assert_next("review", "reviewer-code", "reviewer-code: Write round-2/review-code.md now.")
+        res = self.job("advance", JOB, "approve")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("run: reviewer-code\n", res.stderr)
+        self.assertNotIn("adversarial", res.stderr)
+        self.write("round-2/review-code.md", PASS)
+        self.assert_next("approve", "approver", "<header> PR: #5. Final round: 2.", advance=False)
+        self.ok("advance", JOB)
+        self.assertEqual(self.job_state()["stage"], "approve")
+        self.assertEqual(self.job_state()["reviews"], {"code": "PASS", "spec": "PASS"})
+
+    def test_a_picked_reviewers_malformed_review_is_reported(self):
+        self.round_two()
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
+        self.write("round-2/review-spec.md", PASS)
+        self.write("round-2/review-code.md", "VERDICT: CHANGES\n\n## Findings\n1. fix it\n")
+        self.assert_next("review", "reviewer-code", "reviewer-code: Rewrite round-2/review-code.md: finding 1 has "
+                                                    "tag none, not [build] or [prose].")
+
+    def resolver_round(self, resolution):
+        """A gate in the round a resolver's merge of a conflict in app.py began, resolved as resolution."""
+        self.round_two(code=PASS)
+        head = self.head()
+        self.base_commit({"app.py": "x = 'base'\n"})
+        self.assertNotEqual(self.run_cmd(["git", "merge", "-q", "origin/main"], cwd=self.wt).returncode, 0)
+        (self.wt / "app.py").write_text(resolution)
+        self.git("add", "app.py", cwd=self.wt)
+        self.git("commit", "-q", "--no-edit", cwd=self.wt)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        merge = self.head()
+        sc = {"base": self.git("rev-parse", "origin/main"), "head": head, "files": ["app.py"], "lines": 2,
+              "small_lines": 20, "merge": merge}
+        self.write_job(**{**self.job_state(), "round_head": merge, "small_conflict": sc})
+
+    def test_a_resolver_round_that_settled_code_its_own_way_names_every_routed_reviewer(self):
+        self.resolver_round("x = 'both'\n")
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
+    def test_a_resolver_round_that_took_the_base_names_spec(self):
+        self.resolver_round("x = 'base'\n")
+        self.gate_passes("reviewer-spec", ["spec"])
+
+
+if __name__ == "__main__":
+    unittest.main()
