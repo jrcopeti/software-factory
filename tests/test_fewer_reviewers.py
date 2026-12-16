@@ -14,11 +14,17 @@ CODE_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n"
 class FewerReviewersTest(NextEnv):
 
     def round_two(self, owners=PROSE_OWNERS, code=CODE_CHANGES, spec=PASS, adversarial=PASS):
-        """A job in gate in round 2, its round starting at the worktree's HEAD, with these round-1 reviews."""
+        """A job in gate in round 2, its round starting at the worktree's HEAD, which round 1's gate passed, with
+        these round-1 reviews."""
         self.at("gate", pr=5, round=2, agents=ROUTED, owners=owners)
-        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.start_round_two()
         for r, text in {"code": code, "spec": spec, "adversarial": adversarial}.items():
             self.write(f"round-1/review-{r}.md", text)
+
+    def start_round_two(self):
+        """Round 2 starts at HEAD, the commit round 1's gate passed."""
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.checks("PASS", 1)
 
     def base_commit(self, files):
         """A commit on origin/main, fetched into the worktree, from the seed worktree (made on first use)."""
@@ -100,7 +106,7 @@ class FewerReviewersTest(NextEnv):
         self.base_commit({name: "a = 1\nb = 1\n"})
         self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
         self.push({name: "a = 2\nb = 1\n"})  # round 1's reviewed change
-        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.start_round_two()
         self.push({name: "a = 1\nb = 1\n"})  # round 2 reverts it
         self.base_commit({name: "a = 1\nb = 2\n"})
         self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
@@ -130,7 +136,7 @@ class FewerReviewersTest(NextEnv):
             self.base_commit({name: before})
         self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
         self.push({name: "reviewed = 2\n"})  # round 1's reviewed change
-        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.start_round_two()
         self.base_commit({"other.py": "y = 1\n"})
         self.git("merge", "-q", "--no-commit", "--no-ff", "origin/main", cwd=self.wt)
         if undo is None:
@@ -219,6 +225,29 @@ class FewerReviewersTest(NextEnv):
         self.assert_next("needs-human", "none", "none")
         self.assertIn(f"HEAD isn't the commit round 2's checks.md gated ({gated[:7]})",
                       (self.d / "decision.md").read_text())
+
+    def pushed_during_review(self, spec):
+        """A prose-only round 2 picks code and spec, both review the gated commit, and then code is pushed."""
+        self.round_two()
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
+        self.write("round-2/review-code.md", PASS)
+        self.write("round-2/review-spec.md", spec)
+        self.push({"app.py": "x = 3\n"})  # code pushed during review, never gated
+
+    def test_code_pushed_during_a_review_with_a_prose_finding_gets_every_reviewer_next_round(self):
+        self.pushed_during_review("VERDICT: CHANGES\n\n## Findings\n1. [prose] README.md reword it\n")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 3.")
+        self.push({"README.md": "# Reworded again\n"})
+        self.write_job(**{**self.job_state(), "stage": "gate"})
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
+    def test_feedback_after_a_push_during_review_gets_every_reviewer(self):
+        self.pushed_during_review(PASS)
+        self.assert_next("needs-human", "none", "none")
+        self.ok("feedback", JOB, stdin="Build it again.\n")
+        self.write_job(**{**self.job_state(), "stage": "gate"})  # the builder commits nothing new
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
 
     def test_an_old_job_in_review_with_no_picked_set_needs_every_routed_reviewer(self):
         self.at("review", pr=5, agents=ROUTED, reviews={})
