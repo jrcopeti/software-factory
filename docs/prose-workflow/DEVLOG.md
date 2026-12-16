@@ -383,3 +383,9 @@ lost `small_conflict`, so a later prose-only fix got `spec` alone; `resolve-chec
 `merge` set. And after any base merge, a code file the branch deleted or reverted to the base's
 version was dropped as merged in; the base-merge rule now drops only files the merge itself changed,
 for the pick and for `round_prose_files` alike.
+Round 2 also changed one assertion in `tests/test_resolve.py`, which expected `small_conflict` gone
+after a failed gate on the merge commit. Round 2's adversarial review found two more gaps: a resolver
+that kept the branch's side of a code conflict left no change since `small_conflict.head`, and a
+builder's revert of reviewed code was dropped when a later base merge landed the file on the base's
+version. Round 3 adds the conflicted files to a resolver round's paths, and the base-merge rule keeps
+any file a non-merge commit of the branch touched in the span.
