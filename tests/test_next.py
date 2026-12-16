@@ -910,6 +910,24 @@ class RouteTableTest(NextEnv):
     def test_a_failed_feedback_on_an_escalated_job_keeps_the_decision(self):
         self.assert_a_failed_feedback_keeps_the_decision("needs-human", "ESCALATE\n\nThe owner decides.\n")
 
+    def test_a_feedback_whose_save_fails_can_be_retried(self):
+        self.at("approved", pr=5)
+        self.write("decision.md", "APPROVE\n\nFine.\n")
+        events = self.d / "events.jsonl"
+        events.write_text("")
+        os.chmod(events, 0o444)
+        try:
+            res = self.job("feedback", JOB, stdin="Go on.\n")
+        finally:
+            os.chmod(events, 0o644)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("could not log the move to events.jsonl", res.stderr)
+        self.assertEqual(self.job_state()["stage"], "approved")
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.job_state()["stage"], "build")
+        self.assertEqual((self.d / "decision-1.md").read_text(), "APPROVE\n\nFine.\n")
+        self.assertFalse((self.d / "decision.md").exists())
+
     # ---- no move, no event
 
     def test_advance_without_a_stage_refuses_when_next_keeps_the_stage(self):
