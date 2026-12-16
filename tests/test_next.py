@@ -422,6 +422,7 @@ class NextTest(NextEnv):
 
     def test_review_all_pass_without_owners(self):
         self.at("review", pr=5)
+        self.checks("PASS")
         for r in ("code", "adversarial"):
             self.review(r, "VERDICT: PASS\n")
         self.drop_owners()

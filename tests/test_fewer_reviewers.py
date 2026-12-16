@@ -205,7 +205,7 @@ class FewerReviewersTest(NextEnv):
         self.push({"README.md": "# Reworded\n"})
         self.gate_passes("reviewer-spec, reviewer-adversarial", ["spec", "adversarial"])
 
-    def test_approve_is_refused_when_head_moved_after_the_gate(self):
+    def test_a_push_during_review_goes_to_needs_human_not_approve(self):
         self.round_two()
         self.push({"README.md": "# Reworded\n"})
         self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
@@ -215,8 +215,10 @@ class FewerReviewersTest(NextEnv):
         self.push({"app.py": "x = 3\n"})  # code pushed during review
         res = self.job("advance", JOB, "approve")
         self.assertNotEqual(res.returncode, 0)
-        self.assertIn(f"HEAD isn't the commit round 2's checks.md gated ({gated[:7]})", res.stderr)
         self.assertEqual(self.job_state()["stage"], "review")
+        self.assert_next("needs-human", "none", "none")
+        self.assertIn(f"HEAD isn't the commit round 2's checks.md gated ({gated[:7]})",
+                      (self.d / "decision.md").read_text())
 
     def test_an_old_job_in_review_with_no_picked_set_needs_every_routed_reviewer(self):
         self.at("review", pr=5, agents=ROUTED, reviews={})
