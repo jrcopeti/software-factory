@@ -43,6 +43,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- In brief mode the prose-writer fixes claims in its prose files that the branch makes false, even when the Docs brief
+  doesn't name them, and lists each fix in `prose.md` ([#270](https://github.com/jrcopeti/software-factory/pull/270)).
 - Later rounds run fewer reviewers. Round 1, any round that changed a file outside the job's prose files, any round
   after one with no reviews, and any round that doesn't start at the commit the last round's gate passed run every routed
   reviewer. A file a base merge brought in doesn't count as a change when the
@@ -75,11 +77,11 @@ under Upgrading. Each entry links to the pull request that made it.
 - Each acceptance criterion in the spec is tagged `[build]` or `[prose]`. `advance` refuses `build → gate|prose`
   while `build.md` leaves a `[build]` criterion unticked or out, and `prose → gate` while `prose.md` does the same
   to a `[prose]` one. Every round of a job with prose files goes through the prose-writer. `prose.md` has
-  `build.md`'s shape, with a Log, and is no longer renamed to `prose-<k>.md`. The builder passes facts with `job brief-add` instead of a `## Docs brief addendum` in `build.md` ([#245](https://github.com/jrcopeti/software-factory/pull/245)).
+  `build.md`'s shape, with a Log, and is no longer renamed to `prose-<k>.md`. The builder passes facts with `job brief-add` ([#245](https://github.com/jrcopeti/software-factory/pull/245)).
 - The spec's `## Files` and `## Docs brief` now decide the prose files, and `job owners` splits them by
-  `prose_paths`. The builder only adds facts in a `## Docs brief addendum` in `build.md`, and a heading there
-  for a prose file the spec missed adds that file. Together they are `owners.prose`. `advance` refuses a
-  leftover `## Docs brief` in `build.md` for these jobs ([#243](https://github.com/jrcopeti/software-factory/pull/243)).
+  `prose_paths` into `owners.prose`. A `job brief-add` for a prose file the spec missed adds that file to
+  `owners.prose`. `advance` refuses a leftover `## Docs brief` in `build.md` for these jobs
+  ([#243](https://github.com/jrcopeti/software-factory/pull/243)).
 - `preflight` checks for `agent-browser` when `frontend` is true. A UI or UX reviewer that can't open a changed page
   writes CHANGES when the branch is the cause. When the environment is, its Summary starts with "not looked at in
   a browser" and the approver escalates ([#227](https://github.com/jrcopeti/software-factory/pull/227)).
