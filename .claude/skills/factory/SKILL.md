@@ -33,7 +33,8 @@ worktree             → <type>/issue-<n>-<slug> from origin/<base>, type from i
 spec-writer (models.spec-writer) → spec.md
 builder (models.builder)     → commits; the first push opens a draft PR "Closes #<n>"; updates the epic's PLAN/DEVLOG
 prose-writer (models.prose-writer) → only in a round with prose work (the first round it can run in a job with prose files, a round after a [prose] finding, new brief-add facts): writes them with the humanizer skill and only supported claims, ticks the [prose] criteria
-gate (script)        → checks.sh; FAIL → builder gets the log, no reviewers spawned
+gate (script)        → checks.sh; a FAIL is a fix pass in the same round, no reviewers spawned: `job next` gives it to the
+                       builder or the prose-writer, up to `max_fix_passes` passes, then needs-human
 reviewers (routing, surface_reviewers)   → code + spec + adversarial always, security on that surface, ux + ui only with a frontend;
                        parallel, WAIT FOR ALL; a [build] finding → builder, only [prose] findings → prose-writer; then gate → reviewers
 approver (models.approver)      → APPROVE: PR ready, decision as PR comment, label labels.approved
@@ -46,7 +47,8 @@ conflict-resolver (conflicts.model) → only on a SMALL-CONFLICT from sync-base 
 ```
 
 A job has at most `max_rounds` rounds; a round is one pass through the builder or the
-prose-writer (or both), the gate and the reviewers. `factory/bin/job next` picks
+prose-writer (or both), the gate and the reviewers. Rounds count review rounds: a gate
+failure doesn't use one, because its fix passes stay in the round. `factory/bin/job next` picks
 `needs-human` instead of another round when the last one fails, and `job advance` moves it there.
 
 ## Files
@@ -309,7 +311,7 @@ Then:
      the recorded head, it changes a file that didn't conflict, a conflict marker is
      left, or it differs from either parent by more than `small_lines` in the conflicted
      files), and `job` reset the worktree to the pre-merge head. Or the merge was
-     accepted and the gate failed on the last round. Report it and stop.
+     accepted, the gate failed on it, and the fix passes ran out. Report it and stop.
    - `approved`, unchanged: `resolve-check` refused before judging the merge, because the
      worktree had uncommitted changes or the branch on origin moved. The worktree still
      holds what the resolver left, and `job` won't try a resolver for this base again, so
@@ -321,9 +323,11 @@ Then:
      gate again once it can run. After a failed push, the merge commit exists only in the
      worktree and nothing will push it (`job next` prints a note).
    - `prose`: the merge was accepted, a conflicted file is on `prose_paths`, and
-     nothing has been gated or pushed yet: follow `job next`, which names the prose-writer.
+     nothing has been gated or pushed yet, or the gate failed on it and the fix pass is the
+     prose-writer's: follow `job next`, which names the prose-writer.
    - `build`: the merge was accepted and the gate failed on it: follow `job next`, which names
-     the builder with the gate's failure.
+     the builder with the gate's failure. A gate failure on an accepted merge goes to `build` or
+     `prose`, as `job next` names.
    - `review`: the merge was accepted, gated and pushed: go to step 3.
 
    Whenever the merge was accepted (`gate`, `prose`, `build`, `review`), the old
