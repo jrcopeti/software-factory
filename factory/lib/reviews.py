@@ -1,0 +1,222 @@
+"""The review round: who reviews, what the reviews say, where the round goes next and the fix passes."""
+
+import json
+import re
+
+from lib import checkskey
+from lib.config import CONFIG, FACTORY
+from lib.paths import changed_paths, not_from_base, round_base
+from lib.reports import first_line, header, section_in, unfenced
+from lib.store import job_dir, round_dir
+from lib.tools import BASE, git, require
+
+
+def reviewers(job):
+    return list(job["agents"]["reviewers"])
+
+
+def round_reviewers(job):
+    """The current round's reviewers: the routed ones that are keys of job.reviews, in routing order, or every
+    routed one when that leaves none."""
+    return [r for r in reviewers(job) if r in (job.get("reviews") or {})] or reviewers(job)
+
+
+def pick_reviewers(job):
+    """The reviewers for the round about to be reviewed, in routing order: every routed one in round 1 or when the
+    round changed a file outside owners.prose that not_from_base keeps, or last round wrote no review, else spec
+    plus each that said VERDICT: CHANGES last round, or every routed one when that leaves none. A resolver round
+    (small_conflict.round) is measured from the head before the merge and counts the conflicted files too. A round
+    that doesn't start at the commit last round's gate passed (code pushed during review) gets every routed one."""
+    routed, n = reviewers(job), job["round"]
+    if n <= 1:
+        return routed
+    sc = job.get("small_conflict") or {}
+    resolver = sc.get("round") == n  # the round began at a resolver's merge
+    start = sc["head"] if resolver else round_base(job)
+    gated = round_dir(job, n - 1) / "checks.md"
+    if not gated.exists() or header(gated).get("COMMIT") != start:  # code reached the branch after last round's gate
+        return routed
+    prose = (job.get("owners") or {}).get("prose", [])
+    paths = changed_paths(job, f"{start}..HEAD") + (sc["files"] if resolver else [])  # a conflict kept as the branch's
+    if not_from_base(job, start, [p for p in paths if p not in prose]):
+        return routed
+    last = round_dir(job, n - 1)
+    if not any((last / f"review-{r}.md").exists() for r in routed):  # last round's code never reached review
+        return routed
+    picked = [r for r in routed if r == "spec"
+              or re.fullmatch(r"VERDICT:\s*CHANGES", first_line(last / f"review-{r}.md") or "")]
+    return picked or routed
+
+
+def missing_reviews(job):
+    rd = round_dir(job)
+    return [r for r in round_reviewers(job) if not (rd / f"review-{r}.md").exists()]
+
+
+def findings_heading(r):
+    return "Caused by this change" if r == "adversarial" else "Findings"
+
+
+def review_findings(r, path):
+    """(number, tag or None, text) for each numbered finding under review-<r>.md's findings heading."""
+    body = section_in(unfenced(path.read_text()), findings_heading(r)) or ""
+    found = []
+    for finding in re.split(r"^(?=\d+\. )", body, flags=re.M):
+        if re.match(r"\d+\. ", finding):
+            n, _, text = finding.partition(". ")
+            tag = re.match(r"\[[^\]\s]*\]", text)
+            found.append((n, tag.group(0) if tag else None, finding))
+    return found
+
+
+def review_tags(job, n):
+    """The tags of the findings in round n's VERDICT: CHANGES reviews: the round's reviewers for the current round,
+    every routed one for an earlier round, where a reviewer that wasn't picked wrote no file."""
+    rd = round_dir(job, n)
+    names = [] if not job["agents"] else round_reviewers(job) if n == job["round"] else reviewers(job)
+    return {tag for r in names
+            if re.fullmatch(r"VERDICT:\s*CHANGES", first_line(rd / f"review-{r}.md") or "")
+            for _, tag, _ in review_findings(r, rd / f"review-{r}.md")}
+
+
+def head_moved(job):
+    """Why HEAD isn't the commit the round's checks.md gated, or None when it is."""
+    checks = round_dir(job) / "checks.md"
+    gated = header(checks).get("COMMIT") if checks.exists() else None
+    if gated == git(job, "rev-parse", "HEAD").stdout.strip():
+        return None
+    return f"HEAD isn't the commit round {job['round']}'s checks.md gated ({(gated or 'none')[:7]})"
+
+
+def review_target(job):
+    """Where a review round goes once every routed review is in and well-formed: approve when all pass on the
+    gated commit, needs-human when all pass but HEAD moved after the gate, or at the round limit, build for any
+    [build] finding, else prose. The next round's pick names every reviewer when HEAD moved."""
+    tags = review_tags(job, job["round"])
+    if not tags:
+        return "needs-human" if head_moved(job) else "approve"
+    if job["round"] >= job["round_limit"]:
+        return "needs-human"
+    return "build" if "[build]" in tags else "prose"
+
+
+def last_pass(job, f):
+    """The commit of the last recorded checks.sh PASS under the current key that is an ancestor of f, not f itself
+    (a gate can fail on a commit whose checks.sh passed), or None. A line that isn't such a record, or whose sha
+    isn't 40 lowercase hex, is skipped."""
+    path = job_dir(job["id"]) / "events.jsonl"
+    key = checkskey.checks_key(FACTORY / "checks.sh", CONFIG)
+    for raw in reversed(path.read_bytes().split(b"\n") if path.exists() else []):
+        try:
+            event = json.loads(raw)
+        except (ValueError, RecursionError):  # some Pythons raise RecursionError on deep nesting
+            continue
+        if not (isinstance(event, dict) and event.get("kind") == "checks" and event.get("key") == key
+                and type(event.get("exit")) is int and event["exit"] == 0):
+            continue
+        sha = event.get("sha")
+        if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha) and sha != f and \
+                git(job, "merge-base", "--is-ancestor", sha, f, check=False).returncode == 0:
+            return sha
+    return None
+
+
+def fix_pin(job, f):
+    """(stage, since) for a gate failure on commit f: prose when every file changed since the last recorded PASS
+    (or the merge base) is in owners.prose, else build, including when nothing changed. since names that commit."""
+    start = last_pass(job, f)
+    since = f"{start[:7]}, the last recorded checks.sh pass" if start else None
+    if not start:
+        start = git(job, "merge-base", "HEAD", f"origin/{BASE}").stdout.strip()
+        since = f"the merge base {start[:7]}"
+    changed = changed_paths(job, f"{start}..{f}")
+    prose = (job.get("owners") or {}).get("prose", [])
+    return ("prose" if changed and all(p in prose for p in changed) else "build"), since
+
+
+def max_fix_passes():
+    """max_fix_passes from config.json, or a refusal naming the key when it isn't a positive whole number."""
+    value = CONFIG.get("max_fix_passes")
+    require(isinstance(value, int) and not isinstance(value, bool) and value >= 1,
+            f"max_fix_passes must be a positive whole number (1 or more) in factory/config.json, not {value!r}"
+            if "max_fix_passes" in CONFIG else "factory/config.json has no max_fix_passes: add it, a positive whole number")
+    return value
+
+
+def fix_target(job):
+    """(stage, k, since) for a failed gate on HEAD: k is the fix pass it starts, the same one for a re-run of
+    fix.head; needs-human past max_fix_passes, else the pin and the commit it compared against."""
+    f, fix = git(job, "rev-parse", "HEAD").stdout.strip(), job.get("fix")
+    k = (fix["passes"] if fix["head"] == f else fix["passes"] + 1) if fix else 1
+    if k > max_fix_passes():
+        return "needs-human", k, None
+    stage, since = fix_pin(job, f)
+    return stage, k, since
+
+
+def fix_prompt(stage, n, k, since):
+    """The builder's or prose-writer's prompt for fix pass k of round n, pinned on the files changed since since."""
+    pinned = f" It is yours because of the files changed since {since}."
+    if stage == "build":
+        return (f"<header> Build round {n}, fix pass {k}. The gate failed: read round-{n}/checks.md and checks.log, "
+                f"fix it, push, and update build.md.{pinned}")
+    return (f"<header> Prose round {n}, fix pass {k}. The gate failed: read round-{n}/checks.md and checks.log, "
+            f"fix it inside prose.files, run the failing test, push, and update prose.md.{pinned}")
+
+
+def is_rerun(job, stage):
+    """Whether a move to gate re-runs fix.head unchanged. Refuses it when stage (build or prose) already used
+    its one re-run this round."""
+    fix = job.get("fix")
+    if not fix or git(job, "rev-parse", "HEAD").stdout.strip() != fix["head"]:
+        return False
+    require(stage not in fix["rerun"], f"HEAD is still {fix['head'][:7]}, the commit the gate failed on, and your "
+                                       f"one re-run is used this round: commit a fix and push it, or write STATUS: "
+                                       f"BLOCKED in {stage}.md")
+    return True
+
+
+def start_rerun(job, stage):
+    """Record that stage (build or prose) used its one re-run this round, and set the failed checks.md and
+    checks.log aside as checks-rerun.*, so the route runs the gate on the same commit."""
+    job["fix"]["rerun"].append(stage)
+    for ext in ("md", "log"):
+        old = round_dir(job) / f"checks.{ext}"
+        if old.exists():
+            old.replace(round_dir(job) / f"checks-rerun.{ext}")
+
+
+def review_problem(job, r, path):
+    """Why review-<r>.md is malformed, or None: no verdict on the first line,
+    or a CHANGES review whose findings aren't each tagged [build] or [prose]."""
+    verdict = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", first_line(path) or "")
+    if not verdict:
+        return "no verdict on the first line"
+    if verdict.group(1) == "PASS":
+        return None
+    findings = review_findings(r, path)
+    if not findings:
+        return f"no tagged finding under `## {findings_heading(r)}`"
+    prose = (job.get("owners") or {}).get("prose", [])
+    for n, tag, finding in findings:
+        if tag not in ("[build]", "[prose]"):
+            return f"finding {n} has tag {tag or 'none'}, not [build] or [prose]"
+        if tag == "[prose]" and not any(p in finding for p in prose):
+            files = ", ".join(prose) if prose else "it is empty"
+            return f"[prose] finding {n} names no file in owners.prose ({files})"
+    return None
+
+
+def malformed_reviews(job):
+    """Each malformed review in the round, with its reason."""
+    rd = round_dir(job)
+    found = {r: review_problem(job, r, rd / f"review-{r}.md") for r in round_reviewers(job)
+             if (rd / f"review-{r}.md").exists()}
+    return {r: why for r, why in found.items() if why}
+
+
+def check_reviews_done(job):
+    missing = missing_reviews(job)
+    require(not missing, f"round {job['round']} is missing reviews from: {', '.join(missing)}")
+    bad = malformed_reviews(job)
+    require(not bad, "malformed reviews: " + ", ".join(f"review-{r}.md: {why}" for r, why in bad.items()))

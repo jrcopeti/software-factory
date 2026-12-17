@@ -33,8 +33,10 @@
     "factory/lib/cost.py",
     "factory/lib/issue.py",
     "factory/lib/leakcheck.py",
+    "factory/lib/owners.py",
     "factory/lib/paths.py",
     "factory/lib/reports.py",
+    "factory/lib/reviews.py",
     "factory/lib/store.py",
     "factory/lib/tools.py"
   ]
