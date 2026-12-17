@@ -307,6 +307,7 @@ changes, and the gate tests are unedited. `docs/threat-model.md` needed no chang
 name the gate's writes.
 
 Review found that the lazy import in preflight only delayed the crash on a config without one of
-those keys. `store` now imports `lib.tools` inside the functions that use it, so `gate` and
-`preflight` need none of them. `job_ids` globs, so a job folder that can't be searched is passed
-over on every Python version, and `reviews.last_pass` reads events through `read_events`.
+those keys. `store` now imports `lib.tools` inside the functions that use it, so importing it in
+`gate` or `preflight` needs none of them. `job_ids` globs, as preflight did before, so a job folder
+that can't be searched is treated as before by both `job` and preflight: on Python 3.12 `job` still
+raises `PermissionError` and preflight warns. `reviews.last_pass` reads events through `read_events`.
