@@ -37,6 +37,7 @@
     "factory/lib/paths.py",
     "factory/lib/reports.py",
     "factory/lib/reviews.py",
+    "factory/lib/stages.py",
     "factory/lib/store.py",
     "factory/lib/tools.py"
   ]
