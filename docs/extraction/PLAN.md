@@ -35,6 +35,7 @@ installed from it, and every step from 2 on links a PR the factory built or draf
   stay linked.
 - **The history starts here:** `NOTICE` cites the GPL-3.0 code the repo includes, modified.
 - **Tests never touch real GitHub:** a fake `gh` on PATH.
+- **The unit tests run in parallel, through `tests/run.py`** ([ADR 11](../adr/0011-unit-tests-run-in-parallel.md)).
 - **Docs last,** so they describe what shipped; the owner approves each in its PR.
 - **Other projects adopt it in their own epics,** after this one.
 - **Follow-ups go through the plan** (GLOSSARY: Follow-up): found mid-build, proposed in a PR or

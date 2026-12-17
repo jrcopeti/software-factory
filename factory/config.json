@@ -92,7 +92,8 @@
     "CLAUDE.md",
     "AGENTS.md",
     "factory/bin/*",
-    "factory/lib/*"
+    "factory/lib/*",
+    "tests/run.py"
   ],
   "ports": {
     "base": 5100,
