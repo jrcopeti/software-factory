@@ -280,3 +280,16 @@ list in `test_file_pattern_fix_survives_a_clone` (`tests/test_installer.py`) gai
 An AST comparison against `origin/main` found every moved function unchanged, and every branch of
 `advance` and `stage_route` in its module, with `stage` renamed to `to` inside the moves. The
 existing behaviour tests are unedited.
+
+## 2026-12-17: step 8 built (#304)
+
+`factory/bin/route` and `job agents` are gone. `job route <job>` is `cmd_route` in
+`factory/lib/commands.py`, which syncs the job, looks up intake's risk and surfaces in `routing`
+and `surface_reviewers`, records the agent set and prints it. The four refusals keep their text and
+order, and a refused call saves nothing, where the old script's `job sync` saved first. The only
+output change in a refusal is the prefix, `route:` to `job:`.
+
+`factory/bin/job`, `factory/lib/stages/intake.py`, `manifest.json`, the factory skill, the glossary
+and the changelog name the new command. `tests/harness.py`'s `route` helper and `tests/test_next.py`
+call it, and `tests/test_route.py` gained tests for the printed line, a rejected intake, a missing
+`intake.md` and the removed `job agents`.

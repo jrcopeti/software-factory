@@ -50,6 +50,9 @@ under Upgrading. Each entry links to the pull request that made it.
   and `escalate_paths`, and add `AGENTS.md` and any public prose you want to approve to `escalate_paths`. The approver
   no longer escalates CI or public prose by itself, and `software-factory update` never edits that file. `preflight`
   warns while `.github/*` is not on `escalate_paths` ([#293](https://github.com/jrcopeti/software-factory/pull/293)).
+- `factory/bin/route` is now `factory/bin/job route <id>`, and `job agents` is gone, so switch any custom orchestrator
+  or script that calls either. `software-factory update` removes `factory/bin/route`, which is no longer in the
+  manifest ([#304](https://github.com/jrcopeti/software-factory/pull/304)).
 
 ### Added
 
