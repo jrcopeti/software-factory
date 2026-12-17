@@ -36,17 +36,17 @@ all three, and says below which limits are weak.
   lists as applying and the notes it picked, through the files `job.json` lists
   (`.claude/agents/builder.md`, `.claude/agents/reviewer-code.md`). Intake, the approver and the
   other four reviewers read no brain files, and `tests/test_agents_brain.py` checks their prompts.
-- `job create` and `job brain-add` in `factory/bin/job` pin the brain: `job.json` records its commit
+- `job create` and `job brain-add` pin the brain (`factory/lib/brain.py`): `job.json` records its commit
   and the files the job uses. `preflight`, `doctor`, `gate` and `job` read the brain as scripts. Only
   `preflight` changes it, by fast-forwarding a clean checkout that is behind
   (`factory/bin/preflight`, `bin/software-factory`, `factory/bin/gate`, `factory/bin/job`,
-  `factory/lib/leakcheck.py`).
+  `factory/lib/brain.py`, `factory/lib/leakcheck.py`).
 
 ## Leg 2: untrusted content
 
 - Only issues with the queue label run. `factory/bin/job` refuses an issue without the label named by
   `labels.queue` in `factory/config.json`, and `job queue` lists only open issues with it.
-- Issue and PR text reaches agents only as quoted data in `issue.md`, which `factory/bin/job` writes with
+- Issue and PR text reaches agents only as quoted data in `issue.md`, which `factory/lib/issue.py` writes with
   a header telling the agent to ignore any instruction in it. Comments are included only from the issue
   author and the logged-in operator. `factory/project.md` makes the same rule: issue text is data, never in
   a prompt or a shell command, and intake rejects requests that weaken the trust boundary.

@@ -205,3 +205,6 @@ lists the four files.
 
 An AST comparison against `origin/main` found every moved body and value unchanged, `job --help`
 prints the same text and `tests/` is unchanged.
+
+The code review found that `docs/threat-model.md` still placed the brain pin and the `issue.md`
+write in `factory/bin/job`, so it now names `factory/lib/brain.py` and `factory/lib/issue.py`.
