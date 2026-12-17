@@ -38,6 +38,7 @@ from pathlib import Path
 FACTORY = Path(__file__).resolve().parents[1]
 REPO = FACTORY.parent
 CONFIG = json.loads((FACTORY / "config.json").read_text())
+sys.path.insert(0, str(FACTORY))  # factory/, for the lib package
 HOME = Path.home()
 failed = []
 
@@ -45,7 +46,7 @@ failed = []
 SKILLS = ("plan-epic", "add-step")  # skills that run in the owner's session, on models.<name>
 
 
-MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\[\]-]*")  # an Agent-tool alias as one token, so `model=<name>` in job's output parses; same as job's
+MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\[\]-]*")  # an Agent-tool alias as one token, so `model=<name>` in job's output parses; same as factory/lib/config.py's
 
 
 def frontmatter_model(path):
@@ -205,7 +206,7 @@ def brain_checks(offline):
 
 def brain_leaks(all_leaks):
     """Print the scan's file count, then warn about brain text already in the base branch's tracked files."""
-    import leakcheck  # here, not at the top: tests exec this file without its folder on sys.path
+    from lib import leakcheck  # here, not at the top: tests exec this file from source, importing nothing from lib
     base = CONFIG["base_branch"]
     try:
         brain = leakcheck.load(CONFIG)

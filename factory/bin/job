@@ -42,17 +42,12 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-import checkskey
-import leakcheck
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # factory/, for the lib package
+from lib import checkskey, leakcheck
+from lib.config import BIN, CONFIG, FACTORY, JOBS, MARKER, MODEL_NAME, REPO
 
-REPO = Path(__file__).resolve().parents[2]
-FACTORY = REPO / "factory"
-JOBS = FACTORY / "jobs"
-BIN = FACTORY / "bin"
-CONFIG = json.loads((FACTORY / "config.json").read_text())
 LABELS = CONFIG["labels"]
 BASE = CONFIG["base_branch"]
-MARKER = "<!-- factory -->"
 
 TRANSITIONS = {
     "intake": {"needs-info", "rejected", "spec"},
@@ -206,9 +201,6 @@ def running(jobs):
 def check_concurrency():
     require(isinstance(CONCURRENCY, int) and not isinstance(CONCURRENCY, bool) and CONCURRENCY >= 1,
             f"concurrency must be a positive whole number (1 or more) in factory/config.json, not {CONCURRENCY!r}")
-
-
-MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\[\]-]*")  # an Agent-tool alias as one token, so `model=<name>` parses; same as preflight's
 
 
 def check_conflicts():
