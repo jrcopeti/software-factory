@@ -64,8 +64,8 @@ all three, and says below which limits are weak.
 - `factory/config.json` is in `protected_paths`, so no job can change `auto_merge`, `concurrency` or the
   path lists: `factory/bin/gate` fails a branch that modifies or deletes a protected file. This repo's
   list also holds its checks, CI, git hooks and secret-scan rules; the list itself lives in the config.
-- Files on `escalate_paths` (here, the agent and skill prompts and the project profile) may be edited,
-  but a PR that touches one
+- Files on `escalate_paths` (here, the agent and skill prompts, the agent instructions, the project
+  profile and the factory's own scripts and library) may be edited, but a PR that touches one
   never reaches `approved` and `job merge` refuses it, so the owner decides. `job merge` also refuses a PR
   with no checks or with pending or failing checks, and a missing or empty `escalate_paths`.
 - The builder has a Stop hook, `factory/bin/gate --hook`, that runs `factory/checks.sh` and blocks the
@@ -89,9 +89,10 @@ all three, and says below which limits are weak.
 2. **`Bash` is not sandboxed.** Most agents have `Bash`. The only limits are the tool lists, the prompts
    and, for the builder, the gate. A steered agent can run any command the owner's account can run in its
    worktree, including network calls.
-3. **Prompt edits rest on the owner.** `.claude/*` and `factory/project.md` are `escalate_paths`, not
-   `protected_paths`. A job can edit its own agents' prompts and the rules above. The gate does not stop
-   it; the only barrier is that such a PR cannot be approved or auto-merged, so the owner must read it.
+3. **Prompt and code edits rest on the owner.** The agent prompts and instructions, the project profile
+   and the factory's scripts and library are in `escalate_paths`, not `protected_paths`. A job can edit
+   its own agents' prompts and the code that enforces the rules above. The gate does not stop it; the
+   only barrier is that such a PR cannot be approved or auto-merged, so the owner must read it.
 4. **Auto-merge skips the owner's reading.** With `auto_merge.enabled` on, a PR with green checks that
    touches no protected or escalate path merges without the owner reading the diff (ADR 6). Green checks
    and the path lists stand in for review. A gap in the lists is a gap in this control.
