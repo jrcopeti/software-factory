@@ -147,3 +147,7 @@ printed.
 The next review found the same useless `!` line when the rule ignores the target's own folder, as
 `lib/` does for a target in `lib/` of a bigger repo. The rule is now matched against the folders
 above the target too, and named for removal.
+
+The last review found that a `!` line for a file pattern can let through more than the installed
+files: `!/factory/*j*` also brings back `factory/jobs/`, and `!/factory/lib/_*` brings back
+`__pycache__/`. The owner decided that such a rule is named for removal too.
