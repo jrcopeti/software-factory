@@ -40,6 +40,7 @@ class BrainTest(Env):
         shim.chmod(0o755)
         self.env["GIT_LOG"] = str(self.git_log)
         self.set_brain("~/mybrain")
+        self.set_config(escalate_paths=[".github/*"])  # so the escalate_paths warning stays out of the no-warn tests
 
     def commit(self, repo, name, text):
         (repo / name).write_text(text)

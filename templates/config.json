@@ -76,7 +76,8 @@
   },
   "protected_paths": [
     "factory/checks.sh",
-    "factory/config.json"
+    "factory/config.json",
+    ".github/*"
   ],
   "escalate_paths": [
     ".claude/*",
@@ -87,7 +88,9 @@
     "docs/adr/*",
     "GLOSSARY.md",
     "README.md",
-    "docs/threat-model.md"
+    "docs/threat-model.md",
+    ".github/*",
+    "AGENTS.md"
   ],
   "ports": {
     "base": 5100,
