@@ -1,3 +1,4 @@
+import fnmatch
 import hashlib
 import json
 import os
@@ -178,6 +179,32 @@ class InstallerTest(unittest.TestCase):
         self.assertFalse((self.target / ".claude/agents").exists())
         self.assertTrue((self.target / ".claude/skills").is_dir())
         self.assertTrue((self.target / ".claude").is_dir())
+
+    def test_update_moves_the_bin_modules_into_lib(self):
+        old = ["factory/bin/checkskey.py", "factory/bin/leakcheck.py"]
+        for rel in old:
+            (self.src / rel).write_text(f"module {Path(rel).name}\n")
+        self.set_manifest(self.files + old)
+        self.install()
+        real = json.loads((REAL / "manifest.json").read_text())["files"]
+        self.assertEqual([f for f in real if fnmatch.fnmatch(f, "factory/bin/*.py")], [])
+        lib = [f for f in real if f.startswith("factory/lib/")]
+        for rel in lib:
+            (self.src / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.src / rel).write_text(f"module {Path(rel).name}\n")
+        for rel in old:
+            (self.src / rel).unlink()
+        self.set_manifest(self.files + lib)
+        res = self.run_sf("update", self.target, "--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        for name in ("checkskey.py", "leakcheck.py"):
+            self.assertTrue((self.target / "factory/lib" / name).is_file(), name)
+            self.assertFalse((self.target / "factory/bin" / name).exists(), name)
+        files = self.record()["files"]
+        for rel in lib:
+            self.assertIn(rel, files)
+        for rel in old:
+            self.assertNotIn(rel, files)
 
     def test_update_keeps_folder_with_a_user_file(self):
         self.add_old_skill()
