@@ -55,7 +55,7 @@ stage it is already in. `run:` is the agents or script to run there, or `none`. 
 `<header>` still to fill in, or a note to the orchestrator when nothing runs. It changes nothing. It is the only
 route: `job advance <job>` takes its pick, and refuses any other stage unless the move is exempt (the owner's
 commands, and the orchestrator's retry rule for a missing or malformed review).
-_Avoid_: plan. Don't confuse it with `factory/bin/route`, which picks the agents.
+_Avoid_: plan. Don't confuse it with `job route <job>`, which picks the agents.
 
 **Move**:
 One change of a job's stage. `job advance` makes it, and so do the commands that change a stage
