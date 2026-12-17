@@ -1190,4 +1190,5 @@ since the tests and their runner come from the branch, so it now says so.
 `tests/tempfile.py` that exits 0 loads in place of the standard library's, and `tests/__init__.py` runs
 during discovery. Test code always runs in the runner, so this is documented in ADR 11 and in the threat
 model's risk 4, not closed. It also found that `factory/config.json` leaves out the ADRs and public
-prose that ADR 6 says `escalate_paths` covers. That is older than this change and is left to the owner.
+prose that ADR 6 says `escalate_paths` covers. The owner decided to keep them off
+the list, so ADR 6 now says this repo leaves them out on purpose.
