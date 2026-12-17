@@ -1192,3 +1192,15 @@ during discovery. Test code always runs in the runner, so this is documented in 
 model's risk 4, not closed. It also found that `factory/config.json` leaves out the ADRs and public
 prose that ADR 6 says `escalate_paths` covers. The owner decided to keep them off
 the list, so ADR 6 now says this repo leaves them out on purpose.
+
+## 2026-12-17: added step 36, escalation file rules come from config
+
+Added step 36 so that which files escalate is set in `escalate_paths` alone, not also in the approver
+prompt or a profile. The owner decided: judgment rules stay as they are; the profiles keep their
+escalation section for judgment calls; this repo's public prose stays off `escalate_paths`, so it no
+longer escalates once the approver's prose rule goes; and `.github/*` goes on both `protected_paths`
+and `escalate_paths`, with the reason documented. PR #290, which reworded the profile section, was
+closed and folded into the step.
+Review found that dropping the two bullets would leave an installed repo, whose `config.json`
+`update` never edits, with no rule for workflow changes. The row now adds a `preflight` warning, lists
+`AGENTS.md` in the template's `escalate_paths`, and keeps the pipeline judgment call.
