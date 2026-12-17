@@ -81,3 +81,7 @@ lines. The README Configuration table goes to the prose-writer.
 The next review found that `software-factory update` never edits an installed repo's
 `factory/config.json`, so the new default doesn't reach one. The changelog's Upgrading list now
 tells the owner to add `factory/lib/*` there by hand.
+
+A later review found that a repo whose `.gitignore` has `lib/`, as GitHub's Python template does,
+never commits `factory/lib/`, so a fresh clone's `job` fails on import. The Upgrading list now says
+to add `!/factory/lib/`. The installer doesn't check for it, so new installs are still exposed.
