@@ -54,10 +54,11 @@ and its reason under `## For the human`. Also ESCALATE if the change:
 
 - touches money, access or identity: payments, auth, permissions, or database
   and storage security rules;
-- changes CI or anything affecting the pipeline;
-- adds or edits public prose: the owner approves each doc in its PR;
+- changes anything affecting the pipeline;
 - could expose a key, webhook URL, email address, IP address, home path or private repo name;
-- changes any file matching `escalate_paths` in `factory/config.json` (a missing key means none). Find them in
+- changes any file matching `escalate_paths` in `factory/config.json` (a missing key means none). This is the
+  only rule that escalates a file for its path. The other bullets are judgment calls about what the change does,
+  whatever files it touches. Find them in
   the PR's changed files, including added, deleted and renamed ones (`git diff --name-status origin/<base>...HEAD`,
   both paths of a rename). Always ESCALATE, and `decision.md` must name the matched files;
 - migrates a database schema, sends email, writes production data, or adds a

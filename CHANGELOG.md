@@ -45,6 +45,11 @@ under Upgrading. Each entry links to the pull request that made it.
 - `software-factory install` and `update` now refuse, and change nothing, when git would ignore a file they install, and
   `doctor` reports those files. Add the `!` lines the installer prints to your `.gitignore`, or remove the rule it
   names, then run it again ([#289](https://github.com/jrcopeti/software-factory/pull/289)).
+- Before the next run with auto-merge on, edit `factory/config.json`: move any file rule you kept in
+  `## Approver escalations` of `factory/project.md` into `escalate_paths`, add `.github/*` to both `protected_paths`
+  and `escalate_paths`, and add `AGENTS.md` and any public prose you want to approve to `escalate_paths`. The approver
+  no longer escalates CI or public prose by itself, and `software-factory update` never edits that file. `preflight`
+  warns while `.github/*` is not on `escalate_paths` ([#293](https://github.com/jrcopeti/software-factory/pull/293)).
 
 ### Added
 
@@ -58,6 +63,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The approver escalates files only when they match `escalate_paths`. The template lists `.github/*` on both
+  `protected_paths` and `escalate_paths`, and `AGENTS.md` on `escalate_paths` ([#293](https://github.com/jrcopeti/software-factory/pull/293)).
 - In brief mode the prose-writer fixes claims in its prose files that the branch makes false, even when the Docs brief
   doesn't name them, and lists each fix in `prose.md` ([#270](https://github.com/jrcopeti/software-factory/pull/270)).
 - Later rounds run fewer reviewers. Round 1, any round that changed a file outside the job's prose files, any round

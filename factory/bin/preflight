@@ -8,6 +8,7 @@ conflicts block, and the skills the agents read outside this repo: pr-tour, and 
 `prose_paths` is not empty. --planning also checks the grilling and
 domain-modeling skills that plan-epic calls. Prints one line per check and
 exits 1 if any fails. With `frontend` true it also checks `agent-browser` is on PATH.
+It warns, never fails, when `escalate_paths` has no `.github/*` entry, since `update` never edits config.json.
 
 When config.json `brain.path` is set (a `~/` path), it also checks the brain is a directory
 that every `rules` glob matches in, fetches it, and fast-forwards a checkout with no tracked
@@ -288,6 +289,10 @@ def main(argv):
               "make them the same (Claude Code reads the frontmatter, never config.json)"
               if want is not None else f"add {name} to models in factory/config.json")
     check("factory/checks.sh", (FACTORY / "checks.sh").exists(), "write the repo's checks in factory/checks.sh")
+    escalate = CONFIG.get("escalate_paths")
+    if not isinstance(escalate, list) or ".github/*" not in escalate:
+        warn("escalate_paths has no .github/* entry, so the approver won't escalate a new CI workflow. "
+             "Add .github/* to escalate_paths in factory/config.json")
     skill("pr-tour", "install it in ~/.agents/skills/pr-tour/")
     if CONFIG.get("prose_paths"):
         skill("humanizer", "install it from https://github.com/blader/humanizer in ~/.agents/skills/humanizer/ "
