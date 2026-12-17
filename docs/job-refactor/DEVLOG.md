@@ -67,3 +67,7 @@ name, a 401-line module and a 400-line one that passes.
 Found on the way: the `MODEL_NAME` comments in `config.py` and `preflight` now name each other's
 file, and `templates/config.json`'s `escalate_paths` and the profile's security hot spots still
 name only `factory/bin/`, which the spec left to the owner.
+
+Review found that the 400-line cap counted a form feed as a line break, so a 400-line module holding
+one was reported as 401. The check now splits on newlines only, and the 400-line test holds a form
+feed.
