@@ -35,8 +35,11 @@ heading that doesn't apply, write `None.`
   `frontend` is true in `config.json`.
 - **UI.** Where the design tokens live (the theme file, CSS variables) and what the rendered
   output is. The UI reviewer runs only when `frontend` is true.
-- **Approver escalations.** What the approver must always hand to you, on top of its own list
-  (money, auth, CI, public prose, migrations, new dependencies, `escalate_paths`).
+- **Approver escalations.** The kinds of change the approver must always hand to you, beyond the
+  judgment calls it already makes (money, access and identity, a change affecting the pipeline, a
+  possible leak of a secret or personal data, migrations, new dependencies) and any file matching
+  `escalate_paths`. Write kinds of change here, never a file or folder: a file goes on
+  `escalate_paths` in `config.json`.
 
 Don't put settings here. A model, a label, a path or a limit goes in `config.json`, and the
 profile names the key if it needs to.
@@ -108,10 +111,18 @@ Go through the keys in this order:
     them must have a `.claude/agents/reviewer-<name>.md`. Read the next section before you change a model.
 12. **`protected_paths`**: files no job may change. Keep `factory/checks.sh` and
     `factory/config.json` on it. Add your CI, git hooks and secret-scan rules. Don't add code or
-    tests the factory is meant to change: a job that must touch one can only stop.
+    tests the factory is meant to change: a job that must touch one can only stop. The template
+    lists `.github/*` here. The gate fails a job that modifies or deletes a CI file, but it lets a
+    new file under a protected path through, so `.github/*` is on `escalate_paths` too (item 13).
 13. **`escalate_paths`**: files a job may change, but whose PR always goes to you and never merges
     by itself: the agent and skill prompts, `factory/project.md`, `CLAUDE.md`, and any doc you want
-    to approve line by line. `job merge` refuses to run while this list is empty.
+    to approve line by line. `job merge` refuses to run while this list is empty. This list is the
+    only place that says which files escalate: for files, the approver reads it and nothing else.
+    The template also lists `AGENTS.md` and `.github/*`. With `.github/*` here, the approver hands a
+    new workflow file to you itself, instead of approving it and being refused at
+    `job advance approved`. `preflight` prints a warning, never a failure, while this list has no
+    `.github/*` entry or the key is missing. The approver doesn't escalate public prose by itself,
+    so put any prose you want to approve in each PR on this list.
 14. **`ports`**: only used with `frontend` on. A job's builder gets `base + step * job number`,
     and its UX and UI reviewers the next two ports. Move `base` if that range is busy on your
     machine.
