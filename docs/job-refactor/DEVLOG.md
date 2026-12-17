@@ -242,3 +242,19 @@ the import order still applies to it, which a new test shows. `manifest.json` li
 An AST comparison against `origin/main` found every moved function unchanged, the `job` docstring
 that `job --help` prints is the same, and `git diff origin/main --stat -- tests` lists only the
 layer test.
+
+## 2026-12-17: step 6 built (#302)
+
+The rest of the code left `factory/bin/job` for two new modules. `factory/lib/syncbase.py` holds
+`SmallConflict`, `conflicted_lines`, `is_small_conflict`, `resolve_conflicts`, `sync_with_base`,
+`cmd_sync_base`, `resolve_refused`, `check_resolution` and `cmd_resolve_check`, with `RESOLVABLE`
+and `MARKER_LINE` beside their only user. `factory/lib/commands.py` holds `cmd_owners`,
+`cmd_brief_add`, `cmd_create`, `cmd_queue`, `cmd_feedback`, `cmd_reject`, `cmd_pr_body`,
+`cmd_merge`, `cmd_agents` and `cmd_summary`, plus the new `cmd_advance`, `cmd_next` and
+`cmd_sync`, which take over the three branches `main` ran inline.
+
+`job` keeps its docstring, the argument checks, the dispatch and the two exception handlers, in 96
+lines with `main` as its only function. `manifest.json` lists both files.
+
+An AST comparison against `origin/main` found every moved function, class and constant unchanged,
+`job --help` prints the same text and `git diff origin/main --stat -- tests` prints nothing.
