@@ -35,7 +35,7 @@
   ],
   "models": {
     "intake": "opus",
-    "spec-writer": "fable",
+    "spec-writer": "opus",
     "builder": "opus",
     "approver": "opus",
     "plan-epic": "opus",
@@ -55,19 +55,19 @@
   },
   "routing": {
     "low": {
-      "code": "opus",
-      "spec": "opus",
-      "adversarial": "opus"
+      "code": "sonnet",
+      "spec": "sonnet",
+      "adversarial": "sonnet"
     },
     "medium": {
-      "code": "opus",
-      "spec": "opus",
-      "adversarial": "opus"
+      "code": "sonnet",
+      "spec": "sonnet",
+      "adversarial": "sonnet"
     },
     "high": {
-      "code": "opus",
-      "spec": "opus",
-      "adversarial": "opus"
+      "code": "sonnet",
+      "spec": "sonnet",
+      "adversarial": "sonnet"
     }
   },
   "surface_reviewers": {
@@ -76,7 +76,7 @@
       "ui": "sonnet"
     },
     "security": {
-      "security": "opus"
+      "security": "sonnet"
     }
   },
   "protected_paths": [
@@ -93,7 +93,10 @@
     "AGENTS.md",
     "factory/bin/*",
     "factory/lib/*",
-    "tests/run.py"
+    "tests/run.py",
+    ".github/*",
+    ".githooks/*",
+    ".gitleaks.toml"
   ],
   "ports": {
     "base": 5100,
