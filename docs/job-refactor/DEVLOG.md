@@ -151,3 +151,20 @@ above the target too, and named for removal.
 The last review found that a `!` line for a file pattern can let through more than the installed
 files: `!/factory/*j*` also brings back `factory/jobs/`, and `!/factory/lib/_*` brings back
 `__pycache__/`. The owner decided that such a rule is named for removal too.
+
+## 2026-12-17: step 1 built (#295)
+
+The leaf helpers left `factory/bin/job` for three new modules, each function and class body
+unchanged. `factory/lib/tools.py` holds the `gh` and `git` calls, `Refused` and `ToolFailed`,
+`die`, `now`, `require`, `quote`, the comment, label and leak-check helpers, `pr_state`,
+`scan_refusal`, and the `LABELS`, `BASE`, `CONCURRENCY` and `BRANCH_TYPES` constants. The
+`_operator` cache went with `operator`, its one user. `factory/lib/reports.py` holds the Markdown
+readers (`first_line`, `header`, `section`, `section_in`, `unfenced`) and imports nothing from
+`lib`. `factory/lib/paths.py` holds `changed_paths`, `matching`, `path_matches`, `round_base`,
+`not_from_base` and `segments_match`, and imports only `config` and `tools`.
+
+`job` imports every moved name back with one `from lib.<module> import` line per module, so its
+call sites and `except Refused` clauses are untouched, and it no longer imports `leakcheck`.
+`manifest.json` lists the three files. An AST comparison against `origin/main` found every moved
+body unchanged, `job --help` prints the same text, `tests/` is unchanged, and the full test suite
+passes.

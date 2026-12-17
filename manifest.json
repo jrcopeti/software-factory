@@ -28,6 +28,9 @@
     "factory/lib/__init__.py",
     "factory/lib/checkskey.py",
     "factory/lib/config.py",
-    "factory/lib/leakcheck.py"
+    "factory/lib/leakcheck.py",
+    "factory/lib/paths.py",
+    "factory/lib/reports.py",
+    "factory/lib/tools.py"
   ]
 }

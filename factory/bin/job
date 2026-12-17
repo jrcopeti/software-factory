@@ -43,11 +43,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # factory/, for the lib package
-from lib import checkskey, leakcheck
+from lib import checkskey
 from lib.config import BIN, CONFIG, FACTORY, JOBS, MARKER, MODEL_NAME, REPO
-
-LABELS = CONFIG["labels"]
-BASE = CONFIG["base_branch"]
+from lib.paths import changed_paths, matching, not_from_base, path_matches, round_base, segments_match
+from lib.reports import first_line, header, section, section_in, unfenced
+from lib.tools import (BASE, BRANCH_TYPES, CONCURRENCY, LABELS, Refused, ToolFailed, comment, die, gh, gh_json, git, label,
+                       leak_refusal, now, operator, pr_state, quote, require, run, scan_refusal)
 
 TRANSITIONS = {
     "intake": {"needs-info", "rejected", "spec"},
@@ -67,51 +68,6 @@ TERMINAL = {"merged", "rejected"}
 # waits on the owner's merge but keeps the slot (ADR 5). Agent time stops for both.
 PARKED = {"needs-info", "needs-human"}
 WAITING = PARKED | {"approved"}
-CONCURRENCY = CONFIG["concurrency"]
-BRANCH_TYPES = CONFIG["branch_types"]
-
-
-class Refused(Exception):
-    pass
-
-
-class ToolFailed(Refused):
-    """A gh or git command exited non-zero: an error, never a route."""
-
-
-def die(msg):
-    print(f"job: {msg}", file=sys.stderr)
-    sys.exit(1)
-
-
-def now():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def run(cmd, cwd=REPO, check=True):
-    res = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
-    if check and res.returncode != 0:
-        raise ToolFailed(f"`{' '.join(cmd)}` failed: {(res.stderr or res.stdout).strip()}")
-    return res
-
-
-def gh(*args):
-    return run(["gh", *args]).stdout
-
-
-def gh_json(*args):
-    return json.loads(gh(*args))
-
-
-_operator = None
-
-
-def operator():
-    """The GitHub user running the factory. Its comments carry MARKER."""
-    global _operator
-    if _operator is None:
-        _operator = gh("api", "user", "--jq", ".login").strip()
-    return _operator
 
 
 # ---- Job files -------------------------------------------------------------
@@ -232,31 +188,6 @@ def resolve(arg, lock=True):
     return load(arg, lock)
 
 
-def first_line(path):
-    return path.read_text().split("\n", 1)[0].strip() if path.exists() else None
-
-
-def header(path):
-    """KEY: value lines at the top of an agent's file, up to the first blank line."""
-    fields = {}
-    for line in path.read_text().splitlines():
-        if not line.strip():
-            break
-        key, _, value = line.partition(":")
-        fields[key.strip().upper()] = value.strip()
-    return fields
-
-
-def section(path, heading):
-    """Body of a `## heading` section, or None."""
-    return section_in(path.read_text(), heading)
-
-
-def section_in(text, heading):
-    m = re.search(rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
-    return m.group(1).strip() if m else None
-
-
 def round_dir(job, n=None):
     return job_dir(job["id"]) / f"round-{n or job['round']}"
 
@@ -272,10 +203,6 @@ def round_reviewers(job):
 
 
 # ---- Issue → issue.md ------------------------------------------------------
-
-
-def quote(text):
-    return "\n".join("> " + line for line in (text.strip() or "(empty)").splitlines())
 
 
 def fetch_issue(number):
@@ -321,33 +248,6 @@ def replied_since_question(issue):
         elif last_factory and c["author"]["login"] in {issue["author"]["login"], operator()}:
             replied = True
     return replied
-
-
-def leak_refusal(body, what):
-    """Refuse, with nothing posted, when `body` copies the brain (config.json `brain`)."""
-    try:
-        brain = leakcheck.load(CONFIG)
-        hits = brain.matches(body, brain.base_runs(REPO, BASE)) if brain else []
-    except leakcheck.LeakCheckError as e:
-        raise Refused(f"the leak check could not run, so nothing was posted: {e}")
-    if hits:
-        raise Refused(f"nothing was posted: the {what} copies the brain: "
-                      + "; ".join(f'{rel} ("{run}")' for rel, run in hits))
-
-
-def comment(kind, number, body):
-    """Post a factory comment, unless the body copies the brain (config.json `brain`): then post nothing and refuse."""
-    leak_refusal(body, "comment")
-    gh(kind, "comment", str(number), "--body", f"{MARKER}\n{body}")
-
-
-def label(kind, number, add=None, remove=None):
-    args = [kind, "edit", str(number)]
-    if add:
-        args += ["--add-label", add]
-    if remove:
-        args += ["--remove-label", remove]
-    gh(*args)
 
 
 # ---- Cost from Claude Code transcripts -------------------------------------
@@ -440,59 +340,9 @@ def sync(job):
 # ---- Transitions -----------------------------------------------------------
 
 
-def require(cond, msg):
-    if not cond:
-        raise Refused(msg)
-
-
 def escalate(job, why):
     """Write decision.md for an escalation the approver didn't make."""
     (job_dir(job["id"]) / "decision.md").write_text(f"ESCALATE\n\n## Why\n{why}\n")
-
-
-def git(job, *args, check=True):
-    return run(["git", *args], cwd=job["worktree"], check=check)
-
-
-def changed_paths(job, span):
-    """Paths a git diff span adds, changes, deletes or renames, both paths of a rename or copy."""
-    fields = git(job, "diff", "--name-status", "-z", span).stdout.split("\0")
-    paths = []
-    i = 0
-    while i < len(fields) and fields[i]:
-        count = 3 if fields[i][0] in "RC" else 2  # status, then one path, or two for R and C
-        paths += [p for p in fields[i + 1:i + count] if p not in paths]
-        i += count
-    return paths
-
-
-def matching(paths, patterns):
-    return [p for p in paths if any(fnmatch.fnmatch(p, pat) for pat in patterns)]
-
-
-def path_matches(job):
-    """Files the branch added, changed, deleted or renamed that match protected_paths or escalate_paths."""
-    patterns = CONFIG.get("protected_paths", []) + CONFIG.get("escalate_paths", [])
-    return matching(changed_paths(job, f"origin/{BASE}...HEAD"), patterns)
-
-
-def round_base(job):
-    """The round's first HEAD: round_head, or the merge base for an older job."""
-    return job.get("round_head") or git(job, "merge-base", "HEAD", f"origin/{BASE}").stdout.strip()
-
-
-def not_from_base(job, start, paths):
-    """The paths, leaving out each file a merge in start..HEAD brought in from a commit already on the base branch:
-    one the merge changed from its first parent and the base side changed since the merge base, that no non-merge
-    commit of the branch in the span touched, and that still equals that commit's version."""
-    merges = [line.split() for line in git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()]
-    merged = [(sha, set(changed_paths(job, f"{m[1]}..{m[0]}")) & set(changed_paths(job, f"{m[1]}...{sha}")))
-              for m in merges for sha in m[2:]
-              if git(job, "merge-base", "--is-ancestor", sha, f"origin/{BASE}", check=False).returncode == 0]
-    own = set(git(job, "log", "--no-merges", "--no-renames", "--name-only", "-z", "--format=", "HEAD", f"^{start}",
-                  f"^origin/{BASE}").stdout.split("\0")) if merged else set()
-    return [p for p in paths if p in own or not any(p in touched and git(job, "diff", "--quiet", sha, "HEAD", "--", p,
-                                                    check=False).returncode == 0 for sha, touched in merged)]
 
 
 def round_prose_files(job):
@@ -688,29 +538,9 @@ def prose_work(job):
     return len(job.get("brief_add", [])) > last.get("briefed", 0)
 
 
-def pr_state(job):
-    return gh_json("pr", "view", str(job["pr"]), "--json", "state")["state"]
-
-
 def missing_reviews(job):
     rd = round_dir(job)
     return [r for r in round_reviewers(job) if not (rd / f"review-{r}.md").exists()]
-
-
-def unfenced(text):
-    """Indent code-fence lines, so a numbered line or heading pasted in a fence isn't read as markdown.
-    As in CommonMark, only a bare run of the opening character, at least as long, closes a fence."""
-    lines, fence = [], None
-    for line in text.split("\n"):
-        if fence:
-            lines.append("    " + line)
-            if re.fullmatch(rf"\s*{re.escape(fence[0])}{{{len(fence)},}}\s*", line):
-                fence = None
-            continue
-        opening = re.match(r"\s*(`{3,}(?=[^`]*$)|~{3,})", line)
-        fence = opening and opening.group(1)
-        lines.append("    " + line if fence else line)
-    return "\n".join(lines)
 
 
 def findings_heading(r):
@@ -1508,12 +1338,6 @@ def brain_drift(job):
         brain_warn("the brain has uncommitted changes to tracked files; agents read the live brain")
 
 
-def segments_match(rel, pattern):
-    """fnmatch each path segment, so `*` never crosses a `/`."""
-    a, b = rel.split("/"), pattern.split("/")
-    return len(a) == len(b) and all(fnmatch.fnmatchcase(x, y) for x, y in zip(a, b))
-
-
 def cmd_owners(job):
     require(job["stage"] == "spec", f"{job['id']} is in {job['stage']}: owners run only in spec")
     job["owners"] = spec_owners(job)
@@ -2057,17 +1881,6 @@ def cmd_resolve_check(job):
     sc["merge"] = merge
     save(advance(job, route_next(job)[0]))
     print(f"{job['id']}: pushed merge {merge[:7]} to {job['branch']}; review it, the merge commit only")
-
-
-def scan_refusal(cmd, name):
-    """Run one scanner of the PR body. A scanner that is missing, can't run or exits non-zero is a refusal."""
-    try:
-        res = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
-    except OSError as e:
-        raise Refused(f"{name} could not run, so nothing was posted: {e}")
-    if res.returncode != 0:
-        raise Refused(f"{name} refused the PR body (exit {res.returncode}), so nothing was posted: "
-                      + (res.stderr or res.stdout).strip())
 
 
 def cmd_pr_body(job):
