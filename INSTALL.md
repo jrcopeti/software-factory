@@ -62,6 +62,19 @@ Read the output. An `exists and differs: <path>` line means the target already h
 factory would overwrite. Stop, show the user those lines and ask what to do. The installer
 refuses to overwrite them anyway.
 
+An `ignored: <path> (<file>:<line>: <rule>)` line means git would ignore a file the factory installs.
+That file would never be committed, and the factory would fail in a fresh clone. The installer
+refuses, with and without `--yes`, and changes nothing. Below those lines it prints the fix, which is
+one or both of these:
+
+- `!` lines to add at the end of the target's `.gitignore`. For example, a `lib/` rule hides
+  `factory/lib/`, and the line `!/factory/lib/` brings it back.
+- A rule to remove or change, when no `!` line can help. A `factory/` rule is one.
+
+The installer never edits ignore rules for this. Stop and show the user the lines. With their yes,
+add the `!` lines or remove the rule it names, then run the dry run again. Git reports one rule per
+file, so a second run can name another rule.
+
 When the dry run is clean, install:
 
 ```sh
@@ -160,7 +173,8 @@ Each of these must pass. If one fails, fix the profile (never the core), or tell
 5. `factory/bin/job queue` runs without an error.
 6. `git check-ignore factory/jobs/x .worktrees/x` prints both paths, and
    `git status --porcelain --untracked-files=all` lists every installed file, `factory/installed.json`
-   included, as something to commit. Never ignore `.claude/` or `factory/`.
+   included, as something to commit. Never ignore `.claude/` or `factory/`. The installer and
+   `doctor` check for ignored files too.
 
 ## 5. Hand over
 
@@ -199,7 +213,8 @@ Start with a check, before any `update` command:
    ```
 
    Show the user every `problem:` line. A `problem: core file edited or missing: ...` line means
-   `update` will refuse.
+   `update` will refuse. So does a `problem: git ignores ...` line: `update` refuses over ignored
+   files the same way `install` does, with the same fix (see step 1). `doctor` prints that fix too.
 
    Add `--check-update` after the `.` to have `doctor` also look up the newest tag and print one
    line before its last: `update available: <installed> -> <latest>`, `up to date: <installed>`,

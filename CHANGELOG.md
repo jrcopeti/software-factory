@@ -42,6 +42,9 @@ under Upgrading. Each entry links to the pull request that made it.
   `claude-sonnet-5-5`'s `cache_read` to `0.1`, and copy `claude-fable-5-2` from the template if you run it.
   The template no longer prices `claude-fable-5-1`; keep yours if a job you still cost used it.
   `software-factory update` never edits that file ([#286](https://github.com/jrcopeti/software-factory/pull/286)).
+- `software-factory install` and `update` now refuse, and change nothing, when git would ignore a file they install, and
+  `doctor` reports those files. Add the `!` lines the installer prints to your `.gitignore`, or remove the rule it
+  names, then run it again ([#289](https://github.com/jrcopeti/software-factory/pull/289)).
 
 ### Added
 
