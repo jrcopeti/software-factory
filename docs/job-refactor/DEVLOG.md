@@ -273,8 +273,9 @@ only user.
 `hand_to_owner` stays in `machine` because it calls `advance`, which `shared` can't import. The
 `approved` to `needs-human` branch stays in `advance` beside the `merged` one: it is the only
 branch that uses `why`, so every `move` keeps the signature `(job, to)`. `tests/harness.py`
-changed only to copy the subfolders of `factory/lib/`. `tests/test_installer.py` still expects no
-ignore line for the new folder, so one of its tests fails until the owner decides on that edit.
+changed only to copy the subfolders of `factory/lib/`. With the owner's approval, the expected
+list in `test_file_pattern_fix_survives_a_clone` (`tests/test_installer.py`) gained
+`!/factory/lib/stages/*.py`, because `!/factory/lib/*.py` does not reach the new folder.
 
 An AST comparison against `origin/main` found every moved function unchanged, and every branch of
 `advance` and `stage_route` in its module, with `stage` renamed to `to` inside the moves. The
