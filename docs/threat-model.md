@@ -64,6 +64,9 @@ all three, and says below which limits are weak.
 - `factory/config.json` is in `protected_paths`, so no job can change `auto_merge`, `concurrency` or the
   path lists: `factory/bin/gate` fails a branch that modifies or deletes a protected file. This repo's
   list also holds its checks, CI, git hooks and secret-scan rules; the list itself lives in the config.
+  A new file under a protected path passes the gate and is stopped at `job advance approved` and
+  `job merge`. The template lists `.github/*` on `escalate_paths` too, so the approver escalates a new
+  workflow itself.
 - Files on `escalate_paths` (here, the agent and skill prompts, the agent instructions, the project
   profile, the factory's own scripts and library, and the test runner) may be edited, but a PR
   that touches one never reaches `approved` and `job merge` refuses it, so the owner decides. `job merge` also refuses a PR
@@ -81,8 +84,9 @@ all three, and says below which limits are weak.
   `factory/bin/job` runs the same check before every issue or PR comment and posts nothing on a
   match. Both use `factory/lib/leakcheck.py`. It sits there because the agents that read the brain
   can also write public text, so the check watches where that text leaves.
-- Public prose (README, threat model, ADRs, GLOSSARY) is approved by the owner in its PR
-  (`factory/project.md`, Approver escalations).
+- Which files escalate is set by `escalate_paths` alone. The approver's prompt and the project profile
+  add judgment calls only, such as a change to merging or the trust boundary. This repo's list leaves
+  the ADRs and the public prose out by the owner's choice.
 
 ## Residual risks
 
