@@ -85,3 +85,31 @@ tells the owner to add `factory/lib/*` there by hand.
 A later review found that a repo whose `.gitignore` has `lib/`, as GitHub's Python template does,
 never commits `factory/lib/`, so a fresh clone's `job` fails on import. The Upgrading list now says
 to add `!/factory/lib/`. The installer doesn't check for it, so new installs are still exposed.
+
+## 2026-12-17: step 0a added (the installer refuses ignored files)
+
+Step 0's review found that a target repo whose `.gitignore` has `lib/` never commits `factory/lib/`,
+so `job`, `gate` and `preflight` fail on import in a fresh clone. The changelog line from #283 helps
+only the people who read it. `factory/bin/` has the same problem in a repo that ignores `bin/`. Step
+0a makes the installer check.
+
+The owner settled these in one round:
+
+- `install` and `update` refuse and change nothing, as they do over a file they would overwrite.
+  Adding the un-ignore lines for the user was rejected, because it edits their rules and has no
+  effect when all of `factory/` is ignored. A warning was rejected as easy to miss.
+- The check covers every installed file, so an ignored `.claude/` is caught too.
+- `doctor` reports ignored files, for the repos that already have the problem.
+- A file git already tracks passes. When `git check-ignore` fails, the installer refuses.
+- Changing the installer's output is an accepted exception to the plan's Goal.
+
+A scratch repo showed that `git check-ignore` answers for files that don't exist yet, so the check
+can run before any write, and that it skips tracked files.
+
+The plan's code review found two things, both fixed in the row. A folder line such as
+`!/factory/lib/` does nothing against a file pattern such as `*.py`, so the printed fix must suit
+the rule. And `git check-ignore -v` also prints files that a `!` rule lets through, with exit 0, so
+the check must not count those as ignored.
+
+The number was placed by hand. `next-number.py` accepts numbers from 1 up, so it stops on this
+plan's step 0 row. That bug is not part of step 0a.
