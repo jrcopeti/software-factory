@@ -1,0 +1,158 @@
+"""The job files: reading, locking and saving job.json and events.jsonl, the stage sets and the slot check."""
+
+import fcntl
+import json
+import os
+from datetime import datetime, timezone
+
+from lib.config import CONFIG, JOBS, MODEL_NAME
+from lib.tools import CONCURRENCY, Refused, die, require
+
+TRANSITIONS = {
+    "intake": {"needs-info", "rejected", "spec"},
+    "needs-info": {"intake", "rejected"},
+    "spec": {"build"},
+    "build": {"gate", "prose", "needs-human"},
+    "prose": {"gate", "needs-human"},
+    "gate": {"review", "build", "prose", "needs-human"},
+    "review": {"approve", "build", "prose", "needs-human"},
+    "approve": {"approved", "needs-human"},
+    "approved": {"build", "rejected", "needs-human", "gate", "prose"},
+    "needs-human": {"build", "rejected"},
+}
+TERMINAL = {"merged", "rejected"}
+# Any unfinished job can move to merged once the owner merges its PR on GitHub.
+# Parked jobs wait on the author or the owner and free the slot. An approved job
+# waits on the owner's merge but keeps the slot (ADR 5). Agent time stops for both.
+PARKED = {"needs-info", "needs-human"}
+WAITING = PARKED | {"approved"}
+
+
+def job_dir(job_id):
+    return JOBS / job_id
+
+
+_locks = {}
+
+
+def load(job_id, lock=True):
+    """Read a job, holding its lock until this process exits, or without the lock for a read-only command."""
+    path = job_dir(job_id) / "job.json"
+    if not path.exists():
+        die(f"no job {job_id}")
+    if lock and job_id not in _locks:
+        _locks[job_id] = open(job_dir(job_id) / ".lock", "w")
+        fcntl.flock(_locks[job_id], fcntl.LOCK_EX)
+    return json.loads(path.read_text())
+
+
+_moves = []  # (job id, from, to, at) for each advance() move not saved yet
+_renames = []  # (job id, from, to) for each file an advance() move renames once it is saved
+
+
+def record_move(job, old, new):
+    """Queue a move for the next save to log, stamped with the current time."""
+    _moves.append((job["id"], old, new, datetime.now(timezone.utc).isoformat(timespec="microseconds")
+                   .replace("+00:00", "Z")))
+
+
+def rename_after_save(job, src, dst):
+    """Queue a rename for the next save to make once job.json is written."""
+    _renames.append((job["id"], src, dst))
+
+
+def save(job):
+    """Append one events.jsonl line for each move advance() made on job since the last save, write job.json,
+    then make the moves' renames. A failed append refuses before job.json changes, so no saved move goes
+    unlogged and a refused move renames nothing."""
+    path = job_dir(job["id"]) / "job.json"
+    moves = [m for m in _moves if m[0] == job["id"]]
+    lines = "".join(json.dumps({"at": at, "kind": "advance", "from": old, "to": new, "round": job["round"]}) + "\n"
+                    for _, old, new, at in moves)
+    if lines:
+        try:
+            with (job_dir(job["id"]) / "events.jsonl").open("ab+") as f:
+                if f.seek(0, os.SEEK_END):
+                    f.seek(-1, os.SEEK_END)
+                    if f.read(1) != b"\n":  # a hand edit dropped the final newline
+                        lines = "\n" + lines
+                f.write(lines.encode())
+        except OSError as e:
+            raise Refused(f"could not log the move to events.jsonl, so job.json is unchanged: {e}")
+    for move in moves:
+        _moves.remove(move)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(job, indent=2) + "\n")
+    tmp.replace(path)
+    for rename in [r for r in _renames if r[0] == job["id"]]:
+        if rename[1].exists():
+            rename[1].rename(rename[2])
+        _renames.remove(rename)
+
+
+def last_move_into(job, stage):
+    """The POSIX time of the last move into stage that events.jsonl records, or None.
+    Refuses on a line that isn't an event, naming the file and the line."""
+    path = job_dir(job["id"]) / "events.jsonl"
+    times = []
+    for i, raw in enumerate(path.read_bytes().split(b"\n") if path.exists() else [], 1):
+        if not raw.strip():
+            continue
+        try:
+            event = json.loads(raw.decode())
+            if event.get("kind") == "advance" and event.get("to") == stage:
+                times.append(datetime.fromisoformat(event["at"].replace("Z", "+00:00")).timestamp())
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise Refused(f"{path} line {i} is not an event: fix or remove that line")
+    return times[-1] if times else None
+
+
+def all_jobs(lock=True):
+    if not JOBS.exists():
+        return []
+    return [load(p.name, lock) for p in sorted(JOBS.iterdir()) if (p / "job.json").exists()]
+
+
+def running(jobs):
+    """Jobs holding the slot: every job not finished or parked. An approved job
+    holds it until the owner merges, so the next job branches from a base that
+    has it."""
+    return [j for j in jobs if j["stage"] not in TERMINAL | PARKED]
+
+
+def check_concurrency():
+    require(isinstance(CONCURRENCY, int) and not isinstance(CONCURRENCY, bool) and CONCURRENCY >= 1,
+            f"concurrency must be a positive whole number (1 or more) in factory/config.json, not {CONCURRENCY!r}")
+
+
+def check_conflicts():
+    """Validate the optional conflicts block; returns (small_lines, model), defaults filled in."""
+    block = CONFIG.get("conflicts", {})
+    require(isinstance(block, dict), f"conflicts must be an object in factory/config.json, not {block!r}")
+    small, model = block.get("small_lines", 20), block.get("model", "sonnet")
+    require(isinstance(small, int) and not isinstance(small, bool) and small >= 1,
+            f"conflicts.small_lines must be a positive whole number (1 or more) in factory/config.json, not {small!r}")
+    require(isinstance(model, str) and MODEL_NAME.fullmatch(model),
+            f"conflicts.model must be a model name (an alias the Agent tool takes: one word of letters, digits and . _ [ ] -, starting with a letter or digit) in factory/config.json, not {model!r}")
+    return small, model
+
+
+def require_slot(job_id):
+    check_concurrency()
+    check_conflicts()
+    busy = [j["id"] for j in running(all_jobs()) if j["id"] != job_id]
+    require(len(busy) < CONCURRENCY,
+            f"concurrency {CONCURRENCY} reached; running: {', '.join(busy)}")
+
+
+def resolve(arg, lock=True):
+    if arg.isdigit():
+        matches = [j for j in all_jobs(lock) if j["issue"] == int(arg)]
+        if not matches:
+            die(f"no job for issue #{arg}")
+        return matches[0]
+    return load(arg, lock)
+
+
+def round_dir(job, n=None):
+    return job_dir(job["id"]) / f"round-{n or job['round']}"

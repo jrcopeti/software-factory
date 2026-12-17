@@ -195,10 +195,11 @@ class Env(unittest.TestCase):
         path.chmod(0o755)
 
     def patch_job(self, old, new):
-        path = self.repo / "factory" / "bin" / "job"
-        text = path.read_text()
-        self.assertIn(old, text)
-        path.write_text(text.replace(old, new))
+        factory = self.repo / "factory"
+        paths = [factory / "bin" / "job", *(factory / "lib").rglob("*.py")]
+        found = [path for path in paths if old in path.read_text()]
+        self.assertEqual(len(found), 1, f"files with {old!r}: {found}")
+        found[0].write_text(found[0].read_text().replace(old, new))
 
     def job_dir(self, job_id):
         return self.repo / "factory" / "jobs" / job_id
