@@ -24,4 +24,6 @@ The project's design tokens and rendered output, for the UI reviewer.
 
 ## Approver escalations
 
-What the approver must always escalate to a human, beyond the core's list.
+The approver escalates files that match `escalate_paths` in `factory/config.json`. This section
+holds the project's judgment calls: the kinds of change the approver must also escalate to a human,
+beyond the core's list. A file or folder goes in `escalate_paths`, not here.
