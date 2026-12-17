@@ -113,3 +113,25 @@ the check must not count those as ignored.
 
 The number was placed by hand. `next-number.py` accepts numbers from 1 up, so it stops on this
 plan's step 0 row. That bug is not part of step 0a.
+
+## 2026-12-17: step 0a built (#289)
+
+`install` and `update` in `bin/software-factory` now pass every file they would leave in the target
+to one `git check-ignore -v -z --stdin` call, after the older refusals and before the first output
+line or write. An ignored file stops them with nothing changed, and so does a failing
+`git check-ignore`. `doctor` runs the same check over the recorded files, the profile files and the
+record, and prints the same fix.
+
+The fix comes from the rule's text. A name pattern such as `lib/` or `*.py` gets a `!` line for the
+target's root `.gitignore`. A rule with a `/` inside it, a rule that matches `factory` or `.claude`,
+and a rule in a nested `.gitignore` are named for removal. `git rev-parse --show-prefix` tells a
+nested `.gitignore` from one above a target that is a subfolder of its repo.
+
+Found on the way: a name pattern can match at two levels, as `*-*` does with
+`.claude/skills/add-step/` and `next-number.py` inside it. A line for the first level alone left the
+next run refusing with the same line again, so the installer prints one line per level that matches.
+
+The new tests in `tests/test_installer.py` cover each refusal and fix. Two of them install the real
+manifest with the printed lines added, clone the commit and run `job summary` there. Every installer
+test now runs without the developer's own git config and global ignore file, which the new check
+would otherwise read.
