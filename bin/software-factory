@@ -163,20 +163,22 @@ def unignore_lines(rel, source, pattern, prefix):
 
     prefix is the target's path in its repo, as git prints it: empty or ending in /.
     """
+    own = source == prefix + ".gitignore"
     nested = (os.path.basename(source) == ".gitignore" and not os.path.isabs(source)
-              and source.startswith(prefix) and source != prefix + ".gitignore")
+              and source.startswith(prefix) and not own)
     name = pattern.removesuffix("/")
     if nested or "/" in name:
         return []
     *folders, last = Path(rel).parts
+    outer = () if own else Path(prefix).parts  # the target's own .gitignore can't ignore the target
     # fnmatch reads these differently from git, and core.ignorecase makes git ignore case
     if (any(s in name for s in ("[^", "[:", "\\"))
             or any(fnmatch.fnmatchcase(part, name) != fnmatch.fnmatchcase(part.lower(), name.lower())
-                   for part in [*folders, last])):
+                   for part in [*outer, *folders, last])):
         return []
     hits = [i for i, folder in enumerate(folders) if fnmatch.fnmatchcase(folder, name)]
-    if 0 in hits:
-        return []  # a line for a folder below can't help while its top-level folder is ignored
+    if 0 in hits or any(fnmatch.fnmatchcase(folder, name) for folder in outer):
+        return []  # a line for a folder below can't help while the target or its top-level folder is ignored
     lines = [f"!/{'/'.join(folders[:i + 1])}/" for i in hits]
     if name == pattern and fnmatch.fnmatchcase(last, name):
         lines.append(f"!/{'/'.join([*folders, pattern])}")

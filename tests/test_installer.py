@@ -773,6 +773,24 @@ class InstallerTest(unittest.TestCase):
                 path.unlink()
                 self.gi().unlink(missing_ok=True)
 
+    def test_rule_that_ignores_the_target_itself(self):
+        top, self.target = self.target, self.target / "lib"
+        self.target.mkdir()
+        self.install()
+        self.git("add", "-f", ".")
+        self.add_lib()
+        (top / ".gitignore").write_text("lib/\n")
+        res = self.assert_refused("update", ["ignored: factory/lib/config.py (.gitignore:1: lib/)"],
+                                  "Remove this rule, or change it so it stops matching:\n  .gitignore:1: lib/\n")
+        self.assertEqual(self.unignore(res), [])
+        # the same rule in the target's own .gitignore doesn't reach the target's folder
+        (top / ".gitignore").unlink()
+        self.append_ignores(["lib/"])
+        res = self.assert_refused("update", ["ignored: factory/lib/config.py (lib/.gitignore:3: lib/)"])
+        self.assertEqual(self.unignore(res), ["!/factory/lib/"])
+        self.append_ignores(self.unignore(res))
+        self.assertEqual(self.run_sf("update", self.target, "--yes").returncode, 0)
+
     def test_doctor_flags_ignored_files(self):
         self.add_lib()
         self.install()
