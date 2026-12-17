@@ -143,3 +143,7 @@ for removal, and a rule that has to go for one file gets no `!` lines for the ot
 found that a target with `.claude` as a submodule is refused, because `git check-ignore` fails
 there. The step says to refuse on any failure, so it still does, and git's own error line is now
 printed.
+
+The next review found the same useless `!` line when the rule ignores the target's own folder, as
+`lib/` does for a target in `lib/` of a bigger repo. The rule is now matched against the folders
+above the target too, and named for removal.
