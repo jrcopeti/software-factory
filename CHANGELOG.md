@@ -32,6 +32,9 @@ under Upgrading. Each entry links to the pull request that made it.
   ([#266](https://github.com/jrcopeti/software-factory/pull/266)).
 - `job`, `gate` and `preflight` fail to start on a copy updated by hand until you update it with
   `software-factory update`, which adds `factory/lib/` and removes `factory/bin/checkskey.py` and `factory/bin/leakcheck.py` ([#283](https://github.com/jrcopeti/software-factory/pull/283)).
+- If `escalate_paths` in your `factory/config.json` lists `factory/bin/*`, add `factory/lib/*` beside it.
+  `software-factory update` never edits that file, so until you do, a job PR that changes `factory/lib/` doesn't
+  escalate to you ([#283](https://github.com/jrcopeti/software-factory/pull/283)).
 
 ### Added
 
