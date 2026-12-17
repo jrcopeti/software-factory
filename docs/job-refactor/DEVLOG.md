@@ -168,3 +168,17 @@ call sites and `except Refused` clauses are untouched, and it no longer imports 
 `manifest.json` lists the three files. An AST comparison against `origin/main` found every moved
 body unchanged, `job --help` prints the same text, `tests/` is unchanged, and the full test suite
 passes.
+
+## 2026-12-17: step 2 built (#296)
+
+The job-file layer left `factory/bin/job` for `factory/lib/store.py`: `job_dir`, `load`, `save`,
+`last_move_into`, `all_jobs`, `running`, `check_concurrency`, `check_conflicts`, `require_slot`,
+`resolve` and `round_dir`, with `TRANSITIONS`, `TERMINAL`, `PARKED`, `WAITING` and the private
+`_locks`, `_moves` and `_renames`. `advance` now calls the two new functions, `record_move` and
+`rename_after_save`, where it appended to the lists. `manifest.json` lists the file.
+
+An AST comparison against `origin/main` found every moved body and value unchanged, `job --help`
+prints the same text and `tests/` is unchanged. The build found two guard tests in
+`tests/test_job.py` that fail: they patch `factory/bin/job` to switch off the slot and concurrency
+checks, and those lines are now in `store.py`. Passing them needs a test change, which the step
+rules out, so the build stopped for the owner to decide.
