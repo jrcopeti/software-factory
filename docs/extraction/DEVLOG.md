@@ -1162,3 +1162,20 @@ ninth failed in the dashboard browser test: its fixed half-second wait for the d
 too short with 24 workers on 8 cores. It now retries the click until the card can be reached.
 With that change, nine more runs, three at once, all passed (about 5:00 each), and one run alone
 took 1:37 for 789 tests.
+A second adversarial run and a second `/code-review` found more. The click retry only retried "not
+visible", and an open drawer gives "is covered by", so it now retries both. Five `checks.sh` runs at
+once (the `concurrency` in `factory/config.json`) were all red after 9:18 each: 40 workers on 8
+cores starved the browser test past its 20-second waits. A lower worker count per run would have
+slowed a run alone, so a worker now runs only while it holds one of the machine's test slots, one
+lock file per CPU. Five runs at once then passed in 6:50 to 8:09 each, and three at once in about
+5:10. A module whose `load_tests` adds tests in another order in each process could leave a failing
+test with no worker while the counts matched. Workers now sort the tests by id, and the parent
+compares the ids the workers ran with the ones discovery found. Removing either count check left
+`tests/test_run.py` green, so it gained tests that fail without them, and tests for the worker count
+and the slots. A run alone took 1:44 to 1:55 for 793 tests with the machine busy; the previous
+commit's runner took 1:46 right before it.
+Left as they are: with `PYTHONIOENCODING=ascii` a failing test's traceback is lost, though the exit
+code is right. A test module that claims a file or a port at import, or tests that need a set
+order, can fail in the runner and pass serially; the suite has none. `tests/run.py` now decides the
+unit-test verdict and a job's branch owns it, so it belongs on `escalate_paths` or
+`protected_paths`; that is the owner's change, since `factory/config.json` is protected.
