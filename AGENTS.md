@@ -26,5 +26,6 @@ it builds its own issues.
 Python 3.10+ must be first on PATH and `gh` logged in. Run `bash factory/checks.sh`; CI runs it
 plus gitleaks and the image check. The tests use a fake `gh` and never touch `factory/jobs/`.
 They run in one worker process per CPU (`tests/run.py`); set `FACTORY_TEST_JOBS` to change the count.
+Runs at once share the CPUs: a worker waits for one of the machine's test slots, one per CPU.
 The dashboard browser test needs `agent-browser` on PATH and fails without it. Install it with
 `npm install -g agent-browser`, then `agent-browser install`.

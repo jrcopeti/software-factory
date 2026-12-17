@@ -76,7 +76,8 @@ class DashboardBrowserTest(Env):
                                  env=os.environ, capture_output=True, text=True, timeout=60)
             if res.returncode == 0:
                 return
-            if "not visible" not in res.stdout + res.stderr or time.time() > deadline:
+            out = res.stdout + res.stderr  # "is not visible" while the drawer slides, "is covered by" while it is open
+            if not ("not visible" in out or "cover" in out) or time.time() > deadline:
                 self.fail(f"agent-browser click {selector} failed: {res.stdout}{res.stderr}")
             time.sleep(0.2)
 
