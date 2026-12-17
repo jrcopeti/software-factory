@@ -22,7 +22,6 @@
     "factory/bin/gate",
     "factory/bin/job",
     "factory/bin/preflight",
-    "factory/bin/route",
     "factory/conventions.md",
     "factory/dashboard.html",
     "factory/lib/__init__.py",

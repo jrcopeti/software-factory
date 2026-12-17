@@ -1,6 +1,5 @@
 """The functions behind the `job` commands; syncbase holds sync-base and resolve-check."""
 
-import json
 import re
 import sys
 
@@ -258,11 +257,27 @@ def cmd_merge(job):
     print(f"{job['id']}: merged")
 
 
-def cmd_agents(job, spec):
-    if job["stage"] != "intake" or (job["intake"] or {}).get("decision") != "ACCEPT":
-        die(f"{job['id']}: route only an intake job that intake ACCEPTed")
-    job["agents"] = json.loads(spec)
+def cmd_route(job_ref):
+    """Record the agent set that config.json's routing and surface_reviewers give intake's risk and surfaces."""
+    job = sync(resolve(job_ref))
+    intake = job["intake"]
+    require(intake, f"{job['id']} has no intake.md")
+    routing, by_surface = CONFIG["routing"], CONFIG["surface_reviewers"]
+    risk = routing.get(intake["risk"])
+    require(risk, f"risk {intake['risk']!r} isn't in config.json routing ({', '.join(routing)})")
+    reviewers = dict(risk)
+    for surface in intake["surfaces"]:
+        if surface == "ui" and not CONFIG["frontend"]:
+            continue  # ux and ui reviewers run only in a project with a frontend
+        extra = by_surface.get(surface)
+        require(extra is not None,
+                f"surface {surface!r} isn't in config.json surface_reviewers ({', '.join(by_surface)})")
+        reviewers.update(extra)
+    require(job["stage"] == "intake" and intake.get("decision") == "ACCEPT",
+            f"{job['id']}: route only an intake job that intake ACCEPTed")
+    job["agents"] = {"reviewers": reviewers}
     save(job)
+    print(f"{job['id']}: reviewers " + ", ".join(f"{k} {v}" for k, v in reviewers.items()))
 
 
 def cmd_summary(args):

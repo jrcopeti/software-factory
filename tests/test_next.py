@@ -131,7 +131,7 @@ class NextTest(NextEnv):
     def test_intake_accept_unrouted(self):
         self.write_job()
         self.write_intake()
-        self.assert_next("intake", f"factory/bin/route {JOB}", "none")
+        self.assert_next("intake", f"factory/bin/job route {JOB}", "none")
 
     def test_intake_accept_routed(self):
         self.write_job(agents=ROUTED)

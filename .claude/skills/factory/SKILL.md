@@ -28,7 +28,7 @@ a script's output) when you need it.
 
 ```
 intake (models.intake)        → ACCEPT (scope possibly changed) | NEEDS-INFO | REJECT, posted as an issue comment
-route (script)       → reviewers + models from risk/surfaces via config.json
+job route (script)   → reviewers + models from risk/surfaces via config.json
 worktree             → <type>/issue-<n>-<slug> from origin/<base>, type from intake
 spec-writer (models.spec-writer) → spec.md
 builder (models.builder)     → commits; the first push opens a draft PR "Closes #<n>"; updates the epic's PLAN/DEVLOG
@@ -66,7 +66,7 @@ through the scripts. `factory/jobs/` is gitignored runtime state.
 <repo>/factory/checks.sh                       the repo's checks; the gate runs it
 <repo>/factory/bin/job                         the only writer of job.json
 <repo>/factory/bin/gate                        runs checks.sh in a worktree → round-N/checks.md
-<repo>/factory/bin/route                       risk + surfaces → the job's agents
+<repo>/factory/bin/job route <id>              risk + surfaces → the job's agents
 <repo>/factory/jobs/<job-id>/job.json          the job's state; the dashboard reads it
 <repo>/factory/jobs/<job-id>/issue.md          the issue, quoted as data
 <repo>/factory/jobs/<job-id>/intake.md         intake's decision, scope, risk, surfaces
@@ -170,7 +170,7 @@ current state does better than an old one working from stale context.
      prompt, `<header>` filled in, the port added for the builder (`Port: <port>.`) and for
      `reviewer-ux` and `reviewer-ui`, and the model from **Spawning agents**. Resume
      `builder-<id>` instead of spawning one when that section allows it.
-   - a script (`factory/bin/route <id>`, `factory/bin/gate <id>`,
+   - a script (`factory/bin/job route <id>`, `factory/bin/gate <id>`,
      `factory/bin/job resolve-check <id>`): run it, then go back to step 1. Read `resolve-check`'s
      result as the small-conflict steps under **Conflicts with the base** say.
    - `none`: the job is finished for this run, or the prompt is a note (a worktree the owner must
