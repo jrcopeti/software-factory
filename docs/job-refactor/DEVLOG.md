@@ -208,3 +208,20 @@ prints the same text and `tests/` is unchanged.
 
 The code review found that `docs/threat-model.md` still placed the brain pin and the `issue.md`
 write in `factory/bin/job`, so it now names `factory/lib/brain.py` and `factory/lib/issue.py`.
+
+## 2026-12-17: step 4 built (#300)
+
+The review and owners code left `factory/bin/job` for two new modules in `factory/lib/`.
+`reviews.py` holds `reviewers`, `round_reviewers`, `pick_reviewers`, `missing_reviews`,
+`findings_heading`, `review_findings`, `review_tags`, `head_moved`, `review_target`,
+`review_problem`, `malformed_reviews`, `check_reviews_done`, `last_pass`, `fix_pin`,
+`max_fix_passes`, `fix_target`, `fix_prompt`, `is_rerun` and `start_rerun`. `owners.py` holds
+`check_path`, `spec_owners`, `check_spec_brief`, `check_spec_criteria`, `check_owners_state`,
+`write_brief_add`, `check_owners_route`, `unticked`, `require_ticked`, `start_prose`,
+`prose_work`, `no_owners` and `round_prose_files`, and `CRITERION` and `TICK` went with `unticked`,
+their only user. `owners` imports `reviews`, never the other way.
+
+`job` imports back the names it still calls and no longer imports `checkskey`, `FACTORY`,
+`not_from_base`, `section_in` or `unfenced`. `manifest.json` lists both files. An AST comparison
+against `origin/main` found every moved body and value unchanged, `job --help` prints the same text
+and `tests/` is unchanged.
