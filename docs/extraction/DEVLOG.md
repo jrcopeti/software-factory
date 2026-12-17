@@ -1120,3 +1120,25 @@ The round-1 adversarial review showed that a fact with a line break could add a 
 heading to `brief-add.md`, so round 2 refuses such a fact.
 Round 2's review found that a line break could still come in through the path under a glob in
 `prose_paths`, so round 3 refuses `\n` and `\r` in a path too.
+
+## 2026-12-17: faster checks (step 35, #287)
+
+`checks.sh` took 8:57 on the local machine. The syntax and JSON checks take under a second, so all of
+it was the unit tests: 765 tests in 537s on one core, 0.7s each on average, with no slow test to
+fix. Nearly all the time is subprocess calls (`git push`, `job advance`, `job next`). Two costs came
+from the harness. Each test built the same base repo with seven git calls (0.22s), and each test
+wrote a new fake `gh`, which macOS checks on its first run (about 150ms, against 16ms for a symlink
+to a file that already ran).
+Step 35 adds `tests/run.py`, which runs the discovered tests in one worker process per CPU and fails
+unless the shards ran exactly the tests discovery found. The harness now keeps one fake `gh` and one
+built base repo per process and gives each test a symlink and a copy. Measured with 8 workers:
+parallel shards alone 2:25, all three changes 1:27 (778 tests on the current `main`). With parallel
+shards alone, 4 and 8 workers took the same time. Turning off fsync and auto-gc in the tests' git
+config made no difference and was left out. A planted failing test and a module with a broken import
+both made the runner exit 1 with the traceback. Not measured: CI, which is Linux with fewer cores.
+`checks.sh` is a protected path, so the owner asked for this change in a session, not through a job.
+`/code-review` found three things, all fixed. The gate runs the main checkout's `checks.sh` in the job's
+worktree, so a branch cut before this step has no `tests/run.py` and would fail the gate: `checks.sh`
+now falls back to `unittest discover` there (5:53 serial with the new harness). `free_ports` scanned
+from the same port in every worker, so it now starts at a per-process port. The git-timeout test's
+one-second timeout was tight with every core busy, so it is two seconds.
