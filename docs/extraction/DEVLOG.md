@@ -1204,3 +1204,17 @@ closed and folded into the step.
 Review found that dropping the two bullets would leave an installed repo, whose `config.json`
 `update` never edits, with no rule for workflow changes. The row now adds a `preflight` warning, lists
 `AGENTS.md` in the template's `escalate_paths`, and keeps the pipeline judgment call.
+
+## 2026-12-17: step 36, escalation file rules come from config (#293)
+
+The approver now escalates a file only when it matches `escalate_paths`. Its prompt lost the public
+prose bullet and the CI half of the pipeline bullet, and keeps the pipeline judgment call. Both
+profiles keep `## Approver escalations` for judgment calls only and name no files.
+`templates/config.json` lists `.github/*` on both path lists and `AGENTS.md` on `escalate_paths`, and
+`preflight` warns while `escalate_paths` has no `.github/*`. New tests read the prompt, the profiles
+and the template config, and run `preflight` with and without the entry. ADR 6, the threat model and
+the changelog say where file escalations come from and why `.github/*` is on both lists.
+This repo's `factory/config.json` was left as it is, since it is protected. Adding `.github/*`,
+`.githooks/*` and `.gitleaks.toml` to its `escalate_paths` is the owner's change, and `preflight` warns
+here until `.github/*` is on it. The build-stage checks fail until the prose stage writes the README
+rows the new allowlist entries and the README config test expect.
