@@ -172,9 +172,8 @@ class MergeTest(Env):
 
     def test_failed_comment_after_merge_still_records_the_merge(self):
         self.at_approved()
-        gh = self.tmp / "fakebin" / "gh"
-        gh.write_text(gh.read_text().replace(
-            "fx = json.load", 'if args[:2] == ["pr", "comment"]:\n    sys.exit(1)\nfx = json.load', 1))
+        self.fixtures["fail"] = [["pr", "comment"]]
+        self.save_fixtures()
         res = self.job("merge", JOB)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(len(self.merge_calls()), 1)

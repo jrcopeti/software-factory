@@ -158,14 +158,15 @@ class BrainTest(Env):
             self.assertTrue([l for l in res.stdout.splitlines() if l.startswith("FAIL") and "rules" in l], res.stdout)
 
     def test_a_timeout_on_a_local_git_call_warns(self):
-        # the shim hangs on every call but fetch, and the copied preflight's timeout is cut to a second
+        # the shim hangs on every call but fetch, and the copied preflight's timeout is cut to two seconds:
+        # short next to the shim's sleep, long enough for a real git call while the other test workers run
         real = shutil.which("git", path=os.environ["PATH"])
         shim = self.tmp / "fakebin" / "git"
         shim.write_text(f'#!/bin/sh\ncase " $*" in *" rev-parse @{{u}}"*) sleep 5;; esac\nexec "{real}" "$@"\n')
         path = self.repo / "factory" / "bin" / "preflight"
         text = path.read_text()
         self.assertIn("timeout=30", text)
-        path.write_text(text.replace("timeout=30", "timeout=1"))
+        path.write_text(text.replace("timeout=30", "timeout=2"))
         base = self.preflight("--offline")
         res = self.preflight()
         self.assertNotIn("Traceback", res.stdout + res.stderr)

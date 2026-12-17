@@ -3,6 +3,7 @@
 import importlib.machinery
 import importlib.util
 import json
+import os
 import re
 import shutil
 import socket
@@ -60,7 +61,8 @@ class DashboardTest(unittest.TestCase):
 
     def free_ports(self, n):
         """n consecutive ports that are free now, as (first, [sockets holding none])."""
-        for first in range(20000, 60000, 7):
+        # each test process starts its scan elsewhere, so two workers don't pick the same ports at once
+        for first in range(20000 + os.getpid() % 5000 * 7, 60000, 7):
             socks = []
             try:
                 for p in range(first, first + n):
