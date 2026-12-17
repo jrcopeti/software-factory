@@ -30,6 +30,9 @@ under Upgrading. Each entry links to the pull request that made it.
   refuses any other stage ([#263](https://github.com/jrcopeti/software-factory/pull/263)).
 - Add `max_fix_passes` to `factory/config.json`, or `job` fails on a gate failure
   ([#266](https://github.com/jrcopeti/software-factory/pull/266)).
+- Run `software-factory update`, which adds `factory/lib/` and removes `factory/bin/checkskey.py` and
+  `factory/bin/leakcheck.py`. On a copy updated by hand, `job`, `gate` and `preflight` fail to start until it has run
+  ([#283](https://github.com/jrcopeti/software-factory/pull/283)).
 
 ### Added
 
