@@ -113,3 +113,41 @@ the check must not count those as ignored.
 
 The number was placed by hand. `next-number.py` accepts numbers from 1 up, so it stops on this
 plan's step 0 row. That bug is not part of step 0a.
+
+## 2026-12-17: step 0a built (#289)
+
+`install` and `update` in `bin/software-factory` now pass every file they would leave in the target
+to one `git check-ignore -v -z --stdin` call, after the older refusals and before the first output
+line or write. An ignored file stops them with nothing changed, and so does a failing
+`git check-ignore`. `doctor` runs the same check over the recorded files, the profile files and the
+record, and prints the same fix.
+
+The fix comes from the rule's text. A name pattern such as `lib/` or `*.py` gets a `!` line for the
+target's root `.gitignore`. A rule with a `/` inside it, a rule that matches `factory` or `.claude`,
+and a rule in a nested `.gitignore` are named for removal. `git rev-parse --show-prefix` tells a
+nested `.gitignore` from one above a target that is a subfolder of its repo.
+
+Found on the way: a name pattern can match at two levels, as `*-*` does with
+`.claude/skills/add-step/` and `next-number.py` inside it. A line for the first level alone left the
+next run refusing with the same line again, so the installer prints one line per level that matches.
+
+The new tests in `tests/test_installer.py` cover each refusal and fix. Two of them install the real
+manifest with the printed lines added, clone the commit and run `job summary` there. Every installer
+test now runs without the developer's own git config and global ignore file, which the new check
+would otherwise read.
+
+Review found `!` lines that did nothing and were printed again on every run: for name patterns where
+git and `fnmatch` can disagree (letter case under `core.ignorecase`, and classes such as `[^y]`),
+and for a target whose `.gitignore` is a symlink, which git doesn't read. Those rules are now named
+for removal, and a rule that has to go for one file gets no `!` lines for the others. Review also
+found that a target with `.claude` as a submodule is refused, because `git check-ignore` fails
+there. The step says to refuse on any failure, so it still does, and git's own error line is now
+printed.
+
+The next review found the same useless `!` line when the rule ignores the target's own folder, as
+`lib/` does for a target in `lib/` of a bigger repo. The rule is now matched against the folders
+above the target too, and named for removal.
+
+The last review found that a `!` line for a file pattern can let through more than the installed
+files: `!/factory/*j*` also brings back `factory/jobs/`, and `!/factory/lib/_*` brings back
+`__pycache__/`. The owner decided that such a rule is named for removal too.

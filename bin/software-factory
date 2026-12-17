@@ -7,13 +7,16 @@ Run it from the checkout at the version you want; the source is the repo that
 holds this script, never the network. install and update only print what they
 would do unless --yes, and add /factory/jobs/ and /.worktrees/ to the target's
 .gitignore when missing. update refuses over an edited or missing core file,
-even with --yes, and removes core files the new release dropped. doctor is read-only: it runs the target's factory/bin/preflight
+even with --yes, and removes core files the new release dropped. install and
+update refuse when git would ignore a file they install, and doctor flags such
+files. doctor is read-only: it runs the target's factory/bin/preflight
 and flags a missing .gitignore line or a tracked runtime file. doctor --check-update
 asks GitHub for the newest release tag and says whether it is newer than the
 installed version; it is the only part of doctor that goes online, and it never
 changes the exit status. doctor prints one brain line from local git state only.
 """
 
+import fnmatch
 import hashlib
 import json
 import os
@@ -141,6 +144,85 @@ def check_gitignore(target):
         die(f".gitignore is not a regular file in {target}; nothing changed")
 
 
+def find_ignored(target, files):
+    """(file, source, line, pattern) for each file git would ignore, or None when git can't say."""
+    r = subprocess.run(["git", "-C", str(target), "check-ignore", "-v", "-z", "--stdin"],
+                       input="".join(rel + "\0" for rel in files), capture_output=True,
+                       encoding="utf-8", errors="replace")
+    if r.returncode not in (0, 1):
+        print(r.stderr, end="", file=sys.stderr)
+        return None
+    out = r.stdout.split("\0")
+    rows = [out[i:i + 4] for i in range(0, len(out) - 3, 4)]
+    # git also prints a file that a ! rule lets through
+    return [(rel, source, line, pattern) for source, line, pattern, rel in rows if not pattern.startswith("!")]
+
+
+def unignore_lines(rel, source, pattern, prefix):
+    """The root .gitignore lines that let rel past the rule, or [] when the rule has to go.
+
+    prefix is the target's path in its repo, as git prints it: empty or ending in /.
+    """
+    own = source == prefix + ".gitignore"
+    nested = (os.path.basename(source) == ".gitignore" and not os.path.isabs(source)
+              and source.startswith(prefix) and not own)
+    name = pattern.removesuffix("/")
+    if nested or "/" in name:
+        return []
+    *folders, last = Path(rel).parts
+    outer = () if own else Path(prefix).parts  # the target's own .gitignore can't ignore the target
+    # fnmatch reads these differently from git, and core.ignorecase makes git ignore case
+    if (any(s in name for s in ("[^", "[:", "\\"))
+            or any(fnmatch.fnmatchcase(part, name) != fnmatch.fnmatchcase(part.lower(), name.lower())
+                   for part in [*outer, *folders, last])):
+        return []
+    hits = [i for i, folder in enumerate(folders) if fnmatch.fnmatchcase(folder, name)]
+    if 0 in hits or any(fnmatch.fnmatchcase(folder, name) for folder in outer):
+        return []  # a line for a folder below can't help while the target or its top-level folder is ignored
+    lines = [f"!/{'/'.join(folders[:i + 1])}/" for i in hits]
+    if name == pattern and fnmatch.fnmatchcase(last, name):
+        # the file line must not also bring back what has to stay ignored beside the file
+        keep = ["__pycache__", *(["jobs"] if folders == ["factory"] else [])]
+        if any(fnmatch.fnmatchcase(k, name) or fnmatch.fnmatchcase(k, name.lower()) for k in keep):
+            return []
+        lines.append(f"!/{'/'.join([*folders, pattern])}")
+    return lines
+
+
+def print_ignore_fix(target, ignored):
+    r = subprocess.run(["git", "-C", str(target), "rev-parse", "--show-prefix"],
+                       capture_output=True, encoding="utf-8", errors="replace")
+    prefix = r.stdout.rstrip("\n")
+    symlink = gitignore_path(target).is_symlink()  # git doesn't read one, so a ! line there does nothing
+    by_rule = {}
+    for rel, source, line, pattern in ignored:
+        lines = [] if symlink else unignore_lines(rel, source, pattern, prefix)
+        by_rule.setdefault(f"{source}:{line}: {pattern}", []).append(lines)
+    # a rule that has to go for one file needs no ! lines for the others
+    drop = [rule for rule, fixes in by_rule.items() if not all(fixes)]
+    add = dict.fromkeys(l for fixes in by_rule.values() if all(fixes) for lines in fixes for l in lines)
+    if add:
+        print("Add these lines at the end of .gitignore:")
+        for l in add:
+            print(f"  {l}")
+    if drop:
+        print("Remove this rule, or change it so it stops matching:")
+        for rule in drop:
+            print(f"  {rule}")
+
+
+def check_ignored(target, files):
+    """Refuse when git would ignore a file the install leaves in the target."""
+    ignored = find_ignored(target, [*files, *PROFILE, RECORD])
+    if ignored is None:
+        die("cannot check for ignored files (git check-ignore failed); nothing changed")
+    if ignored:
+        for rel, source, line, pattern in ignored:
+            print(f"ignored: {rel} ({source}:{line}: {pattern})")
+        print_ignore_fix(target, ignored)
+        die("git would ignore files the factory installs; nothing changed")
+
+
 def missing_ignores(target):
     """The IGNORE lines the target's .gitignore lacks, in order."""
     p = gitignore_path(target)
@@ -181,6 +263,7 @@ def install(target, yes):
     files = manifest()
     check_writable(target, files)
     check_gitignore(target)
+    check_ignored(target, files)
     for rel in files:
         print(f"copy {rel}")
         if yes:
@@ -230,6 +313,7 @@ def update(target, yes):
     for rel in rec["files"]:
         if rel not in files and not os.access(inside(target, rel).parent, os.W_OK | os.X_OK):
             die(f"cannot remove {rel}: its folder is not writable; nothing changed")
+    check_ignored(target, files)
     for rel in files:
         dst = inside(target, rel)
         if rel not in rec["files"]:
@@ -344,6 +428,15 @@ def doctor(target, update_check=False):
         for w in missing_ignores(target):
             print(f"problem: .gitignore lacks {w}")
             problems += 1
+    ignored = find_ignored(target, [*(rec["files"] if rec else []), *PROFILE, RECORD])
+    if ignored is None:
+        print("problem: cannot check for ignored files (git check-ignore failed)")
+        problems += 1
+    elif ignored:
+        for rel, source, line, pattern in ignored:
+            print(f"problem: git ignores {rel} ({source}:{line}: {pattern})")
+            problems += 1
+        print_ignore_fix(target, ignored)
     for root in ("factory/jobs", ".worktrees"):
         r = subprocess.run(["git", "-C", str(target), "ls-files", "--", root],
                            capture_output=True, text=True)
