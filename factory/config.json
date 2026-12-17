@@ -2,7 +2,7 @@
   "name": "jrcopeti/software-factory",
   "concurrency": 5,
   "auto_merge": {
-    "enabled": true
+    "enabled": false
   },
   "max_rounds": 3,
   "max_fix_passes": 2,
@@ -35,7 +35,7 @@
   ],
   "models": {
     "intake": "opus",
-    "spec-writer": "opus",
+    "spec-writer": "fable",
     "builder": "opus",
     "approver": "opus",
     "plan-epic": "opus",
@@ -55,9 +55,9 @@
   },
   "routing": {
     "low": {
-      "code": "sonnet",
-      "spec": "sonnet",
-      "adversarial": "sonnet"
+      "code": "opus",
+      "spec": "opus",
+      "adversarial": "opus"
     },
     "medium": {
       "code": "opus",
