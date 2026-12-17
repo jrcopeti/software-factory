@@ -93,7 +93,10 @@
     "AGENTS.md",
     "factory/bin/*",
     "factory/lib/*",
-    "tests/run.py"
+    "tests/run.py",
+    ".github/*",
+    ".githooks/*",
+    ".gitleaks.toml"
   ],
   "ports": {
     "base": 5100,

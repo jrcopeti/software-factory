@@ -68,7 +68,8 @@ all three, and says below which limits are weak.
   `job merge`. The template lists `.github/*` on `escalate_paths` too, so the approver escalates a new
   workflow itself.
 - Files on `escalate_paths` (here, the agent and skill prompts, the agent instructions, the project
-  profile, the factory's own scripts and library, and the test runner) may be edited, but a PR
+  profile, the factory's own scripts and library, the test runner, CI, the git hooks and the
+  secret-scan rules) may be edited, but a PR
   that touches one never reaches `approved` and `job merge` refuses it, so the owner decides. `job merge` also refuses a PR
   with no checks or with pending or failing checks, and a missing or empty `escalate_paths`.
 - The builder has a Stop hook, `factory/bin/gate --hook`, that runs `factory/checks.sh` and blocks the

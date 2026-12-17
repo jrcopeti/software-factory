@@ -1222,3 +1222,11 @@ Review found that "escalate a file only when it matches `escalate_paths`" could 
 judgment bullets firing through a file, such as a new dependency or migration. The approver now says
 it is the only rule that escalates a file for its path, and that the other bullets judge what the
 change does, whatever files it touches.
+
+## 2026-12-17: CI, hook and secret-scan paths escalate here
+
+At the owner's request, after #293 merged, this repo's `factory/config.json` lists `.github/*`,
+`.githooks/*` and `.gitleaks.toml` on `escalate_paths` as well as on `protected_paths`. The gate
+passes a new file under a protected path, so the approver now escalates a new workflow or hook instead
+of `job advance approved` refusing it, and `preflight` no longer warns about `.github/*`. This closes
+the owner's item for step 36.
