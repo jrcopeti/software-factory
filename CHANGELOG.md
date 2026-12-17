@@ -38,6 +38,10 @@ under Upgrading. Each entry links to the pull request that made it.
 - If your `.gitignore` ignores `lib/`, as GitHub's Python template does, add `!/factory/lib/` after that line before you
   commit the update. Without it git skips `factory/lib/`, and `job`, `gate` and `preflight` fail in a fresh clone
   ([#283](https://github.com/jrcopeti/software-factory/pull/283)).
+- Model prices were checked on 2026-12-17. In `prices_usd_per_mtok` of your `factory/config.json`, set
+  `claude-sonnet-5-5`'s `cache_read` to `0.1`, and copy `claude-fable-5-2` from the template if you run it.
+  The template no longer prices `claude-fable-5-1`; keep yours if a job you still cost used it.
+  `software-factory update` never edits that file.
 
 ### Added
 
