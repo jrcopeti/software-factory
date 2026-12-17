@@ -35,6 +35,9 @@ under Upgrading. Each entry links to the pull request that made it.
 - If `escalate_paths` in your `factory/config.json` lists `factory/bin/*`, add `factory/lib/*` beside it.
   `software-factory update` never edits that file, so until you do, a job PR that changes `factory/lib/` doesn't
   escalate to you ([#283](https://github.com/jrcopeti/software-factory/pull/283)).
+- If your `.gitignore` ignores `lib/`, as GitHub's Python template does, add `!/factory/lib/` after that line before you
+  commit the update. Without it git skips `factory/lib/`, and `job`, `gate` and `preflight` fail in a fresh clone
+  ([#283](https://github.com/jrcopeti/software-factory/pull/283)).
 
 ### Added
 
