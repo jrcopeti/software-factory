@@ -225,3 +225,20 @@ their only user. `owners` imports `reviews`, never the other way.
 `not_from_base`, `section_in` or `unfenced`. `manifest.json` lists both files. An AST comparison
 against `origin/main` found every moved body and value unchanged, `job --help` prints the same text
 and `tests/` is unchanged.
+
+## 2026-12-17: step 5 built (#301)
+
+The stage code left `factory/bin/job` for the new `factory/lib/stages.py`, moved whole: `sync`,
+`escalate`, `next_round`, `require_legal`, `advance`, `pushed_refusal`, `open_pr`,
+`check_build_ready`, `check_prose_ready`, `check_spec_ready`, `builder_ran`, `earlier_round_files`,
+`written_this_round`, `build_prompt`, `stage_route`, `route_next`, `exempt`, `route_target`,
+`hand_to_owner`, `checks_state`, `checks_green` and `slugify`. No constant went with them:
+`RESOLVABLE` and `MARKER_LINE` stay in `job` with their users.
+
+`job` imports back the names it still calls and drops the imports it no longer uses.
+`tests/test_lib_layers.py` has one named exception until step 7: `stages` may pass 400 lines, and
+the import order still applies to it, which a new test shows. `manifest.json` lists the file.
+
+An AST comparison against `origin/main` found every moved function unchanged, the `job` docstring
+that `job --help` prints is the same, and `git diff origin/main --stat -- tests` lists only the
+layer test.
