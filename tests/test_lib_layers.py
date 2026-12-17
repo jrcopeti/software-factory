@@ -15,6 +15,7 @@ ORDER = [
     "issue", "cost", "brain", "reviews", "owners", "stages", "syncbase", "commands",
 ]
 MAX_LINES = 400
+OVER_MAX_LINES = {"stages"}  # moved whole; step 7 splits it and drops this
 
 
 def lib_imports(tree):
@@ -42,7 +43,7 @@ def layer_problems(lib):
         name = path.relative_to(lib).with_suffix("").as_posix()
         text = path.read_text()
         lines = len(text.removesuffix("\n").split("\n")) if text else 0  # split on newlines only, not form feeds
-        if lines > MAX_LINES:
+        if lines > MAX_LINES and name not in OVER_MAX_LINES:
             problems.append(f"{name}: {lines} lines, over {MAX_LINES}")
         if name not in ORDER:
             problems.append(f"{name}: not in the module order")
@@ -93,6 +94,10 @@ class LayerCheckTest(unittest.TestCase):
     def test_module_of_401_lines_is_reported(self):
         self.module("config", "x = 1\n" * 401)
         self.assertEqual(layer_problems(self.lib), ["config: 401 lines, over 400"])
+
+    def test_stages_over_400_lines_still_keeps_the_order(self):
+        self.module("stages", "from lib import syncbase\n" + "x = 1\n" * 401)
+        self.assertEqual(layer_problems(self.lib), ["stages: imports syncbase, which is not earlier in the order"])
 
     def test_module_of_400_lines_with_a_legal_import_passes(self):
         self.module("config", "import json\n")
