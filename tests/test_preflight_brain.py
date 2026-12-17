@@ -215,6 +215,18 @@ class BrainTest(Env):
         self.assertNotIn("Traceback", res.stderr)
         self.assertEqual(self.head(self.other), self.head(self.brain))
 
+    def test_a_truncated_job_json_warns_without_a_traceback(self):
+        self.write_job("001-a-job", stage="build", brain={"commit": self.head(self.brain), "files": [], "added": []})
+        path = self.job_dir("001-a-job") / "job.json"
+        text = path.read_text()
+        path.write_text(text[:len(text) // 2])
+        self.push_remote_commit()
+        res = self.preflight()
+        self.assertIn("warn brain: could not read 001-a-job/job.json, so it is not counted as holding the brain",
+                      res.stdout.splitlines())
+        self.assertNotIn("Traceback", res.stdout + res.stderr)
+        self.assertEqual(self.head(self.other), self.head(self.brain))
+
     def test_offline_with_a_holding_job_runs_no_fetch(self):
         self.hold_setup(brain={"commit": self.head(self.brain), "files": [], "added": []}, stage="build")
         self.preflight("--offline")

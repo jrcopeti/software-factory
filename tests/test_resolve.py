@@ -434,11 +434,10 @@ class ConflictsConfigTest(Env):
     BAD = ({"small_lines": True}, {"small_lines": 0}, {"small_lines": -1}, {"small_lines": 2.5},
            {"small_lines": "20"}, {"model": ""}, {"model": 3}, {"model": "  "}, {"model": "my model"}, {"model": "a=b"}, 5)
 
-    def test_lib_config_and_preflight_share_the_model_name_rule(self):
-        def rule(path):
-            text = (SOURCE / "factory" / path).read_text()
-            return re.search(r'^MODEL_NAME = re\.compile\((r".*?")\)', text, re.M).group(1)
-        self.assertEqual(rule("lib/config.py"), rule("bin/preflight"))
+    def test_lib_config_holds_the_only_model_name_rule(self):
+        config = (SOURCE / "factory" / "lib" / "config.py").read_text()
+        self.assertEqual(1, len(re.findall(r'^MODEL_NAME = re\.compile\(r".*?"\)', config, re.M)))
+        self.assertNotIn("MODEL_NAME =", (SOURCE / "factory" / "bin" / "preflight").read_text())
 
     def test_preflight_accepts_model_aliases(self):
         for model in ("sonnet", "claude-opus-5-5[1m]", "opus[1m]"):

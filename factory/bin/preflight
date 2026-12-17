@@ -38,16 +38,13 @@ from pathlib import Path
 
 FACTORY = Path(__file__).resolve().parents[1]
 REPO = FACTORY.parent
-CONFIG = json.loads((FACTORY / "config.json").read_text())
 sys.path.insert(0, str(FACTORY))  # factory/, for the lib package
+from lib.config import CONFIG, MODEL_NAME
 HOME = Path.home()
 failed = []
 
 
 SKILLS = ("plan-epic", "add-step")  # skills that run in the owner's session, on models.<name>
-
-
-MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\[\]-]*")  # an Agent-tool alias as one token, so `model=<name>` in job's output parses; same as factory/lib/config.py's
 
 
 def frontmatter_model(path):
@@ -93,17 +90,18 @@ def brain_git(brain, *args, timeout=30):
 
 def pinning_jobs():
     """Ids of the jobs that hold a brain pin: a `brain` commit, no `ended`, and not waiting on the owner."""
+    from lib import store  # here, not at the top: it needs config keys, and the other checks must print without them
     ids = []
-    for path in sorted((FACTORY / "jobs").glob("*/job.json")):
+    for job_id in store.job_ids():
         try:
-            job = json.loads(path.read_text())
+            job = store.read(job_id)
             held = (isinstance(job["brain"]["commit"], str) and not job.get("ended")
                     and job["stage"] != "needs-human") if "brain" in job else False
         except (OSError, ValueError, KeyError, TypeError):
-            warn(f"brain: could not read {path.parent.name}/job.json, so it is not counted as holding the brain")
+            warn(f"brain: could not read {job_id}/job.json, so it is not counted as holding the brain")
             continue
         if held:
-            ids.append(path.parent.name)
+            ids.append(job_id)
     return ids
 
 
@@ -207,7 +205,7 @@ def brain_checks(offline):
 
 def brain_leaks(all_leaks):
     """Print the scan's file count, then warn about brain text already in the base branch's tracked files."""
-    from lib import leakcheck  # here, not at the top: tests exec this file from source, importing nothing from lib
+    from lib import leakcheck
     base = CONFIG["base_branch"]
     try:
         brain = leakcheck.load(CONFIG)

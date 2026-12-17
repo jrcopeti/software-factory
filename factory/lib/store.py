@@ -1,4 +1,5 @@
-"""The job files: reading, locking and saving job.json and events.jsonl, the stage sets and the slot check."""
+"""The job files: the only module that reads and writes job.json and events.jsonl.
+Locking, saving, the stage sets and the slot check."""
 
 import fcntl
 import json
@@ -32,6 +33,11 @@ def job_dir(job_id):
     return JOBS / job_id
 
 
+def read(job_id):
+    """A job.json, parsed without the lock. Raises OSError or ValueError on a file it can't read or parse."""
+    return json.loads((job_dir(job_id) / "job.json").read_text())
+
+
 _locks = {}
 
 
@@ -43,7 +49,7 @@ def load(job_id, lock=True):
     if lock and job_id not in _locks:
         _locks[job_id] = open(job_dir(job_id) / ".lock", "w")
         fcntl.flock(_locks[job_id], fcntl.LOCK_EX)
-    return json.loads(path.read_text())
+    return read(job_id)
 
 
 _moves = []  # (job id, from, to, at) for each advance() move not saved yet
@@ -61,22 +67,27 @@ def rename_after_save(job, src, dst):
     _renames.append((job["id"], src, dst))
 
 
+def append_event(job_id, *events):
+    """Append one events.jsonl line for each event, in one write. Raises OSError when it can't."""
+    lines = "".join(json.dumps(event) + "\n" for event in events)
+    with (job_dir(job_id) / "events.jsonl").open("ab+") as f:
+        if f.seek(0, os.SEEK_END):
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) != b"\n":  # a hand edit dropped the final newline
+                lines = "\n" + lines
+        f.write(lines.encode())
+
+
 def save(job):
     """Append one events.jsonl line for each move advance() made on job since the last save, write job.json,
     then make the moves' renames. A failed append refuses before job.json changes, so no saved move goes
     unlogged and a refused move renames nothing."""
     path = job_dir(job["id"]) / "job.json"
     moves = [m for m in _moves if m[0] == job["id"]]
-    lines = "".join(json.dumps({"at": at, "kind": "advance", "from": old, "to": new, "round": job["round"]}) + "\n"
-                    for _, old, new, at in moves)
-    if lines:
+    if moves:
         try:
-            with (job_dir(job["id"]) / "events.jsonl").open("ab+") as f:
-                if f.seek(0, os.SEEK_END):
-                    f.seek(-1, os.SEEK_END)
-                    if f.read(1) != b"\n":  # a hand edit dropped the final newline
-                        lines = "\n" + lines
-                f.write(lines.encode())
+            append_event(job["id"], *({"at": at, "kind": "advance", "from": old, "to": new, "round": job["round"]}
+                                      for _, old, new, at in moves))
         except OSError as e:
             raise Refused(f"could not log the move to events.jsonl, so job.json is unchanged: {e}")
     for move in moves:
@@ -88,6 +99,18 @@ def save(job):
         if rename[1].exists():
             rename[1].rename(rename[2])
         _renames.remove(rename)
+
+
+def read_events(job_id):
+    """The parsed lines of a job's events.jsonl, in order, skipping any that don't parse."""
+    path = job_dir(job_id) / "events.jsonl"
+    events = []
+    for raw in path.read_bytes().split(b"\n") if path.exists() else []:
+        try:
+            events.append(json.loads(raw))
+        except (ValueError, RecursionError):  # some Pythons raise RecursionError on deep nesting
+            continue
+    return events
 
 
 def last_move_into(job, stage):
@@ -107,10 +130,15 @@ def last_move_into(job, stage):
     return times[-1] if times else None
 
 
-def all_jobs(lock=True):
+def job_ids():
+    """The sorted ids of the folders under JOBS that hold a job.json."""
     if not JOBS.exists():
         return []
-    return [load(p.name, lock) for p in sorted(JOBS.iterdir()) if (p / "job.json").exists()]
+    return sorted(p.name for p in JOBS.iterdir() if (p / "job.json").exists())
+
+
+def all_jobs(lock=True):
+    return [load(job_id, lock) for job_id in job_ids()]
 
 
 def running(jobs):
