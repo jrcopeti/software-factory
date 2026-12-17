@@ -10,7 +10,8 @@ from lib.cost import elapsed
 from lib.issue import fetch_issue, replied_since_question, write_issue_md
 from lib.owners import check_owners_state, check_path, no_owners, spec_owners
 from lib.paths import matching, path_matches
-from lib.stages import advance, checks_green, checks_state, route_next, route_target, slugify, sync
+from lib.stages.machine import advance, route_next, route_target
+from lib.stages.shared import slugify, sync
 from lib.store import (TERMINAL, WAITING, job_dir, save, all_jobs, running, check_concurrency, check_conflicts,
                        require_slot, resolve)
 from lib.syncbase import sync_with_base
@@ -202,6 +203,25 @@ def cmd_pr_body(job):
     scan_refusal([str(REPO / ".githooks" / "private-values"), "--message", str(final)], "the private-values check")
     gh("pr", "edit", str(job["pr"]), "--body-file", str(final))
     print(f"{job['id']}: PR #{job['pr']} body updated")
+
+
+def checks_state(job):
+    """"green" when the PR has checks and every one passed (skipped and neutral pass), "failing" when
+    one failed, else "open": nothing failed but the result isn't final (no checks, or one pending)."""
+    rollup = gh_json("pr", "view", str(job["pr"]), "--json", "statusCheckRollup")["statusCheckRollup"] or []
+    # A check run has status and conclusion; a commit status has only state.
+    results = [(c.get("conclusion") or c.get("state") or "").upper() for c in rollup]
+    pending = [(c.get("status") or "COMPLETED").upper() != "COMPLETED" or r in {"PENDING", "EXPECTED"}
+               for c, r in zip(rollup, results)]
+    if any(r not in {"SUCCESS", "SKIPPED", "NEUTRAL"} and not p for r, p in zip(results, pending)):
+        return "failing"
+    return "green" if rollup and not any(pending) else "open"
+
+
+def checks_green(job):
+    """True when the PR has checks and every one succeeded (skipped and neutral count as passing).
+    A pending check, or no checks at all, is not green."""
+    return checks_state(job) == "green"
 
 
 def cmd_merge(job):

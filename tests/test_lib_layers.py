@@ -9,28 +9,41 @@ from pathlib import Path
 
 from tests.harness import SOURCE, Env
 
-# ADR 10's order: a module imports only from modules earlier in this list.
+STAGE_MODULES = ("intake", "spec", "build", "prose", "gate", "review", "approve", "waiting")
+# ADR 10's order: a module imports only from modules in earlier entries. The stage modules share one entry,
+# so none of them imports another.
 ORDER = [
     "config", "checkskey", "leakcheck", "reports", "conflicts", "tools", "paths", "store",
-    "issue", "cost", "brain", "reviews", "owners", "stages", "syncbase", "commands",
+    "issue", "cost", "brain", "reviews", "owners",
+    "stages/shared", {f"stages/{name}" for name in STAGE_MODULES}, "stages/machine",
+    "syncbase", "commands",
 ]
+RANK = {name: i for i, entry in enumerate(ORDER) for name in (entry if isinstance(entry, set) else [entry])}
 MAX_LINES = 400
-OVER_MAX_LINES = {"stages"}  # moved whole; step 7 splits it and drops this
 
 
-def lib_imports(tree):
-    """The lib module names a parsed module imports, in every import form."""
+def lib_imports(tree, lib, package):
+    """The lib modules a parsed module in package imports, in every import form, named by their path under lib."""
     names = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            names += [a.name.split(".")[1] for a in node.names if a.name.startswith("lib.")]
+            names += ["/".join(a.name.split(".")[1:]) for a in node.names if a.name.startswith("lib.")]
         elif isinstance(node, ast.ImportFrom):
-            if node.level == 0 and node.module == "lib":
+            module = node.module.split(".") if node.module else []
+            if node.level:
+                parts = [*package[:len(package) - node.level + 1], *module]
+            elif module[:1] == ["lib"]:
+                parts = module[1:]
+            else:
+                continue
+            folder = lib.joinpath(*parts)
+            if not parts:
                 names += [a.name for a in node.names]
-            elif node.level == 0 and node.module and node.module.startswith("lib."):
-                names.append(node.module.split(".")[1])
-            elif node.level > 0:
-                names += [node.module.split(".")[0]] if node.module else [a.name for a in node.names]
+            elif folder.is_dir():  # a name from a package is a module of it, or else the package itself
+                names += ["/".join([*parts, a.name] if (folder / f"{a.name}.py").exists() else parts)
+                          for a in node.names]
+            else:
+                names.append("/".join(parts))
     return names
 
 
@@ -40,18 +53,19 @@ def layer_problems(lib):
     for path in sorted(lib.rglob("*.py")):
         if "__pycache__" in path.parts or path.name == "__init__.py":
             continue
-        name = path.relative_to(lib).with_suffix("").as_posix()
+        relative = path.relative_to(lib).with_suffix("")
+        name = relative.as_posix()
         text = path.read_text()
         lines = len(text.removesuffix("\n").split("\n")) if text else 0  # split on newlines only, not form feeds
-        if lines > MAX_LINES and name not in OVER_MAX_LINES:
+        if lines > MAX_LINES:
             problems.append(f"{name}: {lines} lines, over {MAX_LINES}")
-        if name not in ORDER:
+        if name not in RANK:
             problems.append(f"{name}: not in the module order")
             continue
-        for imported in lib_imports(ast.parse(text, str(path))):
-            if imported not in ORDER:
+        for imported in lib_imports(ast.parse(text, str(path)), lib, list(relative.parent.parts)):
+            if imported not in RANK:
                 problems.append(f"{name}: imports {imported}, which is not in the module order")
-            elif ORDER.index(imported) >= ORDER.index(name):
+            elif RANK[imported] >= RANK[name]:
                 problems.append(f"{name}: imports {imported}, which is not earlier in the order")
     return problems
 
@@ -72,7 +86,21 @@ class LayerCheckTest(unittest.TestCase):
         (self.lib / "__init__.py").write_text("")
 
     def module(self, name, text):
-        (self.lib / f"{name}.py").write_text(text)
+        path = self.lib / f"{name}.py"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text)
+
+    def stages(self):
+        for name in ("shared", "intake", "spec", "machine"):
+            self.module(f"stages/{name}", "")
+
+    def assert_each_form_is_reported(self, name, imported):
+        for form in (f"from lib.stages.{imported} import x\n", f"from lib.stages import {imported}\n",
+                     f"import lib.stages.{imported}\n", f"from .{imported} import x\n", f"from . import {imported}\n"):
+            with self.subTest(form=form):
+                self.module(f"stages/{name}", form)
+                self.assertEqual(layer_problems(self.lib),
+                                 [f"stages/{name}: imports stages/{imported}, which is not earlier in the order"])
 
     def test_import_of_a_later_module_is_reported(self):
         self.module("config", "import json\n")
@@ -95,9 +123,32 @@ class LayerCheckTest(unittest.TestCase):
         self.module("config", "x = 1\n" * 401)
         self.assertEqual(layer_problems(self.lib), ["config: 401 lines, over 400"])
 
-    def test_stages_over_400_lines_still_keeps_the_order(self):
-        self.module("stages", "from lib import syncbase\n" + "x = 1\n" * 401)
-        self.assertEqual(layer_problems(self.lib), ["stages: imports syncbase, which is not earlier in the order"])
+    def test_stage_module_importing_another_stage_module_is_reported(self):
+        self.stages()
+        for name, imported in (("intake", "spec"), ("spec", "intake")):
+            self.assert_each_form_is_reported(name, imported)
+            self.module(f"stages/{name}", "")
+
+    def test_shared_importing_a_stage_module_is_reported(self):
+        self.stages()
+        self.assert_each_form_is_reported("shared", "intake")
+
+    def test_stage_module_importing_machine_is_reported(self):
+        self.stages()
+        self.assert_each_form_is_reported("intake", "machine")
+
+    def test_machine_importing_a_stage_module_and_shared_passes(self):
+        self.stages()
+        self.module("stages/machine", "from lib.stages import intake, shared\nfrom . import spec\n")
+        self.assertEqual(layer_problems(self.lib), [])
+
+    def test_import_of_the_stages_package_itself_is_reported(self):
+        self.stages()
+        for form in ("from lib import stages\n", "from lib.stages import nope\n"):
+            with self.subTest(form=form):
+                self.module("syncbase", form)
+                self.assertEqual(layer_problems(self.lib),
+                                 ["syncbase: imports stages, which is not in the module order"])
 
     def test_module_of_400_lines_with_a_legal_import_passes(self):
         self.module("config", "import json\n")

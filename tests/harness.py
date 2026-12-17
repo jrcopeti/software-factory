@@ -130,9 +130,12 @@ class Env(unittest.TestCase):
                 continue
             shutil.copy2(src, bin_dir / src.name)
         lib_dir = self.repo / "factory" / "lib"
-        lib_dir.mkdir()
-        for src in (SOURCE / "factory" / "lib").glob("*.py"):
-            shutil.copy2(src, lib_dir / src.name)
+        for src in (SOURCE / "factory" / "lib").rglob("*.py"):
+            if "__pycache__" in src.parts:
+                continue
+            dest = lib_dir / src.relative_to(SOURCE / "factory" / "lib")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest)
         shutil.copy2(SOURCE / "factory" / "config.json", self.repo / "factory" / "config.json")
         # the tests assume the shipped defaults, whatever the owner set in the real config
         path = self.repo / "factory" / "config.json"

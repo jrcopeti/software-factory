@@ -9,7 +9,8 @@ from pathlib import Path
 from lib.config import BIN, CONFIG
 from lib.conflicts import (BASE_MARKER, CLOSE_MARKER, OPEN_MARKER, Unresolvable, conflict_hunks, count_conflicted_lines,
                            count_marker_lines, fence, resolve_appends, resolve_rows)
-from lib.stages import advance, hand_to_owner, route_next, sync
+from lib.stages.machine import advance, hand_to_owner, route_next
+from lib.stages.shared import sync
 from lib.store import check_conflicts, save
 from lib.tools import BASE, Refused, comment, git, require, run
 
