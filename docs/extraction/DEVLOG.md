@@ -1135,7 +1135,8 @@ built base repo per process and gives each test a symlink and a copy. Measured w
 parallel shards alone 2:25, all three changes 1:27 (778 tests on the current `main`). With parallel
 shards alone, 4 and 8 workers took the same time. Turning off fsync and auto-gc in the tests' git
 config made no difference and was left out. A planted failing test and a module with a broken import
-both made the runner exit 1 with the traceback. Not measured: CI, which is Linux with fewer cores.
+both made the runner exit 1 with the traceback. On CI (Linux, 4 workers) the PR's own run took 48.5s
+for the 778 tests.
 `checks.sh` is a protected path, so the owner asked for this change in a session, not through a job.
 `/code-review` found three things, all fixed. The gate runs the main checkout's `checks.sh` in the job's
 worktree, so a branch cut before this step has no `tests/run.py` and would fail the gate: `checks.sh`
