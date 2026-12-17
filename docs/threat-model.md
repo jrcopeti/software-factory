@@ -65,12 +65,14 @@ all three, and says below which limits are weak.
   path lists: `factory/bin/gate` fails a branch that modifies or deletes a protected file. This repo's
   list also holds its checks, CI, git hooks and secret-scan rules; the list itself lives in the config.
 - Files on `escalate_paths` (here, the agent and skill prompts, the agent instructions, the project
-  profile and the factory's own scripts and library) may be edited, but a PR that touches one
-  never reaches `approved` and `job merge` refuses it, so the owner decides. `job merge` also refuses a PR
+  profile, the factory's own scripts and library, and the test runner) may be edited, but a PR
+  that touches one never reaches `approved` and `job merge` refuses it, so the owner decides. `job merge` also refuses a PR
   with no checks or with pending or failing checks, and a missing or empty `escalate_paths`.
 - The builder has a Stop hook, `factory/bin/gate --hook`, that runs `factory/checks.sh` and blocks the
   builder from finishing while it fails (`.claude/agents/builder.md`). The gate runs the main checkout's
-  checks, so a branch cannot change the checks it is judged by.
+  `factory/checks.sh`, so a branch cannot change that script. The tests it runs, and their runner
+  `tests/run.py`, come from the branch; the runner is on `escalate_paths`
+  ([ADR 11](adr/0011-unit-tests-run-in-parallel.md)), and the rest of `tests/` is left to review (risk 4).
 - `concurrency` is a positive whole number read from `factory/config.json`, so only the owner changes it
   ([ADR 5](adr/0005-one-job-at-a-time.md)). `templates/config.json` starts an install at one job at a
   time with auto-merge off; this repo's own values are the owner's choices, and its config shows them.
@@ -89,13 +91,17 @@ all three, and says below which limits are weak.
 2. **`Bash` is not sandboxed.** Most agents have `Bash`. The only limits are the tool lists, the prompts
    and, for the builder, the gate. A steered agent can run any command the owner's account can run in its
    worktree, including network calls.
-3. **Prompt and code edits rest on the owner.** The agent prompts and instructions, the project profile
-   and the factory's scripts and library are in `escalate_paths`, not `protected_paths`. A job can edit
-   its own agents' prompts and the code that enforces the rules above. The gate does not stop it; the
-   only barrier is that such a PR cannot be approved or auto-merged, so the owner must read it.
+3. **Prompt and code edits rest on the owner.** The agent prompts and instructions, the project profile,
+   the factory's scripts and library, and the test runner are in `escalate_paths`, not
+   `protected_paths`. A job can edit its own agents' prompts and the code that enforces the rules above.
+   The gate does not stop it; the only barrier is that such a PR cannot be approved or auto-merged, so
+   the owner must read it.
 4. **Auto-merge skips the owner's reading.** With `auto_merge.enabled` on, a PR with green checks that
    touches no protected or escalate path merges without the owner reading the diff (ADR 6). Green checks
-   and the path lists stand in for review. A gap in the lists is a gap in this control.
+   and the path lists stand in for review. A gap in the lists is a gap in this control. The checks are
+   weaker than they look: the tests come from the branch, and every file under `tests/` except
+   `tests/run.py` is on neither list. A PR can weaken its own tests, or add a file there that ends the
+   run with a pass, and only the model reviewers would have read it.
 5. **The owner's login carries the push rights.** The factory acts through the owner's `gh` login. A
    steered agent has whatever that login can do on GitHub, not only the job branch. `factory/bin/job`'s
    own calls are scoped to the job branch; the agents' `Bash` is not.
@@ -125,6 +131,7 @@ Not done here, and not filed as issues:
 - [ADR 5: One job at a time by default](adr/0005-one-job-at-a-time.md)
 - [ADR 6: Auto-merge is opt-in](adr/0006-auto-merge-is-opt-in.md)
 - [ADR 8: The brain is an optional core feature](adr/0008-the-brain-is-an-optional-core-feature.md)
+- [ADR 11: The unit tests run in parallel](adr/0011-unit-tests-run-in-parallel.md)
 - [Glossary](../GLOSSARY.md)
 - [Extraction plan](extraction/PLAN.md)
 - [Brain plan](brain/PLAN.md)

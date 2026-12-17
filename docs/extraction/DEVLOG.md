@@ -1179,3 +1179,15 @@ code is right. A test module that claims a file or a port at import, or tests th
 order, can fail in the runner and pass serially; the suite has none. `tests/run.py` now decides the
 unit-test verdict and a job's branch owns it, so it belongs on `escalate_paths` or
 `protected_paths`; that is the owner's change, since `factory/config.json` is protected.
+
+## 2026-12-17: ADR 11 and the runner on `escalate_paths` (after step 35)
+
+The owner asked for an ADR on step 35 and for `tests/run.py` on `escalate_paths`, which closes the
+last open point of the step 35 entry. Added `docs/adr/0011-unit-tests-run-in-parallel.md`. The threat
+model said a branch can't change the checks it is judged by. That holds for `factory/checks.sh` only,
+since the tests and their runner come from the branch, so it now says so.
+`/code-review` found that listing `tests/run.py` doesn't stop a job from deciding the verdict: a
+`tests/tempfile.py` that exits 0 loads in place of the standard library's, and `tests/__init__.py` runs
+during discovery. Test code always runs in the runner, so this is documented in ADR 11 and in the threat
+model's risk 4, not closed. It also found that `factory/config.json` leaves out the ADRs and public
+prose that ADR 6 says `escalate_paths` covers. That is older than this change and is left to the owner.
