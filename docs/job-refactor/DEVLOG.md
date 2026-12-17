@@ -71,3 +71,9 @@ name only `factory/bin/`, which the spec left to the owner.
 Review found that the 400-line cap counted a form feed as a line break, so a 400-line module holding
 one was reported as 401. The check now splits on newlines only, and the 400-line test holds a form
 feed.
+
+Review also found that the shipped `escalate_paths` default (`factory/bin/*`) stopped covering the
+moved modules, so in an installed repo a job PR that edited them could merge without the owner. The
+owner widened the step: `templates/config.json` now lists `factory/lib/*` beside `factory/bin/*`,
+and `factory/project.md` names `factory/lib/` in its security hot spot and approver escalation
+lines. The README Configuration table goes to the prose-writer.
