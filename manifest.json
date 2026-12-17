@@ -28,6 +28,7 @@
     "factory/lib/__init__.py",
     "factory/lib/brain.py",
     "factory/lib/checkskey.py",
+    "factory/lib/commands.py",
     "factory/lib/config.py",
     "factory/lib/conflicts.py",
     "factory/lib/cost.py",
@@ -39,6 +40,7 @@
     "factory/lib/reviews.py",
     "factory/lib/stages.py",
     "factory/lib/store.py",
+    "factory/lib/syncbase.py",
     "factory/lib/tools.py"
   ]
 }
