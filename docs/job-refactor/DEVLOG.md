@@ -187,3 +187,21 @@ The owner allowed one test change, for steps 2 to 6: `patch_job` in `tests/harne
 searches `factory/bin/job` and `factory/lib/` for the text and edits the one file that has it,
 and fails when none or more than one does. The two guard tests are unchanged. `PLAN.md` records
 the exception.
+
+## 2026-12-17: step 3 built (#298)
+
+Four groups of code left `factory/bin/job` for new modules in `factory/lib/`. `issue.py` holds
+`fetch_issue`, `write_issue_md` and `replied_since_question`. `cost.py` holds `transcripts_dir`,
+`prompt_text`, `cost_usd` and `elapsed`. `brain.py` holds `brain_warn`, `brain_root`,
+`brain_commit`, `brain_file_problem`, `pin_brain`, `brain_drift` and `cmd_brain_add`, with
+`BRAIN_TIMEOUT`. `conflicts.py` holds `Unresolvable`, `conflict_hunks`, `resolve_appends`,
+`step_order`, `resolve_rows`, `fence`, `count_conflicted_lines` and `count_marker_lines`, with
+`STEP_ROW`, `STEP_NUMBER` and the four `*_MARKER` regexes, and imports only `re`.
+
+`RESOLVABLE` and `MARKER_LINE` stayed in `job` with `resolve_conflicts`, their only user, which
+moves in step 6. `check_resolution` now imports the marker regexes it reads from `lib.conflicts`.
+`job` imports the names it still uses back and drops the imports it no longer needs. `manifest.json`
+lists the four files.
+
+An AST comparison against `origin/main` found every moved body and value unchanged, `job --help`
+prints the same text and `tests/` is unchanged.
