@@ -50,13 +50,9 @@ This project has no app and no design tokens. Its only rendered output is Markdo
 
 ## Approver escalations
 
-A change to a `protected_paths` or `escalate_paths` match is already handled by the gate and the
-approver, from `factory/config.json`. Escalate also when the change:
-
-- changes a stage, transition, label or GitHub side effect in `factory/bin/job` or `factory/lib/`, or
-  anything that touches merging, pushing or the trust boundary;
-- adds or edits public prose (README, AGENTS.md, threat model, ADRs, GLOSSARY): the owner approves
-  each doc in its PR.
+The gate fails a branch that modifies or deletes a `protected_paths` file, and the approver
+escalates a change to an `escalate_paths` match. Both lists are in `factory/config.json`. This
+profile adds no escalations of its own.
 
 ## Dashboard fixtures
 

@@ -20,7 +20,8 @@ before the lists are set merges nothing. The same helper that stops `advance app
 match does this check, so the two lists are kept in one place. `escalate_paths` covers the factory
 scripts, so a PR that changes how the factory merges goes to the owner. The template's list also has the
 ADRs and the public prose. This repo's list leaves them out by the owner's choice: here the approver
-escalates them because `factory/project.md` tells it to, and `job merge` does not check for them.
+escalates public prose because its own prompt (`.claude/agents/approver.md`) tells it to, and
+`job merge` does not check for it.
 
 Before it merges, `job merge` syncs the branch with the base by a merge commit, runs the gate again and
 pushes the job branch with a plain `git push`. It never rebases, never force-pushes and never pushes to

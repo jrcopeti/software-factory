@@ -82,7 +82,7 @@ all three, and says below which limits are weak.
   match. Both use `factory/lib/leakcheck.py`. It sits there because the agents that read the brain
   can also write public text, so the check watches where that text leaves.
 - Public prose (README, threat model, ADRs, GLOSSARY) is approved by the owner in its PR
-  (`factory/project.md`, Approver escalations).
+  (`.claude/agents/approver.md`).
 
 ## Residual risks
 
