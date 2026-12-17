@@ -28,7 +28,6 @@ every `file:line` instead. That reads local refs only, so --offline runs it too,
 """
 
 import glob
-import json
 import os
 import re
 import shutil
