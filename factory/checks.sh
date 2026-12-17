@@ -24,5 +24,10 @@ done
 
 if [ -d tests ]; then
   echo "== unit tests"
-  python3 -m unittest discover -s tests -t .
+  # A job branch cut before tests/run.py existed is checked from its own worktree, which has no runner.
+  if [ -f tests/run.py ]; then
+    python3 tests/run.py
+  else
+    python3 -m unittest discover -s tests -t .
+  fi
 fi

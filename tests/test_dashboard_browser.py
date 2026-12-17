@@ -68,6 +68,19 @@ class DashboardBrowserTest(Env):
         self.assertEqual(res.returncode, 0, f"agent-browser {' '.join(args)} failed: {res.stdout}{res.stderr}")
         return res.stdout
 
+    def click(self, selector):
+        """Click once the element can be reached: a closing drawer covers the cards for a moment, longer on a busy machine."""
+        deadline = time.time() + 20
+        while True:
+            res = subprocess.run(["agent-browser", "--session", self.session, "click", selector],
+                                 env=os.environ, capture_output=True, text=True, timeout=60)
+            if res.returncode == 0:
+                return
+            out = res.stdout + res.stderr  # "is not visible" while the drawer slides, "is covered by" while it is open
+            if not ("not visible" in out or "cover" in out) or time.time() > deadline:
+                self.fail(f"agent-browser click {selector} failed: {res.stdout}{res.stderr}")
+            time.sleep(0.2)
+
     def page(self, js):
         """The value of a JS expression that returns a JSON string."""
         return json.loads(json.loads(self.browse("eval", js)))
@@ -93,14 +106,13 @@ class DashboardBrowserTest(Env):
 
         for job_id in ids:
             md_files = sum(1 for _ in (FIXTURES / job_id).rglob("*.md"))
-            self.browse("click", f'[data-job="{job_id}"]')
+            self.click(f'[data-job="{job_id}"]')
             shown = self.wait_for(DRAWER, lambda d: d["num"].startswith(job_id) and (d["files"] == md_files or d["note"]),
                                   f"the drawer of {job_id}")
             self.assertEqual(shown["note"], "", f"{job_id}: the drawer shows an error: {shown['note']}")
             self.assertNotIn("error", shown["status"].split(), f"{job_id}: the status bar shows an error: {shown['statusText']}")
             self.assertEqual(shown["files"], md_files, f"{job_id}: the drawer lists {shown['files']} files, not {md_files}")
             self.browse("press", "Escape")
-            time.sleep(0.5)  # the drawer slides out and covers the cards until then
 
         errors = [line for line in self.browse("errors").splitlines() if line.startswith("✗") and "404" not in line]
         self.assertEqual(errors, [], "uncaught page errors:\n" + "\n".join(errors))

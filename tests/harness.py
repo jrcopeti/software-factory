@@ -1,6 +1,7 @@
 """Shared helpers: a temp repo with copies of factory/bin/* and factory/lib/*.py, a fake `gh` first on PATH, and a local origin."""
 
 import ast
+import atexit
 import json
 import os
 import shutil
@@ -45,6 +46,21 @@ elif args[:2] == ["api", "--paginate"]:
 '''
 
 
+_SHARED = None
+_TEMPLATES = {}
+
+
+def shared_gh():
+    """One fake gh per test process. macOS checks every new executable on its first run, which costs more than the test."""
+    global _SHARED
+    if _SHARED is None:
+        _SHARED = Path(tempfile.mkdtemp(prefix="factory-test-gh-")) / "gh"
+        atexit.register(shutil.rmtree, _SHARED.parent, ignore_errors=True)
+        _SHARED.write_text(FAKE_GH.format(python=sys.executable))
+        _SHARED.chmod(0o555)  # read-only: a test that needs another gh replaces its own link
+    return _SHARED
+
+
 class Env(unittest.TestCase):
     """Each test gets a fresh temp repo; scripts run from its copies, never the originals."""
 
@@ -57,11 +73,12 @@ class Env(unittest.TestCase):
         self.gh_dir.mkdir()
         fakebin = self.tmp / "fakebin"
         fakebin.mkdir()
-        (fakebin / "gh").write_text(FAKE_GH.format(python=sys.executable))
-        (fakebin / "gh").chmod(0o755)
+        (fakebin / "gh").symlink_to(shared_gh())
         (self.tmp / "gitconfig").write_text(
             "[user]\n\tname = Test\n[init]\n\tdefaultBranch = main\n"
-            "[commit]\n\tgpgsign = false\n")
+            "[commit]\n\tgpgsign = false\n"
+            # no background git process, so nothing changes a repo while it is copied as the template
+            "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n")
         self.env = {
             "PATH": f"{fakebin}{os.pathsep}{os.environ['PATH']}",
             "HOME": str(self.tmp),
@@ -86,6 +103,26 @@ class Env(unittest.TestCase):
         return res.stdout.strip()
 
     def build_repo(self):
+        """The base repo and its origin: built once per process and source, then copied for each test."""
+        made = _TEMPLATES.get(SOURCE)
+        if made is None:
+            self.build_repo_from_scratch()
+            keep = Path(tempfile.mkdtemp(prefix="factory-test-template-"))
+            atexit.register(shutil.rmtree, keep, ignore_errors=True)
+            no_locks = shutil.ignore_patterns("*.lock")
+            shutil.copytree(self.repo, keep / "repo", symlinks=True, ignore=no_locks)
+            shutil.copytree(self.origin, keep / "origin.git", symlinks=True, ignore=no_locks)
+            _TEMPLATES[SOURCE] = (keep, str(self.tmp))
+            return
+        keep, built_in = made
+        shutil.copytree(keep / "repo", self.repo, symlinks=True)
+        shutil.copytree(keep / "origin.git", self.origin, symlinks=True)
+        for name in ("config", "FETCH_HEAD"):  # the only files that name the origin, by its path under the first test's folder
+            path = self.repo / ".git" / name
+            path.write_text(path.read_text().replace(built_in, str(self.tmp)))
+        self.git("update-index", "-q", "--refresh")  # a copied file has a new inode, which the index would read as a change
+
+    def build_repo_from_scratch(self):
         bin_dir = self.repo / "factory" / "bin"
         bin_dir.mkdir(parents=True)
         for src in (SOURCE / "factory" / "bin").iterdir():

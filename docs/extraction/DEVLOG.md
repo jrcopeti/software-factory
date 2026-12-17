@@ -1120,3 +1120,62 @@ The round-1 adversarial review showed that a fact with a line break could add a 
 heading to `brief-add.md`, so round 2 refuses such a fact.
 Round 2's review found that a line break could still come in through the path under a glob in
 `prose_paths`, so round 3 refuses `\n` and `\r` in a path too.
+
+## 2026-12-17: faster checks (step 35, #287)
+
+`checks.sh` took 8:57 on the local machine. The syntax and JSON checks take under a second, so all of
+it was the unit tests: 765 tests in 537s on one core, 0.7s each on average, with no slow test to
+fix. Nearly all the time is subprocess calls (`git push`, `job advance`, `job next`). Two costs came
+from the harness. Each test built the same base repo with seven git calls (0.22s), and each test
+wrote a new fake `gh`, which macOS checks on its first run (about 150ms, against 16ms for a symlink
+to a file that already ran).
+Step 35 adds `tests/run.py`, which runs the discovered tests in one worker process per CPU and fails
+unless the shards ran exactly the tests discovery found. The harness now keeps one fake `gh` and one
+built base repo per process and gives each test a symlink and a copy. Measured with 8 workers:
+parallel shards alone 2:25, all three changes 1:27 (778 tests on the current `main`). With parallel
+shards alone, 4 and 8 workers took the same time. Turning off fsync and auto-gc in the tests' git
+config made no difference and was left out. A planted failing test and a module with a broken import
+both made the runner exit 1 with the traceback. On CI (Linux, 4 workers) the PR's own run took 48.5s
+for the 778 tests.
+`checks.sh` is a protected path, so the owner asked for this change in a session, not through a job.
+`/code-review` found three things, all fixed. The gate runs the main checkout's `checks.sh` in the job's
+worktree, so a branch cut before this step has no `tests/run.py` and would fail the gate: `checks.sh`
+now falls back to `unittest discover` there (5:53 serial with the new harness). `free_ports` scanned
+from the same port in every worker, so it now starts at a per-process port. The git-timeout test's
+one-second timeout was tight with every core busy, so it is two seconds.
+An adversarial run on the PR then proved that the template copy could fail: `git fetch` starts a
+detached `git maintenance run`, and `copytree` listed its lock file before it went away. One run
+alone passed, but two or three `checks.sh` runs at once failed every time, which is how the gate
+runs when jobs overlap. The tests' git config now turns off background maintenance and gc, and the
+copy skips lock files. The runner changed too. A worker used to load its tests again by id, which
+failed a module that skips itself at import, a class made in a function and `load_tests` doctests,
+and passed a failing class that shared its id with a passing one. Each worker now runs the same
+discovery and takes every Nth test. It reports its result in a file, since a printed line that
+looked like unittest's summary could change the count. No tests at all now fails, and `tests/` is
+off the import path, as in `unittest discover`. The `FETCH_HEAD` rewrite never matched (git drops
+`.git` from the origin's name there) and now does. `tests/test_run.py` covers these cases.
+Left as they are: a test that leaves a child process running holds the runner until the child
+exits, `chmod` through a test's `gh` link reaches the shared file, and a `FACTORY_TEST_JOBS` that is
+not a number fails with a traceback.
+After the fixes, three `checks.sh` runs at once passed eight times of nine (about 4:30 each). The
+ninth failed in the dashboard browser test: its fixed half-second wait for the drawer to close was
+too short with 24 workers on 8 cores. It now retries the click until the card can be reached.
+With that change, nine more runs, three at once, all passed (about 5:00 each), and one run alone
+took 1:37 for 789 tests.
+A second adversarial run and a second `/code-review` found more. The click retry only retried "not
+visible", and an open drawer gives "is covered by", so it now retries both. Five `checks.sh` runs at
+once (the `concurrency` in `factory/config.json`) were all red after 9:18 each: 40 workers on 8
+cores starved the browser test past its 20-second waits. A lower worker count per run would have
+slowed a run alone, so a worker now runs only while it holds one of the machine's test slots, one
+lock file per CPU. Five runs at once then passed in 6:50 to 8:09 each, and three at once in about
+5:10. A module whose `load_tests` adds tests in another order in each process could leave a failing
+test with no worker while the counts matched. Workers now sort the tests by id, and the parent
+compares the ids the workers ran with the ones discovery found. Removing either count check left
+`tests/test_run.py` green, so it gained tests that fail without them, and tests for the worker count
+and the slots. A run alone took 1:44 to 1:55 for 793 tests with the machine busy; the previous
+commit's runner took 1:46 right before it.
+Left as they are: with `PYTHONIOENCODING=ascii` a failing test's traceback is lost, though the exit
+code is right. A test module that claims a file or a port at import, or tests that need a set
+order, can fail in the runner and pass serially; the suite has none. `tests/run.py` now decides the
+unit-test verdict and a job's branch owns it, so it belongs on `escalate_paths` or
+`protected_paths`; that is the owner's change, since `factory/config.json` is protected.
