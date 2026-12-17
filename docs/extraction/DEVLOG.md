@@ -1218,3 +1218,7 @@ This repo's `factory/config.json` was left as it is, since it is protected. Addi
 `.githooks/*` and `.gitleaks.toml` to its `escalate_paths` is the owner's change, and `preflight` warns
 here until `.github/*` is on it. The build-stage checks fail until the prose stage writes the README
 rows the new allowlist entries and the README config test expect.
+Review found that "escalate a file only when it matches `escalate_paths`" could read as a ban on the
+judgment bullets firing through a file, such as a new dependency or migration. The approver now says
+it is the only rule that escalates a file for its path, and that the other bullets judge what the
+change does, whatever files it touches.
