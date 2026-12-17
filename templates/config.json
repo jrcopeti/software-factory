@@ -83,6 +83,7 @@
     "factory/project.md",
     "CLAUDE.md",
     "factory/bin/*",
+    "factory/lib/*",
     "docs/adr/*",
     "GLOSSARY.md",
     "README.md",

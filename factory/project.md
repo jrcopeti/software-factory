@@ -25,8 +25,8 @@ This project's hot spots:
 
 - Issue and PR text must reach agents only as quoted data (`issue.md`), never in a prompt or a shell
   command.
-- Check every `gh` and `git` call in `factory/bin/` for quoting and for a path that could merge,
-  push to the base or touch another branch.
+- Check every `gh` and `git` call in `factory/bin/` and `factory/lib/` for quoting and for a path
+  that could merge, push to the base or touch another branch.
 - The factory must never gain a merge path other than `job merge`, which runs only when the owner has enabled it, and `concurrency` is set only by the owner in the protected `config.json`.
 - Check the agents' tool lists and the builder's hook.
 - Check that no key, webhook URL, email address, IP address, home path or private repo name enters
@@ -53,8 +53,8 @@ This project has no app and no design tokens. Its only rendered output is Markdo
 A change to a `protected_paths` or `escalate_paths` match is already handled by the gate and the
 approver, from `factory/config.json`. Escalate also when the change:
 
-- changes a stage, transition, label or GitHub side effect in `factory/bin/job`, or anything that
-  touches merging, pushing or the trust boundary;
+- changes a stage, transition, label or GitHub side effect in `factory/bin/job` or `factory/lib/`, or
+  anything that touches merging, pushing or the trust boundary;
 - adds or edits public prose (README, AGENTS.md, threat model, ADRs, GLOSSARY): the owner approves
   each doc in its PR.
 
