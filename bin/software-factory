@@ -170,7 +170,7 @@ def unignore_lines(rel, source, pattern, prefix):
         return []
     *folders, last = Path(rel).parts
     # fnmatch reads these differently from git, and core.ignorecase makes git ignore case
-    if (any(s in name for s in ("[^", "[[:", "\\"))
+    if (any(s in name for s in ("[^", "[:", "\\"))
             or any(fnmatch.fnmatchcase(part, name) != fnmatch.fnmatchcase(part.lower(), name.lower())
                    for part in [*folders, last])):
         return []
