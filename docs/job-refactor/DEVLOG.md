@@ -182,3 +182,8 @@ prints the same text and `tests/` is unchanged. The build found two guard tests 
 `tests/test_job.py` that fail: they patch `factory/bin/job` to switch off the slot and concurrency
 checks, and those lines are now in `store.py`. Passing them needs a test change, which the step
 rules out, so the build stopped for the owner to decide.
+
+The owner allowed one test change, for steps 2 to 6: `patch_job` in `tests/harness.py` now
+searches `factory/bin/job` and `factory/lib/` for the text and edits the one file that has it,
+and fails when none or more than one does. The two guard tests are unchanged. `PLAN.md` records
+the exception.
