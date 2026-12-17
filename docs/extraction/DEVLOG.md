@@ -1143,3 +1143,22 @@ worktree, so a branch cut before this step has no `tests/run.py` and would fail 
 now falls back to `unittest discover` there (5:53 serial with the new harness). `free_ports` scanned
 from the same port in every worker, so it now starts at a per-process port. The git-timeout test's
 one-second timeout was tight with every core busy, so it is two seconds.
+An adversarial run on the PR then proved that the template copy could fail: `git fetch` starts a
+detached `git maintenance run`, and `copytree` listed its lock file before it went away. One run
+alone passed, but two or three `checks.sh` runs at once failed every time, which is how the gate
+runs when jobs overlap. The tests' git config now turns off background maintenance and gc, and the
+copy skips lock files. The runner changed too. A worker used to load its tests again by id, which
+failed a module that skips itself at import, a class made in a function and `load_tests` doctests,
+and passed a failing class that shared its id with a passing one. Each worker now runs the same
+discovery and takes every Nth test. It reports its result in a file, since a printed line that
+looked like unittest's summary could change the count. No tests at all now fails, and `tests/` is
+off the import path, as in `unittest discover`. The `FETCH_HEAD` rewrite never matched (git drops
+`.git` from the origin's name there) and now does. `tests/test_run.py` covers these cases.
+Left as they are: a test that leaves a child process running holds the runner until the child
+exits, `chmod` through a test's `gh` link reaches the shared file, and a `FACTORY_TEST_JOBS` that is
+not a number fails with a traceback.
+After the fixes, three `checks.sh` runs at once passed eight times of nine (about 4:30 each). The
+ninth failed in the dashboard browser test: its fixed half-second wait for the drawer to close was
+too short with 24 workers on 8 cores. It now retries the click until the card can be reached.
+With that change, nine more runs, three at once, all passed (about 5:00 each), and one run alone
+took 1:37 for 789 tests.
