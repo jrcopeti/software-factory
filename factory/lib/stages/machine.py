@@ -1,0 +1,139 @@
+"""The move and route every stage shares, over the stage modules."""
+
+import re
+from pathlib import Path
+
+from lib.owners import no_owners
+from lib.reviews import malformed_reviews, missing_reviews
+from lib.stages import approve, build, gate, intake, prose, review, spec, waiting
+from lib.stages.shared import escalate, sync
+from lib.store import TRANSITIONS, TERMINAL, WAITING, job_dir, save, last_move_into, record_move
+from lib.tools import LABELS, comment, die, gh, gh_json, label, now, pr_state, require, run
+
+
+STAGES = {
+    "intake": intake,
+    "needs-info": waiting,
+    "spec": spec,
+    "build": build,
+    "prose": prose,
+    "gate": gate,
+    "review": review,
+    "approve": approve,
+    "approved": waiting,
+    "needs-human": waiting,
+}
+
+
+def require_legal(job, stage):
+    old = job["stage"]
+    require(stage in TRANSITIONS.get(old, set()) or (stage == "merged" and old not in TERMINAL),
+            f"{job['id']}: {old} → {stage} is not a legal transition")
+
+
+def advance(job, stage, why=None):
+    """Check and make one move, with its side effects. The CLI's `job advance` first checks the move is the one
+    `job next` picks, or exempt (route_target). `job feedback`, `job reject`, `job queue`, `job merge`,
+    `job resolve-check` and hand_to_owner call this directly."""
+    old = job["stage"]
+    require_legal(job, stage)
+    require("owners" in job or old not in {"build", "prose", "gate", "review"} or stage in {"needs-human", "merged"},
+            no_owners(job))
+    d = job_dir(job["id"])
+
+    if stage == "merged":
+        require(job["pr"] and pr_state(job) == "MERGED", "the PR isn't merged")
+        run(["git", "push", "origin", "--delete", job["branch"]], check=False)
+        if old == "needs-human":
+            label("issue", job["issue"], remove=LABELS["needs_human"])
+        elif old == "approved":
+            label("issue", job["issue"], remove=LABELS["approved"])
+
+    elif old == "approved" and stage == "needs-human":
+        if why:
+            escalate(job, why)
+        else:
+            require(pr_state(job) == "CLOSED", "only a PR closed without merging sends an approved job to needs-human")
+            escalate(job, f"PR #{job['pr']} was closed without merging. Give feedback to build it again, "
+                          "or reject the job.")
+        label("issue", job["issue"], remove=LABELS["approved"])
+
+    else:
+        STAGES[old].move(job, stage)
+
+    if stage in {"needs-human", "approved"}:
+        heading = "needs a human" if stage == "needs-human" else "approved, the owner merges"
+        body = f"### Factory: {heading}\n\n{(d / 'decision.md').read_text().split(chr(10), 1)[1].strip()}"
+        if job["pr"]:
+            view = gh_json("pr", "view", str(job["pr"]), "--json", "isDraft,state")
+            if view["isDraft"] and view["state"] == "OPEN":
+                gh("pr", "ready", str(job["pr"]))
+            comment("pr", job["pr"], body)
+        else:
+            comment("issue", job["issue"], body)
+        label("issue", job["issue"], add=LABELS["needs_human"] if stage == "needs-human" else LABELS["approved"])
+
+    if stage in TERMINAL and Path(job["worktree"]).exists():
+        run(["git", "worktree", "remove", "--force", job["worktree"]])
+        run(["git", "branch", "-D", job["branch"]], check=False)
+
+    job["stage"] = stage
+    job["ended"] = now() if stage in TERMINAL | WAITING else None
+    record_move(job, old, stage)
+    return job
+
+
+def route_next(job):
+    """The stage a synced job should be next, what runs there and its one-line prompt: the only route.
+    Reads files, git and gh; writes nothing, moves nothing, and never fetches: it reads origin with ls-remote.
+    A gh or git failure raises ToolFailed, never a route."""
+    old = job["stage"]
+    stage, agent, prompt = STAGES[old].route(job) if old in STAGES else (old, "none", "none")
+    if "owners" not in job and job["stage"] in {"build", "prose", "gate", "review"} and stage != "needs-human":
+        stage, agent, prompt = job["stage"], "none", no_owners(job)
+    return stage, agent, re.sub(r"\s*\n\s*", " ", prompt)
+
+
+def exempt(job, stage):
+    """Whether job's move to stage is one `job next` doesn't route (ADR 9). advance() still checks each one."""
+    old = job["stage"]
+    return any((
+        stage == "merged",  # `advance <id> merged` from any open stage: needs the PR merged on GitHub
+        # `advance <id> rejected`: needs rejection.md
+        stage == "rejected" and old in {"needs-info", "needs-human", "approved"},
+        stage == "build" and old in {"needs-human", "approved"},  # `advance <id> build`: needs a newer feedback file
+        (old, stage) == ("approved", "needs-human"),  # `advance <id> needs-human`: needs the PR closed unmerged
+        (old, stage) == ("needs-info", "intake"),  # `advance <id> intake`: once the author replied
+        (old, stage) == ("review", "needs-human")  # `advance <id> needs-human`: a review still missing or malformed
+        and bool(missing_reviews(job) or malformed_reviews(job)),
+    ))
+
+
+def route_target(job, stage=None):
+    """The stage `job advance` moves a synced job to: `job next`'s pick, or stage when it is that pick or an
+    exempt move. Refuses anything else, and no stage when next picks the stage the job is in."""
+    jid, old = job["id"], job["stage"]
+    if stage is not None:
+        require_legal(job, stage)
+        if exempt(job, stage):
+            if (old, stage) == ("needs-human", "build"):
+                require(last_move_into(job, "needs-human") is not None,
+                        f"events.jsonl records no move of {jid} into needs-human: use `job feedback {jid}` "
+                        "to send it back to the builder")
+            return stage
+    named, agent, prompt = route_next(job)
+    lines = f"\nstage: {named}\nrun: {agent}\nprompt: {prompt}"
+    if stage is None:
+        require(named != old, f"{jid}: next picks {old}, the stage it is in, so there is no move{lines}")
+        return named
+    require(stage == named, f"{jid}: next picks {named}, not {stage}: run `job advance {jid}` "
+                            f"or follow `job next {jid}`{lines}")
+    return stage
+
+
+def hand_to_owner(job, why):
+    """Send an approved job to needs-human, because the merge can't go ahead, and exit non-zero.
+    A job already in needs-human stays there."""
+    if job["stage"] != "needs-human":
+        save(advance(sync(job), "needs-human", why=why))
+    die(f"{job['id']}: {why} The job is needs-human; nothing was merged.")

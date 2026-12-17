@@ -1,0 +1,90 @@
+"""What more than one stages module, or an outside caller, needs."""
+
+import re
+
+from lib.cost import cost_usd
+from lib.reports import first_line, header
+from lib.reviews import round_reviewers
+from lib.store import job_dir, round_dir
+from lib.tools import git, require
+
+
+def sync(job):
+    d = job_dir(job["id"])
+    intake = d / "intake.md"
+    if intake.exists():
+        h = header(intake)
+        job["intake"] = {
+            "decision": h.get("DECISION"),
+            "rescoped": h.get("RESCOPED") == "yes",
+            "type": h.get("TYPE"),
+            "risk": h.get("RISK"),
+            "surfaces": [s.strip() for s in h.get("SURFACES", "").split(",")
+                         if s.strip() and s.strip() != "none"],
+        }
+    if job["round"]:
+        rd = round_dir(job)
+        gate = header(rd / "checks.md").get("GATE") if (rd / "checks.md").exists() else None
+        job["gate"] = gate
+        if job["agents"] and job["stage"] in {"review", "approve", "approved", "merged", "needs-human"}:
+            names = round_reviewers(job)
+            job["reviews"] = {}
+            for r in names:
+                line = first_line(rd / f"review-{r}.md")
+                m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", line or "")
+                job["reviews"][r] = m.group(1) if m else ("pending" if line is None else "invalid")
+    job["cost_usd"] = cost_usd(job)
+    return job
+
+
+def escalate(job, why):
+    """Write decision.md for an escalation the approver didn't make."""
+    (job_dir(job["id"]) / "decision.md").write_text(f"ESCALATE\n\n## Why\n{why}\n")
+
+
+def next_round(job):
+    job["round"] += 1
+    job["round_head"] = git(job, "rev-parse", "HEAD").stdout.strip()
+    round_dir(job).mkdir(exist_ok=True)
+    job["gate"] = None
+    job["reviews"] = {}
+    job.pop("fix", None)
+
+
+def pushed_refusal(job):
+    """advance's refusal when HEAD isn't the branch on origin, read with ls-remote instead of its fetch."""
+    head = git(job, "rev-parse", "HEAD").stdout.strip()
+    remote = (git(job, "ls-remote", "origin", f"refs/heads/{job['branch']}").stdout.split() or [""])[0]
+    require(head == remote, f"{job['branch']} isn't pushed: local {head[:7]}, origin {remote[:7] or 'missing'}")
+
+
+def earlier_round_files(job, n):
+    """The files in round n-1's folder, none for round 1."""
+    last = round_dir(job, n - 1) if n > 1 else None
+    return [p for p in last.iterdir() if p.is_file()] if last and last.is_dir() else []
+
+
+def written_this_round(path, earlier):
+    """Whether path exists and was written after every existing file in earlier, the files that began the round."""
+    return path.exists() and all(path.stat().st_mtime > p.stat().st_mtime for p in earlier if p.exists())
+
+
+def build_prompt(job, n):
+    """The builder's prompt for round n, with what the round is for: the owner's feedback when it came after
+    everything in round n-1, else round n-1's CHANGES reviews."""
+    prompt = f"<header> Build round {n}."
+    if n == 1:
+        return prompt
+    d, files = job_dir(job["id"]), earlier_round_files(job, n)
+    feedback = max(d.glob("feedback-*.md"), key=lambda p: p.stat().st_mtime, default=None)
+    if feedback and all(feedback.stat().st_mtime > p.stat().st_mtime for p in files):
+        return f"{prompt} The user gave feedback: read {feedback.name} and address it, push, and update build.md for round {n}."
+    if any(first_line(p) == "VERDICT: CHANGES" for p in files if p.name.startswith("review-")):
+        return (f"{prompt} Round {n - 1} reviews are in round-{n - 1}/. "
+                f"Address every VERDICT: CHANGES, push, and update build.md for round {n}.")
+    return prompt
+
+
+def slugify(title):
+    words = re.findall(r"[a-z0-9]+", title.lower())[:4]
+    return "-".join(words) or "issue"

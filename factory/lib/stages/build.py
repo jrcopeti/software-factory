@@ -1,0 +1,91 @@
+"""The build stage: its route, its moves and the checks before gate or prose."""
+
+from lib.owners import check_owners_route, prose_work, require_ticked, round_prose_files, start_prose, write_brief_add
+from lib.paths import round_base
+from lib.reports import first_line, section
+from lib.reviews import fix_pin, fix_prompt, is_rerun, start_rerun
+from lib.stages.shared import build_prompt, earlier_round_files, escalate, pushed_refusal, written_this_round
+from lib.store import job_dir, round_dir
+from lib.tools import BASE, Refused, ToolFailed, gh_json, git, require
+
+
+def route(job):
+    n, jid, d = job["round"], job["id"], job_dir(job["id"])
+    fix = job.get("fix")
+    failed = [round_dir(job) / "checks.md"] if fix else []  # a fix pass's agent writes after the failed gate
+    status = first_line(d / "build.md")
+    earlier = [d / "spec.md", *d.glob("feedback-*.md"), *earlier_round_files(job, n), *failed]
+    if (fix or status == "STATUS: BLOCKED") and not written_this_round(d / "build.md", earlier):
+        status = None  # before the failed gate, or blocked in an earlier round; a READY one needs a commit,
+        # below, except in a fix pass, where READY with no commit is the round's one re-run
+    if status == "STATUS: BLOCKED":
+        return "needs-human", "none", "none"
+    if "owners" not in job:
+        return "build", "none", "none"  # route_next says why
+    if status is None and fix:
+        return "build", "builder", fix_prompt("build", n, fix["passes"], fix_pin(job, fix["head"])[1])
+    if status is None or not (fix or builder_ran(job)):
+        return "build", "builder", build_prompt(job, n)
+    try:
+        check_build_ready(job)
+        if prose_work(job):
+            return "prose", "prose-writer", f"<header> Prose round {n}."
+        is_rerun(job, "build")
+    except ToolFailed:
+        raise
+    except Refused as e:
+        return "build", "builder", str(e)
+    return "gate", f"factory/bin/gate {jid}", "none"
+
+
+def move(job, to):
+    d = job_dir(job["id"])
+    if to in {"gate", "prose"}:
+        prose = check_build_ready(job)
+        if to == "gate":
+            require(not prose_work(job), f"this round has prose work: advance {job['id']} prose")
+            if is_rerun(job, "build"):
+                start_rerun(job, "build")
+        else:
+            require(prose_work(job), f"no prose is needed this round: advance {job['id']} gate")
+        if not job["pr"]:
+            pr = open_pr(job)
+            job["pr"], job["pr_url"] = pr["number"], pr["url"]
+        if to == "prose":
+            write_brief_add(job)
+            start_prose(job, prose, "brief")
+
+    else:  # → needs-human
+        status = first_line(d / "build.md")
+        require(status == "STATUS: BLOCKED", f"build.md starts with {status!r}, not STATUS: BLOCKED")
+        escalate(job, "The builder is blocked:\n\n" + (section(d / "build.md", "Blocked") or "(no Blocked section)"))
+
+
+def check_build_ready(job):
+    """Whether a build may leave for gate or prose, read-only, reading the branch on origin with ls-remote;
+    returns owners.prose. advance and the route both call it."""
+    status = first_line(job_dir(job["id"]) / "build.md")
+    require(status == "STATUS: READY", f"build.md starts with {status!r}, not STATUS: READY")
+    require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
+    require(int(git(job, "rev-list", "--count", f"origin/{BASE}..HEAD").stdout) > 0,
+            f"{job['branch']} has no commits on top of origin/{BASE}")
+    pushed_refusal(job)
+    if not job["pr"]:
+        open_pr(job)
+    edited = round_prose_files(job)
+    require(not edited, f"the round's commits change prose files ({', '.join(edited)}): the builder must not edit them, "
+                        f"so pass the facts with `job brief-add {job['id']} <path> <fact>` instead")
+    require_ticked(job, "build.md", "build")
+    return check_owners_route(job)
+
+
+def open_pr(job):
+    """The one open PR from the job's branch, or refuse."""
+    prs = gh_json("pr", "list", "--head", job["branch"], "--state", "open", "--json", "number,url")
+    require(len(prs) == 1, f"expected one open PR from {job['branch']}, found {len(prs)}")
+    return prs[0]
+
+
+def builder_ran(job):
+    """Whether the branch has a commit since the round began, the evidence that this round's builder ran."""
+    return int(git(job, "rev-list", "--count", f"{round_base(job)}..HEAD").stdout) > 0

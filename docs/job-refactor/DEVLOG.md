@@ -258,3 +258,25 @@ lines with `main` as its only function. `manifest.json` lists both files.
 
 An AST comparison against `origin/main` found every moved function, class and constant unchanged,
 `job --help` prints the same text and `git diff origin/main --stat -- tests` prints nothing.
+
+## 2026-12-17: step 7 built (#303)
+
+`factory/lib/stages.py` became the package `factory/lib/stages/`. `shared` holds `sync`,
+`escalate`, `next_round`, `pushed_refusal`, `earlier_round_files`, `written_this_round`,
+`build_prompt` and `slugify`. `intake` holds `check_spec_ready`, `build` holds
+`check_build_ready`, `open_pr` and `builder_ran`, and `prose` holds `check_prose_ready`. Each
+stage module and `waiting` has `route` and `move`, the blocks of the old `stage_route` and
+`advance`. `machine` holds the `STAGES` dict, `require_legal`, `advance`, `route_next`, `exempt`,
+`route_target` and `hand_to_owner`. `checks_state` and `checks_green` went to `commands`, their
+only user.
+
+`hand_to_owner` stays in `machine` because it calls `advance`, which `shared` can't import. The
+`approved` to `needs-human` branch stays in `advance` beside the `merged` one: it is the only
+branch that uses `why`, so every `move` keeps the signature `(job, to)`. `tests/harness.py`
+changed only to copy the subfolders of `factory/lib/`. With the owner's approval, the expected
+list in `test_file_pattern_fix_survives_a_clone` (`tests/test_installer.py`) gained
+`!/factory/lib/stages/*.py`, because `!/factory/lib/*.py` does not reach the new folder.
+
+An AST comparison against `origin/main` found every moved function unchanged, and every branch of
+`advance` and `stage_route` in its module, with `stage` renamed to `to` inside the moves. The
+existing behaviour tests are unedited.

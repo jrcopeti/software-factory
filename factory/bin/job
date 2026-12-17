@@ -39,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # factory/, for th
 from lib.brain import cmd_brain_add
 from lib.commands import (cmd_advance, cmd_agents, cmd_brief_add, cmd_create, cmd_feedback, cmd_merge, cmd_next,
                           cmd_owners, cmd_pr_body, cmd_queue, cmd_reject, cmd_summary, cmd_sync)
-from lib.stages import sync
+from lib.stages.shared import sync
 from lib.store import resolve
 from lib.syncbase import SmallConflict, cmd_resolve_check, cmd_sync_base
 from lib.tools import Refused, die

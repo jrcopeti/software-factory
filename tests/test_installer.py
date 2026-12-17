@@ -632,7 +632,7 @@ class InstallerTest(unittest.TestCase):
     def test_file_pattern_fix_survives_a_clone(self):
         self.assertEqual(sorted(self.check_fix_survives_a_clone("*.py")),
                          ["!/.claude/skills/add-step/scripts/*.py", "!/.claude/skills/plan-epic/scripts/*.py",
-                          "!/factory/lib/*.py"])
+                          "!/factory/lib/*.py", "!/factory/lib/stages/*.py"])
 
     def test_rules_no_line_can_override_are_named_for_removal(self):
         for rule in ("factory/", "/factory/bin/", "factory/*", "**/preflight", "f*"):
