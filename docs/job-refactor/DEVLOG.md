@@ -293,3 +293,15 @@ output change in a refusal is the prefix, `route:` to `job:`.
 and the changelog name the new command. `tests/harness.py`'s `route` helper and `tests/test_next.py`
 call it, and `tests/test_route.py` gained tests for the printed line, a rejected intake, a missing
 `intake.md` and the removed `job agents`.
+
+## 2026-12-18: step 9 built (#305)
+
+`factory/bin/gate` and `factory/bin/preflight` now go through `factory/lib/store.py` for the job
+files and `factory/lib/config.py` for `config.json`. `store` gained `read`, `append_event`,
+`read_events` and `job_ids`, which `save`, `load`, `all_jobs` and the two scripts use, and
+preflight's second `MODEL_NAME` rule is gone. preflight imports `store` inside `pinning_jobs`, so its
+other checks still print when the config lacks a key `lib.tools` indexes.
+
+`append_event` takes several events, so `save` still logs all its moves in one write. No behaviour
+changes, and the gate tests are unedited. `docs/threat-model.md` needed no change, because it doesn't
+name the gate's writes.
