@@ -150,6 +150,7 @@ def find_ignored(target, files):
                        input="".join(rel + "\0" for rel in files), capture_output=True,
                        encoding="utf-8", errors="replace")
     if r.returncode not in (0, 1):
+        print(r.stderr, end="", file=sys.stderr)
         return None
     out = r.stdout.split("\0")
     rows = [out[i:i + 4] for i in range(0, len(out) - 3, 4)]
@@ -168,6 +169,11 @@ def unignore_lines(rel, source, pattern, prefix):
     if nested or "/" in name:
         return []
     *folders, last = Path(rel).parts
+    # fnmatch reads these differently from git, and core.ignorecase makes git ignore case
+    if (any(s in name for s in ("[^", "[[:", "\\"))
+            or any(fnmatch.fnmatchcase(part, name) != fnmatch.fnmatchcase(part.lower(), name.lower())
+                   for part in [*folders, last])):
+        return []
     hits = [i for i, folder in enumerate(folders) if fnmatch.fnmatchcase(folder, name)]
     if 0 in hits:
         return []  # a line for a folder below can't help while its top-level folder is ignored
@@ -181,12 +187,14 @@ def print_ignore_fix(target, ignored):
     r = subprocess.run(["git", "-C", str(target), "rev-parse", "--show-prefix"],
                        capture_output=True, encoding="utf-8", errors="replace")
     prefix = r.stdout.rstrip("\n")
-    add, drop = {}, {}  # dicts as ordered sets
+    symlink = gitignore_path(target).is_symlink()  # git doesn't read one, so a ! line there does nothing
+    by_rule = {}
     for rel, source, line, pattern in ignored:
-        lines = unignore_lines(rel, source, pattern, prefix)
-        add.update(dict.fromkeys(lines))
-        if not lines:
-            drop[f"{source}:{line}: {pattern}"] = None
+        lines = [] if symlink else unignore_lines(rel, source, pattern, prefix)
+        by_rule.setdefault(f"{source}:{line}: {pattern}", []).append(lines)
+    # a rule that has to go for one file needs no ! lines for the others
+    drop = [rule for rule, fixes in by_rule.items() if not all(fixes)]
+    add = dict.fromkeys(l for fixes in by_rule.values() if all(fixes) for lines in fixes for l in lines)
     if add:
         print("Add these lines at the end of .gitignore:")
         for l in add:

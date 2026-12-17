@@ -19,7 +19,7 @@ if [ "$1" = "ls-remote" ]; then
   printf '%s' "$FAKE_LS_OUT"
   exit 0
 fi
-[ "$3" = "check-ignore" ] && [ -n "$FAKE_IGNORE_FAIL" ] && exit 128
+[ "$3" = "check-ignore" ] && [ -n "$FAKE_IGNORE_FAIL" ] && echo "fatal: fake reason" >&2 && exit 128
 exec "$REAL_GIT" "$@"
 """
 TAGS = "a\trefs/tags/v0.1.3\nb\trefs/tags/v0.2.0\nc\trefs/tags/v0.2.0^{}\nd\trefs/tags/v1.0.0-rc1\ne\trefs/tags/latest\n"
@@ -660,6 +660,47 @@ class InstallerTest(unittest.TestCase):
         self.append_ignores(self.unignore(res))
         self.install()
 
+    def follow_fix(self):
+        """Add the printed ! lines until the install passes or names only rules to remove. Returns the lines."""
+        added = []
+        while (res := self.run_sf("install", self.target, src=REAL)).returncode:
+            lines = self.unignore(res)
+            if not lines:
+                self.assertIn("Remove this rule", res.stdout)
+                break
+            self.assertFalse(set(lines) & set(added), "a line already added is printed again")
+            added += lines
+            self.append_ignores(lines)
+        return added
+
+    def test_fix_never_repeats_when_git_and_fnmatch_differ(self):
+        for ignorecase in ("true", "false"):
+            self.git("config", "core.ignorecase", ignorecase)
+            for rule in ("skill*", "SKILL*", "s*", "[A-Z]*", "*[^y]", "[^a-z]*", "[[:lower:]]*", "[\\a-z]*", "LIB/"):
+                with self.subTest(rule=rule, ignorecase=ignorecase):
+                    self.gi().write_text(f"{rule}\n")
+                    self.follow_fix()
+
+    def test_rule_to_remove_gets_no_lines_for_its_other_files(self):
+        self.gi().write_text("s*\n")  # would give a line for scripts/sync-issues.py, but not for SKILL.md
+        res = self.run_sf("install", self.target, src=REAL)
+        self.assertIn("  .gitignore:1: s*\n", res.stdout)
+        self.assertEqual(self.unignore(res), [])
+
+    def test_character_class_rule_gets_a_line(self):
+        self.gi().write_text("[Bb]in/\n")
+        self.assertEqual(self.follow_fix(), ["!/factory/bin/"])
+
+    def test_symlinked_gitignore_gets_the_rule_to_remove(self):
+        self.add_lib()
+        (self.target / ".git/info").mkdir(exist_ok=True)
+        (self.target / ".git/info/exclude").write_text("lib/\n")
+        (self.target / "shared").write_text("/x\n")
+        self.gi().symlink_to("shared")
+        res = self.assert_refused("install", ["ignored: factory/lib/config.py (.git/info/exclude:1: lib/)"],
+                                  "Remove this rule, or change it so it stops matching:\n  .git/info/exclude:1: lib/\n")
+        self.assertEqual(self.unignore(res), [])
+
     def test_tracked_file_in_an_ignored_folder_passes(self):
         self.add_lib()
         self.gi().write_text("lib/\n")
@@ -676,6 +717,7 @@ class InstallerTest(unittest.TestCase):
                 self.env["FAKE_IGNORE_FAIL"] = "1"
                 res = self.assert_refused(cmd, [])
                 self.assertIn("cannot check for ignored files", res.stderr)
+                self.assertIn("fatal: fake reason", res.stderr)
             self.env["FAKE_IGNORE_FAIL"] = ""
             if cmd == "install":
                 self.install()
