@@ -237,7 +237,7 @@ class Env(unittest.TestCase):
         return self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "job", *args], stdin=stdin)
 
     def route(self, *args):
-        return self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "route", *args])
+        return self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "job", "route", *args])
 
     def gate(self, *args):
         return self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "gate", *args])

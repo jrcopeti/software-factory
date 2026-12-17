@@ -18,7 +18,7 @@ def route(job):
     if decision != "ACCEPT":
         return "intake", "intake", "<header>"
     if not job["agents"]:
-        return "intake", f"factory/bin/route {jid}", "none"
+        return "intake", f"factory/bin/job route {jid}", "none"
     try:
         check_spec_ready(job)
     except ToolFailed:
@@ -36,7 +36,7 @@ def move(job, to):
     require(decision == want, f"intake.md says DECISION: {decision}, not {want}")
     title = f"### Factory intake: {decision}"
     if to == "spec":
-        require(job["agents"], "route the job first: factory/bin/route " + job["id"])
+        require(job["agents"], "route the job first: factory/bin/job route " + job["id"])
         branch = check_spec_ready(job)
         i = job["intake"]
         title += f" (risk {i['risk']}, surfaces: {', '.join(i['surfaces']) or 'none'})"

@@ -42,3 +42,36 @@ class RouteTest(Env):
         self.write_intake(surfaces="database")
         self.assertNotEqual(self.route("001-add-dark-mode").returncode, 0)
         self.assertIsNone(self.job_state()["agents"])
+
+    def test_route_prints_the_agent_set(self):
+        self.write_job()
+        self.write_intake(surfaces="security")
+        res = self.route("001-add-dark-mode")
+        reviewers = self.job_state()["agents"]["reviewers"]
+        self.assertEqual(list(reviewers)[-1], "security")
+        self.assertEqual(res.stdout, "001-add-dark-mode: reviewers "
+                         + ", ".join(f"{name} {model}" for name, model in reviewers.items()) + "\n")
+
+    def test_route_rejected_intake_is_refused(self):
+        self.write_job()
+        self.write_intake(decision="REJECT")
+        res = self.route("001-add-dark-mode")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("job: 001-add-dark-mode: route only an intake job that intake ACCEPTed", res.stderr)
+        self.assertIsNone(self.job_state()["agents"])
+
+    def test_route_without_intake_is_refused(self):
+        self.write_job()
+        res = self.route("001-add-dark-mode")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("job: 001-add-dark-mode has no intake.md", res.stderr)
+        self.assertIsNone(self.job_state()["agents"])
+
+    def test_agents_command_is_gone(self):
+        self.write_job()
+        self.write_intake()
+        res = self.job("agents", "001-add-dark-mode", "{}")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("bad arguments: agents 001-add-dark-mode {}", res.stderr)
+        self.assertIn("Usage:", res.stderr)
+        self.assertIsNone(self.job_state()["agents"])

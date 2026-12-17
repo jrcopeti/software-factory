@@ -18,7 +18,7 @@ Usage:
   job owners <job>               in spec only: sort the spec's `## Files` into prose and build owners, in job.json
   job brief-add <job> <path> <fact>
                                  in build only: append one fact for a prose_paths file to brief_add in job.json, for the prose-writer
-  job agents <job> <json>        record the routed agent set (called by factory/bin/route)
+  job route <job>                record the job's agent set from intake's risk and surfaces
   job pr-body <job>              post the job's pr-body.md as the PR body of an approved or needs-human job, after the leak, secret and private-value checks
   job merge <job>                merge an approved PR, only when auto_merge.enabled and the PR is safe
   job sync-base <job>            merge the base into an approved or needs-human job's branch, gate and push it, never merge the PR;
@@ -37,8 +37,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # factory/, for the lib package
 from lib.brain import cmd_brain_add
-from lib.commands import (cmd_advance, cmd_agents, cmd_brief_add, cmd_create, cmd_feedback, cmd_merge, cmd_next,
-                          cmd_owners, cmd_pr_body, cmd_queue, cmd_reject, cmd_summary, cmd_sync)
+from lib.commands import (cmd_advance, cmd_brief_add, cmd_create, cmd_feedback, cmd_merge, cmd_next,
+                          cmd_owners, cmd_pr_body, cmd_queue, cmd_reject, cmd_route, cmd_summary, cmd_sync)
 from lib.stages.shared import sync
 from lib.store import resolve
 from lib.syncbase import SmallConflict, cmd_resolve_check, cmd_sync_base
@@ -67,8 +67,8 @@ def main(argv):
             cmd_feedback(resolve(args[0]), sys.stdin.read())
         elif cmd == "reject" and len(args) == 1:
             cmd_reject(resolve(args[0]), sys.stdin.read())
-        elif cmd == "agents" and len(args) == 2:
-            cmd_agents(sync(resolve(args[0])), args[1])
+        elif cmd == "route" and len(args) == 1:
+            cmd_route(args[0])
         elif cmd == "pr-body" and len(args) == 1:
             cmd_pr_body(resolve(args[0]))
         elif cmd == "merge" and len(args) == 1:
