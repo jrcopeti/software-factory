@@ -69,7 +69,7 @@ one or both of these:
 
 - `!` lines to add at the end of the target's `.gitignore`. For example, a `lib/` rule hides
   `factory/lib/`, and the line `!/factory/lib/` brings it back.
-- A rule to remove or change, when no `!` line can help. A `factory/` rule is one.
+- A rule to remove or change, when no `!` line is sure to help. A `factory/` rule is one.
 
 The installer never edits ignore rules for this. Stop and show the user the lines. With their yes,
 add the `!` lines or remove the rule it names, then run the dry run again. Git reports one rule per
