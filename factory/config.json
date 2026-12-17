@@ -15,7 +15,10 @@
     "README.md",
     "GLOSSARY.md",
     "docs/agents.md",
-    "templates/README.md"
+    "templates/README.md",
+    "INSTALL.md",
+    "docs/threat-model.md",
+    "docs/adr/*.md"
   ],
   "frontend": true,
   "labels": {
