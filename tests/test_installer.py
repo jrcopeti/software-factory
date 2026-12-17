@@ -687,6 +687,26 @@ class InstallerTest(unittest.TestCase):
         self.assertIn("  .gitignore:1: s*\n", res.stdout)
         self.assertEqual(self.unignore(res), [])
 
+    def test_rule_whose_file_line_would_unignore_runtime_files_is_named_for_removal(self):
+        res = self.run_sf("install", self.target, "--yes", src=REAL)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        base = self.gi().read_text() + "__pycache__/\n"
+        n = len(base.splitlines()) + 1
+        for rule in ("*j*", "*b*", "_*", "*_*"):
+            with self.subTest(rule=rule):
+                self.gi().write_text(f"{base}{rule}\n")
+                res = self.run_sf("update", self.target, src=REAL)
+                self.assertEqual(res.returncode, 1, res.stdout)
+                self.assertIn("Remove this rule, or change it so it stops matching:\n"
+                              f"  .gitignore:{n}: {rule}\n", res.stdout)
+                self.assertEqual(self.unignore(res), [])
+
+    def test_rule_that_matches_jobs_in_another_folder_gets_a_line(self):
+        self.gi().write_text("job*\n")  # /factory/bin/job* doesn't reach factory/jobs
+        self.assertEqual(self.follow_fix(), ["!/factory/bin/job*"])
+        self.assertEqual(self.run_sf("install", self.target, "--yes", src=REAL).returncode, 0)
+        self.git("check-ignore", "factory/jobs/x")
+
     def test_character_class_rule_gets_a_line(self):
         self.gi().write_text("[Bb]in/\n")
         self.assertEqual(self.follow_fix(), ["!/factory/bin/"])

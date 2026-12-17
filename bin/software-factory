@@ -181,6 +181,10 @@ def unignore_lines(rel, source, pattern, prefix):
         return []  # a line for a folder below can't help while the target or its top-level folder is ignored
     lines = [f"!/{'/'.join(folders[:i + 1])}/" for i in hits]
     if name == pattern and fnmatch.fnmatchcase(last, name):
+        # the file line must not also bring back what has to stay ignored beside the file
+        keep = ["__pycache__", *(["jobs"] if folders == ["factory"] else [])]
+        if any(fnmatch.fnmatchcase(k, name) or fnmatch.fnmatchcase(k, name.lower()) for k in keep):
+            return []
         lines.append(f"!/{'/'.join([*folders, pattern])}")
     return lines
 
