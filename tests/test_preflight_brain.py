@@ -227,6 +227,16 @@ class BrainTest(Env):
         self.assertNotIn("Traceback", res.stdout + res.stderr)
         self.assertEqual(self.head(self.other), self.head(self.brain))
 
+    def test_a_config_without_a_key_preflight_never_reads_still_fast_forwards(self):
+        path = self.repo / "factory" / "config.json"
+        config = json.loads(path.read_text())
+        del config["branch_types"]
+        path.write_text(json.dumps(config))
+        self.push_remote_commit()
+        res = self.preflight()
+        self.assertNotIn("Traceback", res.stdout + res.stderr)
+        self.assertEqual(self.head(self.other), self.head(self.brain))
+
     def test_offline_with_a_holding_job_runs_no_fetch(self):
         self.hold_setup(brain={"commit": self.head(self.brain), "files": [], "added": []}, stage="build")
         self.preflight("--offline")

@@ -7,7 +7,9 @@ import os
 from datetime import datetime, timezone
 
 from lib.config import CONFIG, JOBS, MODEL_NAME
-from lib.tools import CONCURRENCY, Refused, die, require
+
+# lib.tools is imported inside the functions that use it: it indexes config keys as it is imported, and gate and
+# preflight must run without them.
 
 TRANSITIONS = {
     "intake": {"needs-info", "rejected", "spec"},
@@ -43,6 +45,7 @@ _locks = {}
 
 def load(job_id, lock=True):
     """Read a job, holding its lock until this process exits, or without the lock for a read-only command."""
+    from lib.tools import die
     path = job_dir(job_id) / "job.json"
     if not path.exists():
         die(f"no job {job_id}")
@@ -89,6 +92,7 @@ def save(job):
             append_event(job["id"], *({"at": at, "kind": "advance", "from": old, "to": new, "round": job["round"]}
                                       for _, old, new, at in moves))
         except OSError as e:
+            from lib.tools import Refused
             raise Refused(f"could not log the move to events.jsonl, so job.json is unchanged: {e}")
     for move in moves:
         _moves.remove(move)
@@ -116,6 +120,7 @@ def read_events(job_id):
 def last_move_into(job, stage):
     """The POSIX time of the last move into stage that events.jsonl records, or None.
     Refuses on a line that isn't an event, naming the file and the line."""
+    from lib.tools import Refused
     path = job_dir(job["id"]) / "events.jsonl"
     times = []
     for i, raw in enumerate(path.read_bytes().split(b"\n") if path.exists() else [], 1):
@@ -132,9 +137,7 @@ def last_move_into(job, stage):
 
 def job_ids():
     """The sorted ids of the folders under JOBS that hold a job.json."""
-    if not JOBS.exists():
-        return []
-    return sorted(p.name for p in JOBS.iterdir() if (p / "job.json").exists())
+    return sorted(p.parent.name for p in JOBS.glob("*/job.json"))
 
 
 def all_jobs(lock=True):
@@ -149,12 +152,14 @@ def running(jobs):
 
 
 def check_concurrency():
+    from lib.tools import CONCURRENCY, require
     require(isinstance(CONCURRENCY, int) and not isinstance(CONCURRENCY, bool) and CONCURRENCY >= 1,
             f"concurrency must be a positive whole number (1 or more) in factory/config.json, not {CONCURRENCY!r}")
 
 
 def check_conflicts():
     """Validate the optional conflicts block; returns (small_lines, model), defaults filled in."""
+    from lib.tools import require
     block = CONFIG.get("conflicts", {})
     require(isinstance(block, dict), f"conflicts must be an object in factory/config.json, not {block!r}")
     small, model = block.get("small_lines", 20), block.get("model", "sonnet")
@@ -166,6 +171,7 @@ def check_conflicts():
 
 
 def require_slot(job_id):
+    from lib.tools import CONCURRENCY, require
     check_concurrency()
     check_conflicts()
     busy = [j["id"] for j in running(all_jobs()) if j["id"] != job_id]
@@ -174,6 +180,7 @@ def require_slot(job_id):
 
 
 def resolve(arg, lock=True):
+    from lib.tools import die
     if arg.isdigit():
         matches = [j for j in all_jobs(lock) if j["issue"] == int(arg)]
         if not matches:

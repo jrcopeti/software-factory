@@ -89,7 +89,7 @@ def brain_git(brain, *args, timeout=30):
 
 def pinning_jobs():
     """Ids of the jobs that hold a brain pin: a `brain` commit, no `ended`, and not waiting on the owner."""
-    from lib import store  # here, not at the top: it needs config keys, and the other checks must print without them
+    from lib import store
     ids = []
     for job_id in store.job_ids():
         try:
