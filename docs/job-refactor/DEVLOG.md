@@ -305,3 +305,8 @@ other checks still print when the config lacks a key `lib.tools` indexes.
 `append_event` takes several events, so `save` still logs all its moves in one write. No behaviour
 changes, and the gate tests are unedited. `docs/threat-model.md` needed no change, because it doesn't
 name the gate's writes.
+
+Review found that the lazy import in preflight only delayed the crash on a config without one of
+those keys. `store` now imports `lib.tools` inside the functions that use it, so `gate` and
+`preflight` need none of them. `job_ids` globs, so a job folder that can't be searched is passed
+over on every Python version, and `reviews.last_pass` reads events through `read_events`.
