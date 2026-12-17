@@ -77,3 +77,7 @@ moved modules, so in an installed repo a job PR that edited them could merge wit
 owner widened the step: `templates/config.json` now lists `factory/lib/*` beside `factory/bin/*`,
 and `factory/project.md` names `factory/lib/` in its security hot spot and approver escalation
 lines. The README Configuration table goes to the prose-writer.
+
+The next review found that `software-factory update` never edits an installed repo's
+`factory/config.json`, so the new default doesn't reach one. The changelog's Upgrading list now
+tells the owner to add `factory/lib/*` there by hand.
