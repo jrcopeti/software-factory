@@ -1,15 +1,18 @@
 """Run the unit tests in parallel: one worker process per shard, the same tests as `unittest discover`.
 
-  python3 tests/run.py            every test under tests/, split across FACTORY_TEST_JOBS workers (default: the CPU count)
-  python3 tests/run.py --worker   internal: run the test ids read from stdin
+  python3 tests/run.py    every test under tests/, split across FACTORY_TEST_JOBS workers (default: the CPU count)
 
-Exit 0 only when every shard passes and the shards ran exactly the tests discovery found.
+Every worker runs the same discovery and takes every Nth test, so it runs the tests discovery found
+and never loads one again by name. Exit 0 only when discovery finds a test, every shard passes, and
+the shards together ran as many tests as discovery found.
 """
 
+import json
 import os
-import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -18,44 +21,55 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def flatten(suite):
-    for item in suite:
-        if isinstance(item, unittest.TestSuite):
-            yield from flatten(item)
-        else:
-            yield item
+def discover():
+    """Every test under tests/, in discovery order, which is the same in every process."""
+    def flatten(suite):
+        for item in suite:
+            if isinstance(item, unittest.TestSuite):
+                yield from flatten(item)
+            else:
+                yield item
+    return list(flatten(unittest.defaultTestLoader.discover(str(ROOT / "tests"), top_level_dir=str(ROOT))))
 
 
-def worker():
-    suite = unittest.defaultTestLoader.loadTestsFromNames(sys.stdin.read().split())
-    result = unittest.TextTestRunner(stream=sys.stdout, verbosity=1).run(suite)
+def worker(index, jobs, report):
+    """Run shard `index` of `jobs` and write what happened to `report`, which test output can't reach."""
+    tests = discover()
+    result = unittest.TextTestRunner(stream=sys.stdout, verbosity=1).run(unittest.TestSuite(tests[index::jobs]))
+    Path(report).write_text(json.dumps({"found": len(tests), "ran": result.testsRun, "ok": result.wasSuccessful()}))
     return 0 if result.wasSuccessful() else 1
 
 
 def main():
     started = time.time()
-    tests = list(flatten(unittest.defaultTestLoader.discover(str(ROOT / "tests"), top_level_dir=str(ROOT))))
-    broken = [t for t in tests if type(t).__module__ == "unittest.loader"]  # a module that failed to import
-    if broken:
-        unittest.TextTestRunner(verbosity=1).run(unittest.TestSuite(broken))
+    found = len(discover())
+    if not found:
+        print("FAILED: no tests found under tests/")
         return 1
-    ids = sorted(t.id() for t in tests)
-    jobs = max(1, min(int(os.environ.get("FACTORY_TEST_JOBS") or os.cpu_count() or 1), len(ids)))
-    shards = [ids[i::jobs] for i in range(jobs)]  # round-robin, so one slow class spreads over every worker
-    procs = [subprocess.Popen([sys.executable, __file__, "--worker"], cwd=ROOT, stdin=subprocess.PIPE,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for _ in shards]
-    # feed and drain every worker at once; communicate() one by one would leave the others' pipes to fill
-    with ThreadPoolExecutor(len(procs)) as pool:
-        outs = list(pool.map(lambda pair: pair[0].communicate("\n".join(pair[1]))[0], zip(procs, shards)))
-    ran, failed = 0, 0
-    for p, out in zip(procs, outs):
-        m = re.search(r"^Ran (\d+) tests? in", out, re.M)
-        ran += int(m.group(1)) if m else 0
-        if p.returncode != 0 or not m:
-            failed += 1
-            sys.stdout.write(out)
-    print(f"Ran {ran} of {len(ids)} tests in {time.time() - started:.1f}s on {jobs} workers")
-    if failed or ran != len(ids):
+    jobs = max(1, min(int(os.environ.get("FACTORY_TEST_JOBS") or os.cpu_count() or 1), found))
+    reports = Path(tempfile.mkdtemp(prefix="factory-test-run-"))
+    try:
+        # round-robin shards, so one slow class spreads over every worker
+        procs = [subprocess.Popen([sys.executable, __file__, "--worker", str(i), str(jobs), str(reports / str(i))],
+                                  cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  text=True, errors="replace") for i in range(jobs)]
+        # drain every worker at once; communicate() one by one would leave the others' pipes to fill
+        with ThreadPoolExecutor(jobs) as pool:
+            outs = list(pool.map(lambda p: p.communicate()[0], procs))
+        ran, failed = 0, 0
+        for i, (p, out) in enumerate(zip(procs, outs)):
+            try:
+                report = json.loads((reports / str(i)).read_text())
+            except (OSError, ValueError):
+                report = {}  # the worker died before it finished
+            ran += report.get("ran", 0)
+            if p.returncode != 0 or not report.get("ok") or report.get("found") != found:
+                failed += 1
+                sys.stdout.write(out)
+    finally:
+        shutil.rmtree(reports, ignore_errors=True)
+    print(f"Ran {ran} of {found} tests in {time.time() - started:.1f}s on {jobs} workers")
+    if failed or ran != found:
         print(f"FAILED: {failed} of {jobs} shards failed" if failed else "FAILED: the shards did not run every discovered test")
         return 1
     print("OK")
@@ -63,5 +77,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(ROOT))
-    sys.exit(worker() if sys.argv[1:] == ["--worker"] else main())
+    sys.path[0] = str(ROOT)  # the repo root, as `unittest discover -t .` has it, in place of tests/
+    if sys.argv[1:2] == ["--worker"]:
+        sys.exit(worker(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]))
+    sys.exit(main())

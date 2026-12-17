@@ -76,7 +76,9 @@ class Env(unittest.TestCase):
         (fakebin / "gh").symlink_to(shared_gh())
         (self.tmp / "gitconfig").write_text(
             "[user]\n\tname = Test\n[init]\n\tdefaultBranch = main\n"
-            "[commit]\n\tgpgsign = false\n")
+            "[commit]\n\tgpgsign = false\n"
+            # no background git process, so nothing changes a repo while it is copied as the template
+            "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n")
         self.env = {
             "PATH": f"{fakebin}{os.pathsep}{os.environ['PATH']}",
             "HOME": str(self.tmp),
@@ -107,16 +109,17 @@ class Env(unittest.TestCase):
             self.build_repo_from_scratch()
             keep = Path(tempfile.mkdtemp(prefix="factory-test-template-"))
             atexit.register(shutil.rmtree, keep, ignore_errors=True)
-            shutil.copytree(self.repo, keep / "repo", symlinks=True)
-            shutil.copytree(self.origin, keep / "origin.git", symlinks=True)
-            _TEMPLATES[SOURCE] = (keep, str(self.origin))
+            no_locks = shutil.ignore_patterns("*.lock")
+            shutil.copytree(self.repo, keep / "repo", symlinks=True, ignore=no_locks)
+            shutil.copytree(self.origin, keep / "origin.git", symlinks=True, ignore=no_locks)
+            _TEMPLATES[SOURCE] = (keep, str(self.tmp))
             return
-        keep, built_origin = made
+        keep, built_in = made
         shutil.copytree(keep / "repo", self.repo, symlinks=True)
         shutil.copytree(keep / "origin.git", self.origin, symlinks=True)
-        for name in ("config", "FETCH_HEAD"):  # the only files that name the origin's path
+        for name in ("config", "FETCH_HEAD"):  # the only files that name the origin, by its path under the first test's folder
             path = self.repo / ".git" / name
-            path.write_text(path.read_text().replace(built_origin, str(self.origin)))
+            path.write_text(path.read_text().replace(built_in, str(self.tmp)))
         self.git("update-index", "-q", "--refresh")  # a copied file has a new inode, which the index would read as a change
 
     def build_repo_from_scratch(self):
