@@ -18,3 +18,6 @@ README.md: factory/bin/* | | `escalate_paths` |  # the Configuration table lists
 README.md: factory/lib/* | | `escalate_paths` |  # the Configuration table lists the template defaults
 README.md: docs/adr/* | | `escalate_paths` |  # the Configuration table lists the template defaults
 README.md: 5100 | `ports.base`,  # the Configuration table lists the template defaults
+README.md: .github/* | | `protected_paths` |  # the Configuration table lists the template defaults
+README.md: .github/* | | `escalate_paths` |  # the Configuration table lists the template defaults
+templates/README.md: .github/*  # items 12 and 13 explain why the template lists it on both path lists
