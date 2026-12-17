@@ -135,3 +135,11 @@ The new tests in `tests/test_installer.py` cover each refusal and fix. Two of th
 manifest with the printed lines added, clone the commit and run `job summary` there. Every installer
 test now runs without the developer's own git config and global ignore file, which the new check
 would otherwise read.
+
+Review found `!` lines that did nothing and were printed again on every run: for name patterns where
+git and `fnmatch` can disagree (letter case under `core.ignorecase`, and classes such as `[^y]`),
+and for a target whose `.gitignore` is a symlink, which git doesn't read. Those rules are now named
+for removal, and a rule that has to go for one file gets no `!` lines for the others. Review also
+found that a target with `.claude` as a submodule is refused, because `git check-ignore` fails
+there. The step says to refuse on any failure, so it still does, and git's own error line is now
+printed.
