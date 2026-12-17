@@ -41,7 +41,7 @@ def layer_problems(lib):
             continue
         name = path.relative_to(lib).with_suffix("").as_posix()
         text = path.read_text()
-        lines = len(text.splitlines())
+        lines = len(text.removesuffix("\n").split("\n")) if text else 0  # split on newlines only, not form feeds
         if lines > MAX_LINES:
             problems.append(f"{name}: {lines} lines, over {MAX_LINES}")
         if name not in ORDER:
@@ -96,7 +96,7 @@ class LayerCheckTest(unittest.TestCase):
 
     def test_module_of_400_lines_with_a_legal_import_passes(self):
         self.module("config", "import json\n")
-        self.module("store", "from lib import config\n" + "x = 1\n" * 399)
+        self.module("store", "from lib import config\n" + "x = 1\n" * 398 + "# page\x0c break\n")
         self.assertEqual(layer_problems(self.lib), [])
 
 
