@@ -1,0 +1,53 @@
+"""The paths a branch changed, and matching paths against config.json patterns."""
+
+import fnmatch
+
+from lib.config import CONFIG
+from lib.tools import BASE, git
+
+
+def changed_paths(job, span):
+    """Paths a git diff span adds, changes, deletes or renames, both paths of a rename or copy."""
+    fields = git(job, "diff", "--name-status", "-z", span).stdout.split("\0")
+    paths = []
+    i = 0
+    while i < len(fields) and fields[i]:
+        count = 3 if fields[i][0] in "RC" else 2  # status, then one path, or two for R and C
+        paths += [p for p in fields[i + 1:i + count] if p not in paths]
+        i += count
+    return paths
+
+
+def matching(paths, patterns):
+    return [p for p in paths if any(fnmatch.fnmatch(p, pat) for pat in patterns)]
+
+
+def path_matches(job):
+    """Files the branch added, changed, deleted or renamed that match protected_paths or escalate_paths."""
+    patterns = CONFIG.get("protected_paths", []) + CONFIG.get("escalate_paths", [])
+    return matching(changed_paths(job, f"origin/{BASE}...HEAD"), patterns)
+
+
+def round_base(job):
+    """The round's first HEAD: round_head, or the merge base for an older job."""
+    return job.get("round_head") or git(job, "merge-base", "HEAD", f"origin/{BASE}").stdout.strip()
+
+
+def not_from_base(job, start, paths):
+    """The paths, leaving out each file a merge in start..HEAD brought in from a commit already on the base branch:
+    one the merge changed from its first parent and the base side changed since the merge base, that no non-merge
+    commit of the branch in the span touched, and that still equals that commit's version."""
+    merges = [line.split() for line in git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()]
+    merged = [(sha, set(changed_paths(job, f"{m[1]}..{m[0]}")) & set(changed_paths(job, f"{m[1]}...{sha}")))
+              for m in merges for sha in m[2:]
+              if git(job, "merge-base", "--is-ancestor", sha, f"origin/{BASE}", check=False).returncode == 0]
+    own = set(git(job, "log", "--no-merges", "--no-renames", "--name-only", "-z", "--format=", "HEAD", f"^{start}",
+                  f"^origin/{BASE}").stdout.split("\0")) if merged else set()
+    return [p for p in paths if p in own or not any(p in touched and git(job, "diff", "--quiet", sha, "HEAD", "--", p,
+                                                    check=False).returncode == 0 for sha, touched in merged)]
+
+
+def segments_match(rel, pattern):
+    """fnmatch each path segment, so `*` never crosses a `/`."""
+    a, b = rel.split("/"), pattern.split("/")
+    return len(a) == len(b) and all(fnmatch.fnmatchcase(x, y) for x, y in zip(a, b))
