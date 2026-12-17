@@ -30,6 +30,14 @@ under Upgrading. Each entry links to the pull request that made it.
   refuses any other stage ([#263](https://github.com/jrcopeti/software-factory/pull/263)).
 - Add `max_fix_passes` to `factory/config.json`, or `job` fails on a gate failure
   ([#266](https://github.com/jrcopeti/software-factory/pull/266)).
+- `job`, `gate` and `preflight` fail to start on a copy updated by hand until you update it with
+  `software-factory update`, which adds `factory/lib/` and removes `factory/bin/checkskey.py` and `factory/bin/leakcheck.py` ([#283](https://github.com/jrcopeti/software-factory/pull/283)).
+- If `escalate_paths` in your `factory/config.json` lists `factory/bin/*`, add `factory/lib/*` beside it.
+  `software-factory update` never edits that file, so until you do, a job PR that changes `factory/lib/` doesn't
+  escalate to you ([#283](https://github.com/jrcopeti/software-factory/pull/283)).
+- If your `.gitignore` ignores `lib/`, as GitHub's Python template does, add `!/factory/lib/` after that line before you
+  commit the update. Without it git skips `factory/lib/`, and `job`, `gate` and `preflight` fail in a fresh clone
+  ([#283](https://github.com/jrcopeti/software-factory/pull/283)).
 
 ### Added
 

@@ -45,3 +45,43 @@ in `tests/test_job.py` to `factory/lib/`, or they would pass on nothing once the
 got a `shared` module below the stage modules and a `machine` module above them, to keep them out
 of an import cycle. Step 9 keeps `preflight`'s warning for a `job.json` it can't read, leaves the
 `job` help text alone and leaves `dashboard` out. #138's cutoff moved to before step 0.
+
+## 2026-12-17: step 0 built (#283)
+
+`factory/lib/` now exists. `checkskey.py` and `leakcheck.py` moved into it byte for byte, and the
+new `factory/lib/config.py` holds `REPO`, `FACTORY`, `JOBS`, `BIN`, `CONFIG`, `MARKER` and
+`MODEL_NAME`, taken out of `factory/bin/job`. `job`, `gate` and `preflight` put `factory/` first on
+`sys.path` and import from `lib`. `preflight` still imports `leakcheck` inside `brain_leaks`,
+because `tests/test_config_literals.py` execs it from source. `manifest.json` lists the four
+`factory/lib/` files, and an installer test shows `software-factory update` moving the two modules.
+
+The harness copies `factory/lib/*.py` into its temp repo and finds `TRANSITIONS` in `job` or in
+`lib`. The merge guard and the force and rebase guard in `tests/test_job.py` are now functions that
+take a `factory` folder and scan `factory/lib/` too. The merge guard allows a single `cmd_merge`
+across all scanned files, so a second one in a `lib` module can't carry a merge call past it. New
+tests run both guards on a temp copy with a merge call, a second `cmd_merge`, a forced push and a
+`rebase` added to a `lib` module, and each is reported. `tests/test_lib_layers.py` holds ADR 10's
+order, reads the modules with `ast`, and has its own tests for a backwards import, an unknown `lib`
+name, a 401-line module and a 400-line one that passes.
+
+Found on the way: the `MODEL_NAME` comments in `config.py` and `preflight` now name each other's
+file, and `templates/config.json`'s `escalate_paths` and the profile's security hot spots still
+name only `factory/bin/`, which the spec left to the owner.
+
+Review found that the 400-line cap counted a form feed as a line break, so a 400-line module holding
+one was reported as 401. The check now splits on newlines only, and the 400-line test holds a form
+feed.
+
+Review also found that the shipped `escalate_paths` default (`factory/bin/*`) stopped covering the
+moved modules, so in an installed repo a job PR that edited them could merge without the owner. The
+owner widened the step: `templates/config.json` now lists `factory/lib/*` beside `factory/bin/*`,
+and `factory/project.md` names `factory/lib/` in its security hot spot and approver escalation
+lines. The README Configuration table goes to the prose-writer.
+
+The next review found that `software-factory update` never edits an installed repo's
+`factory/config.json`, so the new default doesn't reach one. The changelog's Upgrading list now
+tells the owner to add `factory/lib/*` there by hand.
+
+A later review found that a repo whose `.gitignore` has `lib/`, as GitHub's Python template does,
+never commits `factory/lib/`, so a fresh clone's `job` fails on import. The Upgrading list now says
+to add `!/factory/lib/`. The installer doesn't check for it, so new installs are still exposed.

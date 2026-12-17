@@ -15,5 +15,6 @@ README.md: sonnet | | `conflicts.model` |  # the Configuration table lists the t
 README.md: sonnet | | `pr_body.model` |  # the Configuration table lists the template defaults
 README.md: .claude/* | | `escalate_paths` |  # the Configuration table lists the template defaults
 README.md: factory/bin/* | | `escalate_paths` |  # the Configuration table lists the template defaults
+README.md: factory/lib/* | | `escalate_paths` |  # the Configuration table lists the template defaults
 README.md: docs/adr/* | | `escalate_paths` |  # the Configuration table lists the template defaults
 README.md: 5100 | `ports.base`,  # the Configuration table lists the template defaults

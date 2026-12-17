@@ -1,4 +1,4 @@
-"""Shared helpers: a temp repo with copies of factory/bin/*, a fake `gh` first on PATH, and a local origin."""
+"""Shared helpers: a temp repo with copies of factory/bin/* and factory/lib/*.py, a fake `gh` first on PATH, and a local origin."""
 
 import ast
 import json
@@ -92,6 +92,10 @@ class Env(unittest.TestCase):
             if src.is_dir():  # __pycache__, left by running a script that imports leakcheck
                 continue
             shutil.copy2(src, bin_dir / src.name)
+        lib_dir = self.repo / "factory" / "lib"
+        lib_dir.mkdir()
+        for src in (SOURCE / "factory" / "lib").glob("*.py"):
+            shutil.copy2(src, lib_dir / src.name)
         shutil.copy2(SOURCE / "factory" / "config.json", self.repo / "factory" / "config.json")
         # the tests assume the shipped defaults, whatever the owner set in the real config
         path = self.repo / "factory" / "config.json"
@@ -218,9 +222,9 @@ class Env(unittest.TestCase):
 
 
 def transitions():
-    """`TRANSITIONS` from factory/bin/job, read from its source rather than imported."""
-    tree = ast.parse((SOURCE / "factory" / "bin" / "job").read_text())
-    return next(ast.literal_eval(node.value) for node in tree.body
+    """`TRANSITIONS` from whichever of factory/bin/job and factory/lib/**/*.py assigns it, read from source rather than imported."""
+    sources = [SOURCE / "factory" / "bin" / "job", *sorted((SOURCE / "factory" / "lib").rglob("*.py"))]
+    return next(ast.literal_eval(node.value) for path in sources for node in ast.parse(path.read_text()).body
                 if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "TRANSITIONS")
 
 
