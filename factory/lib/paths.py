@@ -33,12 +33,13 @@ def round_base(job):
     return job.get("round_head") or git(job, "merge-base", "HEAD", f"origin/{BASE}").stdout.strip()
 
 
-def not_from_base(job, start, paths):
-    """The paths, leaving out each file a merge in start..HEAD brought in from a commit already on the base branch:
-    one the merge changed from its first parent and the base side changed since the merge base, that no non-merge
-    commit of the branch in the span touched, and that still equals that commit's version."""
+def not_from_base(job, start, paths, *, branch_side=False):
+    """The paths, less each file a merge in start..HEAD brought in from a base commit: changed by the merge and by the
+    base side since the merge base, untouched by the branch's own commits in the span, still at that commit's version.
+    With branch_side, a file the merge's branch side changed since the merge base is never left out."""
     merges = [line.split() for line in git(job, "rev-list", "--merges", "--parents", f"{start}..HEAD").stdout.splitlines()]
-    merged = [(sha, set(changed_paths(job, f"{m[1]}..{m[0]}")) & set(changed_paths(job, f"{m[1]}...{sha}")))
+    merged = [(sha, set(changed_paths(job, f"{m[1]}..{m[0]}")) & set(changed_paths(job, f"{m[1]}...{sha}"))
+               - (set(changed_paths(job, f"{sha}...{m[1]}")) if branch_side else set()))
               for m in merges for sha in m[2:]
               if git(job, "merge-base", "--is-ancestor", sha, f"origin/{BASE}", check=False).returncode == 0]
     own = set(git(job, "log", "--no-merges", "--no-renames", "--name-only", "-z", "--format=", "HEAD", f"^{start}",

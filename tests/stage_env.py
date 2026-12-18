@@ -79,6 +79,15 @@ class NextEnv(Env):
         self.write_job(**{**self.job_state(), "pr": 5})
         self.write("prose.md", prose_md)
 
+    def base_commit(self, files):
+        """A commit on origin/main, fetched into the worktree, from the seed worktree (made on first use)."""
+        seed = self.repo / ".worktrees" / "seed"
+        if not seed.exists():
+            self.make_worktree("seed", "test/seed")
+        self.commit(seed, files)
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+
     def push(self, files):
         """A commit on the worktree, pushed."""
         self.commit(self.wt, files)

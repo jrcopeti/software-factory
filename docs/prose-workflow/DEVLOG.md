@@ -565,3 +565,21 @@ tests: a job whose round 2 picked only `spec` shows one reviewer chip in round 2
 once its review is written and keeps that one chip after the job moves to round 3, and a job in
 round 1 at `review` with one review missing shows that chip as waiting. The first test failed
 against the old page, which drew every routed reviewer in round 2. `CHANGELOG.md` has a Fixed entry.
+
+## 2026-12-19: step 16 built (#353)
+
+`not_from_base` in `factory/lib/paths.py` gained a keyword-only `branch_side` flag. Without it the
+helper behaves as before. With it, a file the branch side of a merge changed since that merge's
+merge base (`changed_paths(sha...m[1])`) is never left out on account of that merge.
+`pick_reviewers` in `factory/lib/reviews.py` passes the flag, so a round whose base merge keeps the
+base's version of a code file the branch changed in an earlier round gets every routed reviewer.
+A resolver round passes no flag and keeps the older rule, because
+`test_a_resolver_round_that_took_the_base_names_spec` pins spec alone for a resolver that took the
+base, and the resolver path was out of scope. `round_prose_files` in `factory/lib/owners.py` keeps
+the old rule, so the builder's prose-edit check is unchanged. `tests/test_stage_review_reviewers.py`
+gained a test of the dropped branch change (it failed against the old code) and a variant where the
+branch changed another code file and the merge brought in a file only the base changed, which stays
+prose-only. `tests/test_stage_build.py` gained a test where the builder's merge keeps the base's
+version of `README.md` and `advance` still leaves `build`. `base_commit` moved from the reviewer
+tests to `NextEnv` in `tests/stage_env.py` so both files share it. SKILL.md's pick rule names the
+merge base, and `CHANGELOG.md` has a Fixed entry.
