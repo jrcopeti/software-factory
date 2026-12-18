@@ -328,3 +328,4 @@ Decided with the owner:
 - `preflight` only warns, as for a broken `job.json`. It doesn't hold the brain back for that job:
   agents already read the live brain and are warned when it moved past the pin.
 - A broken `job.json` and the dashboard stay out.
+- The plan's "Done when" and the release note now name 9a, so the epic isn't finished without it.

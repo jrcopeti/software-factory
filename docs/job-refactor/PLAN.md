@@ -4,7 +4,7 @@
 that point one way, so each part can be built and reviewed alone. No command, output or file format
 changes, except that `factory/bin/route` becomes `job route` and `job agents` goes.
 
-**Done when:** steps 0 to 9 are merged, `wc -l factory/bin/job` prints less than 100, and
+**Done when:** steps 0 to 9a are merged, `wc -l factory/bin/job` prints less than 100, and
 `tests/test_lib_layers.py` passes: no module in `factory/lib/` is over 400 lines and no import
 points against the order in ADR 10.
 
@@ -91,7 +91,7 @@ change nothing a reader of the docs can see, and add no `CHANGELOG.md` line.
 ## Open
 
 - **The release:** on hold. A target project gets the layout only through `software-factory
-  update`, so the owner decides when to tag one after step 9.
+  update`, so the owner decides when to tag one after step 9a.
 - **The large test files:** `tests/test_next.py` (1,046 lines) and `tests/test_prose.py` (807) could
   be split along the same lines as the modules. Left out of this epic.
 - **Unit tests for the pure modules:** `conflicts` and `reports` can be tested without a temp repo.
