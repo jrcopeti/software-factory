@@ -1,0 +1,54 @@
+# Tests refactor: devlog
+
+## 2026-12-18: Tests refactor planned (steps 0 to 6)
+
+The job refactor left `tests/` as it was on purpose: the tests were the net that made the moves
+safe. With that epic done, the owner asked what to do with them: leave them, split them along the
+new modules, or group them by some other rule.
+
+`tests/` held 43 files in one folder, about 10,300 lines and 846 test methods. Nearly all of them
+run a real command (`job`, `gate`, `preflight`, the installer) in a temporary repo with a fake `gh`.
+That is why the job refactor moved about two thousand lines with almost no test edits, so the plan
+keeps it and does not group tests by `factory/lib/` module.
+
+Reading the files found three real problems. Six test files import helpers from another test file,
+one of them (`test_prose.py`) by borrowing six methods of `ResolveTest`. A few files hold unrelated
+things: `test_next.py` has 112 tests for every stage, and `test_job.py` has transitions, the merge
+scans, concurrency, branch names and six tests of `preflight`. And several files are named after
+the plan step that wrote them.
+
+The grill settled these:
+
+- **Group by what a test runs.** A `job next` or `job advance` test goes by the stage the job is in.
+  Other `job` commands go by command, and the other scripts by script. ADR 12 records it.
+- **One flat folder with prefixes, no subfolders.** Subfolders risk dropping tests from discovery
+  without a failure.
+- **A move changes no test,** and `tests/same_tests.py` proves it against the base branch. The
+  script stays as a tool for later splits.
+- **No line limit.** The owner's point: tests only grow, so a limit would force a split inside an
+  unrelated PR. A file is split by a second word, through an add-step.
+- **Small files that test the same script or prompt merge,** one class per old file.
+- **The factory builds each step, alone,** since every job adds tests.
+
+Mapping every class to a file changed four things the grill had not fixed, each recorded in the
+plan's Decisions or in ADR 12:
+
+- The `test_prompt_` prefix became two, `test_agent_` and `test_skill_`, because a skill's tests
+  cover its scripts as well as its text.
+- A `test_config_` prefix was added for one config key that several scripts read (`concurrency`,
+  `conflicts`, `brain`). Without it those classes would be cut into pieces of two or three tests.
+- `NextEnv` goes to its own module, `tests/stage_env.py`, not into `tests/harness.py`. The
+  route-table helpers have to move with it, since `RouteTableTest` is split over several files.
+- The doc edit that would have stopped at `needs-human` went away: `tests/test_config_literals.py`
+  keeps its name, so `AGENTS.md` is not touched. Step 6 still stops there, for the `## Tests`
+  section it adds to `factory/project.md`.
+
+The build stage turned out small enough to need no second file. Review gets three files, prose two
+and gate two.
+
+The code review of the plan found four faults, all fixed before the plan PR opened. The epic's Done
+when could never pass, because step 1 changes six bodies on purpose. Step 3 merged two files that
+each define `NAME` with its own value, so they stay apart. Step 2 split the users of three `NextTest`
+helpers over several files, so step 1 now moves those helpers into `NextEnv`. And step 0 did not say
+that `same_tests.py` compares pairs of name and body, which matters because three test names are
+used in more than one class today.
