@@ -56,6 +56,8 @@ under Upgrading. Each entry links to the pull request that made it.
 - `job` now refuses, naming the folder and the fix `chmod u+rwx factory/jobs/<id>`, when a folder under `factory/jobs/`
   can't be searched, where before it printed a traceback or skipped the job
   ([#308](https://github.com/jrcopeti/software-factory/pull/308)).
+- `software-factory update` removes the stop hook from `.claude/agents/builder.md`. `factory/bin/gate --hook` now exits
+  2, so remove any hook of your own that calls it ([#339](https://github.com/jrcopeti/software-factory/pull/339)).
 
 ### Added
 
@@ -69,6 +71,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The builder has no stop hook. The gate is the one runner of `checks.sh`: it still records each run on a clean,
+  unchanged worktree and reuses a recorded pass for the same commit and checks key. The builder runs only the tests
+  that cover what it changed ([#339](https://github.com/jrcopeti/software-factory/pull/339)).
 - The approver escalates files only when they match `escalate_paths`. The template lists `.github/*` on both
   `protected_paths` and `escalate_paths`, and `AGENTS.md` on `escalate_paths` ([#293](https://github.com/jrcopeti/software-factory/pull/293)).
 - In brief mode the prose-writer fixes claims in its prose files that the branch makes false, even when the Docs brief
@@ -85,8 +90,8 @@ under Upgrading. Each entry links to the pull request that made it.
   builder. It runs up to `max_fix_passes` times and then goes to `needs-human`, with one re-run of an unchanged commit
   per agent per round. The rule that made the builder `brief-add` a prose file named in the gate log is gone. `preflight`
   fails on a repository that isn't SHA-1 ([#266](https://github.com/jrcopeti/software-factory/pull/266)).
-- The builder's stop hook runs `checks.sh` on every stop and records each run on a clean, unchanged worktree in
-  `factory/jobs/<id>/events.jsonl`. The gate reuses a recorded pass for the same commit and checks key (the main
+- The gate records each `checks.sh` run on a clean, unchanged worktree in
+  `factory/jobs/<id>/events.jsonl`. It reuses a recorded pass for the same commit and checks key (the main
   checkout's `checks.sh` and the config keys it names) and still runs the protected-path check, and the leak check
   when `brain.path` is set. The
   builder and the prose-writer no longer run the full suite themselves
