@@ -98,3 +98,19 @@ are not named `test_*`, so discovery never runs them as tests and no test file i
 Checks: `tests/same_tests.py origin/main --names` exits 0 and prints three `new` lines, all in the
 layout test. Without `--names` it prints six `changed` lines, the `ProseConflictTest` tests, and no
 `missing`. `python3 tests/run.py` ran 863 tests against 860 on `origin/main`, the three new ones.
+
+## 2026-12-18: step 2 built (#312)
+
+Step 2 moved the 112 tests of `tests/test_next.py` into eleven files and deleted it. Every method keeps
+its name and body, and each class inherits `setUp` from `NextEnv` or `RouteEnv`.
+
+- Eight stage files, each with a `<Stage>NextTest(NextEnv)` and a `<Stage>RouteTest(RouteEnv)`, next and
+  route tests in that order: intake 5 and 1, spec 2 and 2, build 14 and 3, prose 8 and 2, gate 10 and 3,
+  review 5 and 5, approve 4 and 2, waiting 10 and 1.
+- `tests/test_cmd_next.py` has `NextNextTest` (3) and `NextRouteTest` (8), `tests/test_cmd_feedback.py`
+  has `FeedbackRouteTest` (10), and `tests/test_cmd_advance.py` has `AdvanceByIdTest` (8, moved whole)
+  and `AdvanceRouteTest` (6).
+- The command files use the file's word where the stage would go, so one rule names every class.
+
+Checks: `tests/same_tests.py origin/main` exits 0 and prints nothing. `python3 tests/run.py` ran 863 of
+863 tests, the same count as `origin/main`.
