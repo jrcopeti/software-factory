@@ -47,9 +47,9 @@ profile names the key if it needs to.
 ## factory/checks.sh
 
 The project's tests, lint and build, as one script. The gate runs your **main checkout's** copy
-inside each job's worktree, so a branch can't change the checks it is judged by. The builder's stop
-hook runs it on every stop and records the result, and the gate reuses a recorded pass for the same
-commit, so it usually runs once per commit. Change `checks.sh` in the main checkout and the next gate
+inside each job's worktree, so a branch can't change the checks it is judged by. The gate runs
+it after the builder hands back and records the result, and reuses a recorded pass for the same
+commit, so it runs once per commit. Change `checks.sh` in the main checkout and the next gate
 runs it again.
 
 - Exit 0 only when the branch is good enough to review. Exit non-zero on any failure.

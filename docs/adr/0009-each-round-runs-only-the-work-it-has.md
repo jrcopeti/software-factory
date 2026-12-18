@@ -1,7 +1,8 @@
 # 9. Each round runs only the work it has
 
 Status: accepted, 2026-12-14. Amended 2026-12-15 (#263): the exempt moves and prose work rules (A) and (B)
-match the code.
+match the code. Amended 2026-12-18 (#339): the builder's stop hook was removed and the gate is the one
+runner of `checks.sh`.
 
 Steps 34 and 34a split a job's files between the builder and the prose-writer, but the round
 around them stayed fixed. Every round ran the builder, then the prose-writer (34a sent every round
@@ -38,12 +39,13 @@ So a round runs only the agents that have work, and one script decides which:
 - **The spec is checked before build.** `advance spec → build` refuses a criterion without an exact
   tag or a `Verify:` clause, a `[prose]` criterion in a job with no prose files, and a job with
   prose files and no `[prose]` criterion.
-- **One full `checks.sh` per commit.** The builder runs only the tests it touches. Its stop hook runs
-  the full suite on every stop and records the result in the job's `events.jsonl` against HEAD's
-  sha and a hash of the main checkout's `checks.sh` and the config keys it reads, on a clean tree.
-  The gate reuses a recorded PASS for the same sha and key and still runs the protected-path and
-  leak checks. A builder that fixes a failure after the hook's nudge costs one more run. The
-  prose-writer never runs the full suite.
+- **One full `checks.sh` per commit.** The builder runs only the tests it touches, and the gate
+  runs the full suite. The gate records each run in the job's `events.jsonl` against HEAD's sha and a
+  hash of the main checkout's `checks.sh` and the config keys it reads, on a clean tree. It reuses a
+  recorded PASS for the same sha and key and still runs the protected-path and leak checks. The
+  prose-writer never runs the full suite. The stop hook went because a builder's report reaches the
+  orchestrator before its stop hook starts, so the gate always began before the hook's record existed
+  and no run was ever reused.
 - **A gate failure is a fix pass, not a round.** It is pinned on the files changed since the last
   commit with a recorded PASS under the current key. Only prose files sends it to the
   prose-writer; anything else, or no change at all (a failing merge from the base), sends it to the
@@ -73,9 +75,9 @@ So a round runs only the agents that have work, and one script decides which:
                       ▼             ▼              ▼
                   builder      prose-writer    approver
                   (tests it    (no checks.sh)      │
-                   touches;         │              ▼
-                   stop hook        │          approved /
-                   runs all)        │          needs-human
+                   touches)         │              ▼
+                                    │          approved /
+                                    │          needs-human
                       └──────┬──────┘
                              ▼
                            gate ──FAIL──▶ fix pass, same round:
@@ -133,11 +135,10 @@ The other routes out of `build`, `prose`, `gate` and `review`:
 ```
   before                                     after
   builder                ██████  5.5         builder (own tests)   ░    ~0
-  builder's stop hook    ██████  5.5         stop hook, by sha     ██████  5.5
+  builder's stop hook    ██████  5.5         gate, the commit      ██████  5.5
   prose-writer           ██████  5.5         prose-writer          ░     0
-  gate, same commit      ██████  5.5         gate, reused PASS     ░     0
-                         ─────── ~22 min     gate, after prose     ██████  5.5
-                                                                   ─────── 5.5–11
+  gate, same commit      ██████  5.5         gate, same commit     ░     0
+                         ─────── ~22 min     (reused PASS)         ─────── 5.5
 ```
 
 A job whose `## Files` names a prose file always runs the prose-writer in round 1. The savings come
