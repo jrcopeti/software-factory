@@ -2,7 +2,7 @@
   "name": "jrcopeti/software-factory",
   "concurrency": 5,
   "auto_merge": {
-    "enabled": false
+    "enabled": true
   },
   "max_rounds": 3,
   "max_fix_passes": 2,
@@ -41,8 +41,8 @@
     "spec-writer": "opus",
     "builder": "sonnet",
     "approver": "opus",
-    "plan-epic": "opus",
-    "add-step": "opus",
+    "plan-epic": "fable",
+    "add-step": "fable",
     "prose-writer": "sonnet"
   },
   "pr_tour": {
