@@ -38,7 +38,7 @@ runner: a module there that shadows a standard library one, or that exits the pr
 are being discovered, can end the run with a pass. Those files stay off the list because most jobs add
 or change tests, so review is what catches a weakened test or a hijacked run.
 
-The cost is a runner to maintain, with its own tests in `tests/test_run.py`, and tests that have to be
+The cost is a runner to maintain, with its own tests in `tests/test_repo_runner.py`, and tests that have to be
 safe to run side by side. A test that depends on timing can now fail on a correct branch when the
 machine is busy. `factory/checks.sh` falls back to `unittest discover` for a branch cut before the
 runner existed.

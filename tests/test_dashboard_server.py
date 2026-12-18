@@ -1,4 +1,4 @@
-"""factory/bin/dashboard's GET /pr-state/<n> and preflight's dashboard check, on the harness's fake gh."""
+"""factory/bin/dashboard's GET /pr-state/<n>, on the harness's fake gh."""
 
 import json
 import re
@@ -85,23 +85,6 @@ class CacheSecondsTest(unittest.TestCase):
         self.assertEqual(seconds({"dashboard": {}}), 60)
         self.assertEqual(seconds({}), 60)
         self.assertEqual(seconds({"dashboard": {"pr_state_cache_seconds": 120}}), 120)
-
-
-class PreflightDashboardTest(Env):
-    def fails(self, **config):
-        self.set_config(**config)
-        res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight", "--offline"])
-        return [l for l in res.stdout.splitlines() if l.startswith("FAIL") and "pr_state_cache_seconds" in l]
-
-    def test_out_of_range_fails(self):
-        for n in (29, 301, 10):
-            self.assertTrue(self.fails(dashboard={"pr_state_cache_seconds": n}), n)
-
-    def test_in_range_or_absent_passes(self):
-        for n in (30, 60, 300):
-            self.assertEqual(self.fails(dashboard={"pr_state_cache_seconds": n}), [], n)
-        self.assertEqual(self.fails(dashboard={}), [])
-        self.assertEqual(self.fails(dashboard=None), [])
 
 
 if __name__ == "__main__":

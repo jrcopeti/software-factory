@@ -1,4 +1,4 @@
-"""factory/lib/ keeps ADR 10's shape: imports point one way and no module is over 400 lines."""
+"""factory/lib/ keeps ADR 10's shape and every stage has a module."""
 
 import ast
 import subprocess
@@ -8,6 +8,10 @@ import unittest
 from pathlib import Path
 
 from tests.harness import SOURCE, Env
+
+sys.path.insert(0, str(SOURCE / "factory"))
+from lib.stages.machine import STAGES
+from lib.store import TRANSITIONS
 
 STAGE_MODULES = ("intake", "spec", "build", "prose", "gate", "review", "approve", "waiting")
 # ADR 10's order: a module imports only from modules in earlier entries. The stage modules share one entry,
@@ -162,6 +166,15 @@ class ConfigImportTest(Env):
         res = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import lib.config",
                               str(self.repo / "factory")], capture_output=True, text=True, cwd=self.tmp)
         self.assertEqual(res.returncode, 0, res.stderr)
+
+
+class StagesTest(unittest.TestCase):
+    def test_every_stage_has_a_module_with_route_and_move(self):
+        for stage in TRANSITIONS:
+            with self.subTest(stage=stage):
+                module = STAGES.get(stage)
+                self.assertTrue(callable(getattr(module, "route", None)), f"no route for {stage}")
+                self.assertTrue(callable(getattr(module, "move", None)), f"no move for {stage}")
 
 
 if __name__ == "__main__":

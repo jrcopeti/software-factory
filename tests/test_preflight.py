@@ -1,0 +1,167 @@
+"""factory/bin/preflight's checks, one class per check."""
+
+import json
+import os
+import sys
+import unittest
+
+from tests.harness import SOURCE, Env
+
+SKILL = "adversarial" + "-tester"  # split, so this file doesn't match its own grep
+AGENTS = ["reviewer-ui", "reviewer-ux", "approver"]
+
+
+class AgentBrowserTest(Env):
+    def lines(self):
+        r = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight", "--offline"])
+        return [x for x in (r.stdout + r.stderr).splitlines() if "agent-browser" in x]
+
+    def test_fails_naming_the_install_commands_when_not_on_path(self):
+        self.set_config(frontend=True)
+        dirs = [self.tmp / "fakebin"] + [d for d in os.environ["PATH"].split(os.pathsep)
+                                          if not os.path.exists(os.path.join(d, "agent-browser"))]
+        self.env["PATH"] = os.pathsep.join(str(d) for d in dirs)
+        lines = self.lines()
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("FAIL"), lines[0])
+        self.assertIn("npm install -g agent-browser", lines[0])
+        self.assertIn("agent-browser install", lines[0])
+
+    def test_ok_with_agent_browser_on_path(self):
+        self.set_config(frontend=True)
+        fake = self.tmp / "tool"
+        fake.mkdir()
+        (fake / "agent-browser").write_text("#!/bin/sh\nexit 0\n")
+        (fake / "agent-browser").chmod(0o755)
+        self.env["PATH"] = f"{fake}{os.pathsep}{self.env['PATH']}"
+        lines = self.lines()
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("ok"), lines[0])
+
+    def test_says_nothing_when_frontend_is_false(self):
+        self.set_config(frontend=False)
+        self.assertEqual(self.lines(), [])
+
+    def test_agents_name_the_not_looked_at_rule(self):
+        for name in AGENTS:
+            text = (SOURCE / f".claude/agents/{name}.md").read_text()
+            self.assertIn("not looked at in a browser", text, name)
+
+
+class EscalateWarningTest(Env):
+    def lines(self):
+        r = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight", "--offline"])
+        return [x for x in (r.stdout + r.stderr).splitlines() if "escalate_paths" in x]
+
+    def assert_warns(self):
+        lines = self.lines()
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("warn "), lines[0])
+        self.assertIn(".github/*", lines[0])
+        self.assertIn("factory/config.json", lines[0])
+
+    def test_warns_when_the_list_lacks_the_entry(self):
+        self.set_config(escalate_paths=[".claude/*", "AGENTS.md"])
+        self.assert_warns()
+
+    def test_warns_when_the_key_is_missing(self):
+        path = self.repo / "factory" / "config.json"
+        config = json.loads(path.read_text())
+        config.pop("escalate_paths", None)
+        path.write_text(json.dumps(config, indent=2) + "\n")
+        self.assert_warns()
+
+    def test_silent_with_the_entry(self):
+        self.set_config(escalate_paths=[".claude/*", ".github/*"])
+        self.assertEqual(self.lines(), [])
+
+    def test_the_warning_does_not_change_the_exit_code(self):
+        preflight = [sys.executable, self.repo / "factory" / "bin" / "preflight", "--offline"]
+        self.set_config(escalate_paths=[".github/*"])
+        with_entry = self.run_cmd(preflight).returncode
+        self.set_config(escalate_paths=[])
+        self.assertEqual(with_entry, self.run_cmd(preflight).returncode)
+
+
+class ObjectFormatTest(Env):
+    def line(self):
+        r = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight", "--offline"])
+        lines = [x for x in (r.stdout + r.stderr).splitlines() if "SHA-1" in x]
+        self.assertEqual(len(lines), 1, r.stdout + r.stderr)
+        return lines[0], r.returncode
+
+    def test_ok_in_a_sha1_repository(self):
+        line, _ = self.line()
+        self.assertTrue(line.startswith("ok"), line)
+
+    def test_fails_in_a_sha256_repository(self):
+        other = self.tmp / "sha256"
+        self.git("init", "-q", "--object-format=sha256", str(other))
+        self.env["GIT_DIR"] = str(other / ".git")
+        line, code = self.line()
+        self.assertTrue(line.startswith("FAIL"), line)
+        self.assertIn("sha256", line)
+        self.assertEqual(code, 1)
+
+
+class SkillsTest(Env):
+    def test_frontend_project_is_not_asked_for_verify_in_browser(self):
+        self.set_config(frontend=True)
+        r = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight", "--offline"])
+        for line in (r.stdout + r.stderr).splitlines():
+            self.assertNotIn("verify-in-browser", line)
+
+
+class PreflightDashboardTest(Env):
+    def fails(self, **config):
+        self.set_config(**config)
+        res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight", "--offline"])
+        return [l for l in res.stdout.splitlines() if l.startswith("FAIL") and "pr_state_cache_seconds" in l]
+
+    def test_out_of_range_fails(self):
+        for n in (29, 301, 10):
+            self.assertTrue(self.fails(dashboard={"pr_state_cache_seconds": n}), n)
+
+    def test_in_range_or_absent_passes(self):
+        for n in (30, 60, 300):
+            self.assertEqual(self.fails(dashboard={"pr_state_cache_seconds": n}), [], n)
+        self.assertEqual(self.fails(dashboard={}), [])
+        self.assertEqual(self.fails(dashboard=None), [])
+
+
+class PreflightSpecTest(Env):
+    def test_a_routed_spec_reviewer_has_its_agent_file(self):
+        agents = self.repo / ".claude" / "agents"
+        agents.mkdir(parents=True)
+        for src in (SOURCE / ".claude/agents").glob("*.md"):
+            (agents / src.name).write_text(src.read_text())
+        config = json.loads((self.repo / "factory/config.json").read_text())
+        for level in config["routing"].values():
+            level["spec"] = "sonnet"
+        self.set_config(routing=config["routing"])
+        res = self.run_cmd(["python3", self.repo / "factory/bin/preflight"])
+        [line] = [l for l in res.stdout.splitlines() if "a model in config.json for each agent" in l]
+        self.assertTrue(line.startswith("ok"), line)
+        (agents / "reviewer-spec.md").unlink()
+        res = self.run_cmd(["python3", self.repo / "factory/bin/preflight"])
+        [line] = [l for l in res.stdout.splitlines() if "a model in config.json for each agent" in l]
+        self.assertFalse(line.startswith("ok"), line)
+
+
+class AdversarialPreflightTest(Env):
+    def test_passes_without_the_skill(self):
+        # The fake HOME has no skills at all, so preflight fails on others (pr-tour, labels); what matters is
+        # that it reached the skill checks and none of them asks for the copied skill.
+        for name in ("pr-tour", "humanizer"):
+            skill = self.tmp / ".agents/skills" / name
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("---\nname: x\n---\n")
+        res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight"])
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertRegex(res.stdout, r"(?m)^ok\s+skill pr-tour$")
+        self.assertNotIn(SKILL, res.stdout + res.stderr)
+        self.assertNotRegex(res.stdout, r"(?m)^FAIL\s+skill (?!.* model matches )")
+
+
+if __name__ == "__main__":
+    unittest.main()

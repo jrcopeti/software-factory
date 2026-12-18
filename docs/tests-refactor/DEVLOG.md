@@ -114,3 +114,22 @@ its name and body, and each class inherits `setUp` from `NextEnv` or `RouteEnv`.
 
 Checks: `tests/same_tests.py origin/main` exits 0 and prints nothing. `python3 tests/run.py` ran 863 of
 863 tests, the same count as `origin/main`.
+
+## 2026-12-18: step 3 built (#313)
+
+Step 3 renamed eight test files and merged twenty more into five, and moved `PreflightDashboardTest` out
+of `tests/test_dashboard_server.py`. Every method keeps its name and body.
+
+- Renamed by `git mv`: `tests/test_agent_conflict_resolver.py`, `test_agent_approver.py`,
+  `test_skill_add_step.py`, `test_skill_factory.py`, `test_skill_factory_pr_body.py`,
+  `test_skill_factory_pr_tour.py`, `test_repo_runner.py` and `test_config_readme.py`.
+- `tests/test_preflight.py` has seven classes, `tests/test_agent_reviewers.py` five,
+  `tests/test_agent_brain.py` two, `tests/test_skill_plan_epic.py` two and
+  `tests/test_repo_lib_layers.py` four.
+- `PreflightTest` is now `AdversarialPreflightTest`. `SKILL` stays in its split form in the two files that
+  use it, and `SCRIPT` is defined once in the plan-epic file.
+- The docs that name `tests/test_agents_brain.py`, `tests/test_lib_layers.py` and `tests/test_run.py` go
+  to the prose-writer.
+
+Checks: `tests/same_tests.py origin/main` exits 0 and prints nothing. `python3 tests/run.py` ran 863 of
+863 tests, the same count as `origin/main`.

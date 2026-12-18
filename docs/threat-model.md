@@ -35,7 +35,7 @@ all three, and says below which limits are weak.
   (`.claude/agents/spec-writer.md`). The builder and reviewer-code read only the guidelines the spec
   lists as applying and the notes it picked, through the files `job.json` lists
   (`.claude/agents/builder.md`, `.claude/agents/reviewer-code.md`). Intake, the approver and the
-  other four reviewers read no brain files, and `tests/test_agents_brain.py` checks their prompts.
+  other four reviewers read no brain files, and `tests/test_agent_brain.py` checks their prompts.
 - `job create` and `job brain-add` pin the brain (`factory/lib/brain.py`): `job.json` records its commit
   and the files the job uses. `preflight`, `doctor`, `gate` and `job` read the brain as scripts. Only
   `preflight` changes it, by fast-forwarding a clean checkout that is behind
