@@ -160,6 +160,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- A base merge that drops the branch's change to a code file counts as a code change of the round, so every routed
+  reviewer runs ([#353](https://github.com/jrcopeti/software-factory/pull/353)).
 - The first spec-writer of a job gets its header as the prompt, not "spec.md doesn't exist"
   ([#351](https://github.com/jrcopeti/software-factory/pull/351)).
 - The approve stage ignores a `decision.md` from an earlier round, one older than the round's reviews, and runs
