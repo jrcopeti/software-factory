@@ -145,6 +145,29 @@ The approver's recommendation that the owner merge a pull request. It never merg
 with auto-merge on it is still only a recommendation.
 _Avoid_: merge, sign-off
 
+## Mutation review
+
+**Mutant**:
+A copy of the job's code with one small bug planted on purpose, such as a `>=` turned into `>` or a
+check deleted. The mutant reviewer makes it in a scratch copy and never commits it.
+_Avoid_: mutation, fault, planted bug
+
+**Survivor**:
+A mutant the tests still pass on. It shows a bug of that kind would reach the owner unnoticed, so the
+review reports it as a finding.
+_Avoid_: live mutant, escaped mutant
+
+**Equivalent claim**:
+The builder's written argument that a survivor can't be killed, because no input makes the mutant
+behave differently from the real code. The mutant reviewer judges it in the next round, and it
+stands only when the reviewer can't find such an input either.
+_Avoid_: exclusion, false positive, waiver
+
+**Test paths**:
+The patterns that say which files of a project are tests. A job has tests when its spec lists such a
+file or its branch changes one, and the mutant reviewer runs only in a job that has tests.
+_Avoid_: test globs, test folders
+
 ## Installation
 
 **Target project**:
