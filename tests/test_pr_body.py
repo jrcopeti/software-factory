@@ -6,7 +6,7 @@ import stat
 import subprocess
 
 from tests.harness import SOURCE
-from tests.test_leak_check import LeakBase
+from tests.leak_env import LeakBase
 
 JOB = "001-add-dark-mode"
 BODY = "## Summary\n\nDark mode.\n\nFollow-up: add a toggle.\n\nCloses #1\n"

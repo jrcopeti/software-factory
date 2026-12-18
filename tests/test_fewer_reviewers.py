@@ -3,7 +3,7 @@ runs spec plus each reviewer that said VERDICT: CHANGES last round."""
 
 import unittest
 
-from tests.test_next import BRANCH, JOB, OWNERS, PROSE_OWNERS, NextEnv
+from tests.stage_env import BRANCH, JOB, OWNERS, PROSE_OWNERS, NextEnv
 
 ROUTED = {"reviewers": {"code": "sonnet", "spec": "sonnet", "adversarial": "sonnet"}}
 EVERY = "reviewer-code, reviewer-spec, reviewer-adversarial"

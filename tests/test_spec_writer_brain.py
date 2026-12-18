@@ -3,20 +3,9 @@ import re
 import unittest
 
 from tests.harness import SOURCE
+from tests.prompt_text import CONFIGS, brain_values
 
 PROMPT = ".claude/agents/spec-writer.md"
-CONFIGS = ["templates/config.json", "factory/config.json"]
-
-
-def brain_values(value):
-    if isinstance(value, dict):
-        for v in value.values():
-            yield from brain_values(v)
-    elif isinstance(value, list):
-        for v in value:
-            yield from brain_values(v)
-    elif isinstance(value, str) and len(value) > 4:
-        yield value
 
 
 class SpecWriterBrainTest(unittest.TestCase):

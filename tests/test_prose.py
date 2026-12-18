@@ -4,7 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from tests import test_resolve
+from tests.conflict_env import SEED, ConflictEnv
 from tests.harness import Env
 
 JOB = "001-add-dark-mode"
@@ -333,24 +333,16 @@ class ProseTest(Env):
         self.assertEqual(self.stage(), "gate")
 
 
-class ProseConflictTest(Env):
-    """The small-conflict path, with the setup borrowed from ResolveTest so that class doesn't run twice."""
-    ResolveTest = test_resolve.ResolveTest
+class ProseConflictTest(ConflictEnv):
+    """The small-conflict path, on the setup ResolveTest shares."""
 
     def setUp(self):
         super().setUp()
-        self.push_to_main(test_resolve.SEED)
-
-    push_to_main = ResolveTest.push_to_main
-    at_job = ResolveTest.at_job
-    tip = ResolveTest.tip
-    at_small_conflict = ResolveTest.at_small_conflict
-    resolve = ResolveTest.resolve
-    at_prose_conflict = ResolveTest.at_prose_conflict
+        self.push_to_main(SEED)
 
     def test_small_conflict_fix_on_a_prose_path_still_enters_prose(self):
         self.at_prose_conflict()
-        res = self.job("resolve-check", test_resolve.JOB)
+        res = self.job("resolve-check", JOB)
         self.assertEqual(res.returncode, 0, res.stderr)
         state = self.job_state()
         self.assertEqual(state["stage"], "prose")
@@ -360,25 +352,25 @@ class ProseConflictTest(Env):
         """The conflict round's writer: commit files (none for no commit), push, write prose.md with these ticks."""
         if files:
             self.commit(wt, files)
-        self.git("push", "-q", "origin", f"HEAD:refs/heads/{test_resolve.BRANCH}", cwd=wt)
-        (self.job_dir(test_resolve.JOB) / "prose.md").write_text(
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=wt)
+        (self.job_dir(JOB) / "prose.md").write_text(
             f"STATUS: READY\n\n## Summary\n- done\n\n## Acceptance criteria\n{ticks}\n\n"
             f"## Log\n### Round {self.job_state()['round']}\nchecked\n")
 
     def test_writer_commit_on_the_conflicted_prose_file_passes(self):
         wt = self.at_prose_conflict()
-        self.assertEqual(self.job("resolve-check", test_resolve.JOB).returncode, 0)
+        self.assertEqual(self.job("resolve-check", JOB).returncode, 0)
         self.writer_round(wt, {"notes.txt": "a\nmine\ntheirs\nreworded\n"})
-        res = self.job("advance", test_resolve.JOB, "gate")
+        res = self.job("advance", JOB, "gate")
         self.assertEqual(res.returncode, 0, res.stderr)
 
     def test_writer_commit_on_another_prose_file_is_refused(self):
         self.set_config(prose_paths=["notes.txt", "other.txt"])
         wt = self.at_small_conflict()
         self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"})
-        self.assertEqual(self.job("resolve-check", test_resolve.JOB).returncode, 0)
+        self.assertEqual(self.job("resolve-check", JOB).returncode, 0)
         self.writer_round(wt, {"other.txt": "y\n"})
-        res = self.job("advance", test_resolve.JOB, "gate")
+        res = self.job("advance", JOB, "gate")
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("outside prose.files", res.stderr)
         self.assertIn("other.txt", res.stderr)
@@ -387,44 +379,44 @@ class ProseConflictTest(Env):
         self.set_config(prose_paths=["notes.txt"])
         wt = self.at_job({"notes.txt": "a\nmine\n", "other.txt": "x\nmine\n"})
         self.push_to_main({"notes.txt": "a\ntheirs\n", "other.txt": "x\ntheirs\n"})
-        self.assertEqual(self.job("sync-base", test_resolve.JOB).returncode, 3)
+        self.assertEqual(self.job("sync-base", JOB).returncode, 3)
         self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n", "other.txt": "x\nmine\ntheirs\n"})
-        res = self.job("resolve-check", test_resolve.JOB)
+        res = self.job("resolve-check", JOB)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.job_state()["prose"]["files"], ["notes.txt"])
 
     def test_prose_to_gate_in_conflict_mode_needs_every_prose_criterion_ticked(self):
         wt = self.at_prose_conflict()
-        (self.job_dir(test_resolve.JOB) / "spec.md").write_text(
+        (self.job_dir(JOB) / "spec.md").write_text(
             "# Spec\n\n## Acceptance criteria\n1. [build] it works\n2. [prose] notes.txt reads well\n")
-        self.assertEqual(self.job("resolve-check", test_resolve.JOB).returncode, 0)
+        self.assertEqual(self.job("resolve-check", JOB).returncode, 0)
         self.assertEqual(self.job_state()["prose"]["mode"], "conflict")
         self.writer_round(wt, None, "2. [ ] [prose] notes.txt reads well")
-        res = self.job("advance", test_resolve.JOB, "gate")
+        res = self.job("advance", JOB, "gate")
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("criteria 2 unticked", res.stderr)
         self.assertEqual(self.job_state()["stage"], "prose")
         self.writer_round(wt, None, "2. [x] [prose] notes.txt reads well: reread it")
-        res = self.job("advance", test_resolve.JOB, "gate")
+        res = self.job("advance", JOB, "gate")
         self.assertEqual(res.returncode, 0, res.stderr)
 
     def test_conflict_mode_does_not_carry_over_to_a_later_brief_round(self):
         wt = self.at_prose_conflict()
-        self.assertEqual(self.job("resolve-check", test_resolve.JOB).returncode, 0)
+        self.assertEqual(self.job("resolve-check", JOB).returncode, 0)
         self.assertEqual(self.job_state()["prose"]["mode"], "conflict")
         self.writer_round(wt, None)
-        self.assertEqual(self.job("advance", test_resolve.JOB, "gate").returncode, 0)
-        round_dir = self.job_dir(test_resolve.JOB) / f"round-{self.job_state()['round']}"
+        self.assertEqual(self.job("advance", JOB, "gate").returncode, 0)
+        round_dir = self.job_dir(JOB) / f"round-{self.job_state()['round']}"
         round_dir.mkdir(exist_ok=True)
         head = self.git("rev-parse", "HEAD", cwd=wt)
         (round_dir / "checks.md").write_text(f"GATE: FAIL\nCOMMIT: {head}\n")
         (round_dir / "checks.log").write_text("app.py: test failed\n")
-        self.assertEqual(self.job("advance", test_resolve.JOB, "build").returncode, 0)
+        self.assertEqual(self.job("advance", JOB, "build").returncode, 0)
         self.commit(wt, {"app.py": "x = 1\n"})
-        self.git("push", "-q", "origin", f"HEAD:refs/heads/{test_resolve.BRANCH}", cwd=wt)
-        (self.job_dir(test_resolve.JOB) / "build.md").write_text("STATUS: READY\n\n# Build\n\n## Log\nx\n")
-        self.assertEqual(self.job("brief-add", test_resolve.JOB, "notes.txt", "state the facts").returncode, 0)
-        res = self.job("advance", test_resolve.JOB, "prose")
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=wt)
+        (self.job_dir(JOB) / "build.md").write_text("STATUS: READY\n\n# Build\n\n## Log\nx\n")
+        self.assertEqual(self.job("brief-add", JOB, "notes.txt", "state the facts").returncode, 0)
+        res = self.job("advance", JOB, "prose")
         self.assertEqual(res.returncode, 0, res.stderr)
         prose = self.job_state()["prose"]
         self.assertEqual(prose["mode"], "brief")

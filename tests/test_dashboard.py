@@ -1,7 +1,5 @@
 """factory/bin/dashboard: stable per-project port, localhost only, serves factory/."""
 
-import importlib.machinery
-import importlib.util
 import json
 import os
 import re
@@ -14,18 +12,11 @@ import unittest
 import urllib.request
 from pathlib import Path
 
+from tests.dashboard_page import load
+
 SOURCE = Path(__file__).resolve().parents[1]
 SCRIPT = SOURCE / "factory" / "bin" / "dashboard"
 URL_RE = re.compile(r"^http://127\.0\.0\.1:(\d+)/dashboard\.html$")
-
-
-def load():
-    sys.dont_write_bytecode = True
-    loader = importlib.machinery.SourceFileLoader("dashboard_script", str(SCRIPT))
-    spec = importlib.util.spec_from_loader("dashboard_script", loader)
-    mod = importlib.util.module_from_spec(spec)
-    loader.exec_module(mod)
-    return mod
 
 
 def git(cwd, *args):

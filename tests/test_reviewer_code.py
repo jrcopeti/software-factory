@@ -5,7 +5,7 @@ import re
 import unittest
 
 from tests.harness import SOURCE, Env
-from tests.test_agents_brain import section
+from tests.prompt_text import section
 
 CODE = (SOURCE / ".claude/agents/reviewer-code.md").read_text()
 SPEC = (SOURCE / ".claude/agents/reviewer-spec.md").read_text()
