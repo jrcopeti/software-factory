@@ -319,7 +319,8 @@ to 3.15. `reviews.last_pass` reads events through `read_events`.
 
 Step 9a follows step 9 (#305). Its review found that from Python 3.14 the slot check passes over a
 running job whose folder can't be searched, so a second job can start. `main` had this before the
-step.
+step. Below 3.14 `job` raises `PermissionError` there, which ends in a traceback. Step 9a makes both
+behaviours the same one-line refusal.
 
 Decided with the owner:
 
