@@ -487,3 +487,20 @@ process left running during a checks run. The rest went four ways:
   support (`preflight` refuses such a repository), a smoke run that forces a `[prose]` finding (no
   run can, and step 4b's tests cover the route), and ignored files in the gated tree, which step
   10 writes into the threat model.
+
+## 2026-12-18: step 9 built (#339)
+
+The builder's `hooks:` block is gone from `.claude/agents/builder.md`, and `factory/bin/gate` lost its
+`--hook` mode, so `gate --hook` now falls through to the usage error and exits 2. The builder's
+`## Test` section says the gate runs the full `checks.sh` after the builder hands back, and still
+says "never the full `checks.sh`". `gate <id>` records and reuses runs as before: it records each
+of its own runs on a clean, unchanged worktree and reuses a recorded PASS for the same sha and key,
+from any source, so an older job's hook record still counts. In `tests/test_gate.py` the hook
+helper, the transcript and the three `test_stop_hook_active_*` tests went, and
+`test_gate_reuses_hook_pass` became `test_second_gate_on_a_commit_reuses_its_pass`. Every other
+record test gets its record or its run from a gate, and the dirty-worktree test is now
+`test_gate_on_dirty_worktree_records_nothing`. A new `GateTest` test checks that `gate --hook`
+exits 2 with a usage that no longer lists it. `CHANGELOG.md` was the builder's, as in step 8: a
+new Changed entry and Upgrading line, and the #264 entry now credits the gate with recording runs.
+The step's Docs to update row (README, threat model, ADR 2, ADR 9), plus the stale hook sentence
+in `templates/README.md`, went to the prose-writer.

@@ -72,9 +72,8 @@ all three, and says below which limits are weak.
   secret-scan rules) may be edited, but a PR
   that touches one never reaches `approved` and `job merge` refuses it, so the owner decides. `job merge` also refuses a PR
   with no checks or with pending or failing checks, and a missing or empty `escalate_paths`.
-- The builder has a Stop hook, `factory/bin/gate --hook`, that runs `factory/checks.sh` and blocks the
-  builder from finishing while it fails (`.claude/agents/builder.md`). The gate runs the main checkout's
-  `factory/checks.sh`, so a branch cannot change that script. The tests it runs, and their runner
+- The builder has no hook that runs the checks. `factory/bin/gate` runs `factory/checks.sh` after the
+  builder hands back. The gate runs the main checkout's `factory/checks.sh`, so a branch cannot change that script. The tests it runs, and their runner
   `tests/run.py`, come from the branch; the runner is on `escalate_paths`
   ([ADR 11](adr/0011-unit-tests-run-in-parallel.md)), and the rest of `tests/` is left to review (risk 4).
 - `concurrency` is a positive whole number read from `factory/config.json`, so only the owner changes it
