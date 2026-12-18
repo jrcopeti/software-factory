@@ -2,7 +2,8 @@
 
 import unittest
 
-from tests.stage_env import JOB, NextEnv, RouteEnv
+from tests.harness import Env
+from tests.stage_env import BRANCH, JOB, ROUTED, NextEnv, RouteEnv
 
 
 class AdvanceByIdTest(NextEnv):
@@ -151,6 +152,54 @@ class AdvanceRouteTest(RouteEnv):
         self.ok("next", JOB)
         self.assertNotEqual(self.job("advance", JOB, "prose").returncode, 0)
         self.assertFalse((self.d / "events.jsonl").exists())
+
+
+class TransitionTest(Env):
+    def test_legal_intake_to_spec(self):
+        self.add_issue(1, "Add dark mode to the app")
+        self.write_job()
+        self.write_intake()
+        self.assertEqual(self.route(JOB).returncode, 0)
+        res = self.job("advance", JOB, "spec")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        job = self.job_state()
+        self.assertEqual(job["stage"], "spec")
+        self.assertEqual(job["branch"], BRANCH)
+        self.assertEqual(self.git("rev-parse", "--abbrev-ref", "HEAD", cwd=job["worktree"]), BRANCH)
+        self.assert_no_merge_call()
+
+    def test_legal_intake_to_needs_info(self):
+        self.add_issue(1, "Add dark mode to the app")
+        self.write_job()
+        self.write_intake(decision="NEEDS-INFO")
+        res = self.job("advance", JOB, "needs-info")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "needs-info")
+        self.assert_no_merge_call()
+
+    def test_illegal_transition_leaves_job_json_unchanged(self):
+        cases = [("intake", "build"), ("spec", "review"), ("rejected", "build"),
+                 ("rejected", "merged"), ("merged", "build"), ("merged", "rejected")]
+        for old, new in cases:
+            with self.subTest(old=old, new=new):
+                self.write_job(stage=old, pr=5, agents=ROUTED)
+                self.write_intake()
+                self.set_pr(5, "MERGED")
+                before = self.job_bytes()
+                res = self.job("advance", JOB, new)
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn("not a legal transition", res.stderr)
+                self.assertEqual(self.job_bytes(), before)
+
+    def test_reject_intake_refuses_spec(self):
+        self.add_issue(1, "Add dark mode to the app")
+        self.write_job(agents=ROUTED)
+        self.write_intake(decision="REJECT")
+        before = self.job_bytes()
+        res = self.job("advance", JOB, "spec")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("next picks rejected, not spec", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
 
 
 if __name__ == "__main__":
