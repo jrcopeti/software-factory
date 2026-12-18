@@ -55,5 +55,23 @@ class OrchestratorMergeSkillTest(unittest.TestCase):
         self.assertIn("frees the slot", step4)
 
 
+class OrchestratorSpecWriterSkillTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        text = (SOURCE / SKILL).read_text()
+        cls.spawning = text[text.index("## Spawning agents") : text.index("## Stopping a job's agents")]
+        start = text.index("**Retries.**")
+        cls.retries = text[start : text.index("**Reviewers.**", start)]
+
+    def test_header_is_filled_after_advance(self):
+        self.assertRegex(self.spawning, r"(?s)Fill it from `job.json` after `job advance` has made the\s+move")
+        self.assertRegex(self.spawning, r"(?s)`intake → spec` move is what creates the branch and the\s+worktree")
+
+    def test_spec_writer_with_no_spec_is_spawned_once_more(self):
+        self.assertRegex(self.retries, r"(?s)spec-writer that returns with no `spec.md`.{0,120}once more with `<header>`")
+        self.assertRegex(self.retries, r"(?s)second time with no\s+`spec.md`, stop the job and tell the owner")
+
+
+
 if __name__ == "__main__":
     unittest.main()
