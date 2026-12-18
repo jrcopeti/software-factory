@@ -201,3 +201,15 @@ Checks: `tests/same_tests.py origin/main` exits 0 and prints 4 `new` lines, all 
   is on neither `protected_paths` nor `escalate_paths`. Step 6 was already merged when the row was written.
 - The owner gave the number 7. `next-number.py` exits with "bad step number '0'" on this plan's step 0 row, with or
   without a number, so it can't number rows here. The script is not changed in this step.
+
+## 2026-12-18: step 7 built (#326)
+
+- `GuardScanTest.setUp` copies `factory/lib/` whole with `shutil.copytree`, leaving out `__pycache__`, in place of the
+  `glob("*.py")` loop. The class docstring says so.
+- `add_to_lib` takes an optional file name, a path inside the copied `lib/`, and defaults to `config.py`.
+- 2 new tests in `GuardScanTest`: `test_pr_merge_in_a_stages_module_is_reported` and
+  `test_forced_push_in_a_stages_module_is_reported` plant a violation in the copy's `lib/stages/build.py`. Each expects
+  one problem that starts with `lib/stages/build.py:`. With the old `setUp` both tests error.
+
+Checks: `tests/same_tests.py origin/main` exits 0 and prints 2 `new` lines, both in `tests/test_repo_guards.py`.
+`python3 tests/run.py` ran 869 of 869 tests, 2 more than `origin/main`.
