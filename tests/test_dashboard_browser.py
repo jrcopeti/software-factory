@@ -26,6 +26,16 @@ DRAWER = ("JSON.stringify({num: document.getElementById('d-num').textContent,"
           " status: document.getElementById('status').className,"
           " statusText: document.getElementById('status').textContent})")
 CARDS = "JSON.stringify([...document.querySelectorAll('[data-job]')].map(c => c.dataset.job))"
+ROUTED = {"code": "m", "spec": "m", "adversarial": "m"}
+
+
+def round_chips(job_id):
+    """The chips of each round row (R1, R2, ...) on a job's card: each chip's label and verdict class, gate first."""
+    return ("JSON.stringify([...document.querySelectorAll('[data-job=\"%s\"] .round')]"
+            ".map(row => [row.querySelector('.r').textContent,"
+            " [...row.querySelectorAll('.chip')].map(c => [c.textContent,"
+            " ['PASS', 'CHANGES', 'FAIL', 'wait', 'bad'].find(k => c.classList.contains(k)) || ''])])"
+            ".filter(([r]) => /^R\\d+$/.test(r)))" % job_id)
 
 
 class DashboardBrowserTest(Env):
@@ -116,3 +126,47 @@ class DashboardBrowserTest(Env):
 
         errors = [line for line in self.browse("errors").splitlines() if line.startswith("✗") and "404" not in line]
         self.assertEqual(errors, [], "uncaught page errors:\n" + "\n".join(errors))
+
+    def write_job(self, job_id, stage, round_, reviews, files):
+        """Write a job into the temp jobs folder with the given round files."""
+        folder = self.repo / "factory" / "jobs" / job_id
+        folder.mkdir(parents=True, exist_ok=True)
+        job = {"id": job_id, "issue": 90, "title": f"Job {job_id}", "issue_url": None, "pr": None, "pr_url": None,
+               "branch": f"fix/issue-90-{job_id}", "worktree": f".worktrees/{job_id}", "stage": stage,
+               "round": round_, "round_limit": 3, "intake": None, "agents": {"reviewers": ROUTED},
+               "gate": None, "reviews": reviews, "cost_usd": 1.0, "started": "2026-01-01T00:00:00Z", "ended": None}
+        (folder / "job.json").write_text(json.dumps(job))
+        for name, text in files.items():
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_text(text + "\n")
+
+    def test_a_later_round_draws_only_its_picked_reviewers(self):
+        if not shutil.which("agent-browser"):
+            self.fail(MISSING)
+        files = {"round-1/checks.md": "GATE: PASS", "round-1/review-code.md": "VERDICT: CHANGES",
+                 "round-1/review-spec.md": "VERDICT: PASS", "round-1/review-adversarial.md": "VERDICT: PASS",
+                 "round-2/checks.md": "GATE: PASS"}
+        self.write_job("090-picked", "review", 2, {"spec": "pending"}, files)
+        self.browse("open", self.serve())
+        js = round_chips("090-picked")
+        rows = self.wait_for(js, lambda rows: len(rows) == 2, "both round rows of 090-picked")
+        self.assertEqual(rows[0], ["R1", [["gate", "PASS"], ["code", "CHANGES"], ["spec", "PASS"], ["adv", "PASS"]]])
+        self.assertEqual(rows[1], ["R2", [["gate", "PASS"], ["spec", "wait"]]])
+
+        (self.repo / "factory" / "jobs" / "090-picked" / "round-2" / "review-spec.md").write_text("VERDICT: PASS\n")
+        rows = self.wait_for(js, lambda rows: rows[1][1][-1][1] == "PASS", "round 2's spec verdict")
+        self.assertEqual(rows[1], ["R2", [["gate", "PASS"], ["spec", "PASS"]]])
+
+        self.write_job("090-picked", "build", 3, {}, {})
+        rows = self.wait_for(js, lambda rows: len(rows) == 3, "round 3's row of 090-picked")
+        self.assertEqual(rows[1], ["R2", [["gate", "PASS"], ["spec", "PASS"]]])
+
+    def test_a_missing_review_keeps_the_round_waiting(self):
+        if not shutil.which("agent-browser"):
+            self.fail(MISSING)
+        files = {"round-1/checks.md": "GATE: PASS", "round-1/review-code.md": "VERDICT: PASS",
+                 "round-1/review-spec.md": "VERDICT: CHANGES"}
+        self.write_job("091-missing", "review", 1, {r: "pending" for r in ROUTED}, files)
+        self.browse("open", self.serve())
+        rows = self.wait_for(round_chips("091-missing"), lambda rows: len(rows) == 1, "the round row of 091-missing")
+        self.assertEqual(rows[0], ["R1", [["gate", "PASS"], ["code", "PASS"], ["spec", "CHANGES"], ["adv", "wait"]]])

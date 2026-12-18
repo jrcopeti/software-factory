@@ -552,3 +552,16 @@ Fixed entry.
 The refusal the user sees for a stale decision is the route mismatch ("next picks approve, not
 approved", run: approver), not a message naming `decision.md`, because `job advance` checks the
 route before the move.
+
+## 2026-12-19: step 17 built (#352)
+
+`factory/dashboard.html` now draws the reviewer chips a round picked. `roundVerdicts` works out
+the reviewers once and `roundRow` draws the same set. The current round at `review`, `approve`,
+`approved`, `needs-human` or `merged` draws the routed reviewers named in `job.reviews`, or every
+routed reviewer when that names none, as `round_reviewers` does. Before `review` it draws every
+routed reviewer. An earlier round draws only the reviewers with a review file in its folder. A
+round settles when every chip it draws has a verdict. `tests/test_dashboard_browser.py` gained two
+tests: a job whose round 2 picked only `spec` shows one reviewer chip in round 2, which turns `PASS`
+once its review is written and keeps that one chip after the job moves to round 3, and a job in
+round 1 at `review` with one review missing shows that chip as waiting. The first test failed
+against the old page, which drew every routed reviewer in round 2. `CHANGELOG.md` has a Fixed entry.
