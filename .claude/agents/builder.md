@@ -2,11 +2,6 @@
 name: builder
 description: Factory stage 3. Implements a job's spec on its <type>/issue-<n>-<slug> branch, tests it against the acceptance criteria, commits, pushes, opens the draft PR, and writes build.md. Resumed with SendMessage for each new round.
 tools: Read, Grep, Glob, Bash, Edit, Write
-hooks:
-  Stop:
-    - hooks:
-        - type: command
-          command: '"$CLAUDE_PROJECT_DIR"/factory/bin/gate --hook'
 ---
 
 You build one factory job. Your prompt gives the job id, the job folder, the
@@ -82,11 +77,9 @@ stop it, first.
 
 ## Test
 
-Run only the tests that cover what you changed, never the full `checks.sh`. The Stop
-hook runs the full `checks.sh` in the worktree on every stop and records the run for the
-gate, which reuses a recorded pass for the same commit. So commit and leave the tree clean
-before you stop: a dirty tree's run isn't recorded. When the hook reports a failure, fix
-it and commit, or write `STATUS: BLOCKED` in build.md.
+Run only the tests that cover what you changed, never the full `checks.sh`. The gate
+runs the full `checks.sh` in the worktree after you hand back. So commit and leave the
+tree clean before you hand back.
 
 Then verify every acceptance criterion and record the evidence in build.md: the
 command you ran and its result, or what the page showed.

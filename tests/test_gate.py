@@ -1,5 +1,4 @@
 import json
-import sys
 
 from tests.harness import Env
 
@@ -43,9 +42,15 @@ class GateTest(Env):
     def test_gate_pass_on_added_protected_path_file(self):
         self.assert_gate("PASS", {".github/workflows/new.yml": "name: new\n"})
 
+    def test_hook_flag_exits_2_with_usage(self):
+        res = self.gate("--hook")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("gate <job-id>", res.stderr)
+        self.assertNotIn("--hook", res.stderr)
+
 
 class ChecksRecordTest(Env):
-    """The hook records each clean checks.sh run in events.jsonl; the gate reuses a recorded PASS."""
+    """The gate records each clean checks.sh run in events.jsonl and reuses a recorded PASS."""
 
     def setUp(self):
         super().setUp()
@@ -54,8 +59,6 @@ class ChecksRecordTest(Env):
         self.commit(self.worktree, {"notes.txt": "hi\n"})
         self.write_job(JOB, stage="build", round=1, branch="test/issue-1-x", worktree=str(self.worktree))
         (self.job_dir(JOB) / "round-1").mkdir()
-        self.transcript = self.tmp / "transcript.jsonl"
-        self.transcript.write_text(json.dumps({"message": {"content": f"Job: {JOB}. Build round 1."}}) + "\n")
         self.fake_checks(0)
 
     def fake_checks(self, code, extra=""):
@@ -69,13 +72,6 @@ class ChecksRecordTest(Env):
     def head(self):
         return self.git("rev-parse", "HEAD", cwd=self.worktree)
 
-    def hook(self, stop_hook_active=False):
-        event = {"agent_transcript_path": str(self.transcript)}
-        if stop_hook_active:
-            event["stop_hook_active"] = True
-        return self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "gate", "--hook"],
-                            stdin=json.dumps(event))
-
     def checks_events(self):
         path = self.job_dir(JOB) / "events.jsonl"
         lines = path.read_text().splitlines() if path.exists() else []
@@ -84,12 +80,13 @@ class ChecksRecordTest(Env):
     def checks_md(self):
         return (self.job_dir(JOB) / "round-1" / "checks.md").read_text()
 
-    def test_gate_reuses_hook_pass(self):
-        self.assertEqual(self.hook().returncode, 0)
-        res = self.gate(JOB)
-        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertTrue(self.checks_md().startswith(f"GATE: PASS\nCOMMIT: {self.head()}\n"))
-        self.assertEqual(self.runs(), 1)
+    def test_second_gate_on_a_commit_reuses_its_pass(self):
+        self.fake_checks(0)
+        for _ in range(2):
+            res = self.gate(JOB)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertTrue(self.checks_md().startswith(f"GATE: PASS\nCOMMIT: {self.head()}\n"))
+            self.assertEqual(self.runs(), 1)
         self.assertIn("reused", res.stdout)
 
     def test_gate_runs_and_records_without_a_record(self):
@@ -103,7 +100,7 @@ class ChecksRecordTest(Env):
 
     def test_gate_never_reuses_a_recorded_fail(self):
         self.fake_checks(1)
-        self.assertEqual(self.hook().returncode, 2)
+        self.assertEqual(self.gate(JOB).returncode, 1)
         self.assertEqual(self.checks_events()[0]["exit"], 1)
         res = self.gate(JOB)
         self.assertEqual(res.returncode, 1)
@@ -114,52 +111,33 @@ class ChecksRecordTest(Env):
         self.assertEqual(self.gate(JOB).returncode, 0)
         self.assertEqual(self.runs(), 1)
 
-    def test_hook_on_dirty_worktree_records_nothing(self):
+    def test_gate_on_dirty_worktree_records_nothing(self):
         (self.worktree / "untracked.txt").write_text("x\n")
-        self.assertEqual(self.hook().returncode, 0)
+        self.assertEqual(self.gate(JOB).returncode, 0)
         self.assertEqual(self.runs(), 1)
         self.assertEqual(self.checks_events(), [])
 
     def test_changed_checks_sh_runs_again(self):
-        self.hook()
+        self.gate(JOB)
         self.fake_checks(0, extra="\n# changed")
         self.assertEqual(self.gate(JOB).returncode, 0)
         self.assertEqual(self.runs(), 2)
 
     def test_unrelated_config_key_still_reuses(self):
-        self.hook()
+        self.gate(JOB)
         self.set_config(concurrency=4)
         self.assertEqual(self.gate(JOB).returncode, 0)
         self.assertEqual(self.runs(), 1)
 
     def test_named_config_key_runs_again(self):
-        self.hook()
+        self.gate(JOB)
         self.set_config(max_rounds=9)
         self.assertEqual(self.gate(JOB).returncode, 0)
         self.assertEqual(self.runs(), 2)
 
-    def test_stop_hook_active_runs_records_and_exits_0(self):
-        self.fake_checks(1)
-        first = self.hook()
-        self.assertEqual(first.returncode, 2)
-        self.assertIn("factory/checks.sh fails", first.stderr)
-        self.commit(self.worktree, {"notes.txt": "fixed\n"})
-        second = self.hook(stop_hook_active=True)
-        self.assertEqual(second.returncode, 0, second.stderr)
-        self.assertEqual(self.runs(), 2)
-        self.assertEqual(self.checks_events()[-1]["sha"], self.head())
-        self.assertEqual(self.checks_events()[-1]["source"], "hook")
-
-    def test_stop_hook_active_exits_0_when_git_fails(self):
-        for worktree in (self.tmp / "missing", self.tmp / "gh"):  # no such folder; a folder outside any repo
-            self.write_job(JOB, stage="build", round=1, branch="test/issue-1-x", worktree=str(worktree))
-            res = self.hook(stop_hook_active=True)
-            self.assertEqual(res.returncode, 0, res.stderr)
-            self.assertNotEqual(self.hook().returncode, 0)
-
     def test_gate_runs_again_on_a_new_commit(self):
         self.fake_checks(0, extra="\ntest -e fail.txt && exit 1")
-        self.assertEqual(self.hook().returncode, 0)
+        self.assertEqual(self.gate(JOB).returncode, 0)
         self.commit(self.worktree, {"fail.txt": "x\n"})
         res = self.gate(JOB)
         self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
@@ -168,7 +146,7 @@ class ChecksRecordTest(Env):
 
     def test_reused_pass_still_fails_on_a_protected_path(self):
         self.commit(self.worktree, {".githooks/pre-commit": "#!/bin/sh\nexit 0\n"})
-        self.assertEqual(self.hook().returncode, 0)
+        self.assertEqual(self.gate(JOB).returncode, 1)
         res = self.gate(JOB)
         self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
         self.assertIn("reused", res.stdout)
@@ -178,11 +156,11 @@ class ChecksRecordTest(Env):
     def test_run_that_commits_or_leaves_a_file_records_nothing(self):
         for extra in ("\ngit commit -q --allow-empty -m moved", "\necho x > leftover.txt"):
             self.fake_checks(0, extra=extra)
-            self.assertEqual(self.hook().returncode, 0)
+            self.assertEqual(self.gate(JOB).returncode, 0)
             self.assertEqual(self.checks_events(), [], extra)
 
     def test_exit_that_is_not_the_integer_0_is_not_reused(self):
-        self.hook()
+        self.gate(JOB)
         [event] = self.checks_events()
         for value in (False, 0.0, "0"):
             (self.job_dir(JOB) / "events.jsonl").write_text(json.dumps({**event, "exit": value}) + "\n")
@@ -191,7 +169,7 @@ class ChecksRecordTest(Env):
             self.assertEqual(self.runs(), before + 1, value)
 
     def test_unreadable_line_before_a_pass_still_reuses(self):
-        self.hook()
+        self.gate(JOB)
         path = self.job_dir(JOB) / "events.jsonl"
         path.write_bytes(b'{"kind": "checks", garbled\nnot utf-8 \xff\n' + path.read_bytes())
         self.assertEqual(self.gate(JOB).returncode, 0)
@@ -200,7 +178,7 @@ class ChecksRecordTest(Env):
     def test_missing_final_newline_is_restored_before_appending(self):
         path = self.job_dir(JOB) / "events.jsonl"
         path.write_text('{"kind": "advance", "round": 1}')
-        self.hook()
+        self.gate(JOB)
         lines = [json.loads(l) for l in path.read_text().splitlines()]
         self.assertEqual([e["kind"] for e in lines], ["advance", "checks"])
 
@@ -209,26 +187,16 @@ class ChecksRecordTest(Env):
         path.write_text("")
         path.chmod(0o444)
         self.fake_checks(1)
-        first = self.hook()
-        self.assertEqual(first.returncode, 2)
-        self.assertIn("factory/checks.sh fails", first.stderr)
-        self.assertIn("not recorded", first.stderr)
         res = self.gate(JOB)
         self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
         self.assertTrue(self.checks_md().startswith("GATE: FAIL\n"))
         self.assertIn("not recorded", res.stderr)
 
-    def test_stop_hook_active_says_when_the_run_is_not_recorded(self):
-        self.write_job(JOB, stage="build", round=1, branch="test/issue-1-x", worktree=str(self.tmp / "missing"))
-        res = self.hook(stop_hook_active=True)
-        self.assertEqual(res.returncode, 0)
-        self.assertIn("not recorded", res.stderr)
-
     def test_reused_checks_md_names_the_sha(self):
-        self.hook()
+        self.gate(JOB)
         self.gate(JOB)
         md = self.checks_md()
-        self.assertIn(f"## checks.sh\nchecks.sh was not run again: a PASS was recorded for commit {self.head()} by the hook", md)
+        self.assertIn(f"## checks.sh\nchecks.sh was not run again: a PASS was recorded for commit {self.head()} by the gate", md)
         summary = md.split("## Summary\n")[1].split("\n\n")[0]
         self.assertIn("checks.sh was not run again", summary)
         log = (self.job_dir(JOB) / "round-1" / "checks.log").read_text()

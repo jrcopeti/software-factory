@@ -3,7 +3,6 @@
 
 Usage:
   gate <job-id>            write round-N/checks.md; exit 0 on PASS, 1 on FAIL
-  gate --hook              builder Stop hook: run the checks on every stop, exit 2 on a first failing stop
 
 The gate runs the main checkout's factory/checks.sh inside the job's worktree,
 so a branch can't change the checks it is judged by. It also fails when the
@@ -15,11 +14,11 @@ a commit message copy a run of `brain.leak_words` words from the files `brain.ru
 `brain.leak_extra` match, not every text file in the brain (see leakcheck.py); the
 `## Leak check` section of checks.md names the brain file, the phrase and where it was found.
 
-The hook records each checks.sh run in the job's events.jsonl (a `kind: "checks"` line with the
-commit sha, the checks key, the exit code and its source) when the worktree is clean and HEAD
-doesn't move during the run. The checks key hashes the main checkout's checks.sh and the values
-of the config.json keys it names. The gate reuses a recorded PASS for the same sha and key instead
-of running checks.sh again, and records its own runs the same way. It never reuses a failure.
+The gate records each of its checks.sh runs in the job's events.jsonl (a `kind: "checks"` line
+with the commit sha, the checks key, the exit code and its source) when the worktree is clean and
+HEAD doesn't move during the run. The checks key hashes the main checkout's checks.sh and the
+values of the config.json keys it names. The gate reuses a recorded PASS for the same sha and key
+instead of running checks.sh again. It never reuses a failure.
 Recording is best effort: when events.jsonl can't be written, a stderr line says so and the run's
 result still stands.
 """
@@ -200,32 +199,8 @@ def gate(job_id):
     sys.exit(0 if verdict == "PASS" else 1)
 
 
-def hook():
-    event = json.load(sys.stdin)
-    with open(Path(event["agent_transcript_path"]).expanduser()) as f:
-        content = json.loads(f.readline())["message"]["content"]
-    prompt = content if isinstance(content, str) else " ".join(b.get("text", "") for b in content)
-    job_id = prompt.split("Job: ", 1)[1].split(".", 1)[0]
-    job = store.read(job_id)
-    try:
-        code, log, _ = recorded_run(job_id, job["worktree"], "hook")
-    except (SystemExit, OSError):
-        if event.get("stop_hook_active"):
-            print("gate: this stop's checks.sh run was not recorded, so the gate will run checks.sh itself", file=sys.stderr)
-            sys.exit(0)  # the second stop always ends; the gate decides
-        raise
-    if code != 0 and not event.get("stop_hook_active"):
-        tail = "\n".join(log.rstrip().splitlines()[-40:])
-        print(f"factory/checks.sh fails in your worktree (exit {code}). The gate will reject this "
-              f"build. Fix it, or write STATUS: BLOCKED in build.md if you can't.\n\n{tail}",
-              file=sys.stderr)
-        sys.exit(2)
-
-
 def main(argv):
-    if argv == ["--hook"]:
-        hook()
-    elif len(argv) == 1 and not argv[0].startswith("-"):
+    if len(argv) == 1 and not argv[0].startswith("-"):
         gate(argv[0])
     else:
         die(__doc__.strip())
