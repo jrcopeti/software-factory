@@ -1,9 +1,8 @@
 import json
-import re
 import unittest
 
 from tests.harness import SOURCE
-from tests.test_spec_writer_brain import CONFIGS, brain_values
+from tests.prompt_text import CONFIGS, brain_values, section
 
 READERS = ["builder", "reviewer-code"]
 OTHERS = [
@@ -21,13 +20,6 @@ PRECEDENCE = (
     "The repo's `AGENTS.md`, these conventions and `factory/project.md` win over the "
     "brain when they disagree."
 )
-
-
-def section(text, heading):
-    """The text from `heading` up to the next `## ` heading."""
-    match = re.search(rf"(?ms)^{re.escape(heading)}\n(.*?)(?=^## |\Z)", text)
-    assert match, heading
-    return match.group(1)
 
 
 def read_list(name):

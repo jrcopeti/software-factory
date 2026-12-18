@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 
 from tests.harness import SOURCE, Env
-from tests.test_dashboard import load
+from tests.dashboard_page import load
 
 URL_RE = re.compile(r"^(http://127\.0\.0\.1:\d+)/dashboard\.html$")
 
