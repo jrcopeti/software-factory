@@ -160,6 +160,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- The dashboard draws a chip only for the reviewers a round picked, so a round that picked some of them settles
+  ([#352](https://github.com/jrcopeti/software-factory/pull/352)).
 - The first spec-writer of a job gets its header as the prompt, not "spec.md doesn't exist"
   ([#351](https://github.com/jrcopeti/software-factory/pull/351)).
 - The approve stage ignores a `decision.md` from an earlier round, one older than the round's reviews, and runs
