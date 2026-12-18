@@ -52,3 +52,27 @@ each define `NAME` with its own value, so they stay apart. Step 2 split the user
 helpers over several files, so step 1 now moves those helpers into `NextEnv`. And step 0 did not say
 that `same_tests.py` compares pairs of name and body, which matters because three test names are
 used in more than one class today.
+
+## 2026-12-18: step 0 built (#310)
+
+`tests/same_tests.py <ref> [--names]` compares the test methods at a git ref with the working tree.
+It reads `tests/test_*.py` directly in `tests/` at the ref through `git ls-tree` and `git show`, never
+checking anything out, and the same files on disk. In every class, at any depth, each function directly
+in the class body whose name starts with `test_` becomes a pair of its name and a sha256 of
+`ast.dump` of the whole function node, without line attributes. Decorators, arguments, body and
+docstring count; comments, blank lines and line numbers don't. The file and the class are not part of
+the pair.
+
+Both sides are multisets of pairs. Equal pairs cancel one for one, so a pair at the ref twice must be in
+the tree twice. For each name, the leftover ref pairs and leftover tree pairs are matched one to one in
+sorted order and each match prints `changed`. Leftover ref pairs print `missing`, leftover tree pairs
+print `new`. With `--names` the multisets hold names only, so it prints `missing` and `new` once per
+missing or extra copy and never `changed`.
+
+Each line is `<word> <name> (<file>, <class>)`, sorted: the tree location for `changed` and `new`, the
+ref location for `missing`. Nothing differing prints nothing. Exit 1 when a `changed` or `missing` line
+was printed, 0 otherwise (`new` alone exits 0), and 2 with one stderr line for an unknown ref or bad
+arguments, so a typo is never read as a changed test.
+
+`tests/test_repo_same_tests.py` runs a copy of the script in a temporary git repo and covers the plan's
+Done when (a) to (e) plus the unknown ref. Against `origin/main` the branch prints only `new` lines.
