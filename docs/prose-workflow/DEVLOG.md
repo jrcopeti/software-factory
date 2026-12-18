@@ -536,7 +536,7 @@ Fixed entry.
 
 ## 2026-12-18: step 11 built (#350)
 
-In `factory/lib/stages/approve.py`, `route` and `move` now read `decision.md` only when
+In `factory/lib/stages/approve.py`, `route` now reads `decision.md` only when
 `written_this_round` finds it newer than every `review-*.md` in the round's folder. An older one
 counts as absent, so `job next` names the approver and `job advance` to `approved` or
 `needs-human` is refused with `job.json` unchanged. With no reviews in the folder, `decision.md`
@@ -549,3 +549,6 @@ routes as before, and a fresh `APPROVE` with an escalate path that still asks fo
 `tests/test_cmd_resolve_check.py` gained a test of the failed label call and the second run. The
 stale-decision tests and the resolve-check test failed against the old code. `CHANGELOG.md` has a
 Fixed entry.
+The refusal the user sees for a stale decision is the route mismatch ("next picks approve, not
+approved", run: approver), not a message naming `decision.md`, because `job advance` checks the
+route before the move.
