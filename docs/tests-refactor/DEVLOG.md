@@ -188,3 +188,16 @@ Checks: `tests/same_tests.py origin/main` exits 0 and prints nothing. `python3 t
 
 Checks: `tests/same_tests.py origin/main` exits 0 and prints 4 `new` lines, all in `tests/test_repo_layout.py`.
 `python3 tests/run.py` ran 867 of 867 tests, 4 more than `origin/main`.
+
+## 2026-12-18: step 7 added (follow-up to step 5)
+
+- Step 5's spec-writer noted that `GuardScanTest` copies `factory/lib/*.py` but not `factory/lib/stages/`. The real
+  scans already reach `stages/`, because `lib_modules` uses `rglob`. Only the test's temp copy leaves it out, so no
+  test shows that a violation in a nested module is reported.
+- Step 7 copies `factory/lib/` whole, without `__pycache__`, and adds two tests that plant a `pr merge` call and a
+  forced push in the copy's `lib/stages/build.py`. The scans are not changed. The tests append to the real module, not
+  a made-up file, so they also prove the copy holds the folder.
+- No doc, ADR, glossary term, config or `CHANGELOG.md` change, and nothing for the owner: `tests/test_repo_guards.py`
+  is on neither `protected_paths` nor `escalate_paths`. Step 6 was already merged when the row was written.
+- The owner gave the number 7. `next-number.py` exits with "bad step number '0'" on this plan's step 0 row, with or
+  without a number, so it can't number rows here. The script is not changed in this step.
