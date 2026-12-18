@@ -16,9 +16,12 @@ a commit message copy a run of `brain.leak_words` words from the files `brain.ru
 
 The gate records each of its checks.sh runs in the job's events.jsonl (a `kind: "checks"` line
 with the commit sha, the checks key, the exit code and its source) when the worktree is clean and
-HEAD doesn't move during the run. The checks key hashes the main checkout's checks.sh and the
-values of the config.json keys it names. The gate reuses a recorded PASS for the same sha and key
-instead of running checks.sh again. It never reuses a failure.
+HEAD doesn't move during the run, no tracked file is marked skip-worktree or assume-unchanged, and
+sparse checkout is off. checks.md says when one of these kept a run from being recorded. The
+gate's git reads turn fsmonitor off, so a monitor hook can't hide an edit. The checks key hashes
+the main checkout's checks.sh and the values of the config.json keys it names. The gate reuses a
+recorded PASS for the same sha and key instead of running checks.sh again, under the same rule. It
+never reuses a failure.
 Recording is best effort: when events.jsonl can't be written, a stderr line says so and the run's
 result still stands.
 """
@@ -45,7 +48,8 @@ def die(msg):
 
 
 def git(worktree, *args):
-    res = subprocess.run(["git", *args], cwd=worktree, capture_output=True, text=True)
+    res = subprocess.run(["git", "-c", "core.fsmonitor=false", *args], cwd=worktree,
+                         capture_output=True, text=True, errors="replace")
     if res.returncode != 0:
         die(f"`git {' '.join(args)}` failed: {res.stderr.strip()}")
     return res.stdout
@@ -130,12 +134,26 @@ def tree_state(worktree):
             git(worktree, "status", "--porcelain", "--untracked-files=all"))
 
 
+def hidden_state(worktree):
+    """(reasons, files): why git may hide changes in the worktree, and the tracked files it marks.
+    The reasons are skip-worktree, assume-unchanged and sparse checkout; both are empty when none apply."""
+    entries = [(e[0], e[2:]) for e in git(worktree, "ls-files", "-v", "-z").split("\0") if e]
+    sparse = git(worktree, "config", "--bool", "--default", "false", "core.sparseCheckout").strip()
+    reasons = [reason for reason, found in (
+        ("skip-worktree", any(tag in "Ss" for tag, _ in entries)),
+        ("assume-unchanged", any(tag.islower() for tag, _ in entries)),
+        ("sparse checkout", sparse == "true")) if found]
+    return reasons, [path for tag, path in entries if tag in "Ss" or tag.islower()]
+
+
 def recorded_run(job_id, worktree, source):
-    """Run checks.sh and append a checks event to events.jsonl when the tree is clean and unchanged throughout."""
+    """Run checks.sh and append a checks event to events.jsonl when the tree is clean, unmarked and unchanged throughout."""
     key = checkskey.checks_key(CHECKS, CONFIG)
     head, status = tree_state(worktree)
+    hidden = hidden_state(worktree)
     code, log, seconds = run_checks(worktree)
-    if status == "" and tree_state(worktree) == (head, status):
+    if (status == "" and not hidden[0]
+            and tree_state(worktree) == (head, status) and hidden_state(worktree) == hidden):
         at = datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
         event = {"at": at, "kind": "checks", "sha": head, "key": key, "exit": code, "source": source}
         try:
@@ -164,7 +182,8 @@ def gate(job_id):
     commit = git(worktree, "rev-parse", "HEAD").strip()
     protected = protected_changes(worktree)
     leaks, leak_checked = leak_check(worktree, job)
-    reused = recorded_pass(job_id, commit, checkskey.checks_key(CHECKS, CONFIG))
+    reasons, marked = hidden_state(worktree)
+    reused = None if reasons else recorded_pass(job_id, commit, checkskey.checks_key(CHECKS, CONFIG))
     if reused:
         code = 0
         note = (f"checks.sh was not run again: a PASS was recorded for commit {commit} "
@@ -176,10 +195,13 @@ def gate(job_id):
     name = "checks"
     (round_dir / f"{name}.log").write_text(log)
     tail = "\n".join(log.rstrip().splitlines()[-TAIL:])
+    unrecorded = (f"The checks.sh run was not recorded: git can't vouch for the tree ({', '.join(reasons)})"
+                  if reasons else "")
     summary = [
         note if reused else f"checks.sh {'passed' if code == 0 else f'failed with exit {code}'} in {seconds}s",
         f"Protected paths: {'changed: ' + ', '.join(protected) if protected else 'none changed'}",
         *([f"Leak check: {'found ' + str(len(leaks)) if leaks else 'nothing found'}"] if leak_checked else []),
+        *([unrecorded] if reasons else []),
         f"Commit {commit[:7]}",
     ]
     (round_dir / f"{name}.md").write_text(
@@ -189,7 +211,10 @@ def gate(job_id):
         + ("\n".join(f"- {p}" for p in protected) if protected else "None changed.")
         + ("\n\n## Leak check\n" + ("\n".join(f"- {l}" for l in leaks) if leaks else "Nothing found.") if leak_checked else "")
         + (f"\n\n## checks.sh\n{note}\n" if reused else
-           f"\n\n## checks.sh\nExit {code} in {seconds}s. Last {TAIL} lines of {name}.log:\n\n```\n{tail}\n```\n")
+           f"\n\n## checks.sh\n"
+           + (f"{unrecorded}.\n" + ("Marked files, at most ten:\n" if marked else "")
+              + "".join(f"- {f}\n" for f in marked[:10]) + "\n" if reasons else "")
+           + f"Exit {code} in {seconds}s. Last {TAIL} lines of {name}.log:\n\n```\n{tail}\n```\n")
     )
     run = (f"checks.sh reused from the {reused.get('source')}'s PASS for {commit[:7]}" if reused
            else f"checks.sh exit {code} in {seconds}s")

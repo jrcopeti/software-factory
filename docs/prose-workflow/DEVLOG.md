@@ -504,3 +504,18 @@ exits 2 with a usage that no longer lists it. `CHANGELOG.md` was the builder's, 
 new Changed entry and Upgrading line, and the #264 entry now credits the gate with recording runs.
 The step's Docs to update row (README, threat model, ADR 2, ADR 9), plus the stale hook sentence
 in `templates/README.md`, went to the prose-writer.
+
+## 2026-12-18: step 10 built (#349)
+
+`factory/bin/gate` now runs every git call with `-c core.fsmonitor=false`, so a monitor hook that
+reports no changes can't make an edited tree look clean. A new `hidden_state` reads
+`git ls-files -v -z` for files marked skip-worktree (`S`) or assume-unchanged (a lowercase tag) and
+`core.sparseCheckout` from the worktree. When any of these apply, the gate skips the recorded-PASS
+lookup, runs `checks.sh`, records nothing, and `checks.md` says the run was not recorded, names
+each reason and lists up to ten marked files. `recorded_run` also checks the marks before and after
+the run, so a run that marks a file records nothing. A clean, unmarked tree records and reuses as
+before. `ChecksRecordTest` gained seven tests: for skip-worktree, assume-unchanged and sparse
+checkout, one that no event is written and `checks.md` names the reason, and one that a recorded
+PASS is not reused; and one with an fsmonitor hook that hides an edit. All seven failed against the
+old gate. `CHANGELOG.md` has a Fixed entry. The threat-model text (when the gate records and
+reuses, and the residual risk of ignored files) went to the prose-writer.

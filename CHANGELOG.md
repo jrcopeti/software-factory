@@ -160,6 +160,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- The gate no longer records or reuses a `checks.sh` run for a worktree with a file marked skip-worktree or
+  assume-unchanged, or with sparse checkout on, and its git reads ignore `core.fsmonitor`. `checks.md` says why
+  ([#349](https://github.com/jrcopeti/software-factory/pull/349)).
 - `job feedback` on a `needs-human` or `approved` job now sets the old `decision.md` aside as
   `decision-<N>.md`, so the approver runs again ([#268](https://github.com/jrcopeti/software-factory/pull/268)).
 - `job merge` syncs a PR that has no checks because it conflicts with its base, so a small conflict reaches the
