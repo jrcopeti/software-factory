@@ -55,22 +55,24 @@ class NoMergeTest(Env):
 
 
 class GuardScanTest(unittest.TestCase):
-    """The two scans above, run on a temp copy of factory/bin/ and factory/lib/*.py."""
+    """The two scans above, run on a temp copy of factory/bin/ and the whole factory/lib/ tree."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.factory = Path(tmp.name) / "factory"
         (self.factory / "bin").mkdir(parents=True)
-        (self.factory / "lib").mkdir()
         for src in (SOURCE / "factory" / "bin").iterdir():
             if src.is_file():
                 shutil.copy2(src, self.factory / "bin" / src.name)
-        for src in (SOURCE / "factory" / "lib").glob("*.py"):
-            shutil.copy2(src, self.factory / "lib" / src.name)
+        shutil.copytree(
+            SOURCE / "factory" / "lib",
+            self.factory / "lib",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
 
-    def add_to_lib(self, text):
-        with open(self.factory / "lib" / "config.py", "a") as f:
+    def add_to_lib(self, text, name="config.py"):
+        with open(self.factory / "lib" / name, "a") as f:
             f.write(text)
 
     def test_unmodified_copy_reports_nothing(self):
@@ -90,6 +92,18 @@ class GuardScanTest(unittest.TestCase):
     def test_forced_push_in_lib_is_reported(self):
         self.add_to_lib('\ndef sneak():\n    git("push", "--force", "origin")\n')
         self.assertEqual(len(force_problems(self.factory)), 1)
+
+    def test_pr_merge_in_a_stages_module_is_reported(self):
+        self.add_to_lib('\ndef sneak():\n    gh("pr", "merge", "1")\n', "stages/build.py")
+        problems = merge_problems(self.factory)
+        self.assertEqual(len(problems), 1)
+        self.assertTrue(problems[0].startswith("lib/stages/build.py:"), problems)
+
+    def test_forced_push_in_a_stages_module_is_reported(self):
+        self.add_to_lib('\ndef sneak():\n    git("push", "--force", "origin")\n', "stages/build.py")
+        problems = force_problems(self.factory)
+        self.assertEqual(len(problems), 1)
+        self.assertTrue(problems[0].startswith("lib/stages/build.py:"), problems)
 
     def test_rebase_in_lib_is_reported(self):
         self.add_to_lib('\ndef sneak():\n    git("rebase", "origin/main")\n')
