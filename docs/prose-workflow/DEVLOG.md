@@ -437,3 +437,53 @@ Round 1's adversarial review found the test still passed with the rule moved out
 the section every mode reads, and that the #243 rewording dropped a fact that still ships. Round 2
 reads brief mode from its own heading and fails on a "makes false" anywhere else in the prompt body,
 and the #243 entry again says a `job brief-add` for a prose file the spec missed adds it to `owners.prose`.
+
+## 2026-12-18: follow-up steps 9 to 18 planned
+
+The owner asked for every Open item to be checked against the code and the jobs run since step 5.
+Reading `events.jsonl` for jobs 079 to 102 showed a fault that wasn't on the list: of 58 gate runs
+none reused a recorded PASS, and 49 ran `checks.sh` on a commit and key the stop hook also passed,
+about 4.7 hours of repeated runs. In job 098 the builder's `SubagentHandback` call delivered its
+report at 18:36:54, the orchestrator moved the job to `gate` at 18:37:11, and the hook's record was
+written at 18:38:51. The report reaches the orchestrator before the stop hook starts, so the gate
+always began first. No hook run failed in those jobs.
+
+The same jobs showed that no round ran fewer reviewers than round 1, that none of 54 findings was
+`[prose]`, and that none of the feedback on jobs with prose files was about prose only. Jobs 087,
+090, 091, 092 and 098 ran build-only in one round, and 094 and 100 ran builder, prose-writer, gate
+and reviewers in one round. The first prompt of each of the 103 spec-writer spawns was read: 13 of
+them, in jobs 037 to 071, said `Branch: see job.json`, because the header was written before the
+`intake → spec` move created the branch. None since job 072 did.
+
+The grill settled these:
+
+- The hook's run goes and the gate is the one runner (step 9). A lock that made the gate wait for
+  the hook was turned down: on a hook failure the builder would go back to work in the worktree
+  the gate was waiting to check.
+- A recorded run needs a tree git can vouch for (step 10). Running the checks in a fresh worktree
+  of the commit was turned down, because a target project's checks need its installed dependencies.
+- The approve stage ignores a `decision.md` older than the round's reviews (step 11).
+- An unreadable PR body gives no verdict, and the orchestrator retries the gate once (step 12).
+- Feedback is routed by tag, and all-`[prose]` feedback skips the builder (step 14). The owner
+  asked for this one; the jobs so far gave no case of it.
+- The smoke runs stay three live runs, on copies of real files under `smoke/`, and move to the end
+  as step 18. Issue #256, filed for the old step 9, becomes the new step 9 when the issues are
+  synced. The owner adds the queue label to it by hand, since the sync never adds the label to
+  an existing issue.
+
+Open is cut to the two items that need jobs in a container: the forged checks record and the
+process left running during a checks run. The rest went four ways:
+
+- Steps 9 to 15 close the items they were written for. Step 15 covers the spec-writer only: the
+  retry line a reviewer gets on its first spawn stays, because the rule that sends a missing
+  review to `needs-human` reads it, and SKILL.md already gives a first spawn the usual header.
+- Two faults that only show in a round with fewer reviewers became steps 16 and 17: a base merge
+  that drops the branch's change, and the dashboard's chips. No such round has run yet, but step 14
+  makes one reachable on purpose.
+- Three needed no work: the `gh pr list` calls (up to three, on the one move that first records
+  the PR, none after), the in-memory `_moves` queue (each `job` command is one process), and step
+  6's re-run wording (ADR 9 already says one re-run per agent, and a done row isn't reworded).
+- Four were notes, not work: the claim-preservation check (an idea for a later epic), SHA-256
+  support (`preflight` refuses such a repository), a smoke run that forces a `[prose]` finding (no
+  run can, and step 4b's tests cover the route), and ignored files in the gated tree, which step
+  10 writes into the threat model.

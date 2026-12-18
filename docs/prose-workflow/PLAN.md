@@ -7,7 +7,7 @@ checked before build, the reviewers tag their findings, `checks.sh` runs once pe
 failure costs a fix pass, not a round. This fixes what jobs 072 (step 34, #243) and 073 (step 34a,
 #245) showed.
 
-**Done when:** steps 1 to 8 are merged and the three smoke runs in step 9 pass: each reaches
+**Done when:** steps 1 to 17 are merged and the three smoke runs in step 18 pass: each reaches
 `approved` or `merged`, and its `events.jsonl` matches ADR 9's route table.
 
 ## Decisions
@@ -18,13 +18,18 @@ failure costs a fix pass, not a round. This fixes what jobs 072 (step 34, #243) 
   or a script such as `factory/bin/gate`) and the prompt line to send. `advance <id>` with no
   target takes what `next` picked, and `resolve-check` uses the same route function. Only these
   moves are made outside it, by the owner's commands or the orchestrator's retry rule: `→ merged`,
-  `→ rejected` (`job reject`), `→ build` from needs-human or approved (`job feedback`),
+  `→ rejected` (`job reject`), `→ build` or `→ prose` from needs-human or approved (`job feedback`),
   `approved → needs-human` (a closed PR or a reason), `needs-info → intake` (`job queue`, on the
   author's reply), and `review → needs-human` for a review still missing or malformed after one resume and one respawn.
   ADR 9 has the same list.
 - **Tags, never guesses.** Criteria carry `[build]` or `[prose]` (step 34a), and so does every
   review finding. Nothing is routed from a path found in free text, so step 34a's `mentions_path`
   gate-failure rule goes.
+- **Owner feedback is routed by tag too** (step 14). Feedback written as numbered items that each
+  start with `[build]` or `[prose]` goes to the prose-writer alone when every item is `[prose]`,
+  and to the builder when one is `[build]`. `job feedback` records the `[prose]` items as
+  brief-add entries. Feedback with no tagged item goes to the builder, as before, and the
+  orchestrator adds no tag the owner didn't write.
 - **Prose work means the prose-writer's inputs changed since it last ran.** It is any one of:
   (A) in a job with prose files, the prose-writer has never run (round 1, or a later round when a
   blocked build kept it from running), or a review in any round since its last run has a `[prose]`
@@ -38,8 +43,19 @@ failure costs a fix pass, not a round. This fixes what jobs 072 (step 34, #243) 
 - **The spec check is mechanical:** exact tags, a `Verify:` clause on every criterion, `[prose]`
   criteria only with prose files and at least one with them, and `## Files` agreeing with the Docs
   brief. No judgement agent. A refusal resumes the spec-writer once, as today.
-- **One full `checks.sh` per commit:** the builder's stop hook runs it and records the result, the
-  gate reuses a PASS for the same key, and the prose-writer never runs it.
+- **One full `checks.sh` per commit, run by the gate** (step 9). The gate records each run and
+  reuses a PASS for the same commit and key. The builder and the prose-writer never run the full
+  suite. Step 5's stop hook goes: a builder's report reaches the orchestrator before its stop hook
+  starts, so the gate always began before the hook's record existed and no run was ever reused.
+- **The gate records and reuses a run only for a tree git can vouch for** (step 10): no file marked
+  skip-worktree or assume-unchanged, no sparse checkout, and `core.fsmonitor` off for the gate's
+  own git calls. A fresh worktree per run was turned down, because a target project's checks need
+  its installed dependencies.
+- **A gate that can't check gives no verdict** (step 12). When the PR body can't be read, the gate
+  exits 2 and writes no `checks.md`, as it does when a git command fails. The orchestrator runs it
+  once more, then stops the job. It is never a FAIL, so a `gh` outage costs no fix pass.
+- **A `decision.md` counts only in the round it was written for** (step 11): the approve stage
+  ignores one older than the round's reviews.
 - **A gate failure is a fix pass inside the round,** up to `max_fix_passes`. It is pinned on the
   files changed since the last commit with a recorded PASS under the current key: only prose files goes to the
   prose-writer, anything else or nothing goes to the builder. Rounds count review rounds only.
@@ -47,9 +63,11 @@ failure costs a fix pass, not a round. This fixes what jobs 072 (step 34, #243) 
   run can be checked against the route table without trusting an agent's account.
 - **The prose-writer fixes stale claims:** a claim in its `prose.files` that the branch makes false
   is fixed, even when the brief doesn't name it.
-- **Each step runs alone,** with no other job in flight: every step but 9 changes `factory/bin/job`
-  or an agent prompt, and the running factory is main's code. Step 4a lands before 4b so the
-  orchestrator that builds 4b already has a tested route function.
+- **Each step runs alone,** with no other job in flight: every step but 18 changes `factory/bin/job`,
+  `factory/lib/`, `factory/bin/gate`, `factory/dashboard.html` or an agent prompt, and the running factory is main's code.
+  Step 4a lands before 4b so the orchestrator that builds 4b already has a tested route function.
+- **Steps 9 to 18 run in order, after the tests-refactor epic's steps 5 and 6 are merged,** since
+  each adds tests to files that epic renames.
 - **Steps 33 and 33a are not part of this epic.**
 
 ## Steps
@@ -66,16 +84,30 @@ failure costs a fix pass, not a round. This fixes what jobs 072 (step 34, #243) 
 | 6a | Feedback sets the old decision aside | `job feedback` moves a `needs-human` or `approved` job back to build (`factory/bin/job`, the `old in {"needs-human", "approved"}` branch of `advance`), but it leaves the old `decision.md` in place. The `approved → gate\|prose` branch renames it to `decision-<round>.md` so the approver writes a new one; the feedback branch doesn't.<br>When that job reaches `approve` again, `job next` reads the stale first line: a stale `ESCALATE` makes it pick `needs-human` with `run: none`, so the approver never runs and `advance` posts the old decision on the PR; a stale `APPROVE` makes it pick `approved` without a new approval.<br>Seen on job 080 (#253, PR #266): round 3 escalated, the owner sent feedback, rounds 4–6 passed review, and `job next` in `approve` skipped the approver. The stale file was renamed to `decision-3.md` by hand to get past it.<br>Fix: in the feedback branch, rename `decision.md` to `decision-<round>.md`, as the `approved → gate\|prose` branch does, but only after the move's git, gh and save steps succeed. | (a) a test: a needs-human job with an ESCALATE `decision.md`, sent back with `job feedback`, has `decision-<N>.md` and no `decision.md` after `advance … build`; after its next review round passes, `job next` in `approve` names the approver<br>(b) the same for an `approved` job with an APPROVE `decision.md`: `job next` in `approve` names the approver instead of picking `approved`<br>(c) `bash factory/checks.sh` passes | | done 2026-12-16 (#268) |
 | 7 | Fewer reviewers | (a) **pick**: the route function names every routed reviewer in round 1 and in any round where a file outside `owners.prose` changed since the last round's head, leaving out files a merge from the base brought in (as `round_prose_files` does). In a round where only prose files changed, it names `spec` plus each reviewer whose last-round verdict was `VERDICT: CHANGES`, whatever its finding tags, so an unfixed `[build]` finding is always re-checked<br>(b) **reviews**: `advance gate → review` sets `job.reviews` to those reviewers only, and `check_reviews_done`, `missing_reviews` and `malformed_reviews` read that set | (a) tests: a prose-only round 2 lists `spec` and the reviewers that said CHANGES; a round 2 that changed code lists every routed reviewer; a round whose only non-prose changes came from a base merge counts as prose-only<br>(b) a test: a reviewer with a `[build]` finding is named in round 2 even when the builder committed no code<br>(c) a test: `advance review → approve` passes with only the picked reviews present<br>(d) `bash factory/checks.sh` passes | | done 2026-12-16 (#269) |
 | 8 | Stale claims | (a) **rule**: `.claude/agents/prose-writer.md` (brief mode) reads every file in `prose.files` for claims the branch diff makes false, fixes them even when the brief doesn't name them, and lists each under `## Changes` in `prose.md`. `factory/conventions.md` Public prose states the rule<br>(b) **changelog**: the step's Docs brief asks the prose-writer to make `CHANGELOG.md`'s `## Unreleased` describe only what ships: the #243 entry no longer describes the `## Docs brief addendum` as current behaviour | (a) `grep -n "makes false" .claude/agents/prose-writer.md` prints the stale-claim rule, and it says the fix applies even when the brief doesn't name the claim<br>(b) in `CHANGELOG.md`'s `## Unreleased` section, "addendum" appears only in Upgrading lines about jobs from before step 34a<br>(c) `bash factory/checks.sh` passes | | done 2026-12-16 (#270) |
-| 9 | Smoke runs | (a) **build only**: an issue that changes only a file under `smoke/` with no prose files: the job reaches `approved` or `merged` and the prose-writer is never spawned<br>(b) **prose, clean**: an issue that changes a `smoke/` file and a `smoke/` prose file: round 1 runs builder, prose-writer, gate and every routed reviewer, and the job is approved in round 1 or 2<br>(c) **prose feedback**: a third issue like (b), with `auto_merge` unable to merge it before feedback (the owner sends feedback while it is in `needs-human` or `approved` and unmerged): feedback about the prose only, the next round's builder passes it with `brief-add` and changes no code, the prose-writer runs, and `next` names `spec` and only the reviewers that said CHANGES<br>(d) **record**: the DEVLOG gets one entry with each run's job id, rounds, fix passes, agents spawned, `checks.sh` runs and cost, taken from `events.jsonl` | (a) three jobs reached `approved` or `merged`<br>(b) for each run, every `advance` event out of `build`, `prose`, `gate` or `review` in `events.jsonl` matches a row of ADR 9's route table, and no `checks.sh` run repeats a sha and key that already passed | | todo |
+| 9 | The gate runs checks alone | (a) **hook**: remove the `hooks:` block from `.claude/agents/builder.md` and the `--hook` mode from `factory/bin/gate` (the `hook` function and its usage line). `gate --hook` exits 2 with the usage text<br>(b) **record and reuse**: `factory/bin/gate <id>` still records each `checks.sh` run in `events.jsonl` and reuses a recorded PASS for the same sha and key, so a second gate on one commit doesn't run `checks.sh` again<br>(c) **prompt**: `.claude/agents/builder.md` says the gate runs the full `checks.sh` after the builder hands back, and drops the sentences about the hook's run and its failure report. The builder still runs only the tests it touches<br>(d) **tests**: the hook tests in `tests/test_gate.py` go. A test that needs a recorded PASS gets it from a gate run or writes the event line itself | (a) `grep -rn -e "def hook" -e "stop_hook_active" factory/bin .claude/agents` prints nothing<br>(b) `grep -n "^hooks:" .claude/agents/builder.md` prints nothing<br>(c) a test: `gate` on sha X runs a fake `checks.sh` that counts its runs once and writes `GATE: PASS`; a second `gate` on X writes `GATE: PASS` and the count is still 1<br>(d) a test: `gate --hook` exits 2<br>(e) `bash factory/checks.sh` passes | | todo |
+| 10 | No record from a tree git can't vouch for | (a) **fsmonitor**: every git call `factory/bin/gate` makes to read the worktree's state passes `-c core.fsmonitor=false`<br>(b) **hidden changes**: the gate neither records a `checks.sh` run nor reuses a recorded PASS when `git ls-files -v` shows a file marked skip-worktree or assume-unchanged, or when sparse checkout is on in the worktree. It still runs `checks.sh` and writes its verdict<br>(c) **report**: `checks.md` then says the run was not recorded, with the reason and up to ten of the marked files | (a) tests: with a tracked file marked skip-worktree, with one marked assume-unchanged, and with sparse checkout on, a `gate` run writes a verdict, appends no `checks` event, and `checks.md` names the reason<br>(b) a test: in each of those three states a recorded PASS for HEAD is not reused (the counting fake `checks.sh` runs)<br>(c) a test: with `core.fsmonitor` set in the worktree to a command that reports no changes, and a tracked file edited, no `checks` event is appended<br>(d) a test: an unmarked, clean worktree records and reuses as before<br>(e) `bash factory/checks.sh` passes | | todo |
+| 11 | A decision never outlives its round | (a) **fresh**: in `factory/lib/stages/approve.py`, `route` and `move` count a `decision.md` as absent unless it was written after every `review-*.md` in the round's folder, the rule `written_this_round` already applies to `build.md` and `prose.md`. `job next` then names the approver, and `advance` to `approved` or `needs-human` is refused<br>(b) **late rename**: the `approved → gate` and `approved → prose` branch in `factory/lib/stages/waiting.py` renames `decision.md` with `rename_after_save`, so a failed git or gh call in the move leaves it in place | (a) tests: for a job in `approve` whose `decision.md` starts with `APPROVE` and is older than the round's reviews, `job next` names the approver and `advance <id> approved` is refused with `job.json` bytes unchanged; the same for `ESCALATE` and `needs-human`<br>(b) a test: a `decision.md` written after the round's reviews routes as before, for both first lines<br>(c) a test: an approved job with an accepted small-conflict merge, whose label call fails during `job resolve-check`, still has `decision.md` and is still `approved`; a second `resolve-check` moves it on<br>(d) `bash factory/checks.sh` passes | | todo |
+| 12 | The gate's verdict and report | (a) **no verdict**: when the PR body can't be read for the leak check, `factory/bin/gate` exits 2 with a `gate:` line on stderr before it runs `checks.sh`, and writes no `checks.md`. It is no longer a leak finding<br>(b) **retry**: `.claude/skills/factory/SKILL.md` says a gate that exits 2 is run once more, and after a second exit 2 the orchestrator reports the gate's message and stops that job<br>(c) **report**: `checks.md`, `checks.log` and the `GATE:` line print no value read from `events.jsonl`. The reuse note names only the commit<br>(d) **recovery**: for an accepted resolver merge that was gated but not pushed, `job next` prints `run: factory/bin/job resolve-check <id>`, and its "report it and stop" note goes. SKILL.md's small-conflict `gate` bullet says the same<br>(e) **sync-base**: `sync_with_base` in `factory/lib/syncbase.py` runs the gate once more when it exits 2. After a second exit 2 it resets the worktree to the head it had before the merge and refuses with the gate's message, and the job's stage is unchanged. Only a gate FAIL hands the job to the owner | (a) a test: with a fake `gh` that fails `pr view`, `gate` exits 2, the round folder has no `checks.md`, the counting fake `checks.sh` never ran, and `job next` still names `factory/bin/gate <id>`<br>(b) a test: a recorded PASS whose `source` holds a blank line and a `## Protected paths` heading is reused, and `checks.md` has one `## Protected paths` heading and none of that text<br>(c) a test: for a merge gated but not pushed, `job next` names `resolve-check`, and running it pushes the merge and the job reaches `review`<br>(d) `grep -n "report it and stop" factory/lib/stages/gate.py` prints nothing<br>(e) a test in `tests/test_skill_factory.py` finds the retry rule in SKILL.md<br>(f) a test: `job sync-base` on an approved job whose merge is clean, with a fake `gh` that fails `pr view` once, pushes the merge; with one that always fails, the job is still `approved`, HEAD is the head from before the merge and nothing is pushed<br>(g) `bash factory/checks.sh` passes | | todo |
+| 13 | Save order | (a) **order**: `save` in `factory/lib/store.py` writes the temp `job.json`, appends the moves to `events.jsonl`, then replaces `job.json` with the temp file. A failed temp write or a failed append refuses with `job.json` unchanged and no temp file left, and a failed temp write appends no event<br>(b) **docstring**: `save`'s docstring states the order and what each failure leaves | (a) a test: with a directory at `job.tmp` in the job folder, `job advance` exits non-zero, `events.jsonl` has no new line and `job.json` bytes are unchanged<br>(b) a test: with `events.jsonl` unwritable, `job advance` exits non-zero, `job.json` bytes are unchanged and the job folder has no `job.tmp`<br>(c) `bash factory/checks.sh` passes | | todo |
+| 14 | Feedback by tag | (a) **format**: `job feedback` reads numbered items. When one starts with a `[...]` tag, every numbered item must start with exactly `[build]` or `[prose]`, and a `[prose]` item must name a file in the job's `owners.prose`. A refusal names the item, writes no feedback file and leaves `job.json` unchanged. Feedback with no tagged item is untagged and goes to the builder, as before<br>(b) **prose only**: when every item is `[prose]`, `job feedback` moves the job from `needs-human` or `approved` to `prose`: a new `needs-human → prose` transition and a wider `approved → prose`, both exempt moves that only `job feedback` makes. The move starts a new round with a fresh round budget, sets the old `decision.md` aside, appends each item to `brief_add` as one line, calls `start_prose` and writes `brief-add.md`. `job next` names the prose-writer<br>(c) **unfinished build**: all-`[prose]` feedback goes to `build`, as mixed feedback does, when the job has no PR or its `build.md` doesn't start with `STATUS: READY`, so a job parked by a blocked build never reaches the gate without a builder run<br>(d) **mixed**: with a `[build]` item the job goes to `build`, and `job feedback` still appends the `[prose]` items to `brief_add`, so the round's prose stage gets them without the builder<br>(e) **pick**: in a prose-only round, `pick_reviewers` in `factory/lib/reviews.py` names `spec`, each reviewer that said CHANGES last round, and each reviewer picked last round whose review is missing or malformed, so feedback on a job parked for a missing review never skips that reviewer<br>(f) **prompts**: `.claude/agents/builder.md` says the builder handles only the `[build]` items of tagged feedback, and passes prose feedback with `brief-add` only when the feedback is untagged. SKILL.md's feedback bullet gives the format and says the orchestrator passes the owner's tags as written and adds none | (a) tests in `tests/test_cmd_feedback.py`: all-`[prose]` feedback on a `needs-human` job and on an `approved` job leaves the job in `prose` one round later, with the items in `brief-add.md`, `job next` naming the prose-writer and the move in `events.jsonl`<br>(b) a test: mixed feedback leaves the job in `build` with the `[prose]` items in `brief_add`, and after the builder's READY `job next` names the prose-writer<br>(c) a test: feedback with numbered items and no tag goes to `build` and adds nothing to `brief_add`<br>(d) tests: `[docs]`, an untagged item beside a tagged one, a `[prose]` item naming no `owners.prose` file, and a `[prose]` item on a job with no prose files are each refused, naming the item, with no feedback file and `job.json` bytes unchanged<br>(e) a test: after the prose-only round's gate passes on a job whose last reviews all passed, `job next` names only `reviewer-spec`<br>(f) a test: all-`[prose]` feedback on a job parked in `needs-human` by a `STATUS: BLOCKED` round-1 build, with no PR, leaves the job in `build` with the items in `brief_add`<br>(g) a test: a job parked in `needs-human` because `review-security.md` was missing gets all-`[prose]` feedback, and after the prose round's gate passes `job next` names `reviewer-spec` and `reviewer-security`<br>(h) `bash factory/checks.sh` passes | | todo |
+| 15 | The first spec-writer prompt | (a) **prompt**: for a job in `spec` with no `spec.md`, `job next` prints `prompt: <header>` and not the spec check's refusal. A `spec.md` that fails the check still prints the refusal<br>(b) **header**: SKILL.md's Spawning agents section says the header is filled from `job.json` after `job advance` made the move `job next` named, because the `intake → spec` move creates the branch and the worktree<br>(c) **retry**: SKILL.md's Retries rule says a spec-writer that returns with no `spec.md` is spawned once more with the header, and after a second return with no `spec.md` the orchestrator stops the job and tells the owner | (a) a test: right after `advance` moves a job into `spec`, `job next` prints `run: spec-writer` and `prompt: <header>`<br>(b) a test: with a `spec.md` that has an untagged criterion, `job next` prints the refusal as the prompt<br>(c) a test in `tests/test_skill_factory.py` finds the header rule and the no-`spec.md` retry rule in SKILL.md<br>(d) `bash factory/checks.sh` passes | | todo |
+| 16 | A base merge that drops the branch's change | (a) **pick**: when `pick_reviewers` asks which files a round changed, a file a merge of the base brought in is left out only when the branch side of the merge had not changed it since the merge base. A file both sides changed, where the merge kept the base's version, counts as a change of the round, so a round with such a file outside `owners.prose` gets every routed reviewer<br>(b) **builder check**: `round_prose_files` in `factory/lib/owners.py` keeps today's rule, so a builder whose merge of the base kept the base's version of a prose file is not refused at `build → gate` | (a) a test in `tests/test_stage_review_reviewers.py`: the base and the branch both changed a code file in an earlier round, the round's merge of the base keeps the base's version, and nothing else outside `owners.prose` changed: `job next` names every routed reviewer<br>(b) a test: a file only the base changed, brought in by the round's merge, still leaves the round prose-only<br>(c) a test: the base and the branch both changed a file in `owners.prose`, the builder's merge keeps the base's version, and `advance` from `build` is not refused for prose edits<br>(d) `bash factory/checks.sh` passes | | todo |
+| 17 | Dashboard chips for the picked reviewers | (a) **current round**: once the round has reached `review`, `factory/dashboard.html` draws one chip for each reviewer in `job.reviews`, not for every reviewer in `job.agents.reviewers`. Before that it draws the routed reviewers, as today<br>(b) **earlier rounds**: an earlier round draws a chip only for each reviewer that has a review file in that round's folder<br>(c) **settled**: a round shows as settled when every chip it draws has a verdict | (a) a test in `tests/test_dashboard_browser.py`: a job whose round 1 has every routed review and whose round 2 picked only `spec` shows every chip in round 1, one chip in round 2, and round 2 as settled once `review-spec.md` has a verdict<br>(b) a test: a job in round 1's `review` with one review still missing shows that chip as pending and the round as not settled<br>(c) `bash factory/checks.sh` passes | | todo |
+| 18 | Smoke runs | (a) **build only**: an issue that copies `factory/lib/reports.py` to `smoke/reports.py`, adds one small function and a test for it in `smoke/test_reports.py`, with no prose files. The issue says `smoke/` is outside `factory/checks.sh` on purpose and the builder runs `python3 -m unittest smoke/test_reports.py` itself, and issues (b) and (c) say the same: the job reaches `approved` or `merged` and the prose-writer is never spawned<br>(b) **prose, clean**: a second issue, after (a) is merged, that adds another function with its test and a `smoke/README.md` describing the module: round 1 runs builder, prose-writer, gate and every routed reviewer, and the job is approved in round 1 or 2<br>(c) **prose feedback**: a third issue like (b), after (b) is merged, kept unmerged once approved: the owner sends feedback with only `[prose]` items about `smoke/README.md`, the job goes to `prose` with no builder, then gate, then a review by `spec` alone when every review had passed<br>(d) **record**: the DEVLOG gets one entry with each run's job id, rounds, fix passes, agents spawned, `checks.sh` runs and cost, taken from `events.jsonl` | (a) three jobs reached `approved` or `merged`<br>(b) for each run, every `advance` event out of `build`, `prose`, `gate`, `review`, `needs-human` or `approved` in `events.jsonl` matches a row of ADR 9's route table or one of its exempt moves, and no `checks.sh` run repeats a sha and key that already passed<br>(c) run (c)'s `events.jsonl` has a move into `prose` from `approved` or `needs-human` and no move into `build` after it | | todo |
 
 ## Needs the owner
 
 - **Before step 6 is queued:** add `max_fix_passes` to `factory/config.json` (a protected path). The
   builder adds it to `templates/config.json` and its README row.
-- **Before step 9:** add a `smoke/` prose path to `prose_paths` in `factory/config.json`, so the
+- **Before step 9 is queued:** merge the tests-refactor epic's steps 5 and 6.
+- **After the issues are synced:** add the `labels.queue` label to #256 by hand. It was filed for the
+  smoke runs with `--no-factory`, the sync makes it step 9, and the sync never adds the label to an
+  existing issue. The sync runs with `--no-factory 18`.
+- **Before step 18:** add a `smoke/` prose path to `prose_paths` in `factory/config.json`, so the
   smoke issues have a prose file that isn't public prose.
-- **Step 9:** file and run the three smoke issues, and send the feedback in (c). It is filed with
-  `--no-factory`.
+- **Step 18:** file and run the three smoke issues one after the other, keep run (c) unmerged once
+  it is approved (auto-merge off for that run), and send its `[prose]` feedback. The step is filed
+  with `--no-factory`.
 - **Each step:** run it with no other job in flight, and merge it.
 
 ## Docs to update
@@ -91,6 +123,15 @@ failure costs a fix pass, not a round. This fixes what jobs 072 (step 34, #243) 
 | 6 | `GLOSSARY.md`, `CHANGELOG.md`, `templates/README.md` | A Fix pass entry; the Brief-add entry drops the gate-failure sentence; the `max_fix_passes` key. |
 | 7 | `CHANGELOG.md` | Later rounds run fewer reviewers. |
 | 8 | `CHANGELOG.md` | The stale-claim rule; the #243 entry reworded. |
+| 9 | `README.md`, `docs/threat-model.md`, `docs/adr/0002-installed-by-copy.md`, `docs/adr/0009-each-round-runs-only-the-work-it-has.md`, `CHANGELOG.md` | The builder has no stop hook and the gate is the one runner of `checks.sh`; ADR 9's checks rule, diagram and budget say so. An Upgrading line: an update removes the hook. |
+| 10 | `docs/threat-model.md`, `CHANGELOG.md` | When the gate records and reuses a run. The threat model says what the gate still trusts: a file excluded through `.gitignore` or `.git/info/exclude` never shows in `git status`, so a run can depend on a file the commit doesn't hold. |
+| 11 | `CHANGELOG.md` | The approve stage ignores a `decision.md` from an earlier round. |
+| 12 | `GLOSSARY.md`, `CHANGELOG.md` | The Gate entry says a gate that can't check gives no verdict; the retry rule. |
+| 13 | `CHANGELOG.md` | The order `save` writes in. |
+| 14 | `GLOSSARY.md`, `docs/adr/0009-each-round-runs-only-the-work-it-has.md`, `README.md`, `CHANGELOG.md` | A Feedback tag entry; the Brief-add entry says `job feedback` appends entries too; ADR 9's "owner feedback on prose" row and its exempt-move list. |
+| 15 | `CHANGELOG.md` | The first spec-writer prompt. |
+| 16 | `CHANGELOG.md` | A base merge that drops the branch's change counts as a change of the round. |
+| 17 | `CHANGELOG.md` | The dashboard draws a chip only for the reviewers a round picked. |
 
 Each step's spec puts its rows in `## Files`. Rows for files in `prose_paths` also get a Docs brief
 heading, and the prose-writer writes them; the builder writes the rest.
@@ -99,90 +140,14 @@ is specced, the step's spec names the file where it lives then.
 
 ## Open
 
-- **Claim-preservation check:** a mechanical check that the prose-writer changed no claim it didn't
-  list. Left out of this epic.
-- **Owner feedback routed by tag:** feedback could carry `[build]` and `[prose]` tags like a review,
-  so prose-only feedback skips the builder. Today it goes to the builder, who passes it with
-  `brief-add`.
-- **A deterministic smoke for a `[prose]` finding:** step 9 can't force a reviewer to raise one, so
-  the prose-only round with no builder is covered by step 4b's tests, not a live run.
-- **Two `gh pr list` calls per move:** each `job advance` looks up the PR twice. One lookup per
-  move would do. Found in step 4b's review (#263).
-- **The in-memory `_moves` queue:** `advance` queues each move in a module-level list and `save`
-  writes it to `events.jsonl`. A move that is never saved stays queued in that process. Found in
-  step 4b's review (#263).
-- **An event without its move:** `save` appends the event before it writes `job.json`, so if the
-  `job.json` write fails, `events.jsonl` records a move the job never made. The other order lost
-  the event instead. Found in step 4b's review (#263).
-- **"Gated but not pushed" recovery:** SKILL.md's small-conflict `gate` bullet, `job next`'s
-  "report it and stop" line and `resolve-check`, which reruns the gate and pushes from `gate`,
-  describe the recovery of an unpushed resolver merge slightly differently. Found in step 4b's
-  review (#263).
-- **A retry prompt on the first spawn:** right after `job advance` moves a job into `spec` or
-  `review`, `job next` prints a retry prompt as if an agent had already run: "spec.md doesn't
-  exist" for the spec-writer, and "Write round-N/review-<r>.md now." for each reviewer. Before the
-  move it prints the usual `<header>` line. `job next` can't tell "no agent has run yet" from "the
-  agent ran and wrote nothing", so the orchestrator has to send the usual header on a first spawn.
-  Found in step 5's run (#264).
 - **A forged checks record:** `factory/bin/gate` skips `checks.sh` when `events.jsonl` holds a
   `kind: "checks"` PASS for the same sha and key, and any agent with Bash can append such a line to
-  its job's file. An agent that sets PATH or the environment for its own stop hook can also get an
-  honest-looking PASS. The builder already controls the worktree, and CI still runs `checks.sh` on
-  the PR, so a forged line can't merge a red branch unseen, but the factory gate's PASS then proves
-  less than it says. A fix could keep the records out of the agents' reach, or sign them. Found in
-  step 5's review (#264).
-- **A forged `source` in the gate's report:** the gate writes a reused record's `source` into
-  `checks.md`, `checks.log` and its `GATE:` line without checking it. A JSON string can hold `\n`,
-  so a forged line can add a fake section, such as `## Protected paths` "None changed.", that the
-  reviewers and the approver read. `job`'s header parsing stops at the first blank line, so the
-  `GATE:` and `COMMIT:` values can't be faked. Accepting only `"hook"` or `"gate"` and treating
-  anything else as no match would close it. Found in an extra security review of step 5 (#264).
-- **A clean tree that hides changes:** the hook and the gate record a run when
-  `git status --porcelain --untracked-files=all` prints nothing, but status stays empty for a file
-  marked `--skip-worktree` or `--assume-unchanged` and then edited, for paths a sparse checkout
-  leaves off disk, for files excluded through `.git/info/exclude` or `.gitignore`, and when
-  `core.fsmonitor` reports no change. So a recorded PASS can come from a run that didn't test the
-  commit. The gate had the same blind spot before step 5, but the record now stands in for a
-  later run. A fix could refuse to record when `git ls-files -v` shows those flags or sparse
-  checkout is on, or run the checks in a fresh `git worktree add --detach <sha>`. Found in an
+  its job's file. The builder already controls the worktree, and CI still runs `checks.sh` on the
+  PR, so a forged line can't merge a red branch unseen, but the factory gate's PASS then proves
+  less than it says. A fix needs the records out of the agents' reach, which waits for the epic
+  that runs jobs in a container. Found in step 5's review (#264).
+- **A builder process still running during the gate's run:** the tree is compared only before and
+  after a `checks.sh` run. A process the builder left in the background (a test run, a file
+  watcher) can change a tracked file mid-run and restore it, and the PASS still counts. Today only
+  the agents' "still running" rule guards it. It waits for the same container epic. Found in an
   extra security review of step 5 (#264).
-- **A builder process still running during the hook's run:** the hook's `checks.sh` run happens
-  while the builder's session is alive, and the tree is compared only before and after the run.
-  A process the builder left in the background (a test run, a file watcher) can change a tracked
-  file mid-run and restore it, and the PASS still counts. Today only the agents' "still running"
-  rule guards it. Found in an extra security review of step 5 (#264).
-- **A `gh` outage costs a fix pass:** when the PR body can't be read, the gate's leak check reports
-  it as a finding, so the gate FAILs and the failure starts a fix pass. This predates step 6. It needs
-  a decision on how infrastructure errors fit the gate's verdicts. Found in an extra review of step 6
-  (#266).
-- **SHA-256 support:** GitHub's SHA-256 repositories are in public preview since 2026-12-03. The
-  pin's 40-hex check in `job` and `preflight`'s object-format check are the places to change. Found
-  in an extra review of step 6 (#266).
-- **The `approved → gate|prose` branch loses `decision.md` on a failed move:** that branch of
-  `advance` renames `decision.md` to `decision-<round>.md` before its git and gh calls, so when one
-  of them fails, the job stays `approved` with no `decision.md` and every retry of `resolve-check`
-  crashes. It predates step 6a, which fixed the same order in the feedback branch. Found in #267's
-  review.
-- **A stale `decision.md` after a saved feedback move:** step 6a's `save` writes `job.json` and
-  then renames `decision.md`. If the process dies between the two, or the rename fails (only seen
-  with a directory at `decision-<N>.md`), the job is in `build` with the old decision. At `approve`
-  a stale `ESCALATE` skips the approver, and a stale `APPROVE` moves the job to `approved` without
-  a new approval, which `job merge` can then merge. A fix could set aside any `decision.md` on the
-  move into `approve`, since the approver hasn't run yet there; that would also cover jobs parked
-  before step 6a. Found in #267's review.
-- **Step 6's re-run wording:** row 6 (d) says a re-run of `fix.head` is allowed once per round. As
-  built, each agent (the builder and the prose-writer) gets one re-run per round, since a single
-  shared re-run either refused the agent that never used it or let one agent re-run without limit.
-  ADR 9's gate budget is updated to `max_fix_passes + 3` per round. The row is left as written for
-  the owner to reword. Found in step 6's review (#266).
-- **Step 7's both-sides base merge:** when the base and the branch both changed a file and the
-  builder's merge of the base keeps the base's version, the branch's reviewed change is dropped,
-  and `not_from_base` counts the file as merged in. If nothing else in the round is outside
-  `owners.prose`, only `spec` reviews it. Step 7's spec allows this: a file that equals the version
-  a merge in the round brought in from a commit already on the base isn't a change of the round. A
-  fix could count a merged file as the branch's whenever the merge result differs from the branch
-  side. Found in step 7's round 5 review (#269).
-- **The dashboard's reviewer chips after step 7:** `factory/dashboard.html` draws a chip for every
-  routed reviewer (`job.agents.reviewers`), not for the round's picked set (`job.reviews`). In a
-  round that runs fewer reviewers, the ones not picked show as pending, and the round never shows
-  as settled. It is a UI change, left for a later step. Found in #269's review.
