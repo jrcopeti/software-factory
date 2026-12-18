@@ -26,7 +26,7 @@ class Failure(Exception):
 
 
 def git(*args):
-    res = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+    res = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, encoding="utf-8")
     if res.returncode:
         raise Failure(f"git {args[0]} failed: {res.stderr.strip() or 'no output'}".splitlines()[0])
     return res.stdout
