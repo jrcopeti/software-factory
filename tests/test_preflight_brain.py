@@ -227,6 +227,24 @@ class BrainTest(Env):
         self.assertNotIn("Traceback", res.stdout + res.stderr)
         self.assertEqual(self.head(self.other), self.head(self.brain))
 
+    def test_an_unsearchable_job_folder_warns_without_a_traceback(self):
+        self.write_job("001-a-job", stage="build", brain={"commit": self.head(self.brain), "files": [], "added": []})
+        folder = self.job_dir("001-a-job")
+        self.addCleanup(folder.chmod, 0o755)
+        folder.chmod(0o000)
+        try:
+            (folder / "job.json").stat()
+        except PermissionError:
+            pass
+        else:
+            self.skipTest("the job folder is still searchable (running as root)")
+        self.push_remote_commit()
+        res = self.preflight()
+        self.assertIn("warn brain: could not read 001-a-job/job.json, so it is not counted as holding the brain",
+                      res.stdout.splitlines())
+        self.assertNotIn("Traceback", res.stdout + res.stderr)
+        self.assertEqual(self.head(self.other), self.head(self.brain))
+
     def test_a_config_without_a_key_preflight_never_reads_still_fast_forwards(self):
         path = self.repo / "factory" / "config.json"
         config = json.loads(path.read_text())
