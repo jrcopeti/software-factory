@@ -176,3 +176,15 @@ Checks: `tests/same_tests.py origin/main` exits 0 and prints nothing. `python3 t
 Checks: `tests/same_tests.py origin/main` exits 0 and prints nothing. `python3 tests/run.py` ran 863 of
 863 tests, the same count as `origin/main`. With a `gh pr merge` call added to `factory/lib/config.py`,
 `test_pr_merge_only_inside_job_merge` fails.
+
+## 2026-12-18: step 6 built (#316)
+
+- `tests/test_repo_layout.py` has `prefix_problems(folder)`. It reports a `test_*.py` file with none of ADR 12's
+  prefixes and a `test_stage_` file whose next word is not a stage. The stages are the keys of `TRANSITIONS`, read
+  through `tests/harness.py`, plus `waiting`. The prefix list is one module constant.
+- `factory/project.md` has a `## Tests` section that points to ADR 12.
+- 4 new tests in `RepoLayoutTest`: `test_misc.py`, `test_stage_nowhere.py`, the valid names with `harness.py`, and the
+  real `tests/` folder.
+
+Checks: `tests/same_tests.py origin/main` exits 0 and prints 4 `new` lines, all in `tests/test_repo_layout.py`.
+`python3 tests/run.py` ran 867 of 867 tests, 4 more than `origin/main`.
