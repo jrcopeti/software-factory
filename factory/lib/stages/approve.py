@@ -2,13 +2,15 @@
 
 from lib.paths import path_matches
 from lib.reports import first_line
-from lib.store import job_dir
+from lib.stages.shared import written_this_round
+from lib.store import job_dir, round_dir
 from lib.tools import require
 
 
 def route(job):
-    n, d = job["round"], job_dir(job["id"])
-    line = first_line(d / "decision.md")
+    n, path = job["round"], job_dir(job["id"]) / "decision.md"
+    # a decision.md older than the round's reviews is from an earlier round: the approver runs again
+    line = first_line(path) if written_this_round(path, round_dir(job).glob("review-*.md")) else None
     if line == "ESCALATE":
         return "needs-human", "none", "none"
     if line != "APPROVE":
@@ -21,9 +23,11 @@ def route(job):
 
 
 def move(job, to):
-    d = job_dir(job["id"])
+    path = job_dir(job["id"]) / "decision.md"
     want = "APPROVE" if to == "approved" else "ESCALATE"
-    line = first_line(d / "decision.md")
+    require(not path.exists() or written_this_round(path, round_dir(job).glob("review-*.md")),
+            "decision.md is older than the round's reviews: the approver decides again")
+    line = first_line(path)
     require(line == want, f"decision.md starts with {line!r}, not {want}")
     if to == "approved":
         hits = path_matches(job)

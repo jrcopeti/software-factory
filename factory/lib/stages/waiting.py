@@ -60,7 +60,7 @@ def move(job, to):
         stage = to
         require((job.get("small_conflict") or {}).get("checked") == git(job, "rev-parse", "HEAD").stdout.strip(),
                 f"only `job resolve-check` moves an approved job to {stage}")
-        (d / "decision.md").rename(d / f"decision-{job['round']}.md")  # the approver writes a new one
+        rename_after_save(job, d / "decision.md", d / f"decision-{job['round']}.md")  # the approver writes a new one
         job["small_conflict"].pop("checked")
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
         next_round(job)
