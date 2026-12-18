@@ -99,7 +99,7 @@ Then `/factory run` takes the issues, `concurrency` at a time:
   recorded `checks.sh` pass), not every round. `job` refuses to move a job from `build` to the prose or gate stage while a `[build]`
   criterion is unticked, and from `prose` to the gate while a `[prose]` one is. It also refuses a builder edit to
   those files and a writer commit outside them.
-- The builder has no stop hook and runs only the tests it touches, so the gate is the one runner of
+- The builder has no hook that runs the checks and runs only the tests it touches, so the gate is the one runner of
   `factory/checks.sh`. The gate records a run for the commit only when the worktree is clean (no changed
   or untracked files) and HEAD doesn't move during the run. Recording is best effort: when
   `events.jsonl` can't be written, it prints a line on stderr and still gives its verdict. The gate
