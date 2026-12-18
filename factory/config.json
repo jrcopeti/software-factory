@@ -39,7 +39,7 @@
   "models": {
     "intake": "opus",
     "spec-writer": "opus",
-    "builder": "sonnet",
+    "builder": "opus",
     "approver": "opus",
     "plan-epic": "fable",
     "add-step": "fable",
