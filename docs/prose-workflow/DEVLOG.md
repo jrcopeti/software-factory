@@ -519,3 +519,19 @@ checkout, one that no event is written and `checks.md` names the reason, and one
 PASS is not reused; and one with an fsmonitor hook that hides an edit. All seven failed against the
 old gate. `CHANGELOG.md` has a Fixed entry. The threat-model text (when the gate records and
 reuses, and the residual risk of ignored files) went to the prose-writer.
+
+## 2026-12-18: step 11 built (#350)
+
+In `factory/lib/stages/approve.py`, `route` and `move` now read `decision.md` only when
+`written_this_round` finds it newer than every `review-*.md` in the round's folder. An older one
+counts as absent, so `job next` names the approver and `job advance` to `approved` or
+`needs-human` is refused with `job.json` unchanged. With no reviews in the folder, `decision.md`
+counts as fresh, as before. In `factory/lib/stages/waiting.py`, the `approved → gate|prose` move
+now queues the `decision.md` rename with `rename_after_save`, so it happens only once `job.json`
+is saved. A failed label call during `job resolve-check` leaves `decision.md` in place, and a
+second `resolve-check` moves the job on. `tests/test_stage_approve.py` gained `FreshDecisionTest`:
+a stale `APPROVE` and a stale `ESCALATE` that run the approver again, a fresh one of each that
+routes as before, and a fresh `APPROVE` with an escalate path that still asks for the rewrite.
+`tests/test_cmd_resolve_check.py` gained a test of the failed label call and the second run. The
+stale-decision tests and the resolve-check test failed against the old code. `CHANGELOG.md` has a
+Fixed entry.
