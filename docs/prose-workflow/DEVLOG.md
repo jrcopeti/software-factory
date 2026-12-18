@@ -438,7 +438,7 @@ the section every mode reads, and that the #243 rewording dropped a fact that st
 reads brief mode from its own heading and fails on a "makes false" anywhere else in the prompt body,
 and the #243 entry again says a `job brief-add` for a prose file the spec missed adds it to `owners.prose`.
 
-## 2026-12-18: follow-up steps 9 to 16 planned
+## 2026-12-18: follow-up steps 9 to 18 planned
 
 The owner asked for every Open item to be checked against the code and the jobs run since step 5.
 Reading `events.jsonl` for jobs 079 to 102 showed a fault that wasn't on the list: of 58 gate runs
@@ -467,12 +467,23 @@ The grill settled these:
 - Feedback is routed by tag, and all-`[prose]` feedback skips the builder (step 14). The owner
   asked for this one; the jobs so far gave no case of it.
 - The smoke runs stay three live runs, on copies of real files under `smoke/`, and move to the end
-  as step 16. Issue #256, filed for the old step 9, becomes the new step 9 when the issues are
+  as step 18. Issue #256, filed for the old step 9, becomes the new step 9 when the issues are
   synced. The owner adds the queue label to it by hand, since the sync never adds the label to
   an existing issue.
 
-Open loses the items steps 9 to 15 close and three that need no work: the `gh pr list` calls (up
-to three, on the one move that first records the PR, none after), the in-memory `_moves` queue
-(each `job` command is one process), and step 6's re-run wording (ADR 9 already says one re-run
-per agent, and a done row isn't reworded). The forged checks record and the process left running
-during a checks run stay open until jobs run in a container.
+Open is cut to the two items that need jobs in a container: the forged checks record and the
+process left running during a checks run. The rest went four ways:
+
+- Steps 9 to 15 close the items they were written for. Step 15 covers the spec-writer only: the
+  retry line a reviewer gets on its first spawn stays, because the rule that sends a missing
+  review to `needs-human` reads it, and SKILL.md already gives a first spawn the usual header.
+- Two faults that only show in a round with fewer reviewers became steps 16 and 17: a base merge
+  that drops the branch's change, and the dashboard's chips. No such round has run yet, but step 14
+  makes one reachable on purpose.
+- Three needed no work: the `gh pr list` calls (up to three, on the one move that first records
+  the PR, none after), the in-memory `_moves` queue (each `job` command is one process), and step
+  6's re-run wording (ADR 9 already says one re-run per agent, and a done row isn't reworded).
+- Four were notes, not work: the claim-preservation check (an idea for a later epic), SHA-256
+  support (`preflight` refuses such a repository), a smoke run that forces a `[prose]` finding (no
+  run can, and step 4b's tests cover the route), and ignored files in the gated tree, which step
+  10 writes into the threat model.
