@@ -362,16 +362,23 @@ function verdictOf(line) {
   return m ? m[1] : 'invalid'
 }
 
-// A round's verdicts come from its files: the gate first, then each routed reviewer.
+// The stages where job.reviews holds the current round's pick.
+const PICKED = ['review', 'approve', 'approved', 'needs-human', 'merged']
+
+// A round's verdicts come from its files: the gate first, then each reviewer the round drew.
+// The current round draws its picked reviewers once picked, an earlier round those with a review file.
 async function roundVerdicts(job, n) {
   const key = `${job.id}/${n}`
   if (roundCache.has(key)) return roundCache.get(key)
   const dir = `jobs/${job.id}/round-${n}/`
   const v = { gate: verdictOf(await fetchFirst(dir + 'checks.md')), reviews: {} }
   if (v.gate === 'PASS') {
-    await Promise.all(Object.keys(job.agents?.reviewers || {}).map(async (r) => {
-      v.reviews[r] = verdictOf(await fetchFirst(`${dir}review-${r}.md`))
-    }))
+    const current = n === job.round
+    const routed = Object.keys(job.agents?.reviewers || {})
+    const picked = routed.filter((r) => r in (job.reviews || {}))
+    const drawn = current && PICKED.includes(job.stage) && picked.length ? picked : routed
+    const got = await Promise.all(drawn.map(async (r) => [r, verdictOf(await fetchFirst(`${dir}review-${r}.md`))]))
+    for (const [r, x] of got) if (current || x !== 'pending') v.reviews[r] = x
   }
   const settled = v.gate === 'FAIL' || (v.gate === 'PASS' && Object.values(v.reviews).every((x) => x === 'PASS' || x === 'CHANGES'))
   if (settled && n < job.round) roundCache.set(key, v)
@@ -387,8 +394,8 @@ function roundRow(job, n, v) {
   const current = n === job.round
   const cells = [chip('gate', v.gate, current && job.stage === 'gate', 'gate', 'gate')]
   if (v.gate === 'PASS') {
-    for (const r of Object.keys(job.agents.reviewers)) {
-      cells.push(chip(SHORT[r] || r, v.reviews[r], current && job.stage === 'review', r))
+    for (const [r, x] of Object.entries(v.reviews)) {
+      cells.push(chip(SHORT[r] || r, x, current && job.stage === 'review', r))
     }
   }
   return `<div class="round"><span class="r">R${n}</span>${cells.join('')}</div>`

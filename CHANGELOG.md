@@ -160,6 +160,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- The dashboard draws a chip only for the reviewers a round picked, so a round that picked some of them settles
+  ([#352](https://github.com/jrcopeti/software-factory/pull/352)).
 - A base merge that drops the branch's change to a code file counts as a code change of the round, so every routed
   reviewer runs ([#353](https://github.com/jrcopeti/software-factory/pull/353)).
 - The first spec-writer of a job gets its header as the prompt, not "spec.md doesn't exist"
