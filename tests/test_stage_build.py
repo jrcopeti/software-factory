@@ -108,6 +108,20 @@ class BuildNextTest(NextEnv):
         remote = self.git("rev-parse", "HEAD", cwd=other)
         self.assert_next("build", "builder", f"{BRANCH} isn't pushed: local {self.head()[:7]}, origin {remote[:7]}")
 
+    def test_build_whose_base_merge_keeps_the_base_prose_leaves_build(self):
+        self.at("build", owners=PROSE_OWNERS)
+        self.base_commit({"README.md": "# One\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.push({"README.md": "# Two\n"})  # the branch's change, from before the round
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.base_commit({"README.md": "# Three\n"})
+        self.git("merge", "-q", "--no-edit", "-X", "theirs", "origin/main", cwd=self.wt)  # keeps the base's version
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        res = self.job("advance", JOB)
+        self.assertNotIn("change prose files", res.stderr)
+        self.assertNotEqual(self.job_state()["stage"], "build", res.stderr)
+
     def test_build_with_gh_failing(self):
         self.at("build")
         self.write("build.md", "STATUS: READY\n\n# Build\n")
