@@ -76,6 +76,12 @@ all three, and says below which limits are weak.
   builder hands back. The gate runs the main checkout's `factory/checks.sh`, so a branch cannot change that script. The tests it runs, and their runner
   `tests/run.py`, come from the branch; the runner is on `escalate_paths`
   ([ADR 11](adr/0011-unit-tests-run-in-parallel.md)), and the rest of `tests/` is left to review (risk 4).
+- The gate records each `checks.sh` run in the job's `events.jsonl` and reuses a recorded PASS for the same
+  commit and checks key. It records and reuses only when git can vouch for the tree: the worktree is
+  clean and HEAD does not move during the run, no tracked file is marked skip-worktree or
+  assume-unchanged, and sparse checkout is off. The gate's git reads run with `core.fsmonitor` turned off,
+  so a monitor hook cannot hide an edit. When git cannot vouch for the tree, the gate still runs
+  `checks.sh` and gives its verdict, but records nothing and says why in `checks.md`.
 - `concurrency` is a positive whole number read from `factory/config.json`, so only the owner changes it
   ([ADR 5](adr/0005-one-job-at-a-time.md)). `templates/config.json` starts an install at one job at a
   time with auto-merge off; this repo's own values are the owner's choices, and its config shows them.
@@ -121,6 +127,9 @@ all three, and says below which limits are weak.
 10. **The brain read limits are prompt rules.** That the agents read only the files listed above, and
     never write to the brain, rests only on their prompts. An agent with `Bash` can
     still read any brain file and, per risk 2, reach the network, which the leak check does not see.
+11. **The gate trusts `git status` for ignored files.** A file excluded through `.gitignore` or
+    `.git/info/exclude` never shows in `git status`. So a recorded run can depend on a file the commit
+    does not hold, and a later gate on the same commit reuses that PASS.
 
 ## Proposals for the owner
 
