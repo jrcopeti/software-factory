@@ -155,7 +155,7 @@ class ConflictResolverAgentTest(unittest.TestCase):
         return step2[start : min(e for e in ends if e > 0)]
 
     def test_every_stage_resolve_check_leaves_has_its_own_action(self):
-        # the stages cmd_resolve_check can leave a job in (see tests/test_resolve.py)
+        # the stages cmd_resolve_check can leave a job in (see tests/test_cmd_resolve_check.py)
         actions = {
             "`needs-human`": "Report it and stop.",
             "`approved`, unchanged": "Report it with the refusal and stop",

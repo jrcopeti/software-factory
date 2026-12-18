@@ -151,3 +151,28 @@ Checks: `tests/same_tests.py origin/main` exits 0 and prints nothing. `python3 t
 
 Checks: `tests/same_tests.py origin/main` exits 0 and prints nothing. `python3 tests/run.py` ran 863 of
 863 tests, the same count as `origin/main`.
+
+## 2026-12-18: step 5 built (#315)
+
+- Five files are renamed with `git mv`: `tests/test_merge.py` to `tests/test_cmd_merge.py`,
+  `tests/test_sync_base.py` to `tests/test_cmd_sync_base.py`, `tests/test_route.py` to `tests/test_cmd_route.py`,
+  `tests/test_pr_body.py` to `tests/test_cmd_pr_body.py` and `tests/test_brain_snapshot.py` to
+  `tests/test_config_brain.py`. `QueueMergedByTest` left `tests/test_cmd_merge.py`, so that file keeps `MergeTest`.
+- `tests/test_job.py` (36 tests) is split and gone. `TransitionTest` (4) is in `tests/test_cmd_advance.py` and
+  `BranchNameTest` (4) in `tests/test_stage_intake.py`. The two scans of `NoMergeTest`, the scan functions and
+  `GuardScanTest` (5) are `tests/test_repo_guards.py`, 7 tests. The other two `NoMergeTest` tests became
+  `WaitingNoMergeTest` in `tests/test_stage_waiting.py` and `QueueNoMergeTest` in `tests/test_cmd_queue.py`.
+  `ConcurrencyTest` (11 tests) and `UnsearchableJobFolderTest` (2) are in `tests/test_config_concurrency.py`. Its
+  six skill-model tests and `preflight_lines` are `SkillModelsTest` at the end of `tests/test_preflight.py`.
+- `tests/test_resolve.py` is gone. `ResolveTest` (36) is `tests/test_cmd_resolve_check.py` and
+  `ConflictsConfigTest` (7) is `tests/test_config_conflicts.py`. The comment in
+  `tests/test_agent_conflict_resolver.py` names the new file.
+- `tests/test_leak_check.py` is gone. `GateLeakTest` and `MissingBrainTest` (18 together) are
+  `tests/test_gate_leak.py`, `PreflightTest` (9) is `LeakPreflightTest` in `tests/test_preflight_leak.py` and
+  `CommentTest` (4) is `CommentLeakTest` in `tests/test_stage_intake.py`.
+- `JOB`, `BRANCH` and `ROUTED` come from `tests/stage_env.py`, so they are not defined again. The intake file
+  keeps the `stage_env` `BRANCH` and takes only `LeakBase` from `tests/leak_env.py`.
+
+Checks: `tests/same_tests.py origin/main` exits 0 and prints nothing. `python3 tests/run.py` ran 863 of
+863 tests, the same count as `origin/main`. With a `gh pr merge` call added to `factory/lib/config.py`,
+`test_pr_merge_only_inside_job_merge` fails.

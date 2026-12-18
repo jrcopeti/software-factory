@@ -3,7 +3,8 @@
 import unittest
 from pathlib import Path
 
-from tests.stage_env import JOB, NextEnv, RouteEnv
+from tests.harness import Env
+from tests.stage_env import BRANCH, JOB, NextEnv, RouteEnv
 
 
 class WaitingNextTest(NextEnv):
@@ -65,6 +66,21 @@ class WaitingRouteTest(RouteEnv):
     def test_approved_refuses_the_gate_and_prose(self):
         self.at("approved", pr=5)
         self.assert_refused("approved", "none", {"gate", "prose"})
+
+
+class WaitingNoMergeTest(Env):
+    def test_merged_only_when_github_says_merged(self):
+        self.add_issue(1, "Add dark mode to the app")
+        self.write_job(stage="approved", pr=5, branch=BRANCH)
+        self.set_pr(5, "OPEN")
+        res = self.job("advance", JOB, "merged")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.job_state()["stage"], "approved")
+        self.set_pr(5, "MERGED")
+        res = self.job("advance", JOB, "merged")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "merged")
+        self.assert_no_merge_call()
 
 
 if __name__ == "__main__":
