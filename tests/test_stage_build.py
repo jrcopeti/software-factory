@@ -1,0 +1,139 @@
+"""Tests of the build stage of `job next` and `job advance`."""
+
+import unittest
+
+from tests.stage_env import BRANCH, GATE, JOB, NO_OWNERS, PROSE_OWNERS, NextEnv, RouteEnv
+
+
+class BuildNextTest(NextEnv):
+    """`job next` at the build stage."""
+
+    def test_build_ready_to_prose_with_a_brief_add(self):
+        self.at("build", owners={"prose": ["README.md"], "build": ["app.py"]})
+        self.assertEqual(self.job("brief-add", JOB, "README.md", "a new flag").returncode, 0)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 1.", advance=False)
+        self.assertFalse((self.d / "brief-add.md").exists())
+        self.assert_next("prose", "prose-writer", "<header> Prose round 1.")
+        self.assertTrue((self.d / "brief-add.md").exists())
+
+    def test_build_ready_to_gate(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_build_ready_with_an_unticked_criterion(self):
+        self.at("build")
+        self.write("spec.md", "# Spec\n\n## Acceptance criteria\n1. [build] app.py works. Verify: run it\n")
+        self.write("build.md", "STATUS: READY\n\n## Acceptance criteria\n1. [ ] [build] app.py works\n")
+        self.assert_next("build", "builder", "build.md leaves the spec's [build] acceptance criteria 1 unticked: "
+                                             "list each as `<n>. [x] [build] <criterion>: <evidence>` under "
+                                             "`## Acceptance criteria`")
+
+    def test_build_blocked(self):
+        self.at("build")
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.assert_next("needs-human", "none", "none")
+
+    def test_build_ready_without_owners(self):
+        self.at("build")
+        state = self.job_state()
+        state.pop("owners")
+        self.write_job(**state)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("build", "none", NO_OWNERS)
+
+    def test_build_blocked_without_owners(self):
+        self.at("build")
+        self.drop_owners()
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.assert_next("needs-human", "none", "none")
+
+    def test_build_round_one_without_build_md(self):
+        self.at("build")
+        self.assert_next("build", "builder", "<header> Build round 1.")
+
+    def test_build_round_one_with_no_commit(self):
+        self.at("build")
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("build", "builder", "<header> Build round 1.")
+
+    def test_build_fix_round_after_review_changes_runs_the_builder(self):
+        self.changes(1)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assertEqual(self.job("advance", JOB, "build").returncode, 0)
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
+        self.push({"app.py": "x = 2\n"})
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_build_fix_pass_after_a_gate_failure_runs_the_builder(self):
+        self.at("gate", pr=5)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.checks("FAIL")
+        self.assertEqual(self.job("advance", JOB, "build").returncode, 0)
+        self.assertEqual(self.job_state()["round"], 1)
+        self.assert_next("build", "builder", "<header> Build round 1, fix pass 1. The gate failed: read round-1/checks.md "
+                                             "and checks.log, fix it, push, and update build.md. It is yours because of the files changed "
+                                             f"since the merge base {self.git('rev-parse', 'origin/main')[:7]}.")
+
+    def test_build_fix_round_after_feedback_runs_the_builder(self):
+        self.at("needs-human", pr=5)
+        self.checks("FAIL")
+        self.write("decision.md", "ESCALATE\n\nThe owner decides.\n")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        res = self.job("feedback", JOB, stdin="Rename it.\n")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assert_next("build", "builder", "<header> Build round 2. The user gave feedback: read feedback-1.md "
+                                             "and address it, push, and update build.md for round 2.")
+
+    def test_feedback_on_a_blocked_build_runs_the_builder(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
+        self.ok("advance", JOB, "needs-human")
+        self.ok("feedback", JOB, stdin="Use dark grey.\n")
+        self.assert_next("build", "builder", "<header> Build round 2. The user gave feedback: read feedback-1.md "
+                                             "and address it, push, and update build.md for round 2.")
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstill stuck\n")
+        self.assert_next("needs-human", "none", "none")
+
+    def test_build_with_a_push_from_elsewhere(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        other = self.tmp / "other"
+        self.git("clone", "-q", "--branch", BRANCH, str(self.origin), str(other), cwd=self.tmp)
+        self.commit(other, {"app.py": "x = 3\n"})
+        self.git("push", "-q", "origin", BRANCH, cwd=other)
+        remote = self.git("rev-parse", "HEAD", cwd=other)
+        self.assert_next("build", "builder", f"{BRANCH} isn't pushed: local {self.head()[:7]}, origin {remote[:7]}")
+
+    def test_build_with_gh_failing(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.fixtures["fail"] = [["pr", "list"]]
+        self.save_fixtures()
+        self.assert_fails("HTTP 401: Bad credentials")
+
+
+class BuildRouteTest(RouteEnv):
+    """`job advance` from the build stage."""
+
+    def test_build_ready_with_prose_work_goes_to_prose(self):
+        self.at("build", owners=PROSE_OWNERS)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_route("prose", "prose-writer")
+
+    def test_build_ready_without_prose_work_goes_to_gate(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_route("gate", GATE)
+
+    def test_build_blocked_goes_to_needs_human(self):
+        self.at("build")
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.assert_route("needs-human", "none")
+
+
+if __name__ == "__main__":
+    unittest.main()

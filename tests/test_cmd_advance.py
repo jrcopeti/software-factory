@@ -1,0 +1,157 @@
+"""Tests of the `job advance` command."""
+
+import unittest
+
+from tests.stage_env import JOB, NextEnv, RouteEnv
+
+
+class AdvanceByIdTest(NextEnv):
+    """`job advance` by job id or issue number, and the review retry rule's exempt escalation."""
+
+    def review_without_owners(self, adversarial=None):
+        """A review round with no owners, where review-adversarial.md is missing or is malformed with this text:
+        review -> needs-human is exempt from the route, so the escalation goes through."""
+        self.at("review", pr=5)
+        state = self.job_state()
+        state.pop("owners")
+        self.write_job(**state)
+        self.review("code", "VERDICT: PASS\n")
+        if adversarial:
+            self.review("adversarial", adversarial)
+        res = self.job("advance", JOB, "needs-human")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+
+    def test_a_missing_review_without_owners_is_exempt(self):
+        self.review_without_owners()
+
+    def test_a_malformed_review_without_owners_is_exempt(self):
+        self.review_without_owners("VERDICT: CHANGES\n\n## Caused by this change\n1. untagged\n")
+
+    def fenced_review(self, adversarial):
+        """A review round with owners where review-adversarial.md is malformed only once its code fences are read as
+        code: review -> needs-human is exempt, so the escalation goes through."""
+        self.at("review", pr=5)
+        self.review("code", "VERDICT: PASS\n")
+        self.review("adversarial", adversarial)
+        res = self.job("advance", JOB, "needs-human")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+
+    def test_a_review_whose_only_finding_is_fenced_is_exempt(self):
+        self.fenced_review("VERDICT: CHANGES\n\n## Caused by this change\n```\n1. [build] x\n```\n")
+
+    def test_a_fenced_heading_before_the_real_section_is_exempt(self):
+        self.fenced_review("VERDICT: CHANGES\n\n## Summary\n```markdown\n## Caused by this change\n"
+                           "1. [build] <title>\n```\n\n## Caused by this change\n1. untagged finding\n")
+
+    def test_advance_by_issue_number(self):
+        self.at("review", pr=5)
+        self.checks("PASS")
+        self.review("code", "VERDICT: PASS\n")
+        self.review("adversarial", "VERDICT: PASS\n")
+        res = self.job("advance", str(self.job_state()["issue"]), "approve")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "approve")
+
+    def test_a_refused_advance_by_issue_number(self):
+        self.at("review", pr=5)
+        self.review("code", "VERDICT: PASS\n")
+        before = self.job_bytes(JOB)
+        res = self.job("advance", str(self.job_state()["issue"]), "approve")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.job_bytes(JOB), before)
+
+    def test_an_unknown_issue_number_is_refused(self):
+        self.at("review", pr=5)
+        res = self.job("advance", "999", "approve")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("no job for issue #999", res.stderr)
+
+    def test_an_unknown_job_id_is_refused(self):
+        self.at("review", pr=5)
+        res = self.job("advance", "999-nope", "approve")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("no job 999-nope", res.stderr)
+
+
+class AdvanceRouteTest(RouteEnv):
+    """`job advance` logs each move and refuses a bad one."""
+
+    def test_a_torn_events_line_is_refused_naming_the_line(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.ok("advance", JOB)
+        self.write("feedback-1.md", "# Feedback 1\n\nnewer\n")
+        for torn in ('{"kind": "advance", "to": "needs-', '{"kind": "advance", "to": "needs-human"}'):
+            with self.subTest(torn=torn):
+                with (self.d / "events.jsonl").open("a") as f:
+                    f.write(torn + "\n")
+                before = self.job_bytes()
+                for args in (("advance", JOB, "build"), ("feedback", JOB)):
+                    res = self.job(*args, stdin="Go on.\n")
+                    self.assertNotEqual(res.returncode, 0)
+                    self.assertIn(f"{self.d / 'events.jsonl'} line 2 is not an event", res.stderr)
+                    self.assertNotIn("Traceback", res.stderr)
+                    self.assertEqual(self.job_bytes(), before)
+                lines = (self.d / "events.jsonl").read_text().splitlines()
+                (self.d / "events.jsonl").write_text(lines[0] + "\n")
+
+    def test_a_line_that_is_not_utf8_is_refused_naming_the_line(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.ok("advance", JOB)
+        self.write("feedback-1.md", "# Feedback 1\n\nnewer\n")
+        with (self.d / "events.jsonl").open("ab") as f:
+            f.write(b'{"kind": "advance", "to": "build", "note": "caf\xe9"}\n')  # saved as Latin-1 by an editor
+        before = self.job_bytes()
+        res = self.job("advance", JOB, "build")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(f"{self.d / 'events.jsonl'} line 2 is not an event", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+
+    def test_an_events_file_without_a_final_newline_keeps_one_event_per_line(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
+        self.ok("advance", JOB)
+        path = self.d / "events.jsonl"
+        path.write_text(path.read_text().rstrip("\n"))  # an editor that drops the final newline
+        self.ok("feedback", JOB, stdin="Use dark grey.\n")
+        self.assertEqual(self.stages(), ["needs-human", "build"])
+        for event in self.events():
+            self.assertEqual(set(event), {"at", "kind", "from", "to", "round"})
+
+    def test_a_move_that_cannot_be_logged_leaves_job_json_unchanged(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        (self.d / "events.jsonl").mkdir()
+        before = self.job_bytes()
+        res = self.job("advance", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("could not log the move to events.jsonl, so job.json is unchanged", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+
+    def test_advance_without_a_stage_refuses_when_next_keeps_the_stage(self):
+        self.at("build")
+        before = self.job_bytes()
+        self.assert_next("build", "builder", "<header> Build round 1.")
+        res = self.job("advance", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("next picks build, the stage it is in", res.stderr)
+        for line in ("stage: build", "run: builder", "prompt: <header> Build round 1."):
+            self.assertIn(line, res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+        self.assertFalse((self.d / "events.jsonl").exists())
+
+    def test_next_and_a_refused_advance_write_no_event(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("next", JOB)
+        self.assertNotEqual(self.job("advance", JOB, "prose").returncode, 0)
+        self.assertFalse((self.d / "events.jsonl").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
