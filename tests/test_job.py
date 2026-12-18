@@ -249,6 +249,15 @@ class ConcurrencyTest(Env):
                 self.assertEqual(res.returncode, 0, res.stderr)
                 self.job_dir(res.stdout.strip()).joinpath("job.json").unlink()
 
+    def test_a_job_json_symlink_loop_is_skipped(self):
+        self.add_issue(2, "Fix the login page")
+        self.write_job(stage="build")
+        path = self.job_dir("001-add-dark-mode") / "job.json"
+        path.unlink()
+        path.symlink_to("job.json")
+        res = self.job("create", "2")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
     def test_approved_job_keeps_the_slot(self):
         self.add_issue(2, "Fix the login page")
         self.write_job(stage="approved", pr=5)

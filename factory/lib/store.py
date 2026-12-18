@@ -47,7 +47,9 @@ def has_job(job_id):
     """Whether the job's folder holds a job.json. Raises PermissionError when the folder can't be searched."""
     try:
         (job_dir(job_id) / "job.json").stat()
-    except (FileNotFoundError, NotADirectoryError):
+    except PermissionError:
+        raise
+    except OSError:  # absent, a stray file, a symlink loop
         return False
     return True
 
