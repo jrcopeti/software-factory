@@ -533,3 +533,22 @@ gained three tests: `job next` right after `advance` moves a routed job into `sp
 the early return), the refusal for an untagged criterion, and `advance <id> build` refused with no
 `spec.md`. A new `tests/test_skill_factory.py` class finds both SKILL.md rules. `CHANGELOG.md` has a
 Fixed entry.
+
+## 2026-12-18: step 11 built (#350)
+
+In `factory/lib/stages/approve.py`, `route` now reads `decision.md` only when
+`written_this_round` finds it newer than every `review-*.md` in the round's folder. An older one
+counts as absent, so `job next` names the approver and `job advance` to `approved` or
+`needs-human` is refused with `job.json` unchanged. With no reviews in the folder, `decision.md`
+counts as fresh, as before. In `factory/lib/stages/waiting.py`, the `approved → gate|prose` move
+now queues the `decision.md` rename with `rename_after_save`, so it happens only once `job.json`
+is saved. A failed label call during `job resolve-check` leaves `decision.md` in place, and a
+second `resolve-check` moves the job on. `tests/test_stage_approve.py` gained `FreshDecisionTest`:
+a stale `APPROVE` and a stale `ESCALATE` that run the approver again, a fresh one of each that
+routes as before, and a fresh `APPROVE` with an escalate path that still asks for the rewrite.
+`tests/test_cmd_resolve_check.py` gained a test of the failed label call and the second run. The
+stale-decision tests and the resolve-check test failed against the old code. `CHANGELOG.md` has a
+Fixed entry.
+The refusal the user sees for a stale decision is the route mismatch ("next picks approve, not
+approved", run: approver), not a message naming `decision.md`, because `job advance` checks the
+route before the move.

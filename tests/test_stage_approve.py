@@ -1,6 +1,7 @@
 """Tests of the approve stage of `job next` and `job advance`."""
 
 import json
+import os
 import unittest
 
 from tests.harness import Env
@@ -30,6 +31,52 @@ class ApproveNextTest(NextEnv):
     def test_approve_without_decision_md(self):
         self.at("approve", pr=5)
         self.assert_next("approve", "approver", "<header> PR: #5. Final round: 1.")
+
+
+class FreshDecisionTest(RouteEnv):
+    """A decision.md counts only when it was written after every review in the round's folder."""
+
+    def at_reviewed(self, decision, age):
+        """A job in approve with this decision.md and a review, the decision `age` seconds newer than the review."""
+        self.at("approve", pr=5)
+        self.review("code", "VERDICT: PASS\n")
+        self.write("decision.md", decision)
+        os.utime(self.d / "round-1" / "review-code.md", (1000, 1000))
+        os.utime(self.d / "decision.md", (1000 + age, 1000 + age))
+
+    def assert_stale(self, target):
+        self.assert_next("approve", "approver", "<header> PR: #5. Final round: 1.")
+        before, events = self.job_bytes(), self.events()
+        res = self.job("advance", JOB, target)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("run: approver", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+        self.assertEqual(self.events(), events)
+
+    def test_a_stale_approve_runs_the_approver_again(self):
+        self.at_reviewed("APPROVE\n\nFine.\n", -10)
+        self.assert_stale("approved")
+
+    def test_a_stale_escalate_runs_the_approver_again(self):
+        self.at_reviewed("ESCALATE\n\nThe owner decides.\n", -10)
+        self.assert_stale("needs-human")
+
+    def test_a_fresh_approve_goes_to_approved(self):
+        self.at_reviewed("APPROVE\n\nFine.\n", 10)
+        self.assert_route("approved", "none")
+
+    def test_a_fresh_escalate_goes_to_needs_human(self):
+        self.at_reviewed("ESCALATE\n\nThe owner decides.\n", 10)
+        self.assert_route("needs-human", "none")
+
+    def test_a_fresh_approve_with_an_escalate_path_is_rewritten(self):
+        self.at_reviewed("APPROVE\n\nFine.\n", 10)
+        self.commit(self.wt, {".claude/x.md": "x\n"})
+        self.assert_next("approve", "approver", "Rewrite decision.md as ESCALATE, naming .claude/x.md: "
+                                                "they match protected_paths or escalate_paths.")
+        res = self.job("advance", JOB, "approved")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(".claude/x.md", res.stderr)
 
 
 class ApproveRouteTest(RouteEnv):
