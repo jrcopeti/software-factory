@@ -160,6 +160,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- The approve stage ignores a `decision.md` from an earlier round, one older than the round's reviews, and runs
+  the approver again. A failed `approved → gate|prose` move keeps `decision.md`
+  ([#350](https://github.com/jrcopeti/software-factory/pull/350)).
 - The gate no longer records or reuses a `checks.sh` run for a worktree with a file marked skip-worktree or
   assume-unchanged, or with sparse checkout on, and its git reads ignore `core.fsmonitor`. `checks.md` says why
   ([#349](https://github.com/jrcopeti/software-factory/pull/349)).
