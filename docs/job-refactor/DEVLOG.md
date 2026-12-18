@@ -314,3 +314,19 @@ keeps its own `iterdir` and `exists` listing, as `job` did before, because the t
 that can't be searched differently. `job` raises `PermissionError` below Python 3.14 and passes over
 the folder from 3.14 on. preflight warns on 3.12 and passes over it on the other versions from 3.9
 to 3.15. `reviews.last_pass` reads events through `read_events`.
+
+## 2026-12-18: step 9a added
+
+Step 9a follows step 9 (#305). Its review found that from Python 3.14 the slot check passes over a
+running job whose folder can't be searched, so a second job can start. `main` had this before the
+step. Below 3.14 `job` raises `PermissionError` there, which ends in a traceback. Step 9a makes both
+behaviours the same one-line refusal.
+
+Decided with the owner:
+
+- `job` refuses on every version instead of counting or skipping the job, because it can't know the
+  job's stage.
+- `preflight` only warns, as for a broken `job.json`. It doesn't hold the brain back for that job:
+  agents already read the live brain and are warned when it moved past the pin.
+- A broken `job.json` and the dashboard stay out.
+- The plan's "Done when" and the release note now name 9a, so the epic isn't finished without it.
