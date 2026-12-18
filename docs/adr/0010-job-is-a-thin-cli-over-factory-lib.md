@@ -16,7 +16,7 @@ So the code moves into a package, `factory/lib/`, and three rules hold it in sha
 - **Imports point one way.** The modules are in one ordered list, and a module imports only from
   modules earlier in it: `config`, `checkskey`, `leakcheck`, `reports` and `conflicts`, then `tools`,
   then `paths` and `store`, then `issue`, `cost`, `brain` and `reviews`, then `owners`, `stages`,
-  `syncbase` and `commands`. `tests/test_lib_layers.py` holds the list and fails on an import that
+  `syncbase` and `commands`. `tests/test_repo_lib_layers.py` holds the list and fails on an import that
   points the other way, and on a module over 400 lines.
 - **A stage's route and its move live in one module.** `factory/lib/stages/` has one module per
   stage (`intake`, `spec`, `build`, `prose`, `gate`, `review`, `approve`) and one, `waiting`, for
