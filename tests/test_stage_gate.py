@@ -2,7 +2,7 @@
 
 import unittest
 
-from tests.stage_env import GATE, JOB, NO_OWNERS, NextEnv, RouteEnv
+from tests.stage_env import JOB, NO_OWNERS, NextEnv, RouteEnv
 
 
 class GateNextTest(NextEnv):
