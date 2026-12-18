@@ -330,3 +330,13 @@ Decided with the owner:
   agents already read the live brain and are warned when it moved past the pin.
 - A broken `job.json` and the dashboard stay out.
 - The plan's "Done when" and the release note now name 9a, so the epic isn't finished without it.
+
+## 2026-12-18: step 9a built (#308)
+
+One helper in `store` checks for a `job.json` with `stat`, so it behaves the same on every Python version. It says
+"no" for a missing file, a stray file or a symlink loop, and raises `PermissionError` for a folder that can't be searched.
+`all_jobs` and `load` turn that into a one-line refusal that names `factory/jobs/<id>` and `chmod u+rwx`, so every
+`job` command that lists or looks up jobs refuses, with no traceback. `job_ids` now returns such a folder too, so
+`preflight` prints its existing "could not read `<job>/job.json`" warning and carries on. `preflight` itself is
+unchanged. The review found that a `job.json` symlink loop made the first version crash, where `exists()` had
+skipped it, so the helper now answers "no" for any error but `PermissionError`.

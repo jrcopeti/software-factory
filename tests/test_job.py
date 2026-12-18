@@ -249,6 +249,15 @@ class ConcurrencyTest(Env):
                 self.assertEqual(res.returncode, 0, res.stderr)
                 self.job_dir(res.stdout.strip()).joinpath("job.json").unlink()
 
+    def test_a_job_json_symlink_loop_is_skipped(self):
+        self.add_issue(2, "Fix the login page")
+        self.write_job(stage="build")
+        path = self.job_dir("001-add-dark-mode") / "job.json"
+        path.unlink()
+        path.symlink_to("job.json")
+        res = self.job("create", "2")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
     def test_approved_job_keeps_the_slot(self):
         self.add_issue(2, "Fix the login page")
         self.write_job(stage="approved", pr=5)
@@ -343,6 +352,37 @@ class ConcurrencyTest(Env):
                        "and CONCURRENCY >= 1,", "require(True,")
         with self.assertRaises(AssertionError):
             invalid_values_are_refused(self)
+
+
+class UnsearchableJobFolderTest(Env):
+    def setUp(self):
+        super().setUp()
+        self.add_issue(1, "Add dark mode to the app")
+        self.add_issue(2, "Fix the login page")
+        self.write_job(stage="build")
+        folder = self.job_dir("001-add-dark-mode")
+        self.addCleanup(folder.chmod, 0o755)
+        folder.chmod(0o000)
+        try:
+            (folder / "job.json").stat()
+        except PermissionError:
+            return
+        self.skipTest("the job folder is still searchable (running as root)")
+
+    def assertRefused(self, res):
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(len(res.stderr.splitlines()), 1, res.stderr)
+        self.assertIn("factory/jobs/001-add-dark-mode", res.stderr)
+        self.assertIn("chmod u+rwx", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+
+    def test_create(self):
+        before = {p.name for p in (self.repo / "factory" / "jobs").iterdir()}
+        self.assertRefused(self.job("create", "2"))
+        self.assertEqual({p.name for p in (self.repo / "factory" / "jobs").iterdir()}, before)
+
+    def test_next(self):
+        self.assertRefused(self.job("next", "001-add-dark-mode"))
 
 
 class BranchNameTest(Env):

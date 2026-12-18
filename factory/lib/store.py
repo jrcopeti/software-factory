@@ -43,11 +43,31 @@ def read(job_id):
 _locks = {}
 
 
+def has_job(job_id):
+    """Whether the job's folder holds a job.json. Raises PermissionError when the folder can't be searched."""
+    try:
+        (job_dir(job_id) / "job.json").stat()
+    except PermissionError:
+        raise
+    except OSError:  # absent, a stray file, a symlink loop
+        return False
+    return True
+
+
+def _has_job_or_refuse(job_id):
+    from lib.tools import Refused
+    try:
+        return has_job(job_id)
+    except PermissionError:
+        folder = f"factory/jobs/{job_id}"
+        raise Refused(f"cannot search {folder}, so it can't tell whether that job is running: "
+                      f"run chmod u+rwx {folder}") from None
+
+
 def load(job_id, lock=True):
     """Read a job, holding its lock until this process exits, or without the lock for a read-only command."""
     from lib.tools import die
-    path = job_dir(job_id) / "job.json"
-    if not path.exists():
+    if not _has_job_or_refuse(job_id):
         die(f"no job {job_id}")
     if lock and job_id not in _locks:
         _locks[job_id] = open(job_dir(job_id) / ".lock", "w")
@@ -136,14 +156,21 @@ def last_move_into(job, stage):
 
 
 def job_ids():
-    """The sorted ids of the folders under JOBS that hold a job.json."""
-    return sorted(p.parent.name for p in JOBS.glob("*/job.json"))
+    """The sorted ids of the folders under JOBS that hold a job.json or can't be searched."""
+    ids = []
+    for p in sorted(JOBS.iterdir()) if JOBS.exists() else []:
+        try:
+            if has_job(p.name):
+                ids.append(p.name)
+        except PermissionError:
+            ids.append(p.name)
+    return ids
 
 
 def all_jobs(lock=True):
     if not JOBS.exists():
         return []
-    return [load(p.name, lock) for p in sorted(JOBS.iterdir()) if (p / "job.json").exists()]
+    return [load(p.name, lock) for p in sorted(JOBS.iterdir()) if _has_job_or_refuse(p.name)]
 
 
 def running(jobs):

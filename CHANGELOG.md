@@ -53,6 +53,9 @@ under Upgrading. Each entry links to the pull request that made it.
 - `factory/bin/route` is now `factory/bin/job route <id>`, and `job agents` is gone, so switch any custom orchestrator
   or script that calls either. `software-factory update` removes `factory/bin/route`, which is no longer in the
   manifest ([#304](https://github.com/jrcopeti/software-factory/pull/304)).
+- `job` now refuses, naming the folder and the fix `chmod u+rwx factory/jobs/<id>`, when a folder under `factory/jobs/`
+  can't be searched, where before it printed a traceback or skipped the job
+  ([#308](https://github.com/jrcopeti/software-factory/pull/308)).
 
 ### Added
 
