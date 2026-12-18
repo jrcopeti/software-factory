@@ -23,9 +23,11 @@ def round_reviewers(job):
 def pick_reviewers(job):
     """The reviewers for the round about to be reviewed, in routing order: every routed one in round 1 or when the
     round changed a file outside owners.prose that not_from_base keeps, or last round wrote no review, else spec
-    plus each that said VERDICT: CHANGES last round, or every routed one when that leaves none. A resolver round
-    (small_conflict.round) is measured from the head before the merge and counts the conflicted files too. A round
-    that doesn't start at the commit last round's gate passed (code pushed during review) gets every routed one."""
+    plus each that said VERDICT: CHANGES last round, or every routed one when that leaves none. A file both sides
+    changed, where a base merge kept the base's version, counts as a change of the round. A resolver round
+    (small_conflict.round) is measured from the head before the merge, counts the conflicted files too and keeps the
+    older rule, where the base's version of a file doesn't count. A round that doesn't start at the commit last
+    round's gate passed (code pushed during review) gets every routed one."""
     routed, n = reviewers(job), job["round"]
     if n <= 1:
         return routed
@@ -37,7 +39,7 @@ def pick_reviewers(job):
         return routed
     prose = (job.get("owners") or {}).get("prose", [])
     paths = changed_paths(job, f"{start}..HEAD") + (sc["files"] if resolver else [])  # a conflict kept as the branch's
-    if not_from_base(job, start, [p for p in paths if p not in prose]):
+    if not_from_base(job, start, [p for p in paths if p not in prose], branch_side=not resolver):
         return routed
     last = round_dir(job, n - 1)
     if not any((last / f"review-{r}.md").exists() for r in routed):  # last round's code never reached review
