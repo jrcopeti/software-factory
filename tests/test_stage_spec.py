@@ -4,6 +4,7 @@ import unittest
 
 from tests.harness import Env
 from tests.stage_env import BRANCH, JOB, NextEnv, RouteEnv
+from tests.stage_env import ROUTED
 
 BUILD = "1. [build] app.py works. Verify: run app.py\n"
 PROSE = "2. [prose] README.md explains it. Verify: read README.md\n"
@@ -20,6 +21,20 @@ class SpecNextTest(NextEnv):
         self.spec(brief="")
         self.assert_next("spec", "spec-writer", "spec.md has no `## Docs brief` section: write `none` "
                                                 "or one `### <path>` per prose file")
+
+    def test_first_spec_writer_gets_the_header(self):
+        self.write_job(agents=ROUTED)
+        self.write_intake()
+        self.ok("advance", JOB)
+        self.assertEqual(self.job_state()["stage"], "spec")
+        self.assert_next("spec", "spec-writer", "<header>")
+
+    def test_spec_with_untagged_criterion_gets_the_refusal(self):
+        self.at("spec", round=0)
+        self.write("spec.md", "# Spec\n\n## Files\napp.py\n\n## Docs brief\nnone\n"
+                              "\n## Acceptance criteria\n1. app.py works. Verify: run it\n")
+        self.assert_next("spec", "spec-writer", "acceptance criterion 1 has tag none: "
+                                                "start it with exactly [build] or [prose]")
 
 
 class SpecRouteTest(RouteEnv):
@@ -61,6 +76,9 @@ class SpecCheckTest(Env):
         self.assertEqual(self.job_bytes(JOB), before)
         self.assertEqual(self.job_state()["stage"], "spec")
         return res
+
+    def test_missing_spec_is_refused(self):
+        self.refused("next picks spec, not build")
 
     def test_criterion_with_no_tag_is_refused(self):
         self.spec(BUILD + "2. README.md explains it. Verify: read README.md\n")

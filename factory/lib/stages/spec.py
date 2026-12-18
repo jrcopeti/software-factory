@@ -2,11 +2,14 @@
 
 from lib.owners import check_spec_brief, check_spec_criteria, spec_owners
 from lib.stages.shared import next_round
+from lib.store import job_dir
 from lib.tools import Refused, ToolFailed
 
 
 def route(job):
     n = job["round"]
+    if not (job_dir(job["id"]) / "spec.md").exists():
+        return "spec", "spec-writer", "<header>"
     try:
         owners = spec_owners(job)
         check_spec_brief(job, owners)

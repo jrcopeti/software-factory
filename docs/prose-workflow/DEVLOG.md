@@ -520,6 +520,20 @@ PASS is not reused; and one with an fsmonitor hook that hides an edit. All seven
 old gate. `CHANGELOG.md` has a Fixed entry. The threat-model text (when the gate records and
 reuses, and the residual risk of ignored files) went to the prose-writer.
 
+## 2026-12-18: step 15 built (#351)
+
+`route` in `factory/lib/stages/spec.py` now returns the spec-writer's `<header>` prompt when the
+job folder has no `spec.md`, before any spec check runs, so the first spec-writer of a job no longer
+gets "spec.md doesn't exist". A `spec.md` that fails the check still gets its refusal, and `move`
+and the checks in `owners.py` are unchanged. SKILL.md's Spawning agents section now says the header
+is filled from `job.json` after `job advance` has made the move, because the `intake → spec` move
+creates the branch and the worktree. Its Retries rule spawns a spec-writer that returns with no
+`spec.md` once more with `<header>`, then stops the job and tells the owner. `tests/test_stage_spec.py`
+gained three tests: `job next` right after `advance` moves a routed job into `spec` (it fails without
+the early return), the refusal for an untagged criterion, and `advance <id> build` refused with no
+`spec.md`. A new `tests/test_skill_factory.py` class finds both SKILL.md rules. `CHANGELOG.md` has a
+Fixed entry.
+
 ## 2026-12-18: step 11 built (#350)
 
 In `factory/lib/stages/approve.py`, `route` and `move` now read `decision.md` only when
