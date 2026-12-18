@@ -293,3 +293,24 @@ output change in a refusal is the prefix, `route:` to `job:`.
 and the changelog name the new command. `tests/harness.py`'s `route` helper and `tests/test_next.py`
 call it, and `tests/test_route.py` gained tests for the printed line, a rejected intake, a missing
 `intake.md` and the removed `job agents`.
+
+## 2026-12-18: step 9 built (#305)
+
+`factory/bin/gate` and `factory/bin/preflight` now go through `factory/lib/store.py` for the job
+files and `factory/lib/config.py` for `config.json`. `store` gained `read`, `append_event`,
+`read_events` and `job_ids`. `save` and `load` use the first two, the scripts use `read`,
+`append_event` and `job_ids`, and preflight's second `MODEL_NAME` rule is gone. preflight imports
+`store` inside `pinning_jobs`, so its
+other checks still print when the config lacks a key `lib.tools` indexes.
+
+`append_event` takes several events, so `save` still logs all its moves in one write. No behaviour
+changes, and the gate tests are unedited. `docs/threat-model.md` needed no change, because it doesn't
+name the gate's writes.
+
+Review found that the lazy import in preflight only delayed the crash on a config without one of
+those keys. `store` now imports `lib.tools` inside the functions that use it, so importing it in
+`gate` or `preflight` needs none of them. `job_ids` globs, as preflight did before, and `all_jobs`
+keeps its own `iterdir` and `exists` listing, as `job` did before, because the two treat a job folder
+that can't be searched differently. `job` raises `PermissionError` below Python 3.14 and passes over
+the folder from 3.14 on. preflight warns on 3.12 and passes over it on the other versions from 3.9
+to 3.15. `reviews.last_pass` reads events through `read_events`.

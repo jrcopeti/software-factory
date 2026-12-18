@@ -1,4 +1,5 @@
-"""The job files: reading, locking and saving job.json and events.jsonl, the stage sets and the slot check."""
+"""The job files: the only module that reads and writes job.json and events.jsonl.
+Locking, saving, the stage sets and the slot check."""
 
 import fcntl
 import json
@@ -6,7 +7,9 @@ import os
 from datetime import datetime, timezone
 
 from lib.config import CONFIG, JOBS, MODEL_NAME
-from lib.tools import CONCURRENCY, Refused, die, require
+
+# lib.tools is imported inside the functions that use it: it indexes config keys as it is imported, and gate and
+# preflight must run without them.
 
 TRANSITIONS = {
     "intake": {"needs-info", "rejected", "spec"},
@@ -32,18 +35,24 @@ def job_dir(job_id):
     return JOBS / job_id
 
 
+def read(job_id):
+    """A job.json, parsed without the lock. Raises OSError or ValueError on a file it can't read or parse."""
+    return json.loads((job_dir(job_id) / "job.json").read_text())
+
+
 _locks = {}
 
 
 def load(job_id, lock=True):
     """Read a job, holding its lock until this process exits, or without the lock for a read-only command."""
+    from lib.tools import die
     path = job_dir(job_id) / "job.json"
     if not path.exists():
         die(f"no job {job_id}")
     if lock and job_id not in _locks:
         _locks[job_id] = open(job_dir(job_id) / ".lock", "w")
         fcntl.flock(_locks[job_id], fcntl.LOCK_EX)
-    return json.loads(path.read_text())
+    return read(job_id)
 
 
 _moves = []  # (job id, from, to, at) for each advance() move not saved yet
@@ -61,23 +70,29 @@ def rename_after_save(job, src, dst):
     _renames.append((job["id"], src, dst))
 
 
+def append_event(job_id, *events):
+    """Append one events.jsonl line for each event, in one write. Raises OSError when it can't."""
+    lines = "".join(json.dumps(event) + "\n" for event in events)
+    with (job_dir(job_id) / "events.jsonl").open("ab+") as f:
+        if f.seek(0, os.SEEK_END):
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) != b"\n":  # a hand edit dropped the final newline
+                lines = "\n" + lines
+        f.write(lines.encode())
+
+
 def save(job):
     """Append one events.jsonl line for each move advance() made on job since the last save, write job.json,
     then make the moves' renames. A failed append refuses before job.json changes, so no saved move goes
     unlogged and a refused move renames nothing."""
     path = job_dir(job["id"]) / "job.json"
     moves = [m for m in _moves if m[0] == job["id"]]
-    lines = "".join(json.dumps({"at": at, "kind": "advance", "from": old, "to": new, "round": job["round"]}) + "\n"
-                    for _, old, new, at in moves)
-    if lines:
+    if moves:
         try:
-            with (job_dir(job["id"]) / "events.jsonl").open("ab+") as f:
-                if f.seek(0, os.SEEK_END):
-                    f.seek(-1, os.SEEK_END)
-                    if f.read(1) != b"\n":  # a hand edit dropped the final newline
-                        lines = "\n" + lines
-                f.write(lines.encode())
+            append_event(job["id"], *({"at": at, "kind": "advance", "from": old, "to": new, "round": job["round"]}
+                                      for _, old, new, at in moves))
         except OSError as e:
+            from lib.tools import Refused
             raise Refused(f"could not log the move to events.jsonl, so job.json is unchanged: {e}")
     for move in moves:
         _moves.remove(move)
@@ -90,9 +105,22 @@ def save(job):
         _renames.remove(rename)
 
 
+def read_events(job_id):
+    """The parsed lines of a job's events.jsonl, in order, skipping any that don't parse."""
+    path = job_dir(job_id) / "events.jsonl"
+    events = []
+    for raw in path.read_bytes().split(b"\n") if path.exists() else []:
+        try:
+            events.append(json.loads(raw))
+        except (ValueError, RecursionError):  # some Pythons raise RecursionError on deep nesting
+            continue
+    return events
+
+
 def last_move_into(job, stage):
     """The POSIX time of the last move into stage that events.jsonl records, or None.
     Refuses on a line that isn't an event, naming the file and the line."""
+    from lib.tools import Refused
     path = job_dir(job["id"]) / "events.jsonl"
     times = []
     for i, raw in enumerate(path.read_bytes().split(b"\n") if path.exists() else [], 1):
@@ -105,6 +133,11 @@ def last_move_into(job, stage):
         except (ValueError, KeyError, TypeError, AttributeError):
             raise Refused(f"{path} line {i} is not an event: fix or remove that line")
     return times[-1] if times else None
+
+
+def job_ids():
+    """The sorted ids of the folders under JOBS that hold a job.json."""
+    return sorted(p.parent.name for p in JOBS.glob("*/job.json"))
 
 
 def all_jobs(lock=True):
@@ -121,12 +154,14 @@ def running(jobs):
 
 
 def check_concurrency():
+    from lib.tools import CONCURRENCY, require
     require(isinstance(CONCURRENCY, int) and not isinstance(CONCURRENCY, bool) and CONCURRENCY >= 1,
             f"concurrency must be a positive whole number (1 or more) in factory/config.json, not {CONCURRENCY!r}")
 
 
 def check_conflicts():
     """Validate the optional conflicts block; returns (small_lines, model), defaults filled in."""
+    from lib.tools import require
     block = CONFIG.get("conflicts", {})
     require(isinstance(block, dict), f"conflicts must be an object in factory/config.json, not {block!r}")
     small, model = block.get("small_lines", 20), block.get("model", "sonnet")
@@ -138,6 +173,7 @@ def check_conflicts():
 
 
 def require_slot(job_id):
+    from lib.tools import CONCURRENCY, require
     check_concurrency()
     check_conflicts()
     busy = [j["id"] for j in running(all_jobs()) if j["id"] != job_id]
@@ -146,6 +182,7 @@ def require_slot(job_id):
 
 
 def resolve(arg, lock=True):
+    from lib.tools import die
     if arg.isdigit():
         matches = [j for j in all_jobs(lock) if j["issue"] == int(arg)]
         if not matches:

@@ -14,4 +14,4 @@ BIN = FACTORY / "bin"
 CONFIG = json.loads((FACTORY / "config.json").read_text())
 MARKER = "<!-- factory -->"
 
-MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\[\]-]*")  # an Agent-tool alias as one token, so `model=<name>` parses; same as factory/bin/preflight's
+MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\[\]-]*")  # an Agent-tool alias as one token, so `model=<name>` parses; preflight imports it

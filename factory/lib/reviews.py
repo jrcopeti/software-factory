@@ -1,13 +1,12 @@
 """The review round: who reviews, what the reviews say, where the round goes next and the fix passes."""
 
-import json
 import re
 
 from lib import checkskey
 from lib.config import CONFIG, FACTORY
 from lib.paths import changed_paths, not_from_base, round_base
 from lib.reports import first_line, header, section_in, unfenced
-from lib.store import job_dir, round_dir
+from lib.store import read_events, round_dir
 from lib.tools import BASE, git, require
 
 
@@ -104,13 +103,8 @@ def last_pass(job, f):
     """The commit of the last recorded checks.sh PASS under the current key that is an ancestor of f, not f itself
     (a gate can fail on a commit whose checks.sh passed), or None. A line that isn't such a record, or whose sha
     isn't 40 lowercase hex, is skipped."""
-    path = job_dir(job["id"]) / "events.jsonl"
     key = checkskey.checks_key(FACTORY / "checks.sh", CONFIG)
-    for raw in reversed(path.read_bytes().split(b"\n") if path.exists() else []):
-        try:
-            event = json.loads(raw)
-        except (ValueError, RecursionError):  # some Pythons raise RecursionError on deep nesting
-            continue
+    for event in reversed(read_events(job["id"])):
         if not (isinstance(event, dict) and event.get("kind") == "checks" and event.get("key") == key
                 and type(event.get("exit")) is int and event["exit"] == 0):
             continue
