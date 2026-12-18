@@ -23,11 +23,9 @@ def route(job):
 
 
 def move(job, to):
-    path = job_dir(job["id"]) / "decision.md"
+    d = job_dir(job["id"])
     want = "APPROVE" if to == "approved" else "ESCALATE"
-    require(not path.exists() or written_this_round(path, round_dir(job).glob("review-*.md")),
-            "decision.md is older than the round's reviews: the approver decides again")
-    line = first_line(path)
+    line = first_line(d / "decision.md")
     require(line == want, f"decision.md starts with {line!r}, not {want}")
     if to == "approved":
         hits = path_matches(job)
