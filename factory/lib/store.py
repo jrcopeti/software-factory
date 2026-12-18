@@ -141,7 +141,9 @@ def job_ids():
 
 
 def all_jobs(lock=True):
-    return [load(job_id, lock) for job_id in job_ids()]
+    if not JOBS.exists():
+        return []
+    return [load(p.name, lock) for p in sorted(JOBS.iterdir()) if (p / "job.json").exists()]
 
 
 def running(jobs):
