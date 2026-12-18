@@ -1,8 +1,10 @@
 """Tests of the prose stage of `job next` and `job advance`."""
 
+import json
 import unittest
 
-from tests.stage_env import GATE, JOB, NO_OWNERS, NextEnv, RouteEnv
+from tests.harness import Env
+from tests.stage_env import BRANCH, GATE, JOB, NO_OWNERS, PR, NextEnv, RouteEnv
 
 
 class ProseNextTest(NextEnv):
@@ -77,6 +79,326 @@ class ProseRouteTest(RouteEnv):
         self.to_prose()
         self.write("prose.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
         self.assert_route("needs-human", "none")
+
+
+class ProseTest(Env):
+    def setUp(self):
+        super().setUp()
+        self.set_config(prose_paths=["README.md"])
+        self.wt = self.make_worktree(JOB, BRANCH)
+        self.fixtures["pr_list"] = [PR]
+        self.save_fixtures()
+        self.set_pr(5)
+        self.write_job(stage="build", branch=BRANCH, round=1, worktree=str(self.wt),
+                       round_head=self.head(), owners={"prose": [], "build": ["app.py"]})
+        self.round_dir = self.job_dir(JOB) / "round-1"
+        self.round_dir.mkdir()
+
+    def head(self):
+        return self.git("rev-parse", "HEAD", cwd=self.wt)
+
+    def push(self):
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+
+    def build(self, files, status="READY"):
+        """A builder round: commit and push files, then write build.md."""
+        self.commit(self.wt, files)
+        self.push()
+        self.write_build(status)
+
+    def write_build(self, status="READY"):
+        text = f"STATUS: {status}\n\n# Build\n"
+        (self.job_dir(JOB) / "build.md").write_text(text + "\n## Log\nRound 1\n")
+        return text
+
+    def own_prose(self):
+        """The spec named README.md, so owners.prose holds it."""
+        self.write_job(**{**self.job_state(), "owners": {"prose": ["README.md"], "build": ["app.py"]}})
+
+    def fail_gate(self):
+        """Round 1's gate fails on a check that names no prose file."""
+        (self.round_dir / "checks.md").write_text(f"GATE: FAIL\nCOMMIT: {self.head()}\n")
+        (self.round_dir / "checks.log").write_text("app.py: test failed\n")
+
+    def advance(self, stage):
+        return self.job("advance", JOB, stage)
+
+    def stage(self):
+        return self.job_state()["stage"]
+
+    def to_prose(self):
+        self.own_prose()
+        self.build({"app.py": "x = 1\n"})
+        self.assertEqual(self.advance("prose").returncode, 0)
+
+    def write_prose(self, status="READY", log=None):
+        """prose.md with a `### Round <n>` Log entry for each round in log, by default the job's round."""
+        rounds = log or [self.job_state()["round"]]
+        entries = "".join(f"### Round {n}\nchecked\n" for n in rounds)
+        (self.job_dir(JOB) / "prose.md").write_text(f"STATUS: {status}\n\n## Summary\n- done\n\n## Log\n{entries}")
+
+    def spec(self, criteria):
+        (self.job_dir(JOB) / "spec.md").write_text(f"# Spec\n\n## Acceptance criteria\n{criteria}\n\n## Out of scope\n- x\n")
+
+    def test_builder_commit_changing_prose_is_refused_at_gate(self):
+        self.build({"README.md": "# Hi\n"})
+        res = self.advance("gate")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("README.md", res.stderr)
+        self.assertIn("brief-add", res.stderr)
+        self.assertEqual(self.stage(), "build")
+
+    def test_builder_commit_changing_prose_is_refused_at_prose_too(self):
+        self.own_prose()
+        self.build({"README.md": "# Hi\n"})
+        res = self.advance("prose")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("README.md", res.stderr)
+        self.assertEqual(self.stage(), "build")
+
+    def test_writer_commit_outside_prose_files_is_refused(self):
+        self.set_config(prose_paths=["README.md", "GUIDE.md"])
+        self.to_prose()
+        self.commit(self.wt, {"README.md": "# Hello\n", "GUIDE.md": "# Guide\n"})
+        self.push()
+        self.write_prose()
+        res = self.advance("gate")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("GUIDE.md", res.stderr)
+        self.assertNotIn("README.md", res.stderr.split(":")[-1])
+        self.assertEqual(self.stage(), "prose")
+
+    def test_writer_with_no_commits_may_go_to_gate_once_pushed(self):
+        self.to_prose()
+        self.write_prose()
+        self.assertEqual(self.advance("gate").returncode, 0)
+
+    def test_writer_must_be_done_clean_and_pushed(self):
+        self.to_prose()
+        self.write_prose("BLOCKED")
+        self.assertNotEqual(self.advance("gate").returncode, 0)
+        self.write_prose()
+        self.commit(self.wt, {"README.md": "# Hello\n"})
+        res = self.advance("gate")
+        self.assertIn("isn't pushed", res.stderr)
+        self.assertEqual(self.stage(), "prose")
+
+    def writer_commits_then_gate_fails(self):
+        """Round 1 through prose: the writer commits and pushes README.md, prose -> gate, the gate fails, a build fix pass."""
+        self.to_prose()
+        self.commit(self.wt, {"README.md": "# Hello\n"})
+        self.push()
+        self.write_prose()
+        self.assertEqual(self.advance("gate").returncode, 0)
+        self.fail_gate()
+        self.assertEqual(self.advance("build").returncode, 0)
+        state = self.job_state()
+        self.assertEqual((state["round"], state["fix"]["head"]), (1, self.head()))
+
+    def test_fix_pass_with_only_code_goes_to_gate(self):
+        self.writer_commits_then_gate_fails()
+        self.build({"app.py": "x = 2\n"})
+        self.assertNotEqual(self.advance("prose").returncode, 0)
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.stage(), "gate")
+
+    def test_fix_pass_builder_edit_to_the_writers_file_is_still_refused(self):
+        self.writer_commits_then_gate_fails()
+        self.build({"app.py": "x = 2\n", "README.md": "# Mine\n"})
+        res = self.advance("gate")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("README.md", res.stderr)
+        self.assertEqual(self.stage(), "build")
+
+    def test_prose_merged_in_from_the_base_is_not_the_rounds(self):
+        wt = self.make_worktree("seed", "test/seed")
+        self.commit(wt, {"README.md": "# base change\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=wt)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.commit(self.wt, {"app.py": "x = 1\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.push()
+        self.write_build()
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_base_moving_on_after_the_merge_changes_nothing(self):
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"README.md": "# base change\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.commit(self.wt, {"app.py": "x = 1\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.push()
+        self.commit(seed, {"README.md": "# base change 2\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.write_build()
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_builder_edit_after_a_base_merge_still_counts(self):
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"README.md": "# base change\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.commit(self.wt, {"app.py": "x = 1\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.commit(self.wt, {"README.md": "# mine\n"})
+        self.push()
+        self.write_build()
+        self.assertNotEqual(self.advance("gate").returncode, 0)
+
+    def test_builders_own_side_branch_merge_still_counts(self):
+        self.git("checkout", "-q", "-b", "side", cwd=self.wt)
+        self.commit(self.wt, {"README.md": "# mine\n"})
+        self.git("checkout", "-q", BRANCH, cwd=self.wt)
+        self.commit(self.wt, {"app.py": "x = 1\n"})
+        self.git("merge", "-q", "--no-ff", "--no-edit", "side", cwd=self.wt)
+        self.push()
+        self.write_build()
+        res = self.advance("gate")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("README.md", res.stderr)
+
+    def test_a_rename_out_of_a_prose_path_counts(self):
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"README.md": "# Hi\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.git("merge", "-q", "origin/main", cwd=self.wt)
+        self.push()
+        state = self.job_state()
+        state["round_head"] = self.head()
+        (self.job_dir(JOB) / "job.json").write_text(json.dumps(state))
+        self.git("mv", "README.md", "docs.md", cwd=self.wt)
+        self.git("commit", "-q", "-m", "rename", cwd=self.wt)
+        self.push()
+        self.write_build()
+        self.own_prose()
+        res = self.advance("prose")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("README.md", res.stderr)
+        self.assertEqual(self.stage(), "build")
+
+    def test_blocked_writer_escalates(self):
+        self.to_prose()
+        (self.job_dir(JOB) / "prose.md").write_text("STATUS: BLOCKED\n\n## Blocked\nCan't reword the table.\n")
+        res = self.advance("needs-human")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        decision = (self.job_dir(JOB) / "decision.md").read_text()
+        self.assertTrue(decision.startswith("ESCALATE"))
+        self.assertIn("Can't reword the table.", decision)
+        self.assertTrue(any(c[:2] == ["issue", "edit"] and "--add-label" in c for c in self.gh_calls()))
+
+    def test_done_writer_cannot_escalate(self):
+        self.to_prose()
+        self.write_prose()
+        self.assertNotEqual(self.advance("needs-human").returncode, 0)
+        self.assertEqual(self.stage(), "prose")
+
+    def test_prose_md_stays_in_place_across_two_prose_runs(self):
+        self.to_prose()
+        self.write_prose(log=[1])
+        self.assertEqual(self.advance("gate").returncode, 0)
+        self.fail_gate()
+        self.assertEqual(self.advance("build").returncode, 0)
+        self.build({"app.py": "x = 3\n"})
+        self.assertEqual(self.job("brief-add", JOB, "README.md", "a new flag").returncode, 0)
+        self.assertEqual(self.advance("prose").returncode, 0)
+        self.assertTrue((self.job_dir(JOB) / "prose.md").exists())
+        self.assertEqual(sorted(p.name for p in self.job_dir(JOB).glob("prose*.md")), ["prose.md"])
+        res = self.advance("gate")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("Prose round 1.", res.stderr)
+        self.assertEqual(self.stage(), "prose")
+        self.write_prose(log=[1])
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertFalse((self.job_dir(JOB) / "prose-1.md").exists())
+
+    def test_prose_to_gate_in_brief_mode_needs_every_prose_criterion_ticked(self):
+        self.to_prose()
+        self.spec("1. [build] app.py works\n2. [prose] README.md says so\n3. [prose] README.md links it")
+        for criteria, left in (("", "2, 3"), ("2. [x] [prose] says so: ok\n3. [ ] [prose] links it", "3"),
+                               ("2. [x] [prose] a: ok\n3. [x] [prose] b: ok\n3. [ ] [prose] b", "3"),
+                               ("2. [x] [build] a: ok\n3. [x] [prose] b: ok", "2")):
+            self.write_prose()
+            path = self.job_dir(JOB) / "prose.md"
+            path.write_text(path.read_text() + f"\n## Acceptance criteria\n{criteria}\n")
+            res = self.advance("gate")
+            self.assertNotEqual(res.returncode, 0, criteria)
+            self.assertIn(f"criteria {left} unticked", res.stderr)
+            self.assertEqual(self.stage(), "prose")
+        path.write_text(path.read_text().replace("2. [x] [build]", "2. [X] [prose]"))
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_build_to_gate_needs_every_build_criterion_ticked_but_needs_human_never(self):
+        self.spec("1. [build] app.py works\n2. [prose] README.md says so")
+        self.build({"app.py": "x = 1\n"})
+        res = self.advance("gate")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("criteria 1 unticked", res.stderr)
+        self.assertEqual(self.stage(), "build")
+        path = self.job_dir(JOB) / "build.md"
+        text = path.read_text()
+        path.write_text(text + "\n## Acceptance criteria\n1. [ ] [build] app.py works\n")
+        self.assertIn("criteria 1 unticked", self.advance("gate").stderr)
+        path.write_text(text.replace("STATUS: READY", "STATUS: BLOCKED")
+                        + "\n## Acceptance criteria\n1. [ ] [build] app.py works\n\n## Blocked\nstuck\n")
+        res = self.advance("needs-human")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.stage(), "needs-human")
+
+    def test_ticked_build_criteria_go_to_gate(self):
+        self.spec("1. [build] app.py works\n2. [prose] README.md says so")
+        self.build({"app.py": "x = 1\n"})
+        path = self.job_dir(JOB) / "build.md"
+        path.write_text(path.read_text() + "\n## Acceptance criteria\n  1. [x] [build] app.py works: ran it\n")
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_job_without_round_head_uses_the_merge_base(self):
+        state = self.job_state()
+        state.pop("round_head")
+        (self.job_dir(JOB) / "job.json").write_text(json.dumps(state))
+        self.build({"README.md": "# Hi\n"})
+        res = self.advance("gate")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("README.md", res.stderr)
+
+    def test_approved_job_cannot_go_to_prose_without_resolve_check(self):
+        self.write_job(stage="approved", branch=BRANCH, round=1, pr=5, worktree=str(self.wt),
+                       owners={"prose": ["README.md"], "build": ["app.py"]})
+        res = self.advance("prose")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.stage(), "approved")
+
+    def test_config_without_the_key_skips_the_stage(self):
+        path = self.repo / "factory" / "config.json"
+        config = json.loads(path.read_text())
+        config.pop("prose_paths")
+        path.write_text(json.dumps(config))
+        self.build({"README.md": "# Hi\n"})
+        res = self.advance("prose")
+        self.assertNotEqual(res.returncode, 0)
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.stage(), "gate")
+
+    def test_config_with_only_the_old_key_skips_the_stage(self):
+        path = self.repo / "factory" / "config.json"
+        config = json.loads(path.read_text())
+        config.pop("prose_paths")
+        config["public_" + "prose_paths"] = ["README.md"]
+        path.write_text(json.dumps(config))
+        self.build({"README.md": "# Hi\n"})
+        self.assertNotEqual(self.advance("prose").returncode, 0)
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.stage(), "gate")
 
 
 if __name__ == "__main__":

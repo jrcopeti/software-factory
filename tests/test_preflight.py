@@ -163,5 +163,42 @@ class AdversarialPreflightTest(Env):
         self.assertNotRegex(res.stdout, r"(?m)^FAIL\s+skill (?!.* model matches )")
 
 
+class ProsePreflightTest(Env):
+    def preflight(self):
+        res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight"])
+        return res, res.stdout.splitlines()
+
+    def test_a_missing_model_key_fails_and_names_the_writer(self):
+        config = json.loads((self.repo / "factory" / "config.json").read_text())
+        config["models"].pop("prose-writer")
+        self.set_config(models=config["models"])
+        _, lines = self.preflight()
+        [line] = [l for l in lines if "a model in config.json for each agent" in l]
+        self.assertTrue(line.startswith("FAIL"), line)
+        self.assertIn("prose-writer", line)
+
+    def test_humanizer_is_checked_only_with_prose_paths(self):
+        self.set_config(prose_paths=["README.md"])
+        res, lines = self.preflight()
+        [line] = [l for l in lines if "skill humanizer" in l]
+        self.assertTrue(line.startswith("FAIL"), line)
+        self.assertEqual(res.returncode, 1)
+        skill = self.tmp / ".agents" / "skills" / "humanizer" / "SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("---\nname: humanizer\n---\n")
+        [line] = [l for l in self.preflight()[1] if "skill humanizer" in l]
+        self.assertTrue(line.startswith("ok"), line)
+        for paths in ([], None):
+            skill.unlink()
+            if paths is None:
+                config = json.loads((self.repo / "factory" / "config.json").read_text())
+                config.pop("prose_paths")
+                (self.repo / "factory" / "config.json").write_text(json.dumps(config))
+            else:
+                self.set_config(prose_paths=paths)
+            self.assertEqual([l for l in self.preflight()[1] if "skill humanizer" in l], [])
+            skill.write_text("---\nname: humanizer\n---\n")
+
+
 if __name__ == "__main__":
     unittest.main()

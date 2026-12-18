@@ -133,3 +133,21 @@ of `tests/test_dashboard_server.py`. Every method keeps its name and body.
 
 Checks: `tests/same_tests.py origin/main` exits 0 and prints nothing. `python3 tests/run.py` ran 863 of
 863 tests, the same count as `origin/main`.
+
+## 2026-12-18: step 4 built (#314)
+
+- Three files are renamed with `git mv`: `tests/test_reviews.py` to `tests/test_stage_review_reports.py`,
+  `tests/test_fewer_reviewers.py` to `tests/test_stage_review_reviewers.py` and `tests/test_fix_pass.py` to
+  `tests/test_stage_gate_fix_pass.py`. The first gets a one-line docstring and nothing else changes.
+- `SpecCheckTest` moved into `tests/test_stage_spec.py` with `BUILD` and `PROSE`, and `EscalatePathsTest` into
+  `tests/test_stage_approve.py`. `tests/test_spec_check.py` and `tests/test_escalate.py` are gone.
+- `tests/test_prose.py` is split five ways and gone. `ProseTest` is in `tests/test_stage_prose.py`,
+  `ProseConflictTest` in `tests/test_stage_prose_conflict.py`, `OwnersTest` in `tests/test_cmd_owners.py`,
+  `ProseStatusWordsTest` in `tests/test_agent_prose_writer.py` and `ProsePreflightTest` at the end of
+  `tests/test_preflight.py`.
+- `JOB`, `BRANCH` and `PR` come from `tests/stage_env.py` (`tests/conflict_env.py` for the conflict test), so
+  they are not defined again. The unused `import re` was dropped, and so was the `import json` that
+  `OwnersTest` never used.
+
+Checks: `tests/same_tests.py origin/main` exits 0 and prints nothing. `python3 tests/run.py` ran 863 of
+863 tests, the same count as `origin/main`.
