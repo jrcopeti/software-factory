@@ -202,3 +202,71 @@ class ChecksRecordTest(Env):
         log = (self.job_dir(JOB) / "round-1" / "checks.log").read_text()
         self.assertIn(self.head(), log)
         self.assertEqual(len(log.splitlines()), 1)
+
+    HIDE = {
+        "skip-worktree": [("update-index", "--skip-worktree", "notes.txt")],
+        "assume-unchanged": [("update-index", "--assume-unchanged", "notes.txt")],
+        "sparse checkout": [("config", "extensions.worktreeConfig", "true"),
+                            ("config", "--worktree", "core.sparseCheckout", "true")],
+    }
+
+    def hide(self, reason):
+        """Put the worktree in a state where git may hide changes, for one of the gate's reasons."""
+        for args in self.HIDE[reason]:
+            self.git(*args, cwd=self.worktree)
+
+    def assert_hidden_records_nothing(self, reason):
+        self.hide(reason)
+        res = self.gate(JOB)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertTrue(res.stdout.startswith("GATE: PASS"), res.stdout)
+        self.assertEqual(self.checks_events(), [])
+        md = self.checks_md()
+        self.assertTrue(md.startswith(f"GATE: PASS\nCOMMIT: {self.head()}\n"))
+        section = md.split("## checks.sh\n")[1]
+        self.assertIn("not recorded", section)
+        self.assertIn(reason, section)
+        summary = md.split("## Summary\n")[1].split("\n\n")[0]
+        self.assertIn(f"not recorded: git can't vouch for the tree ({reason})", summary)
+        return section
+
+    def assert_hidden_runs_again(self, reason):
+        self.gate(JOB)
+        self.assertEqual(len(self.checks_events()), 1)
+        self.hide(reason)
+        res = self.gate(JOB)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.runs(), 2)
+        self.assertNotIn("reused", res.stdout)
+        self.assertEqual(len(self.checks_events()), 1)
+
+    def test_skip_worktree_file_records_nothing(self):
+        self.assertIn("- notes.txt\n", self.assert_hidden_records_nothing("skip-worktree"))
+
+    def test_assume_unchanged_file_records_nothing(self):
+        self.assertIn("- notes.txt\n", self.assert_hidden_records_nothing("assume-unchanged"))
+
+    def test_sparse_checkout_records_nothing(self):
+        self.assert_hidden_records_nothing("sparse checkout")
+
+    def test_skip_worktree_file_runs_again(self):
+        self.assert_hidden_runs_again("skip-worktree")
+
+    def test_assume_unchanged_file_runs_again(self):
+        self.assert_hidden_runs_again("assume-unchanged")
+
+    def test_sparse_checkout_runs_again(self):
+        self.assert_hidden_runs_again("sparse checkout")
+
+    def test_fsmonitor_that_reports_no_changes_records_nothing(self):
+        hook = self.tmp / "fsmonitor-hook"
+        hook.write_text("#!/bin/sh\nprintf 'token\\0'\n")
+        hook.chmod(0o755)
+        self.git("config", "core.fsmonitor", str(hook), cwd=self.worktree)
+        self.git("config", "core.fsmonitorHookVersion", "2", cwd=self.worktree)
+        self.git("update-index", "--fsmonitor", cwd=self.worktree)
+        self.git("status", cwd=self.worktree)
+        (self.worktree / "notes.txt").write_text("edited\n")
+        self.assertEqual(self.git("status", "--porcelain", cwd=self.worktree), "")
+        self.assertEqual(self.gate(JOB).returncode, 0)
+        self.assertEqual(self.checks_events(), [])
