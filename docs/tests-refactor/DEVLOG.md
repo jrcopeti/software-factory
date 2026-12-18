@@ -76,3 +76,25 @@ arguments, so a typo is never read as a changed test.
 
 `tests/test_repo_same_tests.py` runs a copy of the script in a temporary git repo and covers the plan's
 Done when (a) to (e) plus the unknown ref. Against `origin/main` the branch prints only `new` lines.
+
+## 2026-12-18: step 1 built (#311)
+
+Step 1 moved the helpers that test files borrowed from each other into five modules in `tests/` that
+are not named `test_*`, so discovery never runs them as tests and no test file imports another.
+
+- `tests/stage_env.py` took the nine constants and `NextEnv` of `test_next.py`, plus `spec`, `changes`
+  and `small_conflict` from `NextTest`, and a new `RouteEnv(NextEnv)` with the eleven helpers of
+  `RouteTableTest`. `test_fewer_reviewers.py` imports from it and keeps its own `ROUTED`.
+- `tests/conflict_env.py` took `JOB`, `BRANCH`, `GREEN`, `SEED` and the new `ConflictEnv(Env)` with six
+  methods of `ResolveTest`. It defines no `setUp`. `ResolveTest` and `ProseConflictTest` inherit it and
+  keep their own `setUp`. `ProseConflictTest` lost its borrowing lines and the `test_resolve.` prefix in
+  six tests; it keeps its own `JOB` and `BRANCH`, equal in value to the ones in `conflict_env.py`.
+- `tests/prompt_text.py` took `section`, `CONFIGS` and `brain_values`, `tests/leak_env.py` took
+  `LeakBase` with `JOB` and `BRANCH`, and `tests/dashboard_page.py` took `load` with its own `SCRIPT`.
+- `tests/test_repo_layout.py` parses each `tests/test_*.py` with `ast` and reports `import tests.test_x`,
+  `from tests.test_x import ...` and `from tests import test_x`, one line per imported name. It ignores
+  `tests.harness` and the helper modules, and the real folder passes.
+
+Checks: `tests/same_tests.py origin/main --names` exits 0 and prints three `new` lines, all in the
+layout test. Without `--names` it prints six `changed` lines, the `ProseConflictTest` tests, and no
+`missing`. `python3 tests/run.py` ran 863 tests against 860 on `origin/main`, the three new ones.
