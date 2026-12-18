@@ -71,3 +71,12 @@ python3 "$tmp/factory/bin/dashboard" "$tmp"
 
 The server prints its URL on the first line. Open it with `agent-browser`, and press Ctrl-C in that
 terminal when done. Stop only this server.
+
+## Tests
+
+Tests are grouped by what they run: see `docs/adr/0012-tests-are-grouped-by-what-they-run.md`.
+
+- A new test goes in the file that ADR 12's rule gives.
+- A helper that two test files use goes in a module not named `test_*`, beside `tests/harness.py`.
+- A file is split only through an add-step.
+- `tests/test_repo_layout.py` fails on a test file with no ADR 12 prefix, or one that imports another test file.
