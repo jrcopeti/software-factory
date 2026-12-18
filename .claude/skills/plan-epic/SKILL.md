@@ -1,7 +1,7 @@
 ---
 name: plan-epic
 description: "Plan a whole epic, then file its steps as factory issues. Make sure to use this skill whenever the owner wants to plan an epic, a new feature, a rewrite or any multi-step project, or to be grilled on one, even when they never say epic: plan an epic, new epic, let's plan, plan this feature, break this into steps, write the plan and the issues, write PLAN.md and DEVLOG.md, or an epic's steps need to change. Grills the owner with docs, writes docs/<topic>/PLAN.md and DEVLOG.md, runs /code-review, opens the plan PR, and after the owner merges files one GitHub issue per step with the queue label. Adding one step to an existing plan is not this skill: use add-step. Never merges and never starts the factory: the owner does both."
-model: opus
+model: fable
 ---
 
 # Planning an epic

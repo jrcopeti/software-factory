@@ -154,7 +154,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
 | `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
 | `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |
-| `models` | `intake`, `spec-writer`, `approver`, `plan-epic` and `add-step`: `opus`; `builder` and `prose-writer`: `sonnet` | Model per agent, and for the two planning skills |
+| `models` | `intake`, `spec-writer` and `approver`: `opus`; `plan-epic` and `add-step`: `fable`; `builder` and `prose-writer`: `sonnet` | Model per agent, and for the two planning skills |
 | `pr_tour.when_files_over` | `5` | A PR for the owner with more files than this gets a pr-tour |
 | `pr_tour.model` | `sonnet` | Model for the pr-tour |
 | `dashboard.pr_state_cache_seconds` | `60` | How long the dashboard caches a PR's merge state, from 30 to 300 seconds |

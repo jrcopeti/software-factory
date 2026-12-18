@@ -7,6 +7,7 @@ README.md: factory:needs-human | | `labels` |  # the Configuration table lists t
 README.md: factory:approved | | `labels` |  # the Configuration table lists the template defaults
 README.md: `factory` | | `labels` |  # the Configuration table lists the template defaults
 README.md: opus | | `models` |  # the Configuration table lists the template defaults
+README.md: fable | | `models` |  # the Configuration table lists the template defaults
 README.md: sonnet | | `models` |  # the Configuration table lists the template defaults
 README.md: sonnet | | `routing` |  # the Configuration table lists the template defaults
 README.md: sonnet | | `surface_reviewers` |  # the Configuration table lists the template defaults
