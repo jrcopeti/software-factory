@@ -801,6 +801,36 @@ instead of a row of its own: the agent counts aren't in any job file, and step 1
 
 21, 22 and 23 touch `.claude/*` and escalate; the owner merges them.
 
+## 2026-12-19: step 20 built (#376)
+
+The `hold` note from `job queue` now says why a row waits: `concurrency <n> reached: <r> in use, behind <k>
+issues`. `<r>` is the count of jobs holding a slot, the same count the slot arithmetic uses, so an approved job
+waiting for the owner's merge is in it. `<k>` is the number of replied `needs-info` and new issues this listing gave
+a free slot to before the row. A part that is zero is left out with its comma, and with both zero the note is the
+old `concurrency <n> reached`. The word is `issue` when one issue is ahead.
+
+Only the note changed. Which rows come out `new`, `resume`, `hold`, `wait` or `skip`, and their order, are the same,
+and `tests/test_config_concurrency.py` passes unedited. Four tests in `tests/test_cmd_queue.py` pin the note: nothing
+running with two issues at concurrency 1, a running job, an approved job, and a running job with two issues at
+concurrency 2. All four fail against the old code.
+
+## 2026-12-19: step 24 built (#377)
+
+`cmd_pr_body` in `factory/lib/commands.py` no longer writes `pr-body.final.md` into the job folder. After the
+pre-checks and the `Closes` append, it opens a `tempfile.TemporaryDirectory()`, writes the body there as
+`pr-body.md`, and runs the leak check, gitleaks, the private-values check and `gh pr edit --body-file` on that one
+file, in the same order and with the same arguments as before. The `with` block removes the directory whether the
+post succeeds, a check refuses or `gh` fails, so a flagged body isn't left behind. The refusals, their messages and
+the posted text are unchanged.
+
+The tests in `tests/test_cmd_pr_body.py` could no longer open the `--body-file` path after the command ended, since
+the file is gone by then. Each test now swaps its own `fakebin/gh` link for a small wrapper that copies that file
+aside while `gh pr edit` runs and then calls the shared fake `gh`, and `posted()` reads the copy. `setUp` sets
+`TMPDIR` to an empty folder the test owns. Two new tests cover the step's Done when: after a post the job folder's
+only Markdown file is `pr-body.md` and `gh` got its exact bytes, and after a refused post with a brain leak nothing
+was posted and the test's `TMPDIR` is empty. `CHANGELOG.md` has a Changed line. `factory/lib/*` escalates, so the
+owner merges this.
+
 ## 2026-12-19: step 25 built (#378)
 
 - **Drawer**: `refreshDrawer()` asks for `jobs/<id>/pr-tour/tour-<pr>.html` with a `HEAD` request when the job
