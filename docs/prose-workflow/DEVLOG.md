@@ -600,3 +600,16 @@ prose-only. `tests/test_stage_build.py` gained a test where the builder's merge 
 version of `README.md` and `advance` still leaves `build`. `base_commit` moved from the reviewer
 tests to `NextEnv` in `tests/stage_env.py` so both files share it. SKILL.md's pick rule names the
 merge base, and `CHANGELOG.md` has a Fixed entry.
+
+## 2026-12-19: step 13 built (#356)
+
+`save` in `factory/lib/store.py` now writes `job.tmp` first, then appends the moves to `events.jsonl`,
+then replaces `job.json` with the temp file and makes the queued renames. A failed temp write refuses
+through `Refused` with `job.json` unchanged and no event appended, and removes `job.tmp` when it is a
+regular file. A directory someone else put there stays. A failed append removes `job.tmp` and refuses
+with the existing "could not log the move" message. A refused save makes no renames, and the moves
+leave the queue only after the append succeeds. The docstring states the order and what each failure
+leaves. `tests/test_cmd_advance.py` gained a test with a directory at `job.tmp`: `job advance` exits
+non-zero with no traceback, `events.jsonl` and `job.json` are unchanged and the directory is still
+there. It failed against the old code with a raw `IsADirectoryError`. The existing "cannot be logged"
+test now also checks that no `job.tmp` is left. `CHANGELOG.md` has a Fixed entry.
