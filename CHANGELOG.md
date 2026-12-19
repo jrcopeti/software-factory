@@ -71,6 +71,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- Owner feedback is routed by its `[build]` and `[prose]` tags. `job feedback` refuses a numbered item without one once
+  another is tagged, sends each `[prose]` item to the prose-writer as a brief-add entry, and sends all-`[prose]`
+  feedback on a job with a PR and a READY build to the prose-writer alone. A prose-only round also re-runs a reviewer
+  whose review was missing or malformed last round ([#358](https://github.com/jrcopeti/software-factory/pull/358)).
 - The builder has no stop hook. The gate is the one runner of `checks.sh`: it still records each run on a clean,
   unchanged worktree and reuses a recorded pass for the same commit and checks key. The builder runs only the tests
   that cover what it changed ([#339](https://github.com/jrcopeti/software-factory/pull/339)).
