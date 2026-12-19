@@ -24,10 +24,11 @@ def pick_reviewers(job):
     """The reviewers for the round about to be reviewed, in routing order: every routed one in round 1 or when the
     round changed a file outside owners.prose that not_from_base keeps, or last round wrote no review, else spec
     plus each that said VERDICT: CHANGES last round, or every routed one when that leaves none. A file both sides
-    changed, where a base merge kept the base's version, counts as a change of the round. A resolver round
-    (small_conflict.round) is measured from the head before the merge, counts the conflicted files too and keeps the
-    older rule, where the base's version of a file doesn't count. A round that doesn't start at the commit last
-    round's gate passed (code pushed during review) gets every routed one."""
+    changed, where a base merge kept the base's version, counts as a change of the round. A prose-only round also
+    gets each reviewer last round picked (last_picked, or every routed one when job.json has none) whose review is
+    missing or malformed. A resolver round (small_conflict.round) is measured from the head before the merge, counts
+    the conflicted files too and keeps the older rule, where the base's version of a file doesn't count. A round
+    that doesn't start at the commit last round's gate passed (code pushed during review) gets every routed one."""
     routed, n = reviewers(job), job["round"]
     if n <= 1:
         return routed
@@ -44,8 +45,11 @@ def pick_reviewers(job):
     last = round_dir(job, n - 1)
     if not any((last / f"review-{r}.md").exists() for r in routed):  # last round's code never reached review
         return routed
+    picked_last = job.get("last_picked", routed)
     picked = [r for r in routed if r == "spec"
-              or re.fullmatch(r"VERDICT:\s*CHANGES", first_line(last / f"review-{r}.md") or "")]
+              or re.fullmatch(r"VERDICT:\s*CHANGES", first_line(last / f"review-{r}.md") or "")
+              or r in picked_last and (not (last / f"review-{r}.md").exists()
+                                       or review_problem(job, r, last / f"review-{r}.md"))]
     return picked or routed
 
 

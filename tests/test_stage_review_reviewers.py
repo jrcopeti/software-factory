@@ -281,5 +281,37 @@ class FewerReviewersTest(NextEnv):
         self.assertEqual(self.job_state()["reviews"], {"code": "PASS", "spec": "PASS"})
 
 
+    def prose_feedback_round(self):
+        """All-[prose] feedback on the parked round-1 job, then the prose-writer's READY, pushed round 2 and its
+        move to gate."""
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("feedback", JOB, stdin="1. [prose] README.md: say dark mode is on.\n")
+        self.assertEqual(self.job_state()["stage"], "prose")
+        self.push({"README.md": "# Dark mode is on\n"})
+        self.write("prose.md", "STATUS: READY\n\n# Prose\n\n## Log\n### Round 2\nDone.\n")
+        self.ok("advance", JOB, "gate")
+
+    def test_a_prose_feedback_round_after_passing_reviews_names_spec(self):
+        self.at("approved", pr=5, agents=ROUTED, owners=PROSE_OWNERS)
+        self.checks("PASS")
+        for r in ("code", "spec", "adversarial"):
+            self.review(r, PASS)
+        self.write("decision.md", "APPROVE\n\nFine.\n")
+        self.prose_feedback_round()
+        self.gate_passes("reviewer-spec", ["spec"])
+
+    def test_a_prose_feedback_round_after_a_missing_review_names_that_reviewer_again(self):
+        agents = {"reviewers": {**ROUTED["reviewers"], "security": "sonnet"}}
+        self.at("review", pr=5, agents=agents, owners=PROSE_OWNERS,
+                reviews={r: "pending" for r in agents["reviewers"]})
+        self.checks("PASS")
+        for r in ("code", "spec", "adversarial"):
+            self.review(r, PASS)
+        self.ok("advance", JOB, "needs-human")  # review-security.md is missing
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        self.prose_feedback_round()
+        self.gate_passes("reviewer-spec, reviewer-security", ["spec", "security"])
+
+
 if __name__ == "__main__":
     unittest.main()
