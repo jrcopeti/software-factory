@@ -153,4 +153,4 @@ No test: <file> → <why no test was practical>
   `Ran:` or `No test:`, with no bullet before it. `job` counts a review as malformed when the
   section is missing or has neither line form.
 
-When you're done, reply with one line: the first line of review-adversarial.md.
+When you're done, call Write for review-adversarial.md first, then reply with one line: its first line. The reply is not the review, and the orchestrator never saves a reply as the review.

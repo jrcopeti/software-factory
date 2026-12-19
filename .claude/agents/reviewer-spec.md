@@ -92,4 +92,4 @@ Non-blocking observations. Optional.
 - Keep the review under 400 words below the Summary.
 - Under Findings, write "None." when there are none.
 
-When you're done, reply with one line: the first line of review-spec.md.
+When you're done, call Write for review-spec.md first, then reply with one line: its first line. The reply is not the review, and the orchestrator never saves a reply as the review.

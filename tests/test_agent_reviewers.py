@@ -198,8 +198,25 @@ class AgentTextTest(unittest.TestCase):
 
     def test_reply_rule_comes_last(self):
         self.assertTrue(self.text.rstrip().endswith(
-            "When you're done, reply with one line: the first line of review-adversarial.md."))
+            "When you're done, call Write for review-adversarial.md first, then reply with one line: its first "
+            "line. The reply is not the review, and the orchestrator never saves a reply as the review."))
         self.assertLess(self.text.index("## Where you work"), self.text.index("## Read"))
+
+
+class ReviewerClosingTest(unittest.TestCase):
+    """Every reviewer writes its file before it replies, so a reply is never taken for the review."""
+
+    def test_last_paragraph_says_write_first(self):
+        paths = sorted((SOURCE / ".claude/agents").glob("reviewer-*.md"))
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(path.name):
+                name = path.stem.removeprefix("reviewer-")
+                last = flat(path.read_text().rstrip().rsplit("\n\n", 1)[-1]).strip()
+                self.assertIn(f"call Write for review-{name}.md first", last)
+                self.assertLess(last.index("call Write"), last.index("reply with one line"))
+                self.assertIn("The reply is not the review", last)
+                self.assertIn("the orchestrator never saves a reply as the review", last)
 
 
 LOOKERS = [SOURCE / f".claude/agents/reviewer-{name}.md" for name in ("ui", "ux")]
