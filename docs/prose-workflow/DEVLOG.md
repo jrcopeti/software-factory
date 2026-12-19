@@ -626,3 +626,6 @@ prose, mixed, untagged and blocked-build feedback, and the four refusals; `tests
 two picks after a prose feedback round; `tests/test_stage_waiting.py` the refused `advance <id> prose`.
 `.claude/agents/prose-writer.md` still says `brief-add.md` holds the builder's facts; rewording it is left as a
 follow-up.
+Round 2: the adversarial review showed that all-`[prose]` feedback on an approved job whose resolver merge
+`resolve-check` had accepted but not yet moved took the resolver's path and left the items unbriefed. `job feedback`
+now refuses that feedback before writing anything and says to run `job advance <id>` first.
