@@ -73,6 +73,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- Each reviewer writes its review file before it replies, and its prompt says the reply is not the review
+  ([#379](https://github.com/jrcopeti/software-factory/pull/379)).
 - A `hold` row from `job queue` says how many slots are in use and how many issues are ahead of it, for example
   `concurrency 2 reached: 1 in use, behind 1 issue` ([#376](https://github.com/jrcopeti/software-factory/pull/376)).
 - `job pr-body` leaves only `pr-body.md` in the job folder: it checks and posts a temporary copy that is removed
