@@ -167,7 +167,8 @@ under Upgrading. Each entry links to the pull request that made it.
   `.claude/skills/factory/references/conflicts.md`, which the orchestrator reads only when a conflict comes up, and
   the approve steps are one list (PR body, merge, tour). The owner's words reach `gh issue comment` and
   `gh issue create` on stdin. The orchestrator no longer calls `TaskStop` on an agent that has returned: it stops
-  only one still running when the owner merged the PR or stopped the job. No route changes
+  only one still running when the owner merged the PR or stopped the job. The pr-tour and pr-body prompts tell the
+  agent not to hand back while a command it started is still running. No route changes
   ([#359](https://github.com/jrcopeti/software-factory/pull/359)).
 
 ### Fixed

@@ -714,3 +714,13 @@ fresh agent. All twelve agent files end with a one-line reply, and every one wit
 handing back while a command runs; the pr-tour and pr-body prompts, which run on `general-purpose`, gained that
 line. This part is a change in what the orchestrator does, where the rest of the step is not.
 
+A second code review and adversarial pass on the stopping rule, again on sonnet. The adversarial pass ran each
+rule as a mutant and said to fix the tests first: the rule against resuming a finished job's agents, the builder
+resume rule and the new prompt line could each be deleted with the suite green, and nothing kept an old
+"stop its agents" sentence from coming back outside the section. `tests/test_skill_factory.py` and
+`tests/test_agent_conflict_resolver.py` now pin those, and one test fails when `TaskStop` is named anywhere but the
+stopping section. Both passes saw the section give two answers for a pr-tour or pr-body agent still running when the
+owner merges or stops the job; it now says to stop it with the others. It also says a returned agent can still be
+resumed while its job is moving, and that another heredoc delimiter is quoted the same way. Left as it was: the
+heredoc's closing line is indented inside the skill's bullets, as before this step, so the orchestrator has to
+write it at the start of the line.
