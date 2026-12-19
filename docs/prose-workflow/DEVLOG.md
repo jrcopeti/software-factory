@@ -830,3 +830,25 @@ aside while `gh pr edit` runs and then calls the shared fake `gh`, and `posted()
 only Markdown file is `pr-body.md` and `gh` got its exact bytes, and after a refused post with a brain leak nothing
 was posted and the test's `TMPDIR` is empty. `CHANGELOG.md` has a Changed line. `factory/lib/*` escalates, so the
 owner merges this.
+
+## 2026-12-19: step 25 built (#378)
+
+- **Drawer**: `refreshDrawer()` asks for `jobs/<id>/pr-tour/tour-<pr>.html` with a `HEAD` request when the job
+  has a PR. When the file is there, `#d-links` gets a `PR tour` link built with the existing `link()` helper, so
+  it opens in a new tab with `rel="noopener"` and a relative `href`. The result is kept per job, so the second
+  write (when the merge chip arrives) and every poll redraw keep the link. A missing tour is a quiet 404, with no
+  note in the drawer and no error on the status bar.
+- **Server**: `Handler.end_headers` adds `Content-Security-Policy: sandbox allow-scripts` when the request's
+  path, resolved by `translate_path`, is `jobs/<id>/pr-tour/<name>.html` under the served folder. That path has
+  the query dropped and is percent-decoded, and the match ignores letter case, since a case-insensitive
+  filesystem serves `PR-TOUR/TOUR-7.HTML` as the same HTML page. The header goes on error answers for such a
+  path too. No other response gets it.
+- **Tests**: `tests/test_dashboard_server.py` checks the header on the plain path, with `?v=1`, percent-encoded
+  and upper-case, and its absence on `dashboard.html`, the `pr-tour/` listing and `/pr-state/7`.
+  `tests/test_dashboard_browser.py` checks that the drawer of a job with `pr` 7 and `pr-tour/tour-7.html` links
+  exactly `jobs/<id>/pr-tour/tour-7.html`, and that a job with a PR but no tour has no link and no error.
+- `README.md` is unchanged: it names only the drawer's merge chip, not its links, so the plan's condition for
+  it doesn't hold.
+- Round 2: the adversarial review found that the first `#d-links` write waited on the tour's `HEAD`, so a
+  switched drawer briefly showed the previous job's links. The drawer now writes its links at once, and the
+  `HEAD` runs alongside and redraws them when it answers. A source test fails on an `await findTour`.

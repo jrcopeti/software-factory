@@ -674,17 +674,35 @@ const firstLines = new Map()
 // The last merge chip per job, so a poll tick redraws it instead of blinking it away.
 const drawerChips = new Map()
 
+// The PR tour page per job, when its file exists for the job's PR.
+const tours = new Map()
+
+async function findTour(job) {
+  if (!job.pr) return tours.delete(job.id)
+  const url = `jobs/${job.id}/pr-tour/tour-${job.pr}.html`
+  const ok = await fetch(url, { method: 'HEAD', cache: 'no-store' }).then((res) => res.ok, () => false)
+  tours.set(job.id, ok ? url : null)
+}
+
+function drawerLinks(job) {
+  const tour = tours.get(job.id)
+  return links(job) + (tour ? link(tour, 'PR tour') : '') + (drawerChips.get(job.id) || '')
+}
+
 async function refreshDrawer() {
   const job = jobs.find((j) => j.id === openJobId)
   if (!job) return
   $('d-num').textContent = `${job.id} · ${job.stage}${job.round ? ` · round ${job.round}` : ''} · $${Number(job.cost_usd).toFixed(2)} · ${elapsed(job)}`
   $('d-title').textContent = job.title
-  $('d-links').innerHTML = links(job) + (drawerChips.get(job.id) || '')
+  $('d-links').innerHTML = drawerLinks(job)
+  findTour(job).then(() => {
+    if (openJobId === job.id) $('d-links').innerHTML = drawerLinks(job)
+  })
   if (job.pr) prState(job.pr).then((state) => {
     const merge = mergeTone(state)
     const chip = merge === 'good' ? '<span class="chip PASS">Merge</span>' : merge === 'bad' ? '<span class="chip bad">Conflict</span>' : ''
     drawerChips.set(job.id, chip)
-    if (openJobId === job.id) $('d-links').innerHTML = links(job) + chip
+    if (openJobId === job.id) $('d-links').innerHTML = drawerLinks(job)
   })
 
   const base = `jobs/${job.id}/`

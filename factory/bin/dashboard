@@ -5,7 +5,9 @@ Usage: dashboard [<project-path>]
 
 Serves `factory/` with `http.server` on 127.0.0.1 only, so `dashboard.html` can read the
 `jobs/` directory listing. One read-only endpoint, `GET /pr-state/<n>`, answers with a PR's
-`state` and `mergeable` from `gh pr view`, cached per PR. The port is 8000 + (sha256 of the main worktree's path) % 1000, so a
+`state` and `mergeable` from `gh pr view`, cached per PR. Tour pages, `jobs/<id>/pr-tour/<name>.html`,
+are served with `Content-Security-Policy: sandbox allow-scripts`: their content comes from the PR's
+diff, so their scripts must not run on the dashboard's origin. The port is 8000 + (sha256 of the main worktree's path) % 1000, so a
 job worktree gets the same port as the main checkout. A taken port moves to the next one,
 wrapping from 8999 to 8000. Prints the dashboard URL, then serves until interrupted.
 <project-path> is the directory the main worktree is found from (default: this factory/).
@@ -14,6 +16,7 @@ wrapping from 8999 to 8000. Prints the dashboard URL, then serves until interrup
 import errno
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -27,6 +30,7 @@ FACTORY = Path(__file__).resolve().parents[1]
 HOST = "127.0.0.1"
 LOW, HIGH = 8000, 8999
 PR_STATE_PATH = re.compile(r"/pr-state/([0-9]+)")
+TOUR_PAGE = re.compile(r"jobs/[^/]+/pr-tour/[^/]+\.html", re.IGNORECASE)
 GH_TIMEOUT = 10
 NO_STATE = {"state": None, "mergeable": None}
 
@@ -108,6 +112,19 @@ class Handler(SimpleHTTPRequestHandler):
     """Static files, plus the read-only GET /pr-state/<n>."""
 
     states = None
+
+    def end_headers(self):
+        if self.is_tour_page():
+            self.send_header("Content-Security-Policy", "sandbox allow-scripts")
+        super().end_headers()
+
+    def is_tour_page(self):
+        """Decided on the file path translate_path resolves: no query, percent-decoded, any letter case."""
+        path = getattr(self, "path", None)  # unset when the request line itself is bad
+        if path is None:
+            return False
+        rel = os.path.relpath(self.translate_path(path), self.directory)
+        return TOUR_PAGE.fullmatch(rel.replace(os.sep, "/")) is not None
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]

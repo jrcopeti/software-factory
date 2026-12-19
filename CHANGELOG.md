@@ -68,6 +68,8 @@ under Upgrading. Each entry links to the pull request that made it.
   check pass. `NOTICE` credits the copy ([#208](https://github.com/jrcopeti/software-factory/pull/208)).
 - A browser test opens every dashboard card over fixture jobs and fails on any page error. It needs
   `agent-browser` on PATH and fails without it ([#229](https://github.com/jrcopeti/software-factory/pull/229)).
+- The dashboard drawer links to a job's PR tour when one exists. The dashboard serves tour pages with
+  `Content-Security-Policy: sandbox allow-scripts` ([#378](https://github.com/jrcopeti/software-factory/pull/378)).
 
 ### Changed
 
