@@ -740,32 +740,63 @@ that file. Nothing outside the section changed.
 serve-steps sentence is identical and that neither file names "Dashboard fixtures". It fails against the files on
 `main`. `CHANGELOG.md` has a Fixed line for the step.
 
-## 2026-12-19: steps 18a and 20 to 25 added
+## 2026-12-19: step 18 smoke runs
 
-The three step 18 smoke runs (jobs 116, 117 and 118, PRs #364, #366 and #368) met the step's checks, and an audit
-of them found three things to fix. The owner added three more while the follow-ups were planned. Step 19 was
-already taken, so the new rows are 18a and 20 to 25.
+The three smoke runs ran one after the other and met the step's checks. Every `advance` event out of `build`,
+`prose`, `gate`, `review`, `needs-human` or `approved` matches a row of ADR 9's route table or an exempt move.
+`checks.sh` ran four times, each on a new sha under the same key, so no passed run was repeated. Run (c)'s
+`events.jsonl` has `approved → prose` in round 2 and no move into `build` after it, and its round 2 review ran
+`spec` alone.
 
-- **18a** takes step 18's part (d), the DEVLOG record of the runs, as its own row, and marks step 18 done.
+| | Run (a) build only | Run (b) prose, clean | Run (c) prose feedback |
+|---|---|---|---|
+| Job | 116-smoke-run-a-build | 117-smoke-run-b-prose | 118-smoke-run-c-prose |
+| Issue / PR | #362 / #364 | #365 / #366 | #367 / #368 |
+| Rounds | 1 | 1 | 2 (round 2 from the owner's `[prose]` feedback) |
+| Fix passes | 0 | 0 | 0 |
+| `checks.sh` runs | 1 (120 s) | 1 (154 s) | 2 (141 s, 139 s) |
+| Agents spawned | 8: intake, spec-writer, builder, three reviewers, approver, pr-body; no prose-writer | 9: as (a) plus the prose-writer | 13 plus 2 resumes: round 1 as (b); round 2 a prose-writer, `reviewer-spec`, approver and pr-body |
+| Cost | $1.30 | $1.42 | $1.99 |
+| Wall time | 7m50s | 8m20s | 27m04s to the second approval |
+| End | merged by the factory | merged by the factory | approved, merged by the owner |
+
+The agent counts come from the orchestrator session, since neither `events.jsonl` nor `job.json` records spawns.
+Costs cover the factory's agents only. About 8 minutes of run (c) was the session stalling during a `/plugin`
+command, and 7m17s was the wait for the owner's feedback. The two resumes in run (c) were reviewers that replied
+with a verdict and no file (round 1 adversarial, round 2 spec); each wrote it after one resume. Auto-merge was on
+for runs (a) and (b) and turned off before run (c), as the plan asks.
+
+## 2026-12-19: steps 20 to 25 added
+
+An audit of the smoke runs found three things to fix, and the owner added three more while the follow-ups were
+planned. Step 19 was already taken, so the new rows are 20 to 25. Step 18's record went in the entry above
+instead of a row of its own: the agent counts aren't in any job file, and step 18 was already the owner's.
+
 - **20**: `job queue` printed `hold` with "concurrency 5 reached" for the smoke issues while no job ran, because
-  older open issues take the free slots first. Which rows get `new` stays the same; the note now names the cause.
+  older open issues take the free slots first. Which rows get `new` stays the same. The note always says how
+  many slots are in use (an approved job waiting for a merge holds one) and how many rows it is behind, leaving out a part that is zero. It doesn't say "older",
+  since a replied `needs-info` issue takes a slot before new issues whatever its number.
 - **21**: two reviewers replied with their verdict and no file, one asking the orchestrator to save it. The rule
   to write first sat only near the top of each brief, and the closing line asks for a one-line reply. Every
-  reviewer file now repeats the rule at the end.
+  reviewer file now repeats the rule at the end, and the test globs the files so a later reviewer is covered.
 - **22**: the adversarial reviewers ran two or three commands each, made no scratch worktree and wrote no
-  breaking test. Their review must now show where it ran, and `job next` treats a review without that section
-  as malformed. A stronger model for the lens was the other option; it needs a `factory/config.json` edit, so
-  the section came first.
+  breaking test. Their review must now show where it ran: a `Ran:` line per breaking test or a `No test:` line
+  per untested file, and `job next` treats a review with neither as malformed. That can't force effort, but a
+  skipped hunt shows as `No test:` lines the owner can read. A stronger model for the lens is the next option;
+  it needs a `factory/config.json` edit.
 - **23**: the approver writes `decision-<round>.md` and never `decision.md`, so the newest decision is not the
-  one file without a number. The approve stage tells rounds apart by name instead of by mtime. The code review found readers the first
+  one file without a number. The approve stage tells rounds apart by name instead of by mtime, which is safe
+  because every way back into the approve stage starts a new round; a test pins that. A forced escalation still
+  overwrites the round's file, as it overwrites `decision.md` today. The code review found readers the first
   draft missed (`machine.py`'s issue comment, the feedback cutoff in `waiting.py`, the resolve-check rename), so
   the row names them and its grep matches every quoting.
 - **24**: `job pr-body` left `pr-body.md` and an identical `pr-body.final.md`. It now checks and posts a
   temporary copy outside the job folder, which keeps the "the checked text is the posted text" guarantee.
   The copy's directory is removed even when a check refuses, so a flagged body isn't left in the temp folder.
-- **25**: the drawer shows the PR tour, so the owner can read it on a phone through the dashboard. The page
-  runs in a sandboxed iframe without `allow-same-origin`, since its content comes from the PR's diff. The
-  dashboard server sends `Content-Security-Policy: sandbox allow-scripts` for tour pages, so the new-tab link is
-  sandboxed too.
+- **25**: the drawer links to the PR tour, so the owner can open it on a phone through the dashboard. Showing
+  the tour inside the drawer was the first draft; a link is less code and gives the tour the whole screen. The
+  dashboard server sends `Content-Security-Policy: sandbox allow-scripts` for tour pages, since their content
+  comes from the PR's diff and would otherwise run on the dashboard's origin. The header is decided on the path
+  the server resolves, so a query string or an encoded URL can't skip it.
 
 21, 22 and 23 touch `.claude/*` and escalate; the owner merges them.
