@@ -739,3 +739,33 @@ that file. Nothing outside the section changed.
 `ReviewerLookTest` in `tests/test_agent_reviewers.py` pins the new wording in both files, checks that the
 serve-steps sentence is identical and that neither file names "Dashboard fixtures". It fails against the files on
 `main`. `CHANGELOG.md` has a Fixed line for the step.
+
+## 2026-12-19: steps 18a and 20 to 25 added
+
+The three step 18 smoke runs (jobs 116, 117 and 118, PRs #364, #366 and #368) met the step's checks, and an audit
+of them found three things to fix. The owner added three more while the follow-ups were planned. Step 19 was
+already taken, so the new rows are 18a and 20 to 25.
+
+- **18a** takes step 18's part (d), the DEVLOG record of the runs, as its own row, and marks step 18 done.
+- **20**: `job queue` printed `hold` with "concurrency 5 reached" for the smoke issues while no job ran, because
+  older open issues take the free slots first. Which rows get `new` stays the same; the note now names the cause.
+- **21**: two reviewers replied with their verdict and no file, one asking the orchestrator to save it. The rule
+  to write first sat only near the top of each brief, and the closing line asks for a one-line reply. Every
+  reviewer file now repeats the rule at the end.
+- **22**: the adversarial reviewers ran two or three commands each, made no scratch worktree and wrote no
+  breaking test. Their review must now show where it ran, and `job next` treats a review without that section
+  as malformed. A stronger model for the lens was the other option; it needs a `factory/config.json` edit, so
+  the section came first.
+- **23**: the approver writes `decision-<round>.md` and never `decision.md`, so the newest decision is not the
+  one file without a number. The approve stage tells rounds apart by name instead of by mtime. The code review found readers the first
+  draft missed (`machine.py`'s issue comment, the feedback cutoff in `waiting.py`, the resolve-check rename), so
+  the row names them and its grep matches every quoting.
+- **24**: `job pr-body` left `pr-body.md` and an identical `pr-body.final.md`. It now checks and posts a
+  temporary copy outside the job folder, which keeps the "the checked text is the posted text" guarantee.
+  The copy's directory is removed even when a check refuses, so a flagged body isn't left in the temp folder.
+- **25**: the drawer shows the PR tour, so the owner can read it on a phone through the dashboard. The page
+  runs in a sandboxed iframe without `allow-same-origin`, since its content comes from the PR's diff. The
+  dashboard server sends `Content-Security-Policy: sandbox allow-scripts` for tour pages, so the new-tab link is
+  sandboxed too.
+
+21, 22 and 23 touch `.claude/*` and escalate; the owner merges them.
