@@ -47,3 +47,8 @@ def unfenced(text):
 def headings(text):
     """Text of every `## ` heading, in order, skipping any inside a code fence."""
     return re.findall(r"^## (.*)$", unfenced(text), re.M)
+
+
+def fields(path):
+    """The KEY: value header with its keys sorted, or an empty dict when the file is missing."""
+    return dict(sorted(header(path).items())) if path.exists() else {}
