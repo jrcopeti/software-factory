@@ -18,7 +18,8 @@
     "templates/README.md",
     "INSTALL.md",
     "docs/threat-model.md",
-    "docs/adr/*.md"
+    "docs/adr/*.md",
+    "smoke/*.md"
   ],
   "frontend": true,
   "labels": {
