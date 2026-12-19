@@ -800,3 +800,22 @@ instead of a row of its own: the agent counts aren't in any job file, and step 1
   the server resolves, so a query string or an encoded URL can't skip it.
 
 21, 22 and 23 touch `.claude/*` and escalate; the owner merges them.
+
+## 2026-12-19: step 25 built (#378)
+
+- **Drawer**: `refreshDrawer()` asks for `jobs/<id>/pr-tour/tour-<pr>.html` with a `HEAD` request when the job
+  has a PR. When the file is there, `#d-links` gets a `PR tour` link built with the existing `link()` helper, so
+  it opens in a new tab with `rel="noopener"` and a relative `href`. The result is kept per job, so the second
+  write (when the merge chip arrives) and every poll redraw keep the link. A missing tour is a quiet 404, with no
+  note in the drawer and no error on the status bar.
+- **Server**: `Handler.end_headers` adds `Content-Security-Policy: sandbox allow-scripts` when the request's
+  path, resolved by `translate_path`, is `jobs/<id>/pr-tour/<name>.html` under the served folder. That path has
+  the query dropped and is percent-decoded, and the match ignores letter case, since a case-insensitive
+  filesystem serves `PR-TOUR/TOUR-7.HTML` as the same HTML page. The header goes on error answers for such a
+  path too. No other response gets it.
+- **Tests**: `tests/test_dashboard_server.py` checks the header on the plain path, with `?v=1`, percent-encoded
+  and upper-case, and its absence on `dashboard.html`, the `pr-tour/` listing and `/pr-state/7`.
+  `tests/test_dashboard_browser.py` checks that the drawer of a job with `pr` 7 and `pr-tour/tour-7.html` links
+  exactly `jobs/<id>/pr-tour/tour-7.html`, and that a job with a PR but no tour has no link and no error.
+- `README.md` is unchanged: it names only the drawer's merge chip, not its links, so the plan's condition for
+  it doesn't hold.
