@@ -195,6 +195,34 @@ class AgentTextTest(unittest.TestCase):
         self.assertLess(self.text.index("## Where you work"), self.text.index("## Read"))
 
 
+LOOKERS = [SOURCE / f".claude/agents/reviewer-{name}.md" for name in ("ui", "ux")]
+LOOK = [
+    "Where AGENTS.md names no dev server, follow the project's own serve steps in `factory/project.md`.",
+    'A passing browser test never replaces opening the page with `agent-browser`, and "the tests already '
+    'drive the page" is not a reason to skip it.',
+    "no `agent-browser`", "the server fails to start from a clean checkout", "no data to show",
+    "Any other cause (a port clash or a timeout, for example) means retry, or write `VERDICT: CHANGES`, "
+    "never PASS.",
+]
+
+
+class ReviewerLookTest(unittest.TestCase):
+    """The UI and UX reviewers must open the page, with only three environmental excuses."""
+
+    def test_look_at_it_wording(self):
+        serve = set()
+        for path in LOOKERS:
+            with self.subTest(path.name):
+                text = path.read_text()
+                look = flat(section(text, "## Look at it"))
+                for sentence in LOOK:
+                    self.assertIn(sentence, look)
+                self.assertNotIn("a missing env file", look)
+                self.assertNotIn("Dashboard fixtures", text)
+                serve.add(re.search(r"Where AGENTS\.md names no dev server[^.]*\.[^.]*\.", look).group(0))
+        self.assertEqual(len(serve), 1)
+
+
 class RepoTest(unittest.TestCase):
     def test_name_only_in_credits_and_history(self):
         res = subprocess.run(["git", "-C", str(SOURCE), "grep", "-l", SKILL],

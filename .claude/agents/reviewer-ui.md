@@ -37,6 +37,7 @@ stop it, first.
 
 If the change shows up on a page, look at it. Start the dev server from
 AGENTS.md in the worktree, in the background, on your port.
+Where AGENTS.md names no dev server, follow the project's own serve steps in `factory/project.md`.
 
 Then use the `agent-browser` CLI (run `agent-browser skills get core` first) to
 screenshot the page at desktop and phone widths. Pass `--session <job-id>-ui` on
@@ -47,14 +48,20 @@ the server you started, by the PID listening on your port
 (`lsof -tiTCP:<port> -sTCP:LISTEN`); other jobs run dev servers too, so
 never kill by process name.
 
+A passing browser test never replaces opening the page with `agent-browser`,
+and "the tests already drive the page" is not a reason to skip it.
+
 If the change shows up on a page and you couldn't look at it, never write PASS
 from the diff alone:
 
 - When the branch is the cause (the page crashes, or the dev server fails on the
   branch's code), write `VERDICT: CHANGES` with the error in Findings.
-- When the environment is the cause (no `agent-browser`, a missing env file, no
-  data), write your verdict on the diff. The first bullet of your `## Summary`
-  starts with `not looked at in a browser: <why>`.
+- Only an environmental cause allows `not looked at in a browser: <why>`, and
+  only one of these three: no `agent-browser`,
+  the server fails to start from a clean checkout,
+  no data to show. Then write your verdict on the diff. The first bullet of your
+  `## Summary` starts with `not looked at in a browser: <why>`.
+- Any other cause (a port clash or a timeout, for example) means retry, or write `VERDICT: CHANGES`, never PASS.
 
 The first line stays exactly `VERDICT: PASS` or `VERDICT: CHANGES`.
 
