@@ -121,7 +121,9 @@ tagged, every numbered item must carry exactly one of the two, and a `[prose]` i
 `owners.prose`, as a whole path: `templates/README.md` doesn't name `README.md`. Otherwise `job feedback`
 refuses, names the item and writes nothing. When every item is `[prose]` and the job has a PR and a build
 that starts with `STATUS: READY`, the job goes to the prose-writer with no builder run. Otherwise it goes to
-the builder, and the `[prose]` items still reach the prose-writer. Untagged feedback goes to the builder, as
+the builder, and the `[prose]` items still reach the prose-writer. On an approved job whose resolver merge
+`resolve-check` accepted but that hasn't moved yet, `job feedback` refuses all-`[prose]` feedback and says
+to run `job advance <id>` first. Untagged feedback goes to the builder, as
 before, and the orchestrator adds no tag the owner didn't write.
 _Avoid_: feedback label
 
