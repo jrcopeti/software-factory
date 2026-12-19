@@ -724,3 +724,18 @@ owner merges or stops the job; it now says to stop it with the others. It also s
 resumed while its job is moving, and that another heredoc delimiter is quoted the same way. Left as it was: the
 heredoc's closing line is indented inside the skill's bullets, as before this step, so the orchestrator has to
 write it at the start of the line.
+
+## 2026-12-19: step 17a built (#361)
+
+The "Look at it" section of `.claude/agents/reviewer-ui.md` and `.claude/agents/reviewer-ux.md` now says a passing
+browser test never replaces opening the page with `agent-browser`, and that "the tests already drive the page" is
+not a reason to skip it. The `not looked at in a browser: <why>` exception names exactly three environmental
+causes: no `agent-browser`, the server fails to start from a clean checkout, no data to show. "A missing env file"
+is gone from the list, and any other cause, such as a port clash or a timeout, means retry or `VERDICT: CHANGES`,
+never PASS. The branch-cause bullet is unchanged. One sentence, the same in both files, sends the agent to the
+project's own serve steps in `factory/project.md` when AGENTS.md names no dev server, without naming a section of
+that file. Nothing outside the section changed.
+
+`ReviewerLookTest` in `tests/test_agent_reviewers.py` pins the new wording in both files, checks that the
+serve-steps sentence is identical and that neither file names "Dashboard fixtures". It fails against the files on
+`main`. `CHANGELOG.md` has a Fixed line for the step.
