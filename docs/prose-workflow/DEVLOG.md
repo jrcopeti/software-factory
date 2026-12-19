@@ -566,6 +566,23 @@ once its review is written and keeps that one chip after the job moves to round 
 round 1 at `review` with one review missing shows that chip as waiting. The first test failed
 against the old page, which drew every routed reviewer in round 2. `CHANGELOG.md` has a Fixed entry.
 
+## 2026-12-19: step 17a added
+
+Job 111 (step 17, #352) reached `needs-human` because the UI reviewer wrote PASS with "not looked at
+in a browser: I judged it on the diff plus the browser tests" and gave no environmental reason. The
+UX reviewer wrote PASS and said it did not open the page "since the browser tests already exercise
+it", with no `not looked at in a browser:` line at all. Both had read `factory/project.md`, whose
+Dashboard fixtures section says how to serve the board, so a missing fallback was not the cause: the
+"Look at it" rule was easy to talk around.
+
+Step 17a changes the "Look at it" section of both reviewer agent files. A passing browser test never
+replaces opening the page, the `not looked at in a browser:` exception needs an environmental cause
+(no `agent-browser`, the server fails to start from a clean checkout, no data), and where AGENTS.md
+names no dev server the agent follows the project's own serve steps without the agent files naming
+a section of `factory/project.md`. Any other cause for not looking means retry or `VERDICT: CHANGES`. A test in `tests/test_agent_reviewers.py` checks the wording in both files, including the same serve-steps sentence, and that neither names "Dashboard fixtures".
+Left out on purpose: making `job` refuse a review that skipped the page, which needs new parsing in
+`factory/lib`; it becomes its own step if the prompt change doesn't hold. `.claude/*` is an escalate
+path, so the PR will escalate to the owner for review.
 ## 2026-12-19: step 16 built (#353)
 
 `not_from_base` in `factory/lib/paths.py` gained a keyword-only `branch_side` flag. Without it the
