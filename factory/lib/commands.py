@@ -2,6 +2,8 @@
 
 import re
 import sys
+import tempfile
+from pathlib import Path
 
 from lib.brain import brain_drift, pin_brain
 from lib.config import CONFIG, JOBS, REPO
@@ -207,15 +209,17 @@ def cmd_pr_body(job):
     require(not re.search(r" -{24} >8 -{24}$", body, re.M), "pr-body.md has a scissors line, which hides the text after it from private-values")
     if not re.search(rf"^\s*closes #{job['issue']}(?!\d)", body, re.I | re.M):
         body = body.rstrip("\n") + f"\n\nCloses #{job['issue']}\n"
-    final = folder / "pr-body.final.md"
-    final.write_text(body, encoding="utf-8")
-    leak_refusal(body, "PR body")
-    gitleaks = ["gitleaks", "dir", str(final), "--no-banner", "--redact"]
-    if (REPO / ".gitleaks.toml").exists():
-        gitleaks += ["--config", str(REPO / ".gitleaks.toml")]
-    scan_refusal(gitleaks, "gitleaks")
-    scan_refusal([str(REPO / ".githooks" / "private-values"), "--message", str(final)], "the private-values check")
-    gh("pr", "edit", str(job["pr"]), "--body-file", str(final))
+    # The copy goes outside the job folder and is removed even on a refusal, since it holds the flagged text.
+    with tempfile.TemporaryDirectory() as tmp:
+        final = Path(tmp) / "pr-body.md"
+        final.write_text(body, encoding="utf-8")
+        leak_refusal(body, "PR body")
+        gitleaks = ["gitleaks", "dir", str(final), "--no-banner", "--redact"]
+        if (REPO / ".gitleaks.toml").exists():
+            gitleaks += ["--config", str(REPO / ".gitleaks.toml")]
+        scan_refusal(gitleaks, "gitleaks")
+        scan_refusal([str(REPO / ".githooks" / "private-values"), "--message", str(final)], "the private-values check")
+        gh("pr", "edit", str(job["pr"]), "--body-file", str(final))
     print(f"{job['id']}: PR #{job['pr']} body updated")
 
 
