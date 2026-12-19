@@ -54,6 +54,12 @@ class OrchestratorMergeSkillTest(unittest.TestCase):
         self.assertIn("merged", step4[:600])
         self.assertIn("frees the slot", step4)
 
+    def test_gate_with_no_verdict_runs_once_more_then_stops(self):
+        start = self.text.index("## Advancing a job")
+        advancing = self.text[start : self.text.index("\n## ", start + 1)]
+        self.assertRegex(advancing, r"(?s)`factory/bin/gate <id>` that exits 2 wrote no verdict: run it once more\."
+                                    r"\s+After a second exit 2,\s+report the gate's `gate:` message and stop that job\.")
+
 
 class OrchestratorSpecWriterSkillTest(unittest.TestCase):
     @classmethod

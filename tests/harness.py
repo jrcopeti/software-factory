@@ -23,6 +23,11 @@ with open(os.path.join(d, "calls.jsonl"), "a") as f:
 fx = json.load(open(os.path.join(d, "fixtures.json")))
 if any(args[:len(p)] == p for p in fx.get("fail", [])):  # a call the test makes fail, as gh does on a bad token
     sys.exit("HTTP 401: Bad credentials")
+once = next((p for p in fx.get("fail_once", []) if args[:len(p)] == p), None)
+if once:  # fails the first matching call only
+    fx["fail_once"].remove(once)
+    json.dump(fx, open(os.path.join(d, "fixtures.json"), "w"))
+    sys.exit("HTTP 502: Bad Gateway")
 if args[:2] == ["issue", "view"]:
     print(json.dumps(fx["issues"][args[2]]))
 elif args[:2] == ["issue", "list"]:

@@ -33,7 +33,7 @@ class GateNextTest(NextEnv):
         self.checks("PASS")
         self.write_job(**{**self.job_state(), "small_conflict": {"base": "a", "head": "b", "files": ["app.py"],
                                                                  "lines": 2, "small_lines": 20}})
-        self.assert_next("gate", "none", "the merge commit was gated but not pushed: report it and stop")
+        self.assert_next("gate", f"factory/bin/job resolve-check {JOB}", "none")
 
     def test_gate_with_an_unpushed_small_conflict_merge_and_no_checks_md(self):
         self.at("gate", pr=5, small_conflict={"base": "a", "head": "b", "files": ["app.py"], "lines": 2,

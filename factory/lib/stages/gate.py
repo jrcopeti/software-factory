@@ -14,10 +14,8 @@ def route(job):
     checks = round_dir(job) / "checks.md"
     h = header(checks) if checks.exists() else {}
     verdict = h.get("COMMIT") == git(job, "rev-parse", "HEAD").stdout.strip() and h.get("GATE") in ("PASS", "FAIL")
-    if sc and "merge" not in sc:  # resolve-check runs the gate on its merge commit, then pushes it
-        if not verdict:
-            return "gate", f"factory/bin/job resolve-check {jid}", "none"
-        return "gate", "none", "the merge commit was gated but not pushed: report it and stop"
+    if sc and "merge" not in sc:  # resolve-check gates its merge commit, reusing a recorded PASS, then pushes it
+        return "gate", f"factory/bin/job resolve-check {jid}", "none"
     if not verdict:
         return "gate", f"factory/bin/gate {jid}", "none"
     if h["GATE"] == "PASS":

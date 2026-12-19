@@ -133,7 +133,9 @@ count review rounds.
 _Avoid_: iteration, attempt
 
 **Gate**:
-The deterministic check between build and review: the profile's checks and the protected paths.
+The deterministic check between build and review: the profile's checks and the protected paths. It also runs the leak check when the brain is set. Its verdict is PASS or FAIL, written to `checks.md`.
+A gate that can't check, for example because it can't read the PR body for the leak check, gives no verdict. It exits 2 with a `gate:` message before `checks.sh` runs and writes no `checks.md`. An unreadable PR body is not a leak finding.
+The orchestrator runs a gate with no verdict once more. After a second one it reports the gate's message and stops that job. `sync-base` and `job merge` also retry once. After a second no-verdict they put the branch back as it was before the merge and refuse, and the job's stage doesn't change. Only a FAIL sends the job to the owner.
 _Avoid_: CI, tests
 
 **Fix pass**:

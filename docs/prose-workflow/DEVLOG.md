@@ -601,6 +601,37 @@ version of `README.md` and `advance` still leaves `build`. `base_commit` moved f
 tests to `NextEnv` in `tests/stage_env.py` so both files share it. SKILL.md's pick rule names the
 merge base, and `CHANGELOG.md` has a Fixed entry.
 
+## 2026-12-19: step 13 built (#356)
+
+`save` in `factory/lib/store.py` now writes `job.tmp` first, then appends the moves to `events.jsonl`,
+then replaces `job.json` with the temp file and makes the queued renames. A failed temp write refuses
+through `Refused` with `job.json` unchanged and no event appended, and removes `job.tmp` when it is a
+regular file. A directory someone else put there stays. A failed append removes `job.tmp` and refuses
+with the existing "could not log the move" message. A refused save makes no renames, and the moves
+leave the queue only after the append succeeds. The docstring states the order and what each failure
+leaves. `tests/test_cmd_advance.py` gained a test with a directory at `job.tmp`: `job advance` exits
+non-zero with no traceback, `events.jsonl` and `job.json` are unchanged and the directory is still
+there. It failed against the old code with a raw `IsADirectoryError`. The existing "cannot be logged"
+test now also checks that no `job.tmp` is left. `CHANGELOG.md` has a Fixed entry.
+
+## 2026-12-19: step 12 built (#357)
+
+`factory/bin/gate` now dies (exit 2, a `gate: PR body ...` line) when the leak check can't read the
+PR body, before `checks.sh` runs, so no `checks.md` is written and it is no longer a leak finding.
+The reuse note and the `GATE:` line name only the commit, never the recorded event's `source`.
+`job next` routes a small-conflict merge with no `merge` key to `job resolve-check` whether or not
+the gate wrote a verdict, so a merge gated but not pushed is pushed by the existing resume path.
+`sync_with_base` runs a gate that exits 2 once more, and after a second exit 2 resets to the
+pre-merge head and refuses with the gate's message, leaving the stage alone. SKILL.md states the
+retry rule and the new recovery. The fake `gh` gained a `fail_once` fixture. New tests:
+`test_unreadable_pr_body_gives_no_verdict` (replacing the FAIL test),
+`test_reused_pass_prints_nothing_from_the_event`, `test_resolve_check_pushes_a_merge_gated_but_not_pushed`,
+`test_gate_with_no_verdict_runs_once_more_then_stops`, and the two `test_gate_with_no_verdict_*`
+sync-base tests. `test_reused_checks_md_names_the_sha` and
+`test_gate_with_an_unpushed_small_conflict_merge` take the new wording and route. Each failed
+against the old code. `CHANGELOG.md` has Fixed and Changed entries. The GLOSSARY Gate entry went to
+the prose-writer.
+
 ## 2026-12-19: step 14 built (#358)
 
 `job feedback` (`cmd_feedback` in `factory/lib/commands.py`) now reads the feedback's numbered items with

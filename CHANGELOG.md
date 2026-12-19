@@ -71,6 +71,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- `sync-base` and `job merge` run a gate with no verdict once more. After a second no verdict they reset the
+  branch to its pre-merge head and refuse, with the job's stage unchanged ([#357](https://github.com/jrcopeti/software-factory/pull/357)).
 - Owner feedback is routed by its `[build]` and `[prose]` tags. `job feedback` refuses a numbered item without one once
   another is tagged, sends each `[prose]` item to the prose-writer as a brief-add entry, and sends all-`[prose]`
   feedback on a job with a PR and a READY build to the prose-writer alone. A prose-only round also re-runs a reviewer
@@ -164,6 +166,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- `save` writes the temp `job.json` before it logs the move, so a failed write logs no move and refuses cleanly
+  ([#356](https://github.com/jrcopeti/software-factory/pull/356)).
 - The dashboard draws a chip only for the reviewers a round picked, so a round that picked some of them settles
   ([#352](https://github.com/jrcopeti/software-factory/pull/352)).
 - A base merge that drops the branch's change to a code file counts as a code change of the round, so every routed
@@ -173,6 +177,11 @@ under Upgrading. Each entry links to the pull request that made it.
 - The approve stage ignores a `decision.md` from an earlier round, one older than the round's reviews, and runs
   the approver again. A failed `approved → gate|prose` move keeps `decision.md`
   ([#350](https://github.com/jrcopeti/software-factory/pull/350)).
+- An unreadable PR body leaves the gate with no verdict (exit 2, no `checks.md`) instead of a leak finding
+  ([#357](https://github.com/jrcopeti/software-factory/pull/357)).
+- `checks.md`, `checks.log` and the `GATE:` line no longer print the recorded run's source ([#357](https://github.com/jrcopeti/software-factory/pull/357)).
+- A resolver's merge that was gated but not pushed is resumed by `job resolve-check`, which `job next` now names
+  ([#357](https://github.com/jrcopeti/software-factory/pull/357)).
 - The gate no longer records or reuses a `checks.sh` run for a worktree with a file marked skip-worktree or
   assume-unchanged, or with sparse checkout on, and its git reads ignore `core.fsmonitor`. `checks.md` says why
   ([#349](https://github.com/jrcopeti/software-factory/pull/349)).
