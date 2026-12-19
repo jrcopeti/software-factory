@@ -91,6 +91,7 @@ class FeedbackRouteTest(RouteEnv):
         self.assertNotIn("Traceback", res.stderr)
         self.assertEqual(self.job_bytes(), before)
         self.assertEqual(self.job_state()["stage"], "approved")
+        self.assertEqual(list(self.d.glob("feedback-*.md")), [])
 
     def test_a_refused_feedback_leaves_the_conflict_path_working(self):
         self.set_config(conflicts={"small_lines": 20, "model": "resolver-model"})

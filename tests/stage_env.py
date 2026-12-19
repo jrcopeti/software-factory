@@ -253,6 +253,7 @@ class RouteEnv(NextEnv):
         self.assertEqual(self.job_state()["stage"], stage)
         self.assertEqual((self.d / "decision-1.md").read_text(), decision)
         self.assertFalse((self.d / "decision.md").exists())
+        self.assertEqual(list(self.d.glob("feedback-*.md")), [])
         self.fixtures["fail"] = []
         self.save_fixtures()
         self.ok("feedback", JOB, stdin="Go on.\n")
@@ -272,3 +273,4 @@ class RouteEnv(NextEnv):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("could not log the move to events.jsonl", res.stderr)
         self.assertEqual(self.job_state()["stage"], "approved")
+        self.assertEqual(list(self.d.glob("feedback-*.md")), [])
