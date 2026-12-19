@@ -52,3 +52,8 @@ def headings(text):
 def fields(path):
     """The KEY: value header with its keys sorted, or an empty dict when the file is missing."""
     return dict(sorted(header(path).items())) if path.exists() else {}
+
+
+def has_section(path, heading):
+    """True when the file has a `## heading` section, False when it lacks one or is missing."""
+    return section(path, heading) is not None if path.exists() else False
