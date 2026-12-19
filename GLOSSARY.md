@@ -81,11 +81,12 @@ heading per prose file with the section to write and the facts it must state. Th
 _Avoid_: docs plan, prose request
 
 **Brief-add**:
-A fact the builder learns from the code and passes to the prose-writer. `job brief-add <id> <path> <fact>`
-appends `{round, path, fact}` to `brief_add` in `job.json`. It works only in the `build` stage, only for a job
-with `owners`, and only for a path on `prose_paths`. A path not yet in `owners.prose` joins it. No command
-edits or removes an entry. `advance build → prose` and `advance review → prose` write the entries to
-`brief-add.md` for the prose-writer.
+A fact the builder learns from the code, or a `[prose]` item of the owner's feedback, passed to the
+prose-writer. `job brief-add <id> <path> <fact>` appends `{round, path, fact}` to `brief_add` in `job.json`.
+It works only in the `build` stage, only for a job with `owners`, and only for a path on `prose_paths`. A path
+not yet in `owners.prose` joins it. `job feedback` appends one entry for each `owners.prose` file a `[prose]`
+item names. No command edits or removes an entry. `advance build → prose`, `advance review → prose` and
+`job feedback`'s move to prose write the entries to `brief-add.md` for the prose-writer.
 _Avoid_: Docs brief addendum
 
 **Owners**:
@@ -113,6 +114,16 @@ The `[build]` or `[prose]` tag that starts every numbered finding in a review. `
 fix lies in an `owners.prose` file, and the finding names that file. Anything else is `[build]`. `job` counts
 a `VERDICT: CHANGES` review with a missing or bad tag, or with no finding, as malformed.
 _Avoid_: finding owner
+
+**Feedback tag**:
+The `[build]` or `[prose]` tag the owner may start each numbered item of `job feedback` with. Once one item is
+tagged, every numbered item must carry exactly one of the two, and a `[prose]` item must name a file in
+`owners.prose`, as a whole path: `templates/README.md` doesn't name `README.md`. Otherwise `job feedback`
+refuses, names the item and writes nothing. When every item is `[prose]` and the job has a PR and a build
+that starts with `STATUS: READY`, the job goes to the prose-writer with no builder run. Otherwise it goes to
+the builder, and the `[prose]` items still reach the prose-writer. Untagged feedback goes to the builder, as
+before, and the orchestrator adds no tag the owner didn't write.
+_Avoid_: feedback label
 
 **Round**:
 One build, gate and review pass inside a job. Gate fix passes happen inside the round, so rounds
