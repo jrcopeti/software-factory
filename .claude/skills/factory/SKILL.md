@@ -172,9 +172,11 @@ current state does better than an old one working from stale context.
      `builder-<id>` instead of spawning one when that section allows it.
    - a script (`factory/bin/job route <id>`, `factory/bin/gate <id>`,
      `factory/bin/job resolve-check <id>`): run it, then go back to step 1. Read `resolve-check`'s
-     result as the small-conflict steps under **Conflicts with the base** say.
+     result as the small-conflict steps under **Conflicts with the base** say. A
+     `factory/bin/gate <id>` that exits 2 wrote no verdict: run it once more. After a second exit 2,
+     report the gate's `gate:` message and stop that job.
    - `none`: the job is finished for this run, or the prompt is a note (a worktree the owner must
-     clean, a merge commit gated but not pushed, a job without owners): report it and stop that job.
+     clean, a job without owners): report it and stop that job.
 
 Report one short line per transition, e.g. `004-dark-mode #12: gate PASS → reviewing (code, adversarial, ux, ui)`.
 
@@ -287,8 +289,9 @@ from `sync-base`. Read `sync-base`'s result by exit code:
 - **3**, with a `SMALL-CONFLICT` line: a small conflict, waiting for one resolver. See below.
 - **any other non-zero exit**: read the job's stage in `job.json`. If it is `needs-human`,
   the conflict (or the gate after the merge) needs the owner. Otherwise the script refused
-  before it started, for example because the branch on origin isn't the local HEAD. Either
-  way, report it once and don't retry.
+  before it started, for example because the branch on origin isn't the local HEAD, or the
+  gate gave no verdict on the merge twice. Then the job keeps its stage and the worktree is
+  back at its pre-merge head. Either way, report it once and don't retry.
 
 A conflict is small when the job is `approved`, the files are UTF-8 text that both sides
 still have (none deleted or renamed), no conflicted file matches `protected_paths` or
@@ -323,9 +326,9 @@ Then:
      refusal and stop: the owner decides what to do with the worktree and the branch.
    - `gate`: the merge was accepted, and either the gate wrote no verdict for it or the push
      failed; the refusal says which. Report it and stop: don't run the gate or any review.
-     After no verdict, `job next` names `factory/bin/job resolve-check <id>`, which runs the
-     gate again once it can run. After a failed push, the merge commit exists only in the
-     worktree and nothing will push it (`job next` prints a note).
+     After a failed push, as after no verdict, `job next` names
+     `factory/bin/job resolve-check <id>`, which gates the merge again (reusing a recorded PASS)
+     and pushes it.
    - `prose`: the merge was accepted, a conflicted file is on `prose_paths`, and
      nothing has been gated or pushed yet, or the gate failed on it and the fix pass is the
      prose-writer's: follow `job next`, which names the prose-writer.
