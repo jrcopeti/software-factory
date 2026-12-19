@@ -1,10 +1,11 @@
-# Improvements: devlog
+# Prefix epic: devlog
 
-## 2026-12-20: Improvements planned (steps 1 to 4)
+## 2026-12-20: Prefix epic planned (steps 1 to 4)
 
-The owner asked for two things at once. The first is an epic for one-off improvements that fit no
-other epic, some built by the factory and some done by hand. The second is its first piece of work:
-a short name for every step, shared by the plan, the issue and the job.
+The owner asked for a short name for every step, shared by the plan, the issue and the job. The
+first plan put it in an open epic called Improvements (IMP), a home for one-off changes that fit no
+other epic. Before the plan merged the owner made it a closed epic of its own, prefix-epic (PFX),
+with these four steps and nothing else. That first plan's PR was closed and this one replaced it.
 
 Today a step is a bare number. Issue titles from six plans look alike (`8 Smoke run`,
 `8 A leak-review lens`), and a job id such as `124-23-one-decision-file` doesn't say which epic it
@@ -25,7 +26,7 @@ Reading the source found these facts:
 
 The grill settled these:
 
-- **Prefixes:** EXT, PRW, BRN, JOB, MUT, TST and IMP. `sync-issues.py` enforces the shape and that
+- **Prefixes:** EXT, PRW, BRN, JOB, MUT, TST and PFX. `sync-issues.py` enforces the shape and that
   no two plans share one. The grill called it a code; the owner chose "prefix" before the plan PR.
 - **Title:** `<PREFIX>-<#>-<Name>` with hyphens.
 - **Job id:** the prefix in capitals, then the step number and three words of the name. The branch

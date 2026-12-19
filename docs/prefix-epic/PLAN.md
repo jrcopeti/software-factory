@@ -1,19 +1,19 @@
-# Improvements: small changes that fit no other epic
+# Prefix epic: every step has a short name
 
-**Goal:** give one-off improvements to the factory a plan of their own, so a change that belongs to
-no other epic still goes through a plan PR, an issue and a job. The epic has no last step: a new
-improvement is added with `add-step`. Its first four steps give every step a short name, such as
-`PRW-23`, that the plan, the issue, the job and `/factory run` all share.
+**Goal:** give every step a short name, such as `PRW-23`, that the plan, the issue, the job and
+`/factory run` all share. The name starts with a prefix that stands for the epic.
 
 **Done when:** steps 1 to 4 are merged or done by hand, every `docs/*/PLAN.md` has the new Steps
 table, `sync-issues.py` prints `in sync: nothing to do` for each of them, and
-`/factory run IMP-1` names the same job as `/factory run` with that step's issue number.
+`/factory run PFX-1` names the same job as `/factory run` with that step's issue number.
 
 ## Decisions
 
+- **The epic is closed.** It has these four steps and ends when they are done. It is not a home
+  for other improvements.
 - **An epic has a prefix.** Three capital letters, picked when the epic is planned and never changed:
   EXT (extraction), PRW (prose-workflow), BRN (brain), JOB (job-refactor), MUT (mutant-workflow),
-  TST (tests-refactor), IMP (improvements). No two plans share a prefix.
+  TST (tests-refactor), PFX (prefix-epic). No two plans share a prefix.
 - **The prefix is a column.** The Steps table is Prefix, #, Step, Description, Done when, Status, in
   that order. Every row of one plan carries the same prefix. The `#` cell keeps its shape (`8`, `8f`).
 - **A step is named `<PREFIX>-<#>`,** as in `PRW-23`. New text in docs, agents and skills uses that
