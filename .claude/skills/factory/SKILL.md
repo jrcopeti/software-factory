@@ -37,7 +37,8 @@ gate (script)        → checks.sh; a FAIL is a fix pass in the same round, no r
                        builder or the prose-writer, up to `max_fix_passes` passes, then needs-human
 reviewers (routing, surface_reviewers)   → code + spec + adversarial always, security on that surface, ux + ui only with a frontend;
                        parallel, WAIT FOR ALL; a [build] finding → builder, only [prose] findings → prose-writer; then gate → reviewers
-                       (a later round that changed only prose runs spec and the reviewers that said CHANGES; a file
+                       (a later round that changed only prose runs spec, the reviewers that said CHANGES and any picked
+                       one whose review was missing or malformed; a file
                        the base changed, still at the version a base merge brought in, doesn't count only when the
                        branch hadn't changed it since that merge's merge base; a round after one with no reviews,
                        or that doesn't start at the commit the last gate passed, runs every reviewer)
