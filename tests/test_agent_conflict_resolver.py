@@ -164,6 +164,14 @@ class ConflictResolverAgentTest(unittest.TestCase):
         self.assertIn("If a call fails because the agent is already gone", s)
         self.assertIn("don't retry it", s)
         self.assertNotIn("stays idle and addressable", s)
+        self.assertIn("It can still be resumed with `SendMessage` while its job is moving", s)
+        self.assertIn("wait for it too, unless one of those two cases applies. Then stop it with the others", s)
+
+    def test_a_finished_jobs_agents_are_never_resumed(self):
+        s = self.stopping
+        self.assertIn("Don't resume a finished job's agents with `SendMessage` either", s)
+        self.assertIn("If the job comes back", s)
+        self.assertIn("spawn a fresh agent told it is resuming", s)
         self.assertNotIn("Stop `resolver-<id>` as soon as", self.conflicts + self.resuming)
 
     def test_a_job_the_owner_stops_has_its_running_agents_stopped(self):

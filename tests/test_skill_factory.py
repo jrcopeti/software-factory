@@ -94,7 +94,32 @@ class OrchestratorSpecWriterSkillTest(unittest.TestCase):
         self.assertEqual(talk.count("<<'FACTORY_OWNER_TEXT'"), 4)
         self.assertEqual(talk.count("--body-file - <<'FACTORY_OWNER_TEXT'"), 2)
         self.assertNotIn('--body "', talk)
-        self.assertIn("use another delimiter", " ".join(talk.split()))
+        self.assertIn("use another delimiter, quoted the same way", " ".join(talk.split()))
+
+    def test_only_the_stopping_section_names_taskstop(self):
+        reference = (SOURCE / ".claude/skills/factory/references/conflicts.md").read_text()
+        start = self.text.index("## Stopping a job's agents")
+        end = self.text.index("## Advancing a job")
+        outside = self.text[:start] + self.text[end:] + reference
+        self.assertNotIn("TaskStop", outside)
+        for relic in ("were stopped", "stays idle", "stop its agents (", "Stop `resolver-<id>` as soon as"):
+            self.assertNotIn(relic, self.text + reference, relic)
+
+    def test_a_job_that_comes_back_gets_fresh_agents(self):
+        flat = " ".join(self.text.split())
+        self.assertIn("Resume it with `SendMessage` to that name only while the job is still moving through its "
+                      "rounds in this session", flat)
+        self.assertIn("Otherwise (this session never spawned it, or its job finished and came back, see "
+                      "**Stopping a job's agents**) spawn a new `builder` with that name, told it is resuming", flat)
+        self.assertIn("A finished job's agents aren't resumed, so spawn the one it names, told it is resuming", flat)
+        self.assertIn("Agents this session never spawned are spawned fresh, told they are resuming", flat)
+        self.assertIn("stop the agents of that job that haven't returned, as **Stopping a job's agents** says", flat)
+
+    def test_tour_and_body_prompts_leave_no_command_running(self):
+        for name in ("pr-tour prompt", "pr-body prompt"):
+            start = self.text.index(f"**{name}.**")
+            prompt = self.text[self.text.index("\n> ", start) :].split("\n", 2)[1]
+            self.assertIn("Never hand back while a command you started is still running.", prompt, name)
 
     def test_spec_writer_with_no_spec_is_spawned_once_more(self):
         self.assertRegex(self.retries, r"(?s)spec-writer that returns with no `spec.md`.{0,120}once more with `<header>`")

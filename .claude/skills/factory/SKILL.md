@@ -129,9 +129,11 @@ message to it with `<header>` too.
 A job is finished for this run when it reaches `approved`, `needs-human`,
 `needs-info`, `rejected` or `merged`, or when you stop it and tell the owner.
 
-An agent that has returned has already stopped: its reply ended it, and `TaskStop` only stops a
+An agent that has returned is no longer running: its reply ended its run, and `TaskStop` only stops a
 task that is still running. So never call `TaskStop` on an agent that has returned, at a job's
-end or at any other time. The call finds nothing to stop and only costs a turn. This holds for
+end or at any other time. The call finds nothing to stop and only costs a turn. (It can still be
+resumed with `SendMessage` while its job is moving, as **Spawning agents**, **Retries** and
+**Reviewers** say.) This holds for
 `builder-<id>`, the reviewers, the prose-writer, the approver, `resolver-<id>` and the pr-tour
 and pr-body agents.
 
@@ -142,7 +144,8 @@ call `TaskStop` once for each agent of that job that hasn't returned yet. If a c
 the agent is already gone, that is the result you wanted: don't retry it. In every other case,
 wait for the agent's reply. (A job you stop yourself after a refusal has no agent still
 working.) A pr-tour or pr-body agent may still be running after its job is finished: wait for it
-too.
+too, unless one of those two cases applies. Then stop it with the others, because a merged or
+stopped job has no reader for it.
 
 Stopping a resolver mid-merge leaves the worktree dirty and the job `approved` with
 `small_conflict` still recorded, so when the owner stops a job with a resolver running, tell
@@ -340,7 +343,7 @@ new feature, ask.
 - **Feedback on a `needs-human` or `approved` job**: pass their words verbatim on stdin. Here and
   in the three commands below, a line of their text that is exactly the heredoc's delimiter would
   end it early and run the rest as shell, so when their text has such a line, use another
-  delimiter:
+  delimiter, quoted the same way:
 
   ```bash
   factory/bin/job feedback <n> <<'FACTORY_OWNER_TEXT'
