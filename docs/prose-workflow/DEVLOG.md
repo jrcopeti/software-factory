@@ -908,3 +908,6 @@ up, and the forced-escalation tests read the round's file. `tests/test_dashboard
 Round 2, after the owner's feedback: `job feedback` on a job whose round has no `decision-<round>.md` now refuses
 with a message naming the missing file, where it raised `FileNotFoundError` before. `tests/test_cmd_feedback.py`
 covers it with an approved job that holds only `decision.md`.
+Round 3, after the adversarial review: a refused `job feedback` no longer leaves its `feedback-<k>.md` behind.
+`cmd_feedback` in `factory/lib/commands.py` removes the file when the move or its save fails, so the refusal above,
+a failed `gh` call and a refused save all leave the job folder as they found it.
