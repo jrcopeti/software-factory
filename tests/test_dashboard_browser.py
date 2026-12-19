@@ -127,11 +127,11 @@ class DashboardBrowserTest(Env):
         errors = [line for line in self.browse("errors").splitlines() if line.startswith("✗") and "404" not in line]
         self.assertEqual(errors, [], "uncaught page errors:\n" + "\n".join(errors))
 
-    def write_job(self, job_id, stage, round_, reviews, files):
+    def write_job(self, job_id, stage, round_, reviews, files, pr=None):
         """Write a job into the temp jobs folder with the given round files."""
         folder = self.repo / "factory" / "jobs" / job_id
         folder.mkdir(parents=True, exist_ok=True)
-        job = {"id": job_id, "issue": 90, "title": f"Job {job_id}", "issue_url": None, "pr": None, "pr_url": None,
+        job = {"id": job_id, "issue": 90, "title": f"Job {job_id}", "issue_url": None, "pr": pr, "pr_url": None,
                "branch": f"fix/issue-90-{job_id}", "worktree": f".worktrees/{job_id}", "stage": stage,
                "round": round_, "round_limit": 3, "intake": None, "agents": {"reviewers": ROUTED},
                "gate": None, "reviews": reviews, "cost_usd": 1.0, "started": "2026-01-01T00:00:00Z", "ended": None}
@@ -170,3 +170,26 @@ class DashboardBrowserTest(Env):
         self.browse("open", self.serve())
         rows = self.wait_for(round_chips("091-missing"), lambda rows: len(rows) == 1, "the round row of 091-missing")
         self.assertEqual(rows[0], ["R1", [["gate", "PASS"], ["code", "PASS"], ["spec", "CHANGES"], ["adv", "wait"]]])
+
+    def test_the_drawer_links_the_pr_tour_only_when_it_exists(self):
+        if not shutil.which("agent-browser"):
+            self.fail(MISSING)
+        self.write_job("092-tour", "review", 1, {}, {"issue.md": "# Tour", "pr-tour/tour-7.html": "<p>tour</p>"}, pr=7)
+        self.write_job("093-no-tour", "review", 1, {}, {"issue.md": "# No tour", "spec.md": "# Spec"}, pr=8)
+        self.browse("open", self.serve())
+        self.wait_for(CARDS, lambda cards: "093-no-tour" in cards, "the cards of the tour jobs")
+        tour = ("JSON.stringify([...document.querySelectorAll('#d-links a')]"
+                ".filter(a => a.textContent === 'PR tour').map(a => a.getAttribute('href')))")
+
+        self.click('[data-job="092-tour"]')
+        self.wait_for(DRAWER, lambda d: d["num"].startswith("092-tour") and d["files"] == 1, "the drawer of 092-tour")
+        hrefs = self.wait_for(tour, lambda hrefs: hrefs, "the PR tour link of 092-tour")
+        self.assertEqual(hrefs, ["jobs/092-tour/pr-tour/tour-7.html"])
+        self.browse("press", "Escape")
+
+        self.click('[data-job="093-no-tour"]')
+        shown = self.wait_for(DRAWER, lambda d: d["num"].startswith("093-no-tour") and d["files"] == 2,
+                              "the drawer of 093-no-tour")
+        self.assertEqual(self.page(tour), [])
+        self.assertEqual(shown["note"], "")
+        self.assertNotIn("error", shown["status"].split())

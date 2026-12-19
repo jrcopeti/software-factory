@@ -1,4 +1,4 @@
-"""factory/bin/dashboard's GET /pr-state/<n>, on the harness's fake gh."""
+"""factory/bin/dashboard's GET /pr-state/<n>, on the harness's fake gh, and its tour page header."""
 
 import json
 import re
@@ -73,6 +73,30 @@ class PrStateTest(Env):
         self.get(base, "/pr-state/99")
         self.get(base, "/pr-state/99")
         self.assertEqual(len(self.gh_calls()), 1)
+
+
+class TourPageHeaderTest(Env):
+    serve = PrStateTest.serve
+
+    def csp(self, base, path):
+        """The Content-Security-Policy header of a GET, whatever its status."""
+        try:
+            with urllib.request.urlopen(base + path) as r:
+                return r.headers["Content-Security-Policy"]
+        except urllib.error.HTTPError as err:
+            err.close()
+            return err.headers["Content-Security-Policy"]
+
+    def test_tour_pages_are_sandboxed_and_the_dashboard_is_not(self):
+        tour = self.repo / "factory" / "jobs" / "001-x" / "pr-tour" / "tour-7.html"
+        tour.parent.mkdir(parents=True)
+        tour.write_text("<script>document.title = 'tour'</script>\n")
+        base = self.serve()
+        for path in ("/jobs/001-x/pr-tour/tour-7.html", "/jobs/001-x/pr-tour/tour-7.html?v=1",
+                     "/jobs/001-x/pr-tour/tour%2D7.html", "/jobs/001-x/PR-TOUR/TOUR-7.HTML"):
+            self.assertEqual(self.csp(base, path), "sandbox allow-scripts", path)
+        for path in ("/dashboard.html", "/jobs/001-x/pr-tour/", "/pr-state/7"):
+            self.assertIsNone(self.csp(base, path), path)
 
 
 class CacheSecondsTest(unittest.TestCase):
