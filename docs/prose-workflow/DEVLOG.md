@@ -801,6 +801,19 @@ instead of a row of its own: the agent counts aren't in any job file, and step 1
 
 21, 22 and 23 touch `.claude/*` and escalate; the owner merges them.
 
+## 2026-12-19: step 20 built (#376)
+
+The `hold` note from `job queue` now says why a row waits: `concurrency <n> reached: <r> in use, behind <k>
+issues`. `<r>` is the count of jobs holding a slot, the same count the slot arithmetic uses, so an approved job
+waiting for the owner's merge is in it. `<k>` is the number of replied `needs-info` and new issues this listing gave
+a free slot to before the row. A part that is zero is left out with its comma, and with both zero the note is the
+old `concurrency <n> reached`. The word is `issue` when one issue is ahead.
+
+Only the note changed. Which rows come out `new`, `resume`, `hold`, `wait` or `skip`, and their order, are the same,
+and `tests/test_config_concurrency.py` passes unedited. Four tests in `tests/test_cmd_queue.py` pin the note: nothing
+running with two issues at concurrency 1, a running job, an approved job, and a running job with two issues at
+concurrency 2. All four fail against the old code.
+
 ## 2026-12-19: step 24 built (#377)
 
 `cmd_pr_body` in `factory/lib/commands.py` no longer writes `pr-body.final.md` into the job folder. After the
