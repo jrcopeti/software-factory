@@ -449,8 +449,8 @@ class DashboardMergeStateTest(unittest.TestCase):
         self.assertLess(drawer.index("$('d-links').innerHTML = drawerLinks(job)"), drawer.index("prState(job.pr)"))
         self.assertLess(drawer.index("prState(job.pr)"), drawer.index("await listFiles"))
         self.assertIn("""merge === 'good' ? '<span class="chip PASS">Merge</span>' : merge === 'bad' ? '<span class="chip bad">Conflict</span>' : ''""", drawer)
-        self.assertIn("if (openJobId === job.id) $('d-links').innerHTML = drawerLinks(job)", drawer)
-        self.assertLess(drawer.index("drawerChips.set(job.id, chip)"), drawer.index("if (openJobId === job.id)"))
+        self.assertIn("drawerChips.set(job.id, chip)\n    if (openJobId === job.id) $('d-links').innerHTML = drawerLinks(job)", drawer)
+        self.assertNotIn("await findTour", drawer)  # the links and the file list must not wait on the tour check
         self.assertLess(drawer.index("drawerLinks(job)"), drawer.index("Merge</span>"))
 
     def test_state_is_fetched_only_for_owner_cards_with_a_pr_and_for_the_drawer(self):

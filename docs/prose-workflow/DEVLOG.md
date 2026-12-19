@@ -819,3 +819,6 @@ instead of a row of its own: the agent counts aren't in any job file, and step 1
   exactly `jobs/<id>/pr-tour/tour-7.html`, and that a job with a PR but no tour has no link and no error.
 - `README.md` is unchanged: it names only the drawer's merge chip, not its links, so the plan's condition for
   it doesn't hold.
+- Round 2: the adversarial review found that the first `#d-links` write waited on the tour's `HEAD`, so a
+  switched drawer briefly showed the previous job's links. The drawer now writes its links at once, and the
+  `HEAD` runs alongside and redraws them when it answers. A source test fails on an `await findTour`.
