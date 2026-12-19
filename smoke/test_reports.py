@@ -1,10 +1,10 @@
-"""Tests of `headings` and `fields` in smoke/reports.py."""
+"""Tests of `headings`, `fields` and `has_section` in smoke/reports.py."""
 
 import tempfile
 import unittest
 from pathlib import Path
 
-from smoke.reports import fields, headings
+from smoke.reports import fields, has_section, headings
 
 
 class HeadingsTest(unittest.TestCase):
@@ -39,6 +39,26 @@ class FieldsTest(unittest.TestCase):
 
     def test_missing_file_gives_empty_dict(self):
         self.assertEqual(fields(self.dir / "missing.md"), {})
+
+
+class HasSectionTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+
+    def test_present_section_gives_true(self):
+        path = self.dir / "file.md"
+        path.write_text("# Title\n\n## Summary\ntext\n## Other\n")
+        self.assertTrue(has_section(path, "Summary"))
+
+    def test_absent_section_gives_false(self):
+        path = self.dir / "file.md"
+        path.write_text("# Title\n\n## Other\ntext\n")
+        self.assertFalse(has_section(path, "Summary"))
+
+    def test_missing_file_gives_false(self):
+        self.assertFalse(has_section(self.dir / "missing.md", "Summary"))
 
 
 if __name__ == "__main__":
