@@ -600,3 +600,63 @@ prose-only. `tests/test_stage_build.py` gained a test where the builder's merge 
 version of `README.md` and `advance` still leaves `build`. `base_commit` moved from the reviewer
 tests to `NextEnv` in `tests/stage_env.py` so both files share it. SKILL.md's pick rule names the
 merge base, and `CHANGELOG.md` has a Fixed entry.
+
+## 2026-12-19: step 13 built (#356)
+
+`save` in `factory/lib/store.py` now writes `job.tmp` first, then appends the moves to `events.jsonl`,
+then replaces `job.json` with the temp file and makes the queued renames. A failed temp write refuses
+through `Refused` with `job.json` unchanged and no event appended, and removes `job.tmp` when it is a
+regular file. A directory someone else put there stays. A failed append removes `job.tmp` and refuses
+with the existing "could not log the move" message. A refused save makes no renames, and the moves
+leave the queue only after the append succeeds. The docstring states the order and what each failure
+leaves. `tests/test_cmd_advance.py` gained a test with a directory at `job.tmp`: `job advance` exits
+non-zero with no traceback, `events.jsonl` and `job.json` are unchanged and the directory is still
+there. It failed against the old code with a raw `IsADirectoryError`. The existing "cannot be logged"
+test now also checks that no `job.tmp` is left. `CHANGELOG.md` has a Fixed entry.
+
+## 2026-12-19: step 12 built (#357)
+
+`factory/bin/gate` now dies (exit 2, a `gate: PR body ...` line) when the leak check can't read the
+PR body, before `checks.sh` runs, so no `checks.md` is written and it is no longer a leak finding.
+The reuse note and the `GATE:` line name only the commit, never the recorded event's `source`.
+`job next` routes a small-conflict merge with no `merge` key to `job resolve-check` whether or not
+the gate wrote a verdict, so a merge gated but not pushed is pushed by the existing resume path.
+`sync_with_base` runs a gate that exits 2 once more, and after a second exit 2 resets to the
+pre-merge head and refuses with the gate's message, leaving the stage alone. SKILL.md states the
+retry rule and the new recovery. The fake `gh` gained a `fail_once` fixture. New tests:
+`test_unreadable_pr_body_gives_no_verdict` (replacing the FAIL test),
+`test_reused_pass_prints_nothing_from_the_event`, `test_resolve_check_pushes_a_merge_gated_but_not_pushed`,
+`test_gate_with_no_verdict_runs_once_more_then_stops`, and the two `test_gate_with_no_verdict_*`
+sync-base tests. `test_reused_checks_md_names_the_sha` and
+`test_gate_with_an_unpushed_small_conflict_merge` take the new wording and route. Each failed
+against the old code. `CHANGELOG.md` has Fixed and Changed entries. The GLOSSARY Gate entry went to
+the prose-writer.
+
+## 2026-12-19: step 14 built (#358)
+
+`job feedback` (`cmd_feedback` in `factory/lib/commands.py`) now reads the feedback's numbered items with
+`numbered_items`, the loop `check_spec_criteria` used, now shared in `factory/lib/owners.py`. `feedback_items` there
+checks the tags before anything is written: once one item is tagged, each must be exactly `[build]` or `[prose]`, and
+a `[prose]` item must name an `owners.prose` file as a whole path, so `templates/README.md` doesn't name `README.md`.
+Each `[prose]` item adds one `brief_add` entry per prose file it names, with the new round and the item as one line.
+All-`[prose]` feedback on a job with a PR and a READY `build.md` advances to `prose`; anything else goes to `build`, as
+before, and a mixed round reaches the prose-writer through `prose_work`'s unbriefed entries. `TRANSITIONS` in
+`factory/lib/store.py` gained `needs-human → prose`. The feedback branch of `move` in `factory/lib/stages/waiting.py`
+now takes prose too: it calls `start_prose` and `write_brief_add` after the round starts, and an approved job takes
+it unless `resolve-check` accepted a merge at HEAD. `exempt()` in `factory/lib/stages/machine.py` doesn't list
+these moves, and `route_target` refuses `job advance <id> prose` from a waiting job with a message naming
+`job feedback`.
+
+`next_round` in `factory/lib/stages/shared.py` records the ending round's picked reviewers as `last_picked`, because
+`job.reviews` is reset there and nothing else kept which reviewers a round picked. `pick_reviewers` in
+`factory/lib/reviews.py` adds, in a prose-only round, each reviewer in `last_picked` whose review is missing or
+malformed. A job with no `last_picked` counts every routed reviewer as picked, which can over-review an old job but
+never skips one. The builder prompt handles only the `[build]` items of tagged feedback, and SKILL.md's feedback
+bullet gives the format and the no-added-tags rule. `tests/test_cmd_feedback.py` gained tests of both moves to
+prose, mixed, untagged and blocked-build feedback, and the four refusals; `tests/test_stage_review_reviewers.py` the
+two picks after a prose feedback round; `tests/test_stage_waiting.py` the refused `advance <id> prose`.
+`.claude/agents/prose-writer.md` still says `brief-add.md` holds the builder's facts; rewording it is left as a
+follow-up.
+Round 2: the adversarial review showed that all-`[prose]` feedback on an approved job whose resolver merge
+`resolve-check` had accepted but not yet moved took the resolver's path and left the items unbriefed. `job feedback`
+now refuses that feedback before writing anything and says to run `job advance <id>` first.

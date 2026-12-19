@@ -2,7 +2,8 @@
 
 Status: accepted, 2026-12-14. Amended 2026-12-15 (#263): the exempt moves and prose work rules (A) and (B)
 match the code. Amended 2026-12-18 (#339): the builder's stop hook was removed and the gate is the one
-runner of `checks.sh`.
+runner of `checks.sh`. Amended 2026-12-19 ([#358](https://github.com/jrcopeti/software-factory/pull/358)): owner
+feedback is routed by its `[build]` and `[prose]` tags.
 
 Steps 34 and 34a split a job's files between the builder and the prose-writer, but the round
 around them stayed fixed. Every round ran the builder, then the prose-writer (34a sent every round
@@ -20,10 +21,11 @@ So a round runs only the agents that have work, and one script decides which:
   recorded `checks.sh` runs. `job next` prints the stage, what to run (agents or a script) and the
   prompt line to send. `advance <id>` with no target takes that transition, and `resolve-check`
   uses the same function. Only these happen outside it: the owner's commands (`→ merged`, `job reject`,
-  `job feedback` to build, `approved → needs-human` for a closed PR or with a reason,
+  `job feedback` to build or prose, `approved → needs-human` for a closed PR or with a reason,
   `needs-info → intake` when `job queue` sees the author's reply) and the
   orchestrator's retry rule (`review → needs-human` for a review
-  still missing or malformed after one resume and one respawn). The
+  still missing or malformed after one resume and one respawn). Only `job feedback` makes the move to prose
+  from `needs-human` or `approved`, and `job advance <id> prose` refuses it. The
   orchestrator does what `job next` prints and never probes.
 - **Findings are tagged like criteria.** Every review finding starts with `[build]` or `[prose]`.
   An untagged finding, or a `[prose]` one naming no file in `owners.prose`, makes the review
@@ -56,7 +58,9 @@ So a round runs only the agents that have work, and one script decides which:
 - **Later rounds run fewer reviewers.** Every routed reviewer runs in round 1 and in any round where
   the job changed non-prose files (a merge from the base doesn't count). A prose-only round runs
   the spec reviewer and each reviewer that said CHANGES last round, so an unfixed `[build]` finding
-  is always checked again.
+  is always checked again. A reviewer picked last round whose review was missing or malformed runs again too.
+  `next_round` records the picked reviewers as `last_picked` in `job.json`; a job with none counts every
+  routed reviewer as picked.
 - **Every transition and `checks.sh` run is logged** to `events.jsonl`, so a run can be checked
   against the route table without trusting an agent's account.
 
@@ -90,6 +94,7 @@ So a round runs only the agents that have work, and one script decides which:
                  round 1 / non-prose files changed → all
                  prose-only round → spec + any that
                                     said CHANGES last round
+                                    or had no good review
                              │
                              ▼
                         job next: all PASS → approver,
@@ -108,8 +113,13 @@ What sends a later round to each agent:
   [build] findings only               ✓           –
   [build] + [prose] findings          ✓           ✓
   [prose] findings only               –           ✓
-  owner feedback on code              ✓           –
-  owner feedback on prose             ✓ brief-add ✓
+  untagged owner feedback             ✓ (may brief-add) –
+  owner feedback with a [build]       ✓           ✓ ([prose] items
+    item, or all [prose] items                      as brief-add)
+    before a READY build
+  owner feedback with only [prose]    –           ✓
+    items, job has a PR and a
+    READY build
 ```
 
 The other routes out of `build`, `prose`, `gate` and `review`:

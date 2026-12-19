@@ -68,7 +68,7 @@ through the scripts. `factory/jobs/` is gitignored runtime state.
 <repo>/factory/jobs/<job-id>/intake.md         intake's decision, scope, risk, surfaces
 <repo>/factory/jobs/<job-id>/spec.md
 <repo>/factory/jobs/<job-id>/build.md                   the builder's STATUS: READY or BLOCKED
-<repo>/factory/jobs/<job-id>/brief-add.md               the brief_add entries for the prose-writer, written by `advance build → prose` and `advance review → prose`
+<repo>/factory/jobs/<job-id>/brief-add.md               the brief_add entries for the prose-writer, written by `advance build → prose`, `advance review → prose` and `job feedback`
 <repo>/factory/jobs/<job-id>/prose.md                   the prose-writer's STATUS: READY or BLOCKED, shaped like build.md, with a Log
 <repo>/factory/jobs/<job-id>/round-<N>/checks.md        the gate's verdict for round N
 <repo>/factory/jobs/<job-id>/round-<N>/review-<r>.md    one per reviewer `job next` names
@@ -173,10 +173,11 @@ current state does better than an old one working from stale context.
      `builder-<id>` instead of spawning one when that section allows it.
    - a script (`factory/bin/job route <id>`, `factory/bin/gate <id>`,
      `factory/bin/job resolve-check <id>`): run it, then go back to step 1. Read `resolve-check`'s
-     result as `references/conflicts.md` says (see **Conflicts with the base**).
+     result as `references/conflicts.md` says (see **Conflicts with the base**). A
+     `factory/bin/gate <id>` that exits 2 wrote no verdict: run it once more. After a second exit 2,
+     report the gate's `gate:` message and stop that job.
    - `none`: the job is finished for this run, or the prompt is a note for the owner (a worktree
-     to clean, a merge commit gated but not pushed, an intake that can't start its branch): report
-     it and stop that job.
+     to clean, an intake that can't start its branch): report it and stop that job.
 
 Report one short line per transition, e.g. `004-dark-mode #12: gate PASS → reviewing (code, adversarial, ux, ui)`.
 
@@ -341,11 +342,19 @@ new feature, ask.
   EOF
   ```
 
-  It saves `feedback-<k>.md` and starts the next round with a fresh round
-  budget. This is the only way back from `needs-human`: never move such a job with
-  `job advance` by hand. Then run `factory/bin/job next <id>`: it names the builder with the
-  feedback prompt. Its builder was stopped when the job finished, so spawn a new `builder-<id>`
-  told it is resuming, and continue like any job.
+  The owner may write numbered items that each start with `[build]` or `[prose]`; a `[prose]`
+  item names a file in the job's `owners.prose`. Once one item is tagged, every numbered item
+  must be, or `job feedback` refuses, names the item and writes nothing. Untagged feedback goes
+  to the builder. Pass the owner's words and tags as written, and add no tag the owner didn't
+  write.
+
+  It saves `feedback-<k>.md` and starts the next round with a fresh round budget. Each `[prose]`
+  item becomes a brief-add entry. All-`[prose]` feedback on a job with a PR and a READY
+  `build.md` goes to `prose`; any other feedback goes to `build`. This is the only way back from
+  `needs-human`: never move such a job with `job advance` by hand. Then run
+  `factory/bin/job next <id>`: it names the builder with the feedback prompt, or the
+  prose-writer. Its agents were stopped when the job finished, so spawn the one it names, told it
+  is resuming (a new `builder-<id>` for the builder), and continue like any job.
 - **Rejecting or benching a `needs-info`, `needs-human` or `approved` job**: pass their
   reason verbatim on stdin:
 

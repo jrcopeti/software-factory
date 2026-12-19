@@ -377,6 +377,21 @@ class ResolveTest(ConflictEnv):
         self.assertIn("small_conflict", state)
         self.assertEqual(self.tip(), self.pushed_tip)
 
+    def test_resolve_check_pushes_a_merge_gated_but_not_pushed(self):
+        wt = self.at_small_conflict()
+        self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"})
+        merge = self.git("rev-parse", "HEAD", cwd=wt)
+        hook = self.origin / "hooks" / "pre-receive"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        self.assertNotEqual(self.job("resolve-check", JOB).returncode, 0)
+        self.assertIn(f"run: factory/bin/job resolve-check {JOB}", self.job("next", JOB).stdout)
+        hook.unlink()
+        res = self.job("resolve-check", JOB)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.tip(), merge)
+        self.assertEqual(self.job_state()["stage"], "review")
+
     def test_after_an_uncommitted_resolution_sync_base_goes_to_the_owner(self):
         """No second resolver for the same base: the skill tells the owner, with no reset recipe."""
         wt = self.at_small_conflict()

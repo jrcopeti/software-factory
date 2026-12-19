@@ -4,6 +4,9 @@
 Usage:
   gate <job-id>            write round-N/checks.md; exit 0 on PASS, 1 on FAIL
 
+The gate exits 2 with no verdict and writes no checks.md when it can't check, for example when
+the PR body can't be read for the leak check.
+
 The gate runs the main checkout's factory/checks.sh inside the job's worktree,
 so a branch can't change the checks it is judged by. It also fails when the
 branch modifies or deletes a file matching config.json `protected_paths`
@@ -113,7 +116,7 @@ def leak_check(worktree, job):
                     raise ValueError(view.stderr.strip() or "gh failed")
                 sources["PR body"] = json.loads(view.stdout)["body"] or ""
             except (ValueError, KeyError, TypeError) as e:
-                findings.append(f"PR body: could not be read, so it is not checked: {e}")
+                die(f"PR body can't be read for the leak check: {e}")
     except leakcheck.LeakCheckError as e:
         die(str(e))
     for where, text in sources.items():
@@ -186,8 +189,7 @@ def gate(job_id):
     reused = None if reasons else recorded_pass(job_id, commit, checkskey.checks_key(CHECKS, CONFIG))
     if reused:
         code = 0
-        note = (f"checks.sh was not run again: a PASS was recorded for commit {commit} "
-                f"by the {reused.get('source')} under the same checks key.")
+        note = f"checks.sh was not run again: a PASS was recorded for commit {commit} under the same checks key."
         log = note + "\n"
     else:
         code, log, seconds = recorded_run(job_id, worktree, "gate")
@@ -216,7 +218,7 @@ def gate(job_id):
               + "".join(f"- {f}\n" for f in marked[:10]) + "\n" if reasons else "")
            + f"Exit {code} in {seconds}s. Last {TAIL} lines of {name}.log:\n\n```\n{tail}\n```\n")
     )
-    run = (f"checks.sh reused from the {reused.get('source')}'s PASS for {commit[:7]}" if reused
+    run = (f"checks.sh reused from a recorded PASS for {commit[:7]}" if reused
            else f"checks.sh exit {code} in {seconds}s")
     print(f"GATE: {verdict} ({job_id} round {job['round']}, {run}"
           + (f", protected paths changed: {', '.join(protected)}" if protected else "")

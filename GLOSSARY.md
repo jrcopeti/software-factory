@@ -81,11 +81,12 @@ heading per prose file with the section to write and the facts it must state. Th
 _Avoid_: docs plan, prose request
 
 **Brief-add**:
-A fact the builder learns from the code and passes to the prose-writer. `job brief-add <id> <path> <fact>`
-appends `{round, path, fact}` to `brief_add` in `job.json`. It works only in the `build` stage, only for a job
-with `owners`, and only for a path on `prose_paths`. A path not yet in `owners.prose` joins it. No command
-edits or removes an entry. `advance build → prose` and `advance review → prose` write the entries to
-`brief-add.md` for the prose-writer.
+A fact the builder learns from the code, or a `[prose]` item of the owner's feedback, passed to the
+prose-writer. `job brief-add <id> <path> <fact>` appends `{round, path, fact}` to `brief_add` in `job.json`.
+It works only in the `build` stage, only for a job with `owners`, and only for a path on `prose_paths`. A path
+not yet in `owners.prose` joins it. `job feedback` appends one entry for each `owners.prose` file a `[prose]`
+item names. No command edits or removes an entry. `advance build → prose`, `advance review → prose` and
+`job feedback`'s move to prose write the entries to `brief-add.md` for the prose-writer.
 _Avoid_: Docs brief addendum
 
 **Owners**:
@@ -114,13 +115,27 @@ fix lies in an `owners.prose` file, and the finding names that file. Anything el
 a `VERDICT: CHANGES` review with a missing or bad tag, or with no finding, as malformed.
 _Avoid_: finding owner
 
+**Feedback tag**:
+The `[build]` or `[prose]` tag the owner may start each numbered item of `job feedback` with. Once one item is
+tagged, every numbered item must carry exactly one of the two, and a `[prose]` item must name a file in
+`owners.prose`, as a whole path: `templates/README.md` doesn't name `README.md`. Otherwise `job feedback`
+refuses, names the item and writes nothing. When every item is `[prose]` and the job has a PR and a build
+that starts with `STATUS: READY`, the job goes to the prose-writer with no builder run. Otherwise it goes to
+the builder, and the `[prose]` items still reach the prose-writer. On an approved job whose resolver merge
+`resolve-check` accepted but that hasn't moved yet, `job feedback` refuses all-`[prose]` feedback and says
+to run `job advance <id>` first. Untagged feedback goes to the builder, as
+before, and the orchestrator adds no tag the owner didn't write.
+_Avoid_: feedback label
+
 **Round**:
 One build, gate and review pass inside a job. Gate fix passes happen inside the round, so rounds
 count review rounds.
 _Avoid_: iteration, attempt
 
 **Gate**:
-The deterministic check between build and review: the profile's checks and the protected paths.
+The deterministic check between build and review: the profile's checks and the protected paths. It also runs the leak check when the brain is set. Its verdict is PASS or FAIL, written to `checks.md`.
+A gate that can't check, for example because it can't read the PR body for the leak check, gives no verdict. It exits 2 with a `gate:` message before `checks.sh` runs and writes no `checks.md`. An unreadable PR body is not a leak finding.
+The orchestrator runs a gate with no verdict once more. After a second one it reports the gate's message and stops that job. `sync-base` and `job merge` also retry once. After a second no-verdict they put the branch back as it was before the merge and refuse, and the job's stage doesn't change. Only a FAIL sends the job to the owner.
 _Avoid_: CI, tests
 
 **Fix pass**:

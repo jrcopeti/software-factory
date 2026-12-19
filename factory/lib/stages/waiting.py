@@ -4,7 +4,7 @@ import json
 
 from lib.config import CONFIG
 from lib.issue import write_issue_md
-from lib.owners import start_prose
+from lib.owners import start_prose, write_brief_add
 from lib.paths import matching
 from lib.stages.shared import next_round
 from lib.store import WAITING, check_conflicts, job_dir, last_move_into, rename_after_save, require_slot
@@ -56,10 +56,9 @@ def move(job, to):
         write_issue_md(job)
         label("issue", job["issue"], remove=LABELS["needs_info"])
 
-    elif old == "approved" and to in {"gate", "prose"}:
+    elif old == "approved" and to in {"gate", "prose"} and (to == "gate" or resolved(job)):
         stage = to
-        require((job.get("small_conflict") or {}).get("checked") == git(job, "rev-parse", "HEAD").stdout.strip(),
-                f"only `job resolve-check` moves an approved job to {stage}")
+        require(resolved(job), f"only `job resolve-check` moves an approved job to {stage}")
         rename_after_save(job, d / "decision.md", d / f"decision-{job['round']}.md")  # the approver writes a new one
         job["small_conflict"].pop("checked")
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
@@ -69,14 +68,23 @@ def move(job, to):
         if to == "prose":
             start_prose(job, matching(job["small_conflict"]["files"], CONFIG.get("prose_paths", [])), "conflict")
 
-    elif old in {"needs-human", "approved"}:
+    elif old in {"needs-human", "approved"}:  # → build or prose, made by `job feedback`
         # feedback newer than the last move into needs-human, or than decision.md when none is recorded
         since = last_move_into(job, "needs-human") if old == "needs-human" else None
         since = (d / "decision.md").stat().st_mtime if since is None else since
         require(any(f.stat().st_mtime > since for f in d.glob("feedback-*.md")),
-                f"use `job feedback {job['id']}` to send a job back to the builder")
+                f"use `job feedback {job['id']}` to send a job back to the "
+                + ("builder" if to == "build" else "prose-writer"))
         parked = job["round"]
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
         next_round(job)
         label("issue", job["issue"], remove=LABELS["needs_human"] if old == "needs-human" else LABELS["approved"])
         rename_after_save(job, d / "decision.md", d / f"decision-{parked}.md")  # the approver writes a new one
+        if to == "prose":  # job feedback already put the [prose] items in brief_add
+            start_prose(job, job["owners"]["prose"], "brief")
+            write_brief_add(job)
+
+
+def resolved(job):
+    """Whether resolve-check accepted a resolver merge at HEAD."""
+    return (job.get("small_conflict") or {}).get("checked") == git(job, "rev-parse", "HEAD").stdout.strip()

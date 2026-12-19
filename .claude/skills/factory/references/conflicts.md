@@ -18,8 +18,10 @@ from `sync-base`. Read `sync-base`'s result by exit code:
   resolved hunks were posted on the PR. No reviewer runs, and an approved job stays approved.
 - **3**, with a `SMALL-CONFLICT` line: a small conflict, waiting for one resolver. See below.
 - **any other non-zero exit**: report its message once and don't retry. The job is `needs-human`
-  when the conflict, or the gate after the merge, needs the owner. Otherwise the script refused
-  before it started, for example because the branch on origin isn't the local HEAD.
+  when the conflict, or a gate failure after the merge, needs the owner. Otherwise the script
+  refused, for example because the branch on origin isn't the local HEAD, or the gate gave no
+  verdict on the merge twice. Then the job keeps its stage and the worktree is back at its
+  pre-merge head.
 
 `job` decides whether a conflict is small: the job is `approved`, the conflicted files are text
 that both sides still have, none matches `protected_paths` or `escalate_paths`, the conflicted
@@ -53,9 +55,9 @@ Then:
      refusal and stop: the owner decides what to do with the worktree and the branch.
    - `gate`: the merge was accepted, and either the gate wrote no verdict for it or the push
      failed; the refusal says which. Report it and stop: don't run the gate or any review.
-     After no verdict, `job next` names `factory/bin/job resolve-check <id>`, which runs the
-     gate again once it can run. After a failed push, the merge commit exists only in the
-     worktree and nothing will push it (`job next` prints a note).
+     After a failed push, as after no verdict, `job next` names
+     `factory/bin/job resolve-check <id>`, which gates the merge again (reusing a recorded PASS)
+     and pushes it.
    - `prose`: the merge was accepted, a conflicted file is on `prose_paths`, and
      nothing has been gated or pushed yet, or the gate failed on it and the fix pass is the
      prose-writer's: follow `job next`, which names the prose-writer.

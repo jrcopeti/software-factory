@@ -7,10 +7,12 @@ from lib.brain import brain_drift, pin_brain
 from lib.config import CONFIG, JOBS, REPO
 from lib.cost import elapsed
 from lib.issue import fetch_issue, replied_since_question, write_issue_md
-from lib.owners import check_owners_state, check_path, no_owners, spec_owners
+from lib.owners import check_owners_state, check_path, feedback_items, no_owners, spec_owners
 from lib.paths import matching, path_matches
+from lib.reports import first_line
 from lib.stages.machine import advance, route_next, route_target
 from lib.stages.shared import slugify, sync
+from lib.stages.waiting import resolved
 from lib.store import (TERMINAL, WAITING, job_dir, save, all_jobs, running, check_concurrency, check_conflicts,
                        require_slot, resolve)
 from lib.syncbase import sync_with_base
@@ -138,10 +140,23 @@ def cmd_feedback(job, text):
         die(f"{job['id']} is in {job['stage']}, not needs-human or approved")
     if not text.strip():
         die("no feedback on stdin")
+    items = feedback_items(job, text)  # refuses before anything is written
     d = job_dir(job["id"])
+    # all-[prose] feedback skips the builder only when a READY build already reached a PR
+    prose_only = items and all(tag == "[prose]" for tag, _, _ in items) and job["pr"] \
+        and first_line(d / "build.md") == "STATUS: READY"
+    # the move to prose would take the resolver's path and leave the items unbriefed
+    require(not (prose_only and job["stage"] == "approved" and resolved(job)),
+            f"resolve-check accepted a merge for {job['id']} that hasn't moved yet: run `job advance {job['id']}` "
+            "first, and give the [prose] feedback when the job is waiting again")
     k = len(list(d.glob("feedback-*.md"))) + 1
     (d / f"feedback-{k}.md").write_text(f"# Feedback {k}\n\nFrom @{operator()} after the job was {job['stage']}.\n\n{text.strip()}\n")
-    save(advance(sync(job), "build"))
+    job = sync(job)
+    entries = [{"round": job["round"] + 1, "path": p, "fact": fact}
+               for tag, fact, named in items if tag == "[prose]" for p in named]
+    if entries:
+        job.setdefault("brief_add", []).extend(entries)
+    save(advance(job, "prose" if prose_only else "build"))
     print(f"{job['id']}: feedback-{k}.md, round {job['round']}")
 
 

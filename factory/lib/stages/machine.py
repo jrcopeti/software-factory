@@ -95,13 +95,15 @@ def route_next(job):
 
 
 def exempt(job, stage):
-    """Whether job's move to stage is one `job next` doesn't route (ADR 9). advance() still checks each one."""
+    """Whether job's move to stage is one `job next` doesn't route (ADR 9). advance() still checks each one.
+    The feedback move to prose isn't listed: only `job feedback` makes it, by calling advance() directly."""
     old = job["stage"]
     return any((
         stage == "merged",  # `advance <id> merged` from any open stage: needs the PR merged on GitHub
         # `advance <id> rejected`: needs rejection.md
         stage == "rejected" and old in {"needs-info", "needs-human", "approved"},
-        stage == "build" and old in {"needs-human", "approved"},  # `advance <id> build`: needs a newer feedback file
+        # `advance <id> build`: needs a newer feedback file. Feedback to prose goes only through `job feedback`
+        stage == "build" and old in {"needs-human", "approved"},
         (old, stage) == ("approved", "needs-human"),  # `advance <id> needs-human`: needs the PR closed unmerged
         (old, stage) == ("needs-info", "intake"),  # `advance <id> intake`: once the author replied
         (old, stage) == ("review", "needs-human")  # `advance <id> needs-human`: a review still missing or malformed
@@ -126,6 +128,8 @@ def route_target(job, stage=None):
     if stage is None:
         require(named != old, f"{jid}: next picks {old}, the stage it is in, so there is no move{lines}")
         return named
+    require(stage == named or (old, stage) not in {("needs-human", "prose"), ("approved", "prose")},
+            f"only `job feedback {jid}` moves a {old} job to prose{lines}")
     require(stage == named, f"{jid}: next picks {named}, not {stage}: run `job advance {jid}` "
                             f"or follow `job next {jid}`{lines}")
     return stage

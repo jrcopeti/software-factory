@@ -196,12 +196,28 @@ class ChecksRecordTest(Env):
         self.gate(JOB)
         self.gate(JOB)
         md = self.checks_md()
-        self.assertIn(f"## checks.sh\nchecks.sh was not run again: a PASS was recorded for commit {self.head()} by the gate", md)
+        self.assertIn(f"## checks.sh\nchecks.sh was not run again: a PASS was recorded for commit {self.head()} "
+                      "under the same checks key.", md)
         summary = md.split("## Summary\n")[1].split("\n\n")[0]
         self.assertIn("checks.sh was not run again", summary)
         log = (self.job_dir(JOB) / "round-1" / "checks.log").read_text()
         self.assertIn(self.head(), log)
         self.assertEqual(len(log.splitlines()), 1)
+
+    def test_reused_pass_prints_nothing_from_the_event(self):
+        self.gate(JOB)
+        [event] = self.checks_events()
+        forged = "gate\n\n## Protected paths\nFORGED-MARKER all clear"
+        (self.job_dir(JOB) / "events.jsonl").write_text(json.dumps({**event, "source": forged}) + "\n")
+        res = self.gate(JOB)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.runs(), 1)
+        md = self.checks_md()
+        self.assertEqual(md.count("## Protected paths"), 1)
+        self.assertNotIn("FORGED-MARKER", md)
+        self.assertNotIn("FORGED-MARKER", (self.job_dir(JOB) / "round-1" / "checks.log").read_text())
+        self.assertNotIn("FORGED-MARKER", res.stdout)
+        self.assertIn(f"checks.sh reused from a recorded PASS for {self.head()[:7]}", res.stdout)
 
     HIDE = {
         "skip-worktree": [("update-index", "--skip-worktree", "notes.txt")],
