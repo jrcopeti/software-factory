@@ -72,7 +72,7 @@ through the scripts. `factory/jobs/` is gitignored runtime state.
 <repo>/factory/jobs/<job-id>/prose.md                   the prose-writer's STATUS: READY or BLOCKED, shaped like build.md, with a Log
 <repo>/factory/jobs/<job-id>/round-<N>/checks.md        the gate's verdict for round N
 <repo>/factory/jobs/<job-id>/round-<N>/review-<r>.md    one per reviewer `job next` names
-<repo>/factory/jobs/<job-id>/decision.md                APPROVE or ESCALATE
+<repo>/factory/jobs/<job-id>/decision-<N>.md            the approver's APPROVE or ESCALATE for round N
 <repo>/factory/jobs/<job-id>/pr-body.md                 the pr-body agent's PR body, posted by `job pr-body`
 <repo>/factory/jobs/<job-id>/pr-tour/                   the pr-tour agent's reading tour
 <repo>/factory/jobs/<job-id>/resolver-<k>.md            the conflict-resolver's report on a small conflict
@@ -214,7 +214,7 @@ never writes, fills in or fixes a review itself: a review the reviewer didn't wr
 
 **approve.** These steps aren't routing: they run once `factory/bin/job advance <id>` has moved a
 job out of `approve`. The move marks the PR ready, posts the decision on it and labels the issue:
-`labels.approved` for `advance <id> approved` (`decision.md` starts with `APPROVE`),
+`labels.approved` for `advance <id> approved` (the round's `decision-<N>.md` starts with `APPROVE`),
 `labels.needs_human` for the move to `needs-human` (`ESCALATE`). Then, in this order:
 
 1. **PR body.** When `pr_body.enabled` is true in `config.json`, spawn the pr-body agent (the
@@ -233,7 +233,7 @@ job out of `approve`. The move marks the PR ready, posts the decision on it and 
 
 `advance <id> approved` is refused when the branch changes a file matching `protected_paths` or
 `escalate_paths` in `config.json`, so `job next` doesn't pick `approved` then: it names the
-`approver` with a prompt to rewrite `decision.md` as `ESCALATE`, naming those files. Respawn the
+`approver` with a prompt to rewrite the round's `decision-<N>.md` as `ESCALATE`, naming those files. Respawn the
 approver with it; once the job is `needs-human`, steps 1 and 3 run as for any escalation, with
 the pr-body prompt and the pr-tour prompt below.
 
@@ -338,7 +338,7 @@ new feature, ask.
   answer from `factory/bin/job summary`, `job.json` and the job's files. Here
   you may read a file in full when the answer is in it.
 - **What needs them**: run `factory/bin/job queue`. For each `wait` line, say
-  what the job is waiting for: the question in `decision.md` for `needs-human`,
+  what the job is waiting for: the question in the round's `decision-<N>.md` for `needs-human`,
   the question in `intake.md` for `needs-info`.
 - **Feedback on a `needs-human` or `approved` job**: pass their words verbatim on stdin. Here and
   in the three commands below, a line of their text that is exactly the heredoc's delimiter would
