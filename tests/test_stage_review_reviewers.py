@@ -235,7 +235,7 @@ class FewerReviewersTest(NextEnv):
         self.assertEqual(self.job_state()["stage"], "review")
         self.assert_next("needs-human", "none", "none")
         self.assertIn(f"HEAD isn't the commit round 2's checks.md gated ({gated[:7]})",
-                      (self.d / "decision.md").read_text())
+                      (self.d / "decision-2.md").read_text())
 
     def pushed_during_review(self, spec):
         """A prose-only round 2 picks code and spec, both review the gated commit, and then code is pushed."""
@@ -296,7 +296,7 @@ class FewerReviewersTest(NextEnv):
         self.checks("PASS")
         for r in ("code", "spec", "adversarial"):
             self.review(r, PASS + WHERE_I_RAN)
-        self.write("decision.md", "APPROVE\n\nFine.\n")
+        self.write("decision-1.md", "APPROVE\n\nFine.\n")
         self.prose_feedback_round()
         self.gate_passes("reviewer-spec", ["spec"])
 

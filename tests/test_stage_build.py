@@ -81,7 +81,7 @@ class BuildNextTest(NextEnv):
     def test_build_fix_round_after_feedback_runs_the_builder(self):
         self.at("needs-human", pr=5)
         self.checks("FAIL")
-        self.write("decision.md", "ESCALATE\n\nThe owner decides.\n")
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         res = self.job("feedback", JOB, stdin="Rename it.\n")
         self.assertEqual(res.returncode, 0, res.stderr)

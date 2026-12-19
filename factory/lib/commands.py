@@ -158,13 +158,18 @@ def cmd_feedback(job, text):
             f"resolve-check accepted a merge for {job['id']} that hasn't moved yet: run `job advance {job['id']}` "
             "first, and give the [prose] feedback when the job is waiting again")
     k = len(list(d.glob("feedback-*.md"))) + 1
-    (d / f"feedback-{k}.md").write_text(f"# Feedback {k}\n\nFrom @{operator()} after the job was {job['stage']}.\n\n{text.strip()}\n")
-    job = sync(job)
-    entries = [{"round": job["round"] + 1, "path": p, "fact": fact}
-               for tag, fact, named in items if tag == "[prose]" for p in named]
-    if entries:
-        job.setdefault("brief_add", []).extend(entries)
-    save(advance(job, "prose" if prose_only else "build"))
+    feedback = d / f"feedback-{k}.md"
+    feedback.write_text(f"# Feedback {k}\n\nFrom @{operator()} after the job was {job['stage']}.\n\n{text.strip()}\n")
+    try:  # the move reads the feedback file, so it is written first and removed when the move or its save fails
+        job = sync(job)
+        entries = [{"round": job["round"] + 1, "path": p, "fact": fact}
+                   for tag, fact, named in items if tag == "[prose]" for p in named]
+        if entries:
+            job.setdefault("brief_add", []).extend(entries)
+        save(advance(job, "prose" if prose_only else "build"))
+    except BaseException:
+        feedback.unlink()
+        raise
     print(f"{job['id']}: feedback-{k}.md, round {job['round']}")
 
 

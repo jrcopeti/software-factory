@@ -63,7 +63,8 @@ def advance(job, stage, why=None):
 
     if stage in {"needs-human", "approved"}:
         heading = "needs a human" if stage == "needs-human" else "approved, the owner merges"
-        body = f"### Factory: {heading}\n\n{(d / 'decision.md').read_text().split(chr(10), 1)[1].strip()}"
+        decision = (d / f"decision-{job['round']}.md").read_text().split("\n", 1)[1].strip()
+        body = f"### Factory: {heading}\n\n{decision}"
         if job["pr"]:
             view = gh_json("pr", "view", str(job["pr"]), "--json", "isDraft,state")
             if view["isDraft"] and view["state"] == "OPEN":

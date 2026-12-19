@@ -76,18 +76,12 @@ def load(job_id, lock=True):
 
 
 _moves = []  # (job id, from, to, at) for each advance() move not saved yet
-_renames = []  # (job id, from, to) for each file an advance() move renames once it is saved
 
 
 def record_move(job, old, new):
     """Queue a move for the next save to log, stamped with the current time."""
     _moves.append((job["id"], old, new, datetime.now(timezone.utc).isoformat(timespec="microseconds")
                    .replace("+00:00", "Z")))
-
-
-def rename_after_save(job, src, dst):
-    """Queue a rename for the next save to make once job.json is written."""
-    _renames.append((job["id"], src, dst))
 
 
 def append_event(job_id, *events):
@@ -102,9 +96,9 @@ def append_event(job_id, *events):
 
 
 def save(job):
-    """Write job.tmp, append one events.jsonl line per queued move, replace job.json, then make the renames.
+    """Write job.tmp, append one events.jsonl line per queued move, then replace job.json.
     A failed temp write refuses with job.json unchanged, no event appended and no temp file of its own left.
-    A failed append refuses with job.json unchanged and no temp file. A refused save renames nothing."""
+    A failed append refuses with job.json unchanged and no temp file."""
     from lib.tools import Refused
     path = job_dir(job["id"]) / "job.json"
     tmp = path.with_suffix(".tmp")  # load()'s exclusive lock serializes saves of a job, so no other save shares it
@@ -125,10 +119,6 @@ def save(job):
     for move in moves:
         _moves.remove(move)
     tmp.replace(path)
-    for rename in [r for r in _renames if r[0] == job["id"]]:
-        if rename[1].exists():
-            rename[1].rename(rename[2])
-        _renames.remove(rename)
 
 
 def read_events(job_id):

@@ -160,6 +160,14 @@ The approver's recommendation that the owner merge a pull request. It never merg
 with auto-merge on it is still only a recommendation.
 _Avoid_: merge, sign-off
 
+**Decision**:
+The approver's file for one round, `decision-<round>.md` in the job folder, named for the round the
+job reached the approver in (`decision-1.md` in round 1). Its first line is `APPROVE` or `ESCALATE`,
+and the factory posts everything below that line on the PR. When something other than the approver
+escalates (a blocked builder, used-up rounds, a closed PR), the factory writes the same round's file.
+Each round has its own file, and an earlier round's file never counts.
+_Avoid_: verdict (that word is for reviews), decision.md
+
 ## Mutation review
 
 **Mutant**:

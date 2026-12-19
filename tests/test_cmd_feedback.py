@@ -46,8 +46,8 @@ class FeedbackRouteTest(RouteEnv):
 
     def test_a_job_parked_before_events_needs_job_feedback(self):
         self.at("needs-human", pr=5)
-        self.write("decision.md", "ESCALATE\n\nThe owner decides.\n")
-        self.write("feedback-1.md", "# Feedback 1\n\nnewer than decision.md\n")
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.write("feedback-1.md", "# Feedback 1\n\nnewer than decision-1.md\n")
         before = self.job_bytes()
         res = self.job("advance", JOB, "build")
         self.assertNotEqual(res.returncode, 0)
@@ -72,21 +72,33 @@ class FeedbackRouteTest(RouteEnv):
 
     def test_a_feedback_whose_save_is_refused_renames_nothing(self):
         self.at("approved", pr=5)
-        self.write("decision.md", "APPROVE\n\nFine.\n")
+        self.write("decision-1.md", "APPROVE\n\nFine.\n")
         self.refuse_feedback_on_save()
-        self.assertEqual((self.d / "decision.md").read_text(), "APPROVE\n\nFine.\n")
-        self.assertFalse((self.d / "decision-1.md").exists())
+        self.assertEqual((self.d / "decision-1.md").read_text(), "APPROVE\n\nFine.\n")
+        self.assertFalse((self.d / "decision.md").exists())
         self.ok("feedback", JOB, stdin="Go on.\n")
         self.assertEqual(self.job_state()["stage"], "build")
         self.assertEqual((self.d / "decision-1.md").read_text(), "APPROVE\n\nFine.\n")
         self.assertFalse((self.d / "decision.md").exists())
+
+    def test_feedback_on_an_approved_job_without_the_rounds_decision_is_refused(self):
+        self.at("approved", pr=5)
+        self.write("decision.md", "APPROVE\n\nFine.\n")
+        before = self.job_bytes()
+        res = self.job("feedback", JOB, stdin="Go on.\n")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("decision-1.md is missing from the job folder", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+        self.assertEqual(self.job_state()["stage"], "approved")
+        self.assertEqual(list(self.d.glob("feedback-*.md")), [])
 
     def test_a_refused_feedback_leaves_the_conflict_path_working(self):
         self.set_config(conflicts={"small_lines": 20, "model": "resolver-model"})
         self.at("approved", pr=5)
         sc = {"base": "a" * 40, "head": self.head(), "files": ["app.py"], "lines": 2, "small_lines": 20}
         self.write_job(**{**self.job_state(), "small_conflict": sc})
-        self.write("decision.md", "APPROVE\n\nFine.\n")
+        self.write("decision-1.md", "APPROVE\n\nFine.\n")
         self.refuse_feedback_on_save()
         state = self.job_state()
         state["small_conflict"]["checked"] = self.head()  # what resolve-check records before it advances
@@ -103,10 +115,10 @@ class FeedbackByTagTest(RouteEnv):
     """`job feedback` routes tagged feedback: all-[prose] to the prose-writer, else to the builder."""
 
     def parked(self, stage, decision, **fields):
-        """A job in stage at round 1 with a PR, a READY build and this decision.md."""
+        """A job in stage at round 1 with a PR, a READY build and this decision-1.md."""
         self.at(stage, pr=5, owners=PROSE_OWNERS, **fields)
         self.write("build.md", "STATUS: READY\n\n# Build\n")
-        self.write("decision.md", decision)
+        self.write("decision-1.md", decision)
 
     def assert_prose_round(self, old, decision):
         self.ok("feedback", JOB, stdin=PROSE_ITEMS)

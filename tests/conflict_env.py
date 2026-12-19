@@ -26,7 +26,7 @@ class ConflictEnv(Env):
         self.write_job(stage=stage, branch=BRANCH, round=1, pr=5, worktree=str(wt),
                        agents={"reviewers": ["code", "adversarial"]}, owners={"prose": [], "build": list(files)})
         (self.job_dir(JOB) / "round-1").mkdir()
-        (self.job_dir(JOB) / "decision.md").write_text("APPROVE\n\nFine.\n")
+        (self.job_dir(JOB) / "decision-1.md").write_text("APPROVE\n\nFine.\n")
         self.set_pr(5, checks=[GREEN])
         return wt
 

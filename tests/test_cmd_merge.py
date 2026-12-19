@@ -230,7 +230,7 @@ class MergeTest(Env):
         self.assertFalse((wt / ".git").is_dir() and (wt / ".git" / "MERGE_HEAD").exists())
         self.assertEqual(self.git("rev-list", "--merges", "--count", "HEAD", cwd=wt), "0")
         self.assertEqual(self.job_state()["stage"], "needs-human")
-        self.assertTrue((self.job_dir(JOB) / "decision.md").read_text().startswith("ESCALATE"))
+        self.assertTrue((self.job_dir(JOB) / "decision-1.md").read_text().startswith("ESCALATE"))
         self.assert_no_merge_call()
 
     def test_a_large_conflict_with_no_checks_goes_to_needs_human(self):

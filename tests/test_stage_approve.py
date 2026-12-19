@@ -1,11 +1,10 @@
 """Tests of the approve stage of `job next` and `job advance`."""
 
 import json
-import os
 import unittest
 
 from tests.harness import Env
-from tests.stage_env import BRANCH, JOB, NextEnv, RouteEnv
+from tests.stage_env import ADVERSARIAL_PASS, BRANCH, JOB, NextEnv, RouteEnv
 
 
 class ApproveNextTest(NextEnv):
@@ -13,66 +12,70 @@ class ApproveNextTest(NextEnv):
 
     def test_approve_approve(self):
         self.at("approve", pr=5)
-        self.write("decision.md", "APPROVE\n\nFine.\n")
+        self.write("decision-1.md", "APPROVE\n\nFine.\n")
         self.assert_next("approved", "none", "none")
 
     def test_approve_approve_with_an_escalate_path(self):
         self.at("approve", pr=5)
         self.commit(self.wt, {".claude/x.md": "x\n"})
-        self.write("decision.md", "APPROVE\n\nFine.\n")
-        self.assert_next("approve", "approver", "Rewrite decision.md as ESCALATE, naming .claude/x.md: "
+        self.write("decision-1.md", "APPROVE\n\nFine.\n")
+        self.assert_next("approve", "approver", "Rewrite decision-1.md as ESCALATE, naming .claude/x.md: "
                                                 "they match protected_paths or escalate_paths.")
 
     def test_approve_escalate(self):
         self.at("approve", pr=5)
-        self.write("decision.md", "ESCALATE\n\nThe owner decides.\n")
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
         self.assert_next("needs-human", "none", "none")
 
-    def test_approve_without_decision_md(self):
+    def test_approve_without_a_decision(self):
         self.at("approve", pr=5)
         self.assert_next("approve", "approver", "<header> PR: #5. Final round: 1.")
 
 
-class FreshDecisionTest(RouteEnv):
-    """A decision.md counts only when it was written after every review in the round's folder."""
+class RoundDecisionTest(RouteEnv):
+    """Each round's approver writes its own decision-<round>.md, and an earlier round's file never counts."""
 
-    def at_reviewed(self, decision, age):
-        """A job in approve with this decision.md and a review, the decision `age` seconds newer than the review."""
+    def test_an_earlier_rounds_decision_does_not_count(self):
         self.at("approve", pr=5)
-        self.review("code", "VERDICT: PASS\n")
-        self.write("decision.md", decision)
-        os.utime(self.d / "round-1" / "review-code.md", (1000, 1000))
-        os.utime(self.d / "decision.md", (1000 + age, 1000 + age))
-
-    def assert_stale(self, target):
-        self.assert_next("approve", "approver", "<header> PR: #5. Final round: 1.")
-        before, events = self.job_bytes(), self.events()
-        res = self.job("advance", JOB, target)
-        self.assertNotEqual(res.returncode, 0)
-        self.assertIn("run: approver", res.stderr)
-        self.assertEqual(self.job_bytes(), before)
-        self.assertEqual(self.events(), events)
-
-    def test_a_stale_approve_runs_the_approver_again(self):
-        self.at_reviewed("APPROVE\n\nFine.\n", -10)
-        self.assert_stale("approved")
-
-    def test_a_stale_escalate_runs_the_approver_again(self):
-        self.at_reviewed("ESCALATE\n\nThe owner decides.\n", -10)
-        self.assert_stale("needs-human")
-
-    def test_a_fresh_approve_goes_to_approved(self):
-        self.at_reviewed("APPROVE\n\nFine.\n", 10)
+        self.write("decision-1.md", "APPROVE\n\nFine.\n")
+        self.ok("advance", JOB)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.ready_build(2)
+        self.ok("advance", JOB)
+        self.checks("PASS", 2)
+        self.ok("advance", JOB)
+        self.write("round-2/review-code.md", "VERDICT: PASS\n")
+        self.write("round-2/review-adversarial.md", ADVERSARIAL_PASS)
+        self.ok("advance", JOB)
+        self.assertEqual(self.stages(), ["approved", "build", "gate", "review", "approve"])
+        self.assert_next("approve", "approver", "<header> PR: #5. Final round: 2.")
+        self.write("decision-2.md", "APPROVE\n\nStill fine.\n")
         self.assert_route("approved", "none")
+        self.assertEqual(sorted(p.name for p in self.d.glob("decision*.md")), ["decision-1.md", "decision-2.md"])
 
-    def test_a_fresh_escalate_goes_to_needs_human(self):
-        self.at_reviewed("ESCALATE\n\nThe owner decides.\n", 10)
+    def at_round_two(self, decision):
+        """A job in approve at round 2 whose round 1 approved, with this decision-2.md."""
+        self.at("approve", pr=5, round=2)
+        self.write("decision-1.md", "APPROVE\n\nRound one.\n")
+        self.write("decision-2.md", decision)
+
+    def posted(self):
+        return [c[-1].split("\n", 1)[1] for c in self.gh_calls() if c[:3] == ["pr", "comment", "5"]]
+
+    def test_approved_posts_the_rounds_decision(self):
+        self.at_round_two("APPROVE\n\n## Why\nRound two.\n")
+        self.assert_route("approved", "none")
+        self.assertEqual(self.posted(), ["### Factory: approved, the owner merges\n\n## Why\nRound two."])
+
+    def test_needs_human_posts_the_rounds_decision(self):
+        self.at_round_two("ESCALATE\n\n## Why\nThe owner decides.\n")
         self.assert_route("needs-human", "none")
+        self.assertEqual(self.posted(), ["### Factory: needs a human\n\n## Why\nThe owner decides."])
 
-    def test_a_fresh_approve_with_an_escalate_path_is_rewritten(self):
-        self.at_reviewed("APPROVE\n\nFine.\n", 10)
+    def test_an_approve_with_an_escalate_path_is_rewritten(self):
+        self.at_round_two("APPROVE\n\nFine.\n")
         self.commit(self.wt, {".claude/x.md": "x\n"})
-        self.assert_next("approve", "approver", "Rewrite decision.md as ESCALATE, naming .claude/x.md: "
+        self.assert_next("approve", "approver", "Rewrite decision-2.md as ESCALATE, naming .claude/x.md: "
                                                 "they match protected_paths or escalate_paths.")
         res = self.job("advance", JOB, "approved")
         self.assertNotEqual(res.returncode, 0)
@@ -84,12 +87,12 @@ class ApproveRouteTest(RouteEnv):
 
     def test_approve_approve_goes_to_approved(self):
         self.at("approve", pr=5)
-        self.write("decision.md", "APPROVE\n\nFine.\n")
+        self.write("decision-1.md", "APPROVE\n\nFine.\n")
         self.assert_route("approved", "none")
 
     def test_approve_escalate_goes_to_needs_human(self):
         self.at("approve", pr=5)
-        self.write("decision.md", "ESCALATE\n\nThe owner decides.\n")
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
         self.assert_route("needs-human", "none")
 
 
@@ -100,7 +103,7 @@ class EscalatePathsTest(Env):
         self.add_issue(1, "Add dark mode to the app")
         wt = self.make_worktree(JOB, BRANCH)
         self.write_job(stage="approve", branch=BRANCH, round=1)
-        (self.job_dir(JOB) / "decision.md").write_text(f"{decision}\n\n## Why\nok\n")
+        (self.job_dir(JOB) / "decision-1.md").write_text(f"{decision}\n\n## Why\nok\n")
         return wt
 
     def assert_refused(self, name):
@@ -108,7 +111,7 @@ class EscalatePathsTest(Env):
         res = self.job("advance", JOB, "approved")
         self.assertNotEqual(res.returncode, 0)
         self.assertIn(name, res.stderr)
-        self.assertIn("Rewrite decision.md as ESCALATE", res.stderr)
+        self.assertIn("Rewrite decision-1.md as ESCALATE", res.stderr)
         self.assertEqual(self.job_state()["stage"], "approve")
         self.assertEqual(self.job_bytes(), before)
 

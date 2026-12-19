@@ -58,7 +58,7 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
   edited by the builder: the PR description names it for the owner to update.
 - The code reviewer fails a PR that skips any of these.
 - A follow-up (see Follow-up in `GLOSSARY.md`) is proposed in the PR description or in
-  `decision.md`, never filed as an issue. It becomes work only through a merged plan PR.
+  the round's `decision-<round>.md`, never filed as an issue. It becomes work only through a merged plan PR.
 
 ## Public prose
 

@@ -65,9 +65,8 @@ Then:
      the builder with the gate's failure.
    - `review`: the merge was accepted, gated and pushed: go to step 3.
 
-   Whenever the merge was accepted (`gate`, `prose`, `build`, `review`), the old
-   `decision.md` became `decision-<N>.md`, a new round started with a fresh round budget,
-   and the `labels.approved` label came off.
+   Whenever the merge was accepted (`gate`, `prose`, `build`, `review`), a new round started
+   with a fresh round budget, and the `labels.approved` label came off.
 
    If the resolver returned without writing `resolver-<k>.md`, write it yourself, and only
    after `resolve-check` has run, never before. When the merge was accepted (stage `gate`,
