@@ -648,6 +648,9 @@ const ROUND_ORDER = ['checks', 'review-code', 'review-spec', 'review-adversarial
 
 function fileRank(path) {
   if (ORDER.includes(path)) return [0, ORDER.indexOf(path), path]
+  const decision = path.match(/^decision-(\d+)\.md$/)
+  // decision-<r>.md: in decision.md's slot, lowest round first, and before an older job's decision.md
+  if (decision) return [0, ORDER.indexOf('decision.md') - 1 / (Number(decision[1]) + 1), path]
   const round = path.match(/^round-(\d+)\/(.+)\.md$/)
   if (round) return [2, Number(round[1]) * 10 + ROUND_ORDER.indexOf(round[2]), path]
   return [1, 0, path] // intake-<k>.md, feedback-<k>.md, resolver-<k>.md

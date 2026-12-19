@@ -264,6 +264,13 @@ class DashboardResolverBadgeTest(unittest.TestCase):
         self.assertNotIn("resolver", order)
         self.assertIn("resolver-<k>.md", js_function(self.src, "fileRank"))
 
+    def test_drawer_ranks_each_rounds_decision_in_the_decision_slot(self):
+        order = re.search(r"const ORDER = \[(.*?)\]", self.src).group(1)
+        self.assertIn("'prose.md', 'decision.md', 'rejection.md'", order)
+        rank = js_function(self.src, "fileRank")
+        self.assertIn("path.match(/^decision-(\\d+)\\.md$/)", rank)
+        self.assertIn("return [0, ORDER.indexOf('decision.md') - 1 / (Number(decision[1]) + 1), path]", rank)
+
 
 class DashboardChipsTest(unittest.TestCase):
     """The routed-reviewer chips come from dashboard.html's text; the repo has no JS runner."""
