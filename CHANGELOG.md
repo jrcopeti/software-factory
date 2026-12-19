@@ -71,6 +71,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- `job pr-body` leaves only `pr-body.md` in the job folder: it checks and posts a temporary copy that is removed
+  afterwards, whether the post succeeds or a check refuses ([#377](https://github.com/jrcopeti/software-factory/pull/377)).
 - `sync-base` and `job merge` run a gate with no verdict once more. After a second no verdict they reset the
   branch to its pre-merge head and refuse, with the job's stage unchanged ([#357](https://github.com/jrcopeti/software-factory/pull/357)).
 - Owner feedback is routed by its `[build]` and `[prose]` tags. `job feedback` refuses a numbered item without one once
