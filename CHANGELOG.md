@@ -163,6 +163,11 @@ under Upgrading. Each entry links to the pull request that made it.
   ([#163](https://github.com/jrcopeti/software-factory/pull/163)).
 - `reviewer-adversarial` holds the adversarial-tester brief (dmoka/skills, MIT) in its own text, so the skill no
   longer needs installing. `NOTICE` credits it ([#162](https://github.com/jrcopeti/software-factory/pull/162)).
+- The factory skill is shorter: the steps for a PR that conflicts with its base moved to
+  `.claude/skills/factory/references/conflicts.md`, which the orchestrator reads only when a conflict comes up, and
+  the approve steps are one list (PR body, merge, tour). The owner's words reach `gh issue comment` and
+  `gh issue create` on stdin. No route changes
+  ([#359](https://github.com/jrcopeti/software-factory/pull/359)).
 
 ### Fixed
 
