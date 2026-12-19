@@ -800,3 +800,20 @@ instead of a row of its own: the agent counts aren't in any job file, and step 1
   the server resolves, so a query string or an encoded URL can't skip it.
 
 21, 22 and 23 touch `.claude/*` and escalate; the owner merges them.
+
+## 2026-12-19: step 24 built (#377)
+
+`cmd_pr_body` in `factory/lib/commands.py` no longer writes `pr-body.final.md` into the job folder. After the
+pre-checks and the `Closes` append, it opens a `tempfile.TemporaryDirectory()`, writes the body there as
+`pr-body.md`, and runs the leak check, gitleaks, the private-values check and `gh pr edit --body-file` on that one
+file, in the same order and with the same arguments as before. The `with` block removes the directory whether the
+post succeeds, a check refuses or `gh` fails, so a flagged body isn't left behind. The refusals, their messages and
+the posted text are unchanged.
+
+The tests in `tests/test_cmd_pr_body.py` could no longer open the `--body-file` path after the command ended, since
+the file is gone by then. Each test now swaps its own `fakebin/gh` link for a small wrapper that copies that file
+aside while `gh pr edit` runs and then calls the shared fake `gh`, and `posted()` reads the copy. `setUp` sets
+`TMPDIR` to an empty folder the test owns. Two new tests cover the step's Done when: after a post the job folder's
+only Markdown file is `pr-body.md` and `gh` got its exact bytes, and after a refused post with a brain leak nothing
+was posted and the test's `TMPDIR` is empty. `CHANGELOG.md` has a Changed line. `factory/lib/*` escalates, so the
+owner merges this.
