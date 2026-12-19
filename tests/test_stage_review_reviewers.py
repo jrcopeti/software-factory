@@ -3,7 +3,7 @@ runs spec plus each reviewer that said VERDICT: CHANGES last round."""
 
 import unittest
 
-from tests.stage_env import BRANCH, JOB, OWNERS, PROSE_OWNERS, NextEnv
+from tests.stage_env import ADVERSARIAL_PASS, BRANCH, JOB, OWNERS, PROSE_OWNERS, WHERE_I_RAN, NextEnv
 
 ROUTED = {"reviewers": {"code": "sonnet", "spec": "sonnet", "adversarial": "sonnet"}}
 EVERY = "reviewer-code, reviewer-spec, reviewer-adversarial"
@@ -13,7 +13,7 @@ CODE_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n"
 
 class FewerReviewersTest(NextEnv):
 
-    def round_two(self, owners=PROSE_OWNERS, code=CODE_CHANGES, spec=PASS, adversarial=PASS):
+    def round_two(self, owners=PROSE_OWNERS, code=CODE_CHANGES, spec=PASS, adversarial=ADVERSARIAL_PASS):
         """A job in gate in round 2, its round starting at the worktree's HEAD, which round 1's gate passed, with
         these round-1 reviews."""
         self.at("gate", pr=5, round=2, agents=ROUTED, owners=owners)
@@ -38,7 +38,7 @@ class FewerReviewersTest(NextEnv):
 
     def test_prose_only_round_names_spec_and_the_reviewers_that_said_changes(self):
         self.round_two(code=PASS,
-                       adversarial="VERDICT: CHANGES\n\n## Caused by this change\n1. [prose] README.md reword it\n")
+                       adversarial="VERDICT: CHANGES\n\n## Caused by this change\n1. [prose] README.md reword it\n" + WHERE_I_RAN)
         self.push({"README.md": "# Reworded\n"})
         self.gate_passes("reviewer-spec, reviewer-adversarial", ["spec", "adversarial"])
 
@@ -215,7 +215,7 @@ class FewerReviewersTest(NextEnv):
         for r in ("code", "spec"):
             self.write(f"round-2/review-{r}.md", PASS)
         self.write("round-2/review-adversarial.md",
-                   "VERDICT: CHANGES\n\n## Caused by this change\n1. [prose] README.md reword it\n")
+                   "VERDICT: CHANGES\n\n## Caused by this change\n1. [prose] README.md reword it\n" + WHERE_I_RAN)
         self.assert_next("prose", "prose-writer", "<header> Prose round 3.")
         self.assertEqual(self.job_state()["round_head"], self.job_state()["small_conflict"]["merge"])
         self.write_job(**{**self.job_state(), "stage": "gate"})
@@ -295,7 +295,7 @@ class FewerReviewersTest(NextEnv):
         self.at("approved", pr=5, agents=ROUTED, owners=PROSE_OWNERS)
         self.checks("PASS")
         for r in ("code", "spec", "adversarial"):
-            self.review(r, PASS)
+            self.review(r, PASS + WHERE_I_RAN)
         self.write("decision.md", "APPROVE\n\nFine.\n")
         self.prose_feedback_round()
         self.gate_passes("reviewer-spec", ["spec"])
@@ -306,7 +306,7 @@ class FewerReviewersTest(NextEnv):
                 reviews={r: "pending" for r in agents["reviewers"]})
         self.checks("PASS")
         for r in ("code", "spec", "adversarial"):
-            self.review(r, PASS)
+            self.review(r, PASS + WHERE_I_RAN)
         self.ok("advance", JOB, "needs-human")  # review-security.md is missing
         self.assertEqual(self.job_state()["stage"], "needs-human")
         self.prose_feedback_round()

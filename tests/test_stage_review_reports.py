@@ -3,6 +3,7 @@
 import unittest
 
 from tests.harness import Env
+from tests.stage_env import ADVERSARIAL_PASS, WHERE_I_RAN
 
 JOB = "001-add-dark-mode"
 ROUTED = {"reviewers": {"code": "sonnet", "spec": "sonnet", "adversarial": "sonnet"}}
@@ -93,7 +94,7 @@ class TaggedFindingsTest(Env):
         self.set_pr(5)
         self.make_worktree(JOB)
         (self.job_dir(JOB) / "round-1").mkdir()
-        reviews = {"code": PASS, "spec": PASS, "adversarial": "VERDICT: PASS\n", **reviews}
+        reviews = {"code": PASS, "spec": PASS, "adversarial": ADVERSARIAL_PASS, **reviews}
         for r, text in reviews.items():
             (self.job_dir(JOB) / "round-1" / f"review-{r}.md").write_text(text)
 
@@ -141,7 +142,7 @@ class TaggedFindingsTest(Env):
     def test_adversarial_findings_tagged_before_the_marker_are_well_formed(self):
         self.setup_round(adversarial=(
             "VERDICT: CHANGES\n\n## Caused by this change\n1. [build] [PROVED] Crash on empty input.\n"
-            "\n## Found, not caused by this change\n1. [PROVED] Old bug.\n"))
+            "\n## Found, not caused by this change\n1. [PROVED] Old bug.\n" + WHERE_I_RAN))
         res = self.job("advance", JOB, "build")
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.job_state()["stage"], "build")
@@ -149,7 +150,7 @@ class TaggedFindingsTest(Env):
     def test_numbered_line_in_a_code_fence_is_not_a_finding(self):
         self.setup_round(adversarial=(
             "VERDICT: CHANGES\n\n## Caused by this change\n1. [build] [PROVED] Steps. Test:\n"
-            "   ```\n2. not a finding, output of a command\n   ```\n"))
+            "   ```\n2. not a finding, output of a command\n   ```\n" + WHERE_I_RAN))
         res = self.job("advance", JOB, "build")
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.job_state()["stage"], "build")
@@ -161,13 +162,53 @@ class TaggedFindingsTest(Env):
     def test_other_fence_marker_does_not_close_a_fence(self):
         self.setup_round(adversarial=(
             "VERDICT: CHANGES\n\n## Caused by this change\n1. [build] [PROVED] Output:\n"
-            "```\n~~~ separator\n2. line of output\n```\n"))
+            "```\n~~~ separator\n2. line of output\n```\n" + WHERE_I_RAN))
         res = self.job("advance", JOB, "build")
         self.assertEqual(res.returncode, 0, res.stderr)
 
     def test_inline_triple_backticks_do_not_open_a_fence(self):
         self.assert_malformed("1. [build] app.py:3 Fix the call:\n```a`b``` is the bad call.\n2. app.py:9 Untagged.",
                               "finding 2 has tag none, not [build] or [prose]")
+
+    def assert_adversarial_malformed(self, review, reason):
+        self.setup_round(adversarial=review)
+        before = self.job_bytes()
+        res = self.job("next", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn(f"reviewer-adversarial: Rewrite round-1/review-adversarial.md: {reason}.", res.stdout)
+        self.assertEqual(self.job_bytes(), before)
+
+    def assert_adversarial_accepted(self, review):
+        self.setup_round(adversarial=review)
+        head = self.git("rev-parse", "HEAD", cwd=self.repo / ".worktrees" / JOB)
+        (self.job_dir(JOB) / "round-1" / "checks.md").write_text(f"GATE: PASS\nCOMMIT: {head}\n")
+        self.assertIn("stage: approve", self.job("next", JOB).stdout.splitlines())
+        res = self.job("advance", JOB, "approve")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "approve")
+
+    def test_adversarial_pass_without_where_i_ran_is_malformed(self):
+        self.assert_adversarial_malformed("VERDICT: PASS\n\n## Hunted, nothing broke\nEverything.\n",
+                                          "no `## Where I ran` section")
+
+    def test_adversarial_changes_without_where_i_ran_is_malformed(self):
+        self.assert_adversarial_malformed("VERDICT: CHANGES\n\n## Caused by this change\n1. [build] [PROVED] Crash.\n",
+                                          "no `## Where I ran` section")
+
+    def test_where_i_ran_without_a_ran_or_no_test_line_is_malformed(self):
+        self.assert_adversarial_malformed(
+            f"VERDICT: PASS\n\n## Where I ran\n.worktrees/{JOB}-adversarial\nI ran the suite, all green.\n"
+            "- Ran: a bulleted line\n```\nRan: a fenced line\n```\n",
+            "no `Ran:` or `No test:` line under `## Where I ran`")
+
+    def test_where_i_ran_with_a_ran_line_is_accepted(self):
+        self.assert_adversarial_accepted(
+            f"VERDICT: PASS\n\n## Where I ran\n.worktrees/{JOB}-adversarial\nRan: python3 t.py → OK\n")
+
+    def test_where_i_ran_with_only_no_test_lines_is_accepted(self):
+        self.assert_adversarial_accepted(
+            f"VERDICT: PASS\n\n## Where I ran\n.worktrees/{JOB}-adversarial\n"
+            "No test: app.py → only a comment changed\nNo test: README.md → prose\n")
 
     def test_prose_reason_lists_the_prose_files(self):
         self.setup_round(owners={"prose": ["README.md", "docs/agents.md"], "build": ["app.py"]},

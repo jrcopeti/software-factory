@@ -2,7 +2,7 @@
 
 import unittest
 
-from tests.stage_env import NO_OWNERS, NextEnv, RouteEnv
+from tests.stage_env import NO_OWNERS, WHERE_I_RAN, NextEnv, RouteEnv
 
 
 class ReviewNextTest(NextEnv):
@@ -19,7 +19,7 @@ class ReviewNextTest(NextEnv):
         self.at("review", pr=5)
         self.checks("PASS")
         for r in ("code", "adversarial"):
-            self.review(r, "VERDICT: PASS\n")
+            self.review(r, "VERDICT: PASS\n" + WHERE_I_RAN)
         self.assert_next("approve", "approver", "<header> PR: #5. Final round: 1.")
 
     def test_review_changes_before_the_limit(self):
@@ -35,7 +35,7 @@ class ReviewNextTest(NextEnv):
         self.at("review", pr=5)
         self.checks("PASS")
         for r in ("code", "adversarial"):
-            self.review(r, "VERDICT: PASS\n")
+            self.review(r, "VERDICT: PASS\n" + WHERE_I_RAN)
         self.drop_owners()
         self.assert_next("review", "none", NO_OWNERS)
 

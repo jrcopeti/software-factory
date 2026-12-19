@@ -187,11 +187,19 @@ def start_rerun(job, stage):
 
 
 def review_problem(job, r, path):
-    """Why review-<r>.md is malformed, or None: no verdict on the first line,
-    or a CHANGES review whose findings aren't each tagged [build] or [prose]."""
+    """Why review-<r>.md is malformed, or None: no verdict on the first line, an adversarial review with no
+    `Ran:` or `No test:` line under `## Where I ran`, or a CHANGES review whose findings aren't each tagged
+    [build] or [prose]."""
     verdict = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", first_line(path) or "")
     if not verdict:
         return "no verdict on the first line"
+    if r == "adversarial":
+        ran = section_in(unfenced(path.read_text()), "Where I ran")
+        if ran is None:
+            return "no `## Where I ran` section"
+        # Up to three spaces of indent, as in Markdown: unfenced() indents fenced lines by four.
+        if not re.search(r"^ {0,3}(Ran|No test):", ran, re.M):
+            return "no `Ran:` or `No test:` line under `## Where I ran`"
     if verdict.group(1) == "PASS":
         return None
     findings = review_findings(r, path)
