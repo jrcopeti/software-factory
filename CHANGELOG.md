@@ -173,6 +173,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- The UI and UX reviewers must open the page. A passing browser test is not a reason to skip it
+  ([#361](https://github.com/jrcopeti/software-factory/pull/361)).
 - `save` writes the temp `job.json` before it logs the move, so a failed write logs no move and refuses cleanly
   ([#356](https://github.com/jrcopeti/software-factory/pull/356)).
 - The dashboard draws a chip only for the reviewers a round picked, so a round that picked some of them settles
