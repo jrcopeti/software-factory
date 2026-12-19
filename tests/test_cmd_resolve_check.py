@@ -217,8 +217,7 @@ class ResolveTest(ConflictEnv):
         res = self.job("resolve-check", JOB)
         self.assertNotEqual(res.returncode, 0)
         self.assertEqual(self.job_state()["stage"], "approved")
-        self.assertEqual((d / "decision.md").read_text(), "APPROVE\n\nFine.\n")
-        self.assertFalse((d / "decision-1.md").exists())
+        self.assertEqual((d / "decision-1.md").read_text(), "APPROVE\n\nFine.\n")
         self.fixtures["fail"] = []
         self.save_fixtures()
         res = self.job("resolve-check", JOB)

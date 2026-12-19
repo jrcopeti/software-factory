@@ -350,7 +350,7 @@ class FixPassTest(Env):
         self.assertEqual(self.next(), ["stage: needs-human", "run: none", "prompt: none"])
         self.ok("advance", JOB)
         self.assertEqual(self.job_state()["stage"], "needs-human")
-        decision = (self.d / "decision.md").read_text()
+        decision = (self.d / "decision-1.md").read_text()
         self.assertTrue(decision.startswith("ESCALATE"))
         self.assertIn("max_fix_passes", decision)
         self.assertIn("round-1/checks.md", decision)

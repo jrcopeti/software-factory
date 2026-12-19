@@ -287,7 +287,7 @@ class ProseTest(Env):
         (self.job_dir(JOB) / "prose.md").write_text("STATUS: BLOCKED\n\n## Blocked\nCan't reword the table.\n")
         res = self.advance("needs-human")
         self.assertEqual(res.returncode, 0, res.stderr)
-        decision = (self.job_dir(JOB) / "decision.md").read_text()
+        decision = (self.job_dir(JOB) / "decision-1.md").read_text()
         self.assertTrue(decision.startswith("ESCALATE"))
         self.assertIn("Can't reword the table.", decision)
         self.assertTrue(any(c[:2] == ["issue", "edit"] and "--add-label" in c for c in self.gh_calls()))

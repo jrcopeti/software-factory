@@ -224,11 +224,12 @@ class RouteEnv(NextEnv):
                                              f"feedback-2.md and address it, push, and update build.md for round {n + 1}.")
 
     def assert_feedback_runs_the_approver_again(self, stage, decision):
-        """A job in stage with this decision.md, sent back with feedback: the decision is set aside and the
+        """A job in stage with this decision-1.md, sent back with feedback: the decision stays where it is and the
         approver runs after the next round passes review."""
         self.at(stage, pr=5)
-        self.write("decision.md", decision)
+        self.write("decision-1.md", decision)
         self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.job_state()["round"], 2)
         self.assertEqual((self.d / "decision-1.md").read_text(), decision)
         self.assertFalse((self.d / "decision.md").exists())
         self.ready_build(2)
@@ -242,15 +243,16 @@ class RouteEnv(NextEnv):
         self.assert_next("approve", "approver", "<header> PR: #5. Final round: 2.")
 
     def assert_a_failed_feedback_keeps_the_decision(self, stage, decision):
-        """A job in stage whose feedback move fails on gh keeps decision.md, so job feedback can be retried."""
+        """A job in stage whose feedback move fails on gh keeps decision-1.md, so job feedback can be retried."""
         self.at(stage, pr=5)
-        self.write("decision.md", decision)
+        self.write("decision-1.md", decision)
         self.fixtures["fail"] = [["issue", "edit"]]
         self.save_fixtures()
         res = self.job("feedback", JOB, stdin="Go on.\n")
         self.assertNotEqual(res.returncode, 0)
         self.assertEqual(self.job_state()["stage"], stage)
-        self.assertEqual((self.d / "decision.md").read_text(), decision)
+        self.assertEqual((self.d / "decision-1.md").read_text(), decision)
+        self.assertFalse((self.d / "decision.md").exists())
         self.fixtures["fail"] = []
         self.save_fixtures()
         self.ok("feedback", JOB, stdin="Go on.\n")

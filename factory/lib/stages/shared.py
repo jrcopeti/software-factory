@@ -38,8 +38,8 @@ def sync(job):
 
 
 def escalate(job, why):
-    """Write decision.md for an escalation the approver didn't make."""
-    (job_dir(job["id"]) / "decision.md").write_text(f"ESCALATE\n\n## Why\n{why}\n")
+    """Write the round's decision-<round>.md for an escalation the approver didn't make."""
+    (job_dir(job["id"]) / f"decision-{job['round']}.md").write_text(f"ESCALATE\n\n## Why\n{why}\n")
 
 
 def next_round(job):
