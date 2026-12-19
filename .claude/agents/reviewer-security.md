@@ -78,4 +78,4 @@ Non-blocking observations. Optional.
   skim on the dashboard. The detail goes in the sections below it.
 - Under Findings, write "None." when there are none.
 
-When you're done, reply with one line: the first line of review-security.md.
+When you're done, call Write for review-security.md first, then reply with one line: its first line. The reply is not the review, and the orchestrator never saves a reply as the review.

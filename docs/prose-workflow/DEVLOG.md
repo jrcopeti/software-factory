@@ -852,3 +852,20 @@ owner merges this.
 - Round 2: the adversarial review found that the first `#d-links` write waited on the tour's `HEAD`, so a
   switched drawer briefly showed the previous job's links. The drawer now writes its links at once, and the
   `HEAD` runs alongside and redraws them when it answers. A source test fails on an `await findTour`.
+
+## 2026-12-19: step 21 built (#379)
+
+The closing paragraph of each of the six reviewer prompts in `.claude/agents/reviewer-*.md` now reads: call Write
+for `review-<r>.md` first, then reply with one line, its first line. The reply is not the review, and the
+orchestrator never saves a reply as the review. The old closing line only asked for the reply, so a reviewer could
+give its verdict there and write no file. The rule near the top of each prompt is unchanged, and nothing else in
+those files changed.
+
+A new test, `ReviewerClosingTest` in `tests/test_agent_reviewers.py`, globs `.claude/agents/reviewer-*.md`, so a
+reviewer added later is covered without a list to update. For each file it takes the last paragraph and checks that
+it names that file's own `review-<r>.md`, that "call Write" comes before "reply with one line", and that it says the
+reply is not the review and the orchestrator never saves a reply as the review. A copy of the spec reviewer under a
+new name, and a reviewer put back on the old wording, both fail it. `test_reply_rule_comes_last` now pins the new
+last line of the adversarial reviewer.
+
+`.claude/*` is an `escalate_paths` entry, so the job escalates and the owner merges it.

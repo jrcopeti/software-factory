@@ -143,4 +143,4 @@ Where you attacked and what survived.
   worktree.
 - Under an empty list, write "None."
 
-When you're done, reply with one line: the first line of review-adversarial.md.
+When you're done, call Write for review-adversarial.md first, then reply with one line: its first line. The reply is not the review, and the orchestrator never saves a reply as the review.
