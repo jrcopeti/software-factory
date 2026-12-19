@@ -160,6 +160,19 @@ class FeedbackByTagTest(RouteEnv):
         self.assertEqual([e["path"] for e in state["brief_add"]], ["README.md", "README.md"])
         self.assertEqual(self.stages(), ["needs-human", "build"])
 
+    def test_prose_feedback_with_an_accepted_resolver_merge_is_refused(self):
+        self.parked("approved", "APPROVE\n\nFine.\n")
+        sc = {"base": "a" * 40, "head": self.head(), "files": ["app.py"], "lines": 2, "small_lines": 20,
+              "checked": self.head()}
+        self.write_job(**{**self.job_state(), "small_conflict": sc})
+        before = self.job_bytes()
+        res = self.job("feedback", JOB, stdin=PROSE_ITEMS)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(f"run `job advance {JOB}` first", res.stderr)
+        self.assertEqual(list(self.d.glob("feedback-*.md")), [])
+        self.assertEqual(self.job_bytes(), before)
+        self.assertFalse((self.d / "events.jsonl").exists())
+
     def test_bad_tagged_feedback_is_refused_and_writes_nothing(self):
         cases = {
             "a [docs] item": (PROSE_OWNERS, "1. [docs] README.md fix it\n", "feedback item 1 has tag [docs]"),
