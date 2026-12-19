@@ -21,7 +21,7 @@ TRANSITIONS = {
     "review": {"approve", "build", "prose", "needs-human"},
     "approve": {"approved", "needs-human"},
     "approved": {"build", "rejected", "needs-human", "gate", "prose"},
-    "needs-human": {"build", "rejected"},
+    "needs-human": {"build", "prose", "rejected"},
 }
 TERMINAL = {"merged", "rejected"}
 # Any unfinished job can move to merged once the owner merges its PR on GitHub.

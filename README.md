@@ -89,13 +89,15 @@ Then `/factory run` takes the issues, `concurrency` at a time:
   malformed after its retries. Every transition is logged to `factory/jobs/<id>/events.jsonl`, and so is
   each `checks.sh` run made on a clean worktree whose HEAD doesn't move during the run.
 - `needs-info` waits for an answer on the issue. `needs-human` waits for the owner, and only `job feedback`
-  brings the job back. `rejected` ends the job.
+  brings the job back. The owner can start each numbered feedback item with `[build]` or `[prose]`. Feedback
+  whose items are all `[prose]` goes to the prose-writer without the builder, when the job has a PR and a
+  READY build. Otherwise it goes to the builder. The `[prose]` items reach the prose-writer as `brief-add` facts. `rejected` ends the job.
 - The builder never edits a file on `prose_paths`. The spec's `## Files` and `## Docs brief` name the prose
   files, and the builder passes facts it learns from the code with `job brief-add`. A path the spec missed
   joins the list. These files together are `owners.prose` in `job.json`. The prose-writer writes them
   with the humanizer skill before the gate, and ticks the `[prose]` acceptance criteria. It runs only when
   there is prose work: the first round it can run in a job with prose files, a round after a `[prose]` review finding, new
-  `brief-add` facts, or a gate failure pinned on prose (a fix pass where only prose files changed since the last
+  `brief-add` facts (including the owner's `[prose]` feedback items), or a gate failure pinned on prose (a fix pass where only prose files changed since the last
   recorded `checks.sh` pass), not every round. `job` refuses to move a job from `build` to the prose or gate stage while a `[build]`
   criterion is unticked, and from `prose` to the gate while a `[prose]` one is. It also refuses a builder edit to
   those files and a writer commit outside them.

@@ -12,7 +12,7 @@ Usage:
   job create <issue>             new job for an open `factory` issue; prints the job id
   job advance <job> [<stage>]    without <stage>, move a job to the stage `job next` picks; a <stage> next didn't
                                  pick is refused unless the move is exempt (the owner's commands, the review retry rule)
-  job feedback <job>             needs-human → build, with your feedback (stdin) as feedback-<k>.md
+  job feedback <job>             needs-human or approved → build or prose, with your feedback (stdin) as feedback-<k>.md
   job reject <job>               needs-info or needs-human → rejected, with your reason (stdin) as rejection.md
   job brain-add <job> <path>     record one more brain note in the job's job.json, at the job's pinned commit
   job owners <job>               in spec only: sort the spec's `## Files` into prose and build owners, in job.json

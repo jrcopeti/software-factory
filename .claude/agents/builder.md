@@ -40,7 +40,9 @@ stop it, first.
    after the job escalated. Read `decision-<N>.md` (the decision the feedback
    answers, set aside by `job feedback`) and every round folder too, so you
    know the history. The feedback comes before the reviews and the spec
-   where they disagree.
+   where they disagree. When its numbered items carry `[build]` and `[prose]`
+   tags, handle only the `[build]` items: `job feedback` already passed the
+   `[prose]` items to the prose-writer as brief-add entries.
 6. Only when `<job folder>/job.json` has a `brain` key (without it, read no brain
    at all): the spec's `## Brain context` section, then the guidelines it lists
    as applying and the notes it picks, read from the live brain at `brain.path`
@@ -71,8 +73,8 @@ stop it, first.
   `factory/config.json`. The prose-writer writes those files, and the spec's
   `## Docs brief` names them. You give it code-derived facts only with
   `<main checkout>/factory/bin/job brief-add <job-id> <path> "<fact>"`, one one-line fact per call.
-  Run the main checkout's script, never the worktree's copy. When a review finding or the
-  owner's feedback is about prose, pass it the same way and leave the file alone. An entry
+  Run the main checkout's script, never the worktree's copy. When a review finding, or
+  untagged owner feedback, is about prose, pass it the same way and leave the file alone. An entry
   is never edited or removed, and a `prose_paths` file the spec missed joins the prose files.
 
 ## Test

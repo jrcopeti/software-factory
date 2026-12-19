@@ -631,3 +631,32 @@ sync-base tests. `test_reused_checks_md_names_the_sha` and
 `test_gate_with_an_unpushed_small_conflict_merge` take the new wording and route. Each failed
 against the old code. `CHANGELOG.md` has Fixed and Changed entries. The GLOSSARY Gate entry went to
 the prose-writer.
+
+## 2026-12-19: step 14 built (#358)
+
+`job feedback` (`cmd_feedback` in `factory/lib/commands.py`) now reads the feedback's numbered items with
+`numbered_items`, the loop `check_spec_criteria` used, now shared in `factory/lib/owners.py`. `feedback_items` there
+checks the tags before anything is written: once one item is tagged, each must be exactly `[build]` or `[prose]`, and
+a `[prose]` item must name an `owners.prose` file as a whole path, so `templates/README.md` doesn't name `README.md`.
+Each `[prose]` item adds one `brief_add` entry per prose file it names, with the new round and the item as one line.
+All-`[prose]` feedback on a job with a PR and a READY `build.md` advances to `prose`; anything else goes to `build`, as
+before, and a mixed round reaches the prose-writer through `prose_work`'s unbriefed entries. `TRANSITIONS` in
+`factory/lib/store.py` gained `needs-human → prose`. The feedback branch of `move` in `factory/lib/stages/waiting.py`
+now takes prose too: it calls `start_prose` and `write_brief_add` after the round starts, and an approved job takes
+it unless `resolve-check` accepted a merge at HEAD. `exempt()` in `factory/lib/stages/machine.py` doesn't list
+these moves, and `route_target` refuses `job advance <id> prose` from a waiting job with a message naming
+`job feedback`.
+
+`next_round` in `factory/lib/stages/shared.py` records the ending round's picked reviewers as `last_picked`, because
+`job.reviews` is reset there and nothing else kept which reviewers a round picked. `pick_reviewers` in
+`factory/lib/reviews.py` adds, in a prose-only round, each reviewer in `last_picked` whose review is missing or
+malformed. A job with no `last_picked` counts every routed reviewer as picked, which can over-review an old job but
+never skips one. The builder prompt handles only the `[build]` items of tagged feedback, and SKILL.md's feedback
+bullet gives the format and the no-added-tags rule. `tests/test_cmd_feedback.py` gained tests of both moves to
+prose, mixed, untagged and blocked-build feedback, and the four refusals; `tests/test_stage_review_reviewers.py` the
+two picks after a prose feedback round; `tests/test_stage_waiting.py` the refused `advance <id> prose`.
+`.claude/agents/prose-writer.md` still says `brief-add.md` holds the builder's facts; rewording it is left as a
+follow-up.
+Round 2: the adversarial review showed that all-`[prose]` feedback on an approved job whose resolver merge
+`resolve-check` had accepted but not yet moved took the resolver's path and left the items unbriefed. `job feedback`
+now refuses that feedback before writing anything and says to run `job advance <id>` first.

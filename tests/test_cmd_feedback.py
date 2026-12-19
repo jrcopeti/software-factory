@@ -4,7 +4,7 @@ import os
 import unittest
 from datetime import datetime
 
-from tests.stage_env import JOB, RouteEnv
+from tests.stage_env import JOB, OWNERS, PROSE_OWNERS, RouteEnv
 
 
 class FeedbackRouteTest(RouteEnv):
@@ -93,6 +93,108 @@ class FeedbackRouteTest(RouteEnv):
         self.write_job(**state)
         self.ok("advance", JOB, "gate")
         self.assertEqual(self.job_state()["stage"], "gate")
+
+
+PROSE_ITEMS = ("1. [prose] README.md: say dark mode is on\n   by default.\n"
+               "2. [prose] Name the toggle in `README.md`.\n")
+
+
+class FeedbackByTagTest(RouteEnv):
+    """`job feedback` routes tagged feedback: all-[prose] to the prose-writer, else to the builder."""
+
+    def parked(self, stage, decision, **fields):
+        """A job in stage at round 1 with a PR, a READY build and this decision.md."""
+        self.at(stage, pr=5, owners=PROSE_OWNERS, **fields)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.write("decision.md", decision)
+
+    def assert_prose_round(self, old, decision):
+        self.ok("feedback", JOB, stdin=PROSE_ITEMS)
+        state = self.job_state()
+        self.assertEqual((state["stage"], state["round"]), ("prose", 2))
+        self.assertEqual(state["brief_add"], [
+            {"round": 2, "path": "README.md", "fact": "README.md: say dark mode is on by default."},
+            {"round": 2, "path": "README.md", "fact": "Name the toggle in `README.md`."}])
+        self.assertEqual((self.d / "brief-add.md").read_text(),
+                         "# Brief additions\n\n### README.md\n- round 2: README.md: say dark mode is on by default.\n"
+                         "- round 2: Name the toggle in `README.md`.\n")
+        self.assertEqual(state["prose"]["briefed"], 2)
+        self.assertEqual([self.events()[-1][k] for k in ("kind", "from", "to", "round")], ["advance", old, "prose", 2])
+        self.assertEqual((self.d / "decision-1.md").read_text(), decision)
+        self.assertFalse((self.d / "decision.md").exists())
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+
+    def test_all_prose_feedback_on_an_escalated_job_goes_to_the_prose_writer(self):
+        self.parked("needs-human", "ESCALATE\n\nThe owner decides.\n")
+        self.assert_prose_round("needs-human", "ESCALATE\n\nThe owner decides.\n")
+
+    def test_all_prose_feedback_on_an_approved_job_goes_to_the_prose_writer(self):
+        self.parked("approved", "APPROVE\n\nFine.\n")
+        self.assert_prose_round("approved", "APPROVE\n\nFine.\n")
+
+    def test_mixed_feedback_goes_to_the_builder_and_then_the_prose_writer(self):
+        self.parked("needs-human", "ESCALATE\n\nThe owner decides.\n",
+                    prose={"head": "0" * 40, "files": ["README.md"], "mode": "brief", "round": 1, "briefed": 0})
+        self.ok("feedback", JOB, stdin="1. [build] Make app.py faster.\n2. [prose] README.md: note\nthe speed.\n")
+        state = self.job_state()
+        self.assertEqual((state["stage"], state["round"]), ("build", 2))
+        self.assertEqual(state["brief_add"], [{"round": 2, "path": "README.md", "fact": "README.md: note the speed."}])
+        self.ready_build(2)
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+        self.assertIn("- round 2: README.md: note the speed.", (self.d / "brief-add.md").read_text())
+
+    def test_untagged_feedback_goes_to_the_builder_and_adds_no_brief(self):
+        self.parked("needs-human", "ESCALATE\n\nThe owner decides.\n")
+        self.ok("feedback", JOB, stdin="1. Make app.py faster.\n2. Reword README.md.\n")
+        state = self.job_state()
+        self.assertEqual((state["stage"], state["round"]), ("build", 2))
+        self.assertNotIn("brief_add", state)
+
+    def test_all_prose_feedback_after_a_blocked_build_goes_to_the_builder(self):
+        self.at("build", owners=PROSE_OWNERS)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
+        self.ok("advance", JOB)
+        self.ok("feedback", JOB, stdin=PROSE_ITEMS)
+        state = self.job_state()
+        self.assertEqual((state["stage"], state["round"], state["pr"]), ("build", 2, None))
+        self.assertEqual([e["path"] for e in state["brief_add"]], ["README.md", "README.md"])
+        self.assertEqual(self.stages(), ["needs-human", "build"])
+
+    def test_prose_feedback_with_an_accepted_resolver_merge_is_refused(self):
+        self.parked("approved", "APPROVE\n\nFine.\n")
+        sc = {"base": "a" * 40, "head": self.head(), "files": ["app.py"], "lines": 2, "small_lines": 20,
+              "checked": self.head()}
+        self.write_job(**{**self.job_state(), "small_conflict": sc})
+        before = self.job_bytes()
+        res = self.job("feedback", JOB, stdin=PROSE_ITEMS)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(f"run `job advance {JOB}` first", res.stderr)
+        self.assertEqual(list(self.d.glob("feedback-*.md")), [])
+        self.assertEqual(self.job_bytes(), before)
+        self.assertFalse((self.d / "events.jsonl").exists())
+
+    def test_bad_tagged_feedback_is_refused_and_writes_nothing(self):
+        cases = {
+            "a [docs] item": (PROSE_OWNERS, "1. [docs] README.md fix it\n", "feedback item 1 has tag [docs]"),
+            "an untagged item beside a tagged one": (PROSE_OWNERS, "1. [prose] README.md fix it\n2. app.py too\n",
+                                                     "feedback item 2 has tag none"),
+            "a [prose] item naming no prose file": (
+                PROSE_OWNERS, "1. [build] app.py\n2. [prose] reword templates/README.md\n",
+                "[prose] feedback item 2 names no file in owners.prose (README.md)"),
+            "a [prose] item on a job with no prose files": (
+                OWNERS, "1. [prose] README.md fix it\n", f"feedback item 1 is [prose], but {JOB} has no prose files"),
+        }
+        self.parked("needs-human", "ESCALATE\n\nThe owner decides.\n")
+        for case, (owners, text, error) in cases.items():
+            with self.subTest(case):
+                self.write_job(**{**self.job_state(), "owners": owners})
+                before, events = self.job_bytes(), self.events()
+                res = self.job("feedback", JOB, stdin=text)
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn(error, res.stderr)
+                self.assertEqual(list(self.d.glob("feedback-*.md")), [])
+                self.assertEqual(self.job_bytes(), before)
+                self.assertEqual(self.events(), events)
 
 
 if __name__ == "__main__":

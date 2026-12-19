@@ -43,6 +43,7 @@ def escalate(job, why):
 
 
 def next_round(job):
+    job["last_picked"] = [r for r in (job.get("agents") or {}).get("reviewers", {}) if r in (job.get("reviews") or {})]
     job["round"] += 1
     job["round_head"] = git(job, "rev-parse", "HEAD").stdout.strip()
     round_dir(job).mkdir(exist_ok=True)
