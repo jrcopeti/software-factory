@@ -41,6 +41,7 @@ frontmatter_model = load_preflight().frontmatter_model
 ALLOW = ROOT / "tests" / "config_literals.allow"
 GLOBS = [
     ".claude/skills/*/SKILL.md",
+    ".claude/skills/*/references/*.md",
     ".claude/agents/*.md",
     "AGENTS.md",
     "INSTALL.md",

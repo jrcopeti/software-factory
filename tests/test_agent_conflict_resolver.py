@@ -6,6 +6,7 @@ from tests.harness import SOURCE
 
 AGENT = ".claude/agents/conflict-resolver.md"
 SKILL = ".claude/skills/factory/SKILL.md"
+REFERENCE = ".claude/skills/factory/references/conflicts.md"
 
 
 def frontmatter(text):
@@ -17,7 +18,7 @@ def frontmatter(text):
 def between(text, start, end):
     """The text from `start` up to `end`; fails naming the missing anchor."""
     for anchor in (start, end):
-        assert anchor in text, f"{SKILL} has no {anchor!r}"
+        assert anchor in text, f"the skill has no {anchor!r}"
     return text[text.index(start) : text.index(end, text.index(start))]
 
 
@@ -33,15 +34,33 @@ class ConflictResolverAgentTest(unittest.TestCase):
         cls.meta = frontmatter(raw)
         cls.text = flat(raw)
         skill = (SOURCE / SKILL).read_text()
-        cls.conflicts = flat(between(skill, "**Conflicts with the base.**", "## Before you start"))
+        reference = (SOURCE / REFERENCE).read_text()
+        cls.pointer = flat(between(skill, "**Conflicts with the base.**", "## Before you start"))
+        cls.conflicts = flat(between(reference, "## Conflicts with the base", "## Resuming a small conflict"))
         cls.stopping = flat(between(skill, "## Stopping a job's agents", "## Advancing a job"))
         cls.auto_merge = flat(between(skill, "**Auto-merge.**", "**Conflicts with the base.**"))
-        cls.resuming = flat(between(skill, "**Resuming.**", "## /factory run <n>"))
+        cls.resuming = flat(reference[reference.index("## Resuming a small conflict") :])
+        cls.skill_resuming = flat(between(skill, "**Resuming.**", "## /factory run <n>"))
         cls.spawning = flat(between(skill, "## Spawning agents", "## Stopping a job's agents"))
 
     def test_shipped_in_the_core(self):
         files = json.loads((SOURCE / "manifest.json").read_text())["files"]
         self.assertIn(AGENT, files)
+        self.assertIn(REFERENCE, files)
+
+    def test_skill_says_when_to_read_the_reference(self):
+        p = self.pointer
+        self.assertIn("run `factory/bin/job sync-base <n>`", p)
+        self.assertIn("Don't resume the builder for a conflict", p)
+        self.assertIn(f"`<repo>/{REFERENCE}`", p)
+        self.assertIn("Read that file in full before you act", p)
+        for trigger in ("the result of `sync-base`", "`SMALL-CONFLICT` line from `sync-base` or `job merge`",
+                        "`conflict-resolver`", "`factory/bin/job resolve-check <id>`",
+                        "resolver merge waiting for resolve-check"):
+            self.assertIn(trigger, p)
+        self.assertIn("resolver merge waiting for resolve-check", self.skill_resuming)
+        self.assertIn("`references/conflicts.md`", self.skill_resuming)
+        self.assertIn("`references/conflicts.md`", self.auto_merge)
 
     def test_frontmatter_names_no_model_and_few_tools(self):
         self.assertEqual("conflict-resolver", self.meta["name"])

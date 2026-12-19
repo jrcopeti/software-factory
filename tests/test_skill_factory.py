@@ -26,7 +26,7 @@ class OrchestratorMergeSkillTest(unittest.TestCase):
         self.assertIn("issue number, not the PR number", approve)
 
     def test_pr_tour_skipped_only_when_merged(self):
-        bullet = self.approve[: self.approve.index("- `ESCALATE`")]
+        bullet = self.approve[: self.approve.index("`advance <id> approved` is refused")]
         merge = bullet.index("job merge <issue>")
         passage = bullet[merge : merge + 500]
         self.assertIn("If it is `merged`, spawn no", passage)
