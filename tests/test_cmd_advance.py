@@ -133,6 +133,21 @@ class AdvanceRouteTest(RouteEnv):
         self.assertIn("could not log the move to events.jsonl, so job.json is unchanged", res.stderr)
         self.assertNotIn("Traceback", res.stderr)
         self.assertEqual(self.job_bytes(), before)
+        self.assertFalse((self.d / "job.tmp").exists())
+
+    def test_a_move_whose_temp_file_cannot_be_written_logs_nothing(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        (self.d / "job.tmp").mkdir()
+        events = self.d / "events.jsonl"
+        events_before = events.read_bytes() if events.exists() else None
+        before = self.job_bytes()
+        res = self.job("advance", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual(events.read_bytes() if events.exists() else None, events_before)
+        self.assertEqual(self.job_bytes(), before)
+        self.assertTrue((self.d / "job.tmp").is_dir())
 
     def test_advance_without_a_stage_refuses_when_next_keeps_the_stage(self):
         self.at("build")
