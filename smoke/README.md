@@ -2,18 +2,28 @@
 
 This folder holds fixtures and small modules for the factory's smoke runs. A smoke run is a real job taken end to end to check that the workflow works. Nothing here is part of the factory itself.
 
-`smoke/reports.py` started as a copy of `factory/lib/reports.py`. These are its functions:
+`smoke/reports.py` started as a copy of `factory/lib/reports.py`. Its functions fall into two groups.
+
+Functions that take a file path:
 
 - `first_line(path)` returns the first line of a file, or None when the file is missing.
 - `header(path)` returns the `KEY: value` lines at the top of a file, up to the first blank line, with the keys upper-cased.
 - `section(path, heading)` returns the body of a `## ` section in a file, or None.
-- `section_in(text, heading)` does the same for a string.
-- `unfenced(text)` returns the text with its code-fence lines indented, so they aren't read as Markdown.
-- `headings(text)` returns the text of each `## ` heading outside code fences.
 - `fields(path)` returns the header with its keys sorted, or an empty dict when the file is missing. A file whose first line is blank also gives an empty dict, because `header` stops at the first blank line.
 - `has_section(path, heading)` returns True when the file has the `## ` section named by `heading`, even if its body is empty. It returns False when the section is missing or when the file is missing.
 
-The `.txt` files are fixtures for earlier smoke runs.
+Functions that take a string:
+
+- `section_in(text, heading)` returns the body of a `## ` section in the string, or None.
+- `unfenced(text)` returns the text with its code-fence lines indented, so they aren't read as Markdown.
+- `headings(text)` returns the text of each `## ` heading outside code fences.
+
+The fixtures for earlier smoke runs are:
+
+- `resolver-blocked.txt`
+- `resolver-happy.txt`
+- `resolver-oversize.txt`
+- `small-conflict.txt`
 
 ## Running the tests
 
