@@ -11,6 +11,7 @@ This folder holds fixtures and small modules for the factory's smoke runs. A smo
 - `unfenced(text)` returns the text with its code-fence lines indented, so they aren't read as Markdown.
 - `headings(text)` returns the text of each `## ` heading outside code fences.
 - `fields(path)` returns the header with its keys sorted, or an empty dict when the file is missing. A file whose first line is blank also gives an empty dict, because `header` stops at the first blank line.
+- `has_section(path, heading)` returns True when the file has the `## ` section named by `heading`, even if its body is empty. It returns False when the section is missing or when the file is missing.
 
 The `.txt` files are fixtures for earlier smoke runs.
 
