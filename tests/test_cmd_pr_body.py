@@ -1,11 +1,12 @@
 """`job pr-body`: posts pr-body.md only after the leak, gitleaks and private-values checks pass."""
 
 import json
+import shlex
 import shutil
 import stat
 import subprocess
 
-from tests.harness import SOURCE
+from tests.harness import SOURCE, shared_gh
 from tests.leak_env import LeakBase
 
 JOB = "001-add-dark-mode"
@@ -24,6 +25,16 @@ class PrBodyTest(LeakBase):
         shutil.copy2(SOURCE / ".githooks" / "private-values", hooks / "private-values")
         self.write_job(JOB, stage="approved", pr=7, issue=1)
         self.write_body(BODY)
+        self.temp_root = self.tmp / "temp-root"
+        self.temp_root.mkdir()
+        self.env["TMPDIR"] = str(self.temp_root)
+        # The command removes its body file once gh returns, so keep a copy of what gh got.
+        self.captured = self.tmp / "posted.md"
+        gh = self.tmp / "fakebin" / "gh"
+        gh.unlink()
+        gh.write_text(f'#!/bin/sh\nif [ "$1 $2" = "pr edit" ]; then cp "$5" {shlex.quote(str(self.captured))}; fi\n'
+                      f'exec {shlex.quote(str(shared_gh()))} "$@"\n')
+        gh.chmod(0o755)
 
     def fake_gitleaks(self, code):
         path = self.tmp / "fakebin" / "gitleaks"
@@ -46,8 +57,10 @@ class PrBodyTest(LeakBase):
         (call,) = self.edits()
         self.assertEqual(call[:4], ["pr", "edit", "7", "--body-file"])
         self.assertEqual(len(call), 5)
-        with open(call[4]) as f:
-            return call[4], f.read()
+        return call[4], self.captured.read_text()
+
+    def folder_md_files(self):
+        return sorted(p.name for p in self.job_dir(JOB).glob("*.md"))
 
     def test_clean_body_is_posted_from_a_file(self):
         res = self.job("pr-body", "1")
@@ -72,6 +85,20 @@ class PrBodyTest(LeakBase):
         text = self.posted()[1]
         self.assertIn("Closes #10", text)
         self.assertTrue(text.rstrip().endswith("Closes #1"))
+
+    def test_post_leaves_only_pr_body_md(self):
+        res = self.job("pr-body", "1")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.posted()
+        self.assertEqual(self.folder_md_files(), ["pr-body.md"])
+        self.assertEqual(self.captured.read_bytes(), (self.job_dir(JOB) / "pr-body.md").read_bytes())
+
+    def test_refused_post_leaves_no_temporary_copy(self):
+        self.set_brain("~/mybrain")
+        self.write_body(f"Closes #1\n\n{self.secret}\n")
+        self.assert_refused(self.job("pr-body", "1"), "nothing was posted")
+        self.assertEqual(list(self.temp_root.iterdir()), [])
+        self.assertEqual(self.folder_md_files(), ["pr-body.md"])
 
     def test_brain_leak_blocks(self):
         self.set_brain("~/mybrain")
