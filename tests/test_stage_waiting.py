@@ -67,6 +67,18 @@ class WaitingRouteTest(RouteEnv):
         self.at("approved", pr=5)
         self.assert_refused("approved", "none", {"gate", "prose"})
 
+    def test_needs_human_to_prose_only_through_job_feedback(self):
+        self.at("build", pr=5, owners={"prose": ["README.md"], "build": ["app.py"]})
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
+        self.ok("advance", JOB)
+        self.write("feedback-1.md", "# Feedback 1\n\n1. [prose] README.md: say it.\n")
+        before, events = self.job_bytes(), self.events()
+        res = self.job("advance", JOB, "prose")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(f"job feedback {JOB}", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+        self.assertEqual(self.events(), events)
+
 
 class WaitingNoMergeTest(Env):
     def test_merged_only_when_github_says_merged(self):

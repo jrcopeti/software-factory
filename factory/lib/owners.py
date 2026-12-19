@@ -63,18 +63,53 @@ def check_spec_brief(job, owners):
             + (f"; not prose files in `## Files`: {', '.join(extra)}" if extra else ""))
 
 
+def numbered_items(text):
+    """The numbered items of text outside code fences, each with its lines up to the next numbered one."""
+    items = []
+    for line, kept in zip(text.split("\n"), unfenced(text).split("\n")):
+        if line == kept and re.match(r"\s*\d+\.\s", line):
+            items.append(line)
+        elif items:
+            items[-1] += "\n" + line
+    return items
+
+
+def names_path(text, path):
+    """Whether text names path as a whole path, so templates/README.md doesn't name README.md."""
+    return re.search(rf"(?<![A-Za-z0-9_./-]){re.escape(path)}(?![A-Za-z0-9_/-])", text) is not None
+
+
+def feedback_items(job, text):
+    """(tag, fact, prose files named) for each numbered item of tagged feedback, or [] for untagged feedback.
+    Refuses an item not tagged exactly [build] or [prose], and a [prose] item naming no owners.prose file."""
+    items = [re.match(r"\s*(\d+)\.\s+(.*)", item, re.S).groups() for item in numbered_items(text)]
+    tags = [re.match(r"\[[^\]\n]*\]", body) for _, body in items]
+    if not any(tags):
+        return []
+    prose = (job.get("owners") or {}).get("prose", [])
+    found = []
+    for (n, body), tag in zip(items, tags):
+        tag = tag.group(0) if tag else None
+        require(tag in ("[build]", "[prose]"),
+                f"feedback item {n} has tag {tag or 'none'}: once one item is tagged, start every numbered item "
+                "with exactly [build] or [prose]")
+        rest = body[len(tag):]
+        named = [p for p in prose if names_path(rest, p)]
+        if tag == "[prose]":
+            require(prose, f"feedback item {n} is [prose], but {job['id']} has no prose files in owners.prose: "
+                           "tag it [build]")
+            require(named, f"[prose] feedback item {n} names no file in owners.prose ({', '.join(prose)})")
+        found.append((tag, " ".join(l.strip() for l in rest.splitlines() if l.strip()), named))
+    return found
+
+
 def check_spec_criteria(job, owners):
     """Each acceptance criterion is tagged exactly [build] or [prose] and has a `Verify:` clause,
     [prose] only with prose files, and at least one [prose] with them."""
     # Unfence before cutting the section, so a `## ` line in a fence doesn't end it. Unfencing the
     # body again finds the same fences and indents them again, so the lines it leaves alone are outside one.
     body = section_in(unfenced((job_dir(job["id"]) / "spec.md").read_text()), "Acceptance criteria") or ""
-    items = []
-    for line, kept in zip(body.split("\n"), unfenced(body).split("\n")):
-        if line == kept and re.match(r"\s*\d+\.\s", line):
-            items.append(line)
-        elif items:
-            items[-1] += "\n" + line
+    items = numbered_items(body)
     require(items, "the spec's `## Acceptance criteria` has no numbered criterion: write each as "
                    "`<n>. [build] <criterion>. Verify: <command, page or file>`")
     tags = []
