@@ -1,0 +1,61 @@
+# Improvements: devlog
+
+## 2026-12-20: Improvements planned (steps 1 to 4)
+
+The owner asked for two things at once. The first is an epic for one-off improvements that fit no
+other epic, some built by the factory and some done by hand. The second is its first piece of work:
+a short name for every step, shared by the plan, the issue and the job.
+
+Today a step is a bare number. Issue titles from six plans look alike (`8 Smoke run`,
+`8 A leak-review lens`), and a job id such as `124-23-one-decision-file` doesn't say which epic it
+belongs to. The owner had already retitled two issues by hand, which the next sync would undo.
+
+Reading the source found these facts:
+
+- All six plans use the six-column table, 138 rows in total. Only one row fills Not done:
+  extraction step 35.
+- `sync-issues.py` finds an issue by the marker on the body's first line, so a new title edits the
+  existing issue.
+- A job id is the counter plus the first four lowercase words of the issue title. A title that
+  starts with a prefix would lose a word of the name and the capitals, so the job command changes
+  too.
+- `next-number.py` finds the `#` column by its name, so it needs a test and no change.
+- `job` already resolves an issue number or a job id in one place, `resolve`. `job create` takes
+  only digits.
+
+The grill settled these:
+
+- **Prefixes:** EXT, PRW, BRN, JOB, MUT, TST and IMP. `sync-issues.py` enforces the shape and that
+  no two plans share one. The grill called it a code; the owner chose "prefix" before the plan PR.
+- **Title:** `<PREFIX>-<#>-<Name>` with hyphens.
+- **Job id:** the prefix in capitals, then the step number and three words of the name. The branch
+  stays lowercase.
+- **Lists:** `<ol><li>` in the cell, numbered. Letters with `<ol type="a">` are left open.
+- **Not done goes.** An undone part is reported in `build.md` and the PR description.
+- **Done rows are converted by a script** that changes no wording, with a test that compares the
+  cells. The owner's plan guideline says a done step is not rewritten; this is a format change.
+- **One table shape** in `sync-issues.py`; both older ones are rejected.
+- **Old jobs** are renamed by hand: the folder and three fields of `job.json`. A live job waits
+  until it is merged.
+- **Step names in text:** `PRW-23` from now on, and a new glossary term, Epic prefix.
+- **`/factory run PRW-23`:** the owner added this in the grill. `job` resolves the name, in either
+  case, wherever it takes an issue number. It is its own step, apart from the job id.
+
+Two things were decided while writing the plan, not in the grill. The convert script ships with the
+planning skill and is listed in `manifest.json`, so a target project can convert its plans after an
+update. And this plan is written in the old table, because `sync-issues.py` rejects the new one
+until step 1 is merged; step 1 converts it with the others.
+
+The code review of the plan found ten problems, all fixed before the PR:
+
+- `factory/lib/conflicts.py` keys a plan row by its first cell, which becomes the prefix. Step 1
+  now keys it by the `#` cell.
+- A job's cost is found by its folder name in the transcripts, so a rename would zero it. Step 2
+  adds `former_ids` and step 4 fills it and compares the costs.
+- A job's saved title is the issue's old title, so step 3 resolves a step name through the issue.
+- About sixteen old cells open with a sentence before the lettered items. The script keeps the
+  sentence and converts the items.
+- The convert test reads fixtures, not the base commit, and three Done when checks that could not
+  pass as written were reworded.
+
+No ADR: the table and the names are easy to change back.

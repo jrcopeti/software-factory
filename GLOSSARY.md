@@ -21,6 +21,11 @@ _Avoid_: requester, reporter
 A piece of work too big for one pull request, planned in one `PLAN.md` with numbered steps.
 _Avoid_: project, feature, initiative
 
+**Epic prefix**:
+Three capital letters that stand for one epic, such as `PRW` for prose-workflow. A step is named by
+the prefix and its number, as in `PRW-23`.
+_Avoid_: code, tag, key
+
 **Step**:
 One numbered row of an epic's `PLAN.md`, small enough for one pull request, filed as one issue.
 A row has a name, a description, a Done when, a Not done and a Status.
