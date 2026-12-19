@@ -107,7 +107,7 @@ def save(job):
     A failed append refuses with job.json unchanged and no temp file. A refused save renames nothing."""
     from lib.tools import Refused
     path = job_dir(job["id"]) / "job.json"
-    tmp = path.with_suffix(".tmp")
+    tmp = path.with_suffix(".tmp")  # load()'s exclusive lock serializes saves of a job, so no other save shares it
     try:
         tmp.write_text(json.dumps(job, indent=2) + "\n")
     except OSError as e:
