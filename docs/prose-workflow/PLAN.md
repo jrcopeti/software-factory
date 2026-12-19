@@ -153,3 +153,20 @@ is specced, the step's spec names the file where it lives then.
   watcher) can change a tracked file mid-run and restore it, and the PASS still counts. Today only
   the agents' "still running" rule guards it. It waits for the same container epic. Found in an
   extra security review of step 5 (#264).
+- **Text after the last numbered feedback item joins that item:** `numbered_items` in
+  `factory/lib/owners.py` appends every line that isn't a new numbered item to the last one, as
+  `check_spec_criteria` does for criteria. A closing remark in `job feedback` input becomes part of the
+  final item, and if that item is `[prose]` the remark reaches the prose-writer's brief, where it can
+  also satisfy the check that the item names a prose file. Step 14's spec asks for it. Found in step
+  14's approval (#358).
+- **`names_path` accepts a path followed by more name:** it rejects only `[A-Za-z0-9_/-]` after the
+  path, so a `.` can end a sentence, and `README.md.bak` then counts as naming `README.md`. The cost
+  is one extra `brief_add` entry for a real prose file. Tightening it means allowing `.` only before
+  whitespace or the end of the text. Found in step 14's approval (#358).
+- **`small_conflict.checked` stays after build feedback on an approved job:** only the resolver path
+  clears it. The builder's next commit moves HEAD, so the stale value can't match again, and step 14
+  refuses the one feedback that could hit it. It predates step 14. Found in step 14's review (#358).
+- **`.claude/agents/prose-writer.md` says `brief-add.md` holds the builder's facts:** since step 14 it
+  also holds the owner's `[prose]` feedback items. The agent reads the file either way, so the risk is
+  that it treats an owner instruction as a claim to double-check. Rewording it escalates, because the
+  file is under `.claude/`. Found in step 14's build (#358).
