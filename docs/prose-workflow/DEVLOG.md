@@ -696,3 +696,21 @@ their rules: the gate's exit 2 retry in step 3 of the loop, tagged feedback in t
 conflict steps from the reference file and gained a test of SKILL.md's pointer; the three `test_skill_factory*.py`
 files follow the one approve list. No file under `factory/` changed. Not done: a factory run on the new skill, so
 the first run with a conflict is the test of whether the orchestrator opens the reference file.
+
+Review of #359, same day. A code review and an adversarial pass, both on sonnet, found no regression. Their
+findings, all fixed: a line of the owner's text that is exactly `EOF` would end the heredoc early and run the rest
+as shell, so the four heredocs use a longer delimiter and the skill says to pick another when the text has that
+line; the `run: none` note lost its example for a job with no `owners`, which the code still prints, so it is back
+in words step 1's grep doesn't match; and no test pinned the two Retries exceptions or the approver's respawn, so
+`tests/test_skill_factory.py` now does. Both passes confirmed the "fix passes ran out" case is unreachable.
+
+The owner then reported that the orchestrator kept calling `TaskStop` at the end of each job and the call found no
+agent. The stopping section told it to stop every agent of a finished job, the pr-tour and pr-body agents after
+they returned, and the resolver after `resolve-check`, all of which had already returned, and `TaskStop` only
+stops a running task. The section now says a returned agent is never stopped, keeps `TaskStop` for an agent still
+running when the owner merged the PR or stopped the job, and says a failed call is not retried. What the old rule
+also did, keeping a finished job's agents from being resumed, is stated on its own: a job that comes back gets a
+fresh agent. All twelve agent files end with a one-line reply, and every one with Bash has the rule against
+handing back while a command runs; the pr-tour and pr-body prompts, which run on `general-purpose`, gained that
+line. This part is a change in what the orchestrator does, where the rest of the step is not.
+
