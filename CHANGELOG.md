@@ -58,6 +58,8 @@ under Upgrading. Each entry links to the pull request that made it.
   ([#308](https://github.com/jrcopeti/software-factory/pull/308)).
 - `software-factory update` removes the stop hook from `.claude/agents/builder.md`. `factory/bin/gate --hook` now exits
   2, so remove any hook of your own that calls it ([#339](https://github.com/jrcopeti/software-factory/pull/339)).
+- An `approved` job whose folder holds only `decision.md` can't take `job feedback` after updating, so finish or reject
+  such jobs before you update. There is no migration ([#381](https://github.com/jrcopeti/software-factory/pull/381)).
 
 ### Added
 
@@ -73,6 +75,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The approver writes one `decision-<round>.md` per round and no `decision.md`. The approve stage reads only the
+  current round's file, and `job feedback` and `job resolve-check` no longer rename it
+  ([#381](https://github.com/jrcopeti/software-factory/pull/381)).
 - Each reviewer writes its review file before it replies, and its prompt says the reply is not the review
   ([#379](https://github.com/jrcopeti/software-factory/pull/379)).
 - A `hold` row from `job queue` says how many slots are in use and how many issues are ahead of it, for example
