@@ -70,7 +70,12 @@ def move(job, to):
     elif old in {"needs-human", "approved"}:  # → build or prose, made by `job feedback`
         # feedback newer than the last move into needs-human, or than the round's decision when none is recorded
         since = last_move_into(job, "needs-human") if old == "needs-human" else None
-        since = (d / f"decision-{job['round']}.md").stat().st_mtime if since is None else since
+        if since is None:
+            decision = d / f"decision-{job['round']}.md"
+            require(decision.exists(), f"{decision.name} is missing from the job folder, so `job feedback` has no "
+                                       f"decision to measure the feedback against: restore it, or reject the job "
+                                       f"with `job reject {job['id']}`")
+            since = decision.stat().st_mtime
         require(any(f.stat().st_mtime > since for f in d.glob("feedback-*.md")),
                 f"use `job feedback {job['id']}` to send a job back to the "
                 + ("builder" if to == "build" else "prose-writer"))

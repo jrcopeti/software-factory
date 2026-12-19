@@ -81,6 +81,17 @@ class FeedbackRouteTest(RouteEnv):
         self.assertEqual((self.d / "decision-1.md").read_text(), "APPROVE\n\nFine.\n")
         self.assertFalse((self.d / "decision.md").exists())
 
+    def test_feedback_on_an_approved_job_without_the_rounds_decision_is_refused(self):
+        self.at("approved", pr=5)
+        self.write("decision.md", "APPROVE\n\nFine.\n")
+        before = self.job_bytes()
+        res = self.job("feedback", JOB, stdin="Go on.\n")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("decision-1.md is missing from the job folder", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+        self.assertEqual(self.job_state()["stage"], "approved")
+
     def test_a_refused_feedback_leaves_the_conflict_path_working(self):
         self.set_config(conflicts={"small_lines": 20, "model": "resolver-model"})
         self.at("approved", pr=5)
