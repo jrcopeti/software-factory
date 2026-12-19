@@ -102,22 +102,28 @@ def append_event(job_id, *events):
 
 
 def save(job):
-    """Append one events.jsonl line for each move advance() made on job since the last save, write job.json,
-    then make the moves' renames. A failed append refuses before job.json changes, so no saved move goes
-    unlogged and a refused move renames nothing."""
+    """Write job.tmp, append one events.jsonl line per queued move, replace job.json, then make the renames.
+    A failed temp write refuses with job.json unchanged, no event appended and no temp file of its own left.
+    A failed append refuses with job.json unchanged and no temp file. A refused save renames nothing."""
+    from lib.tools import Refused
     path = job_dir(job["id"]) / "job.json"
+    tmp = path.with_suffix(".tmp")
+    try:
+        tmp.write_text(json.dumps(job, indent=2) + "\n")
+    except OSError as e:
+        if tmp.is_file():
+            tmp.unlink()
+        raise Refused(f"could not write {tmp.name}, so job.json is unchanged: {e}")
     moves = [m for m in _moves if m[0] == job["id"]]
     if moves:
         try:
             append_event(job["id"], *({"at": at, "kind": "advance", "from": old, "to": new, "round": job["round"]}
                                       for _, old, new, at in moves))
         except OSError as e:
-            from lib.tools import Refused
+            tmp.unlink()
             raise Refused(f"could not log the move to events.jsonl, so job.json is unchanged: {e}")
     for move in moves:
         _moves.remove(move)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(job, indent=2) + "\n")
     tmp.replace(path)
     for rename in [r for r in _renames if r[0] == job["id"]]:
         if rename[1].exists():
