@@ -852,3 +852,19 @@ owner merges this.
 - Round 2: the adversarial review found that the first `#d-links` write waited on the tour's `HEAD`, so a
   switched drawer briefly showed the previous job's links. The drawer now writes its links at once, and the
   `HEAD` runs alongside and redraws them when it answers. A source test fails on an `await findTour`.
+
+## 2026-12-19: step 22 built (#380)
+
+`.claude/agents/reviewer-adversarial.md` adds a `## Where I ran` section to the end of its review layout: the
+scratch worktree path, then `Ran: <command> → <result>` or `No test: <file> → <why no test was practical>` lines.
+A new rule says the section is required in every review, PASS or CHANGES, that each line starts with exactly
+`Ran:` or `No test:` with no bullet, and that `job` counts a review without one as malformed. `review_problem` in
+`factory/lib/reviews.py` checks this for the adversarial reviewer only, after the verdict line and before the
+PASS return: no section gives ``no `## Where I ran` section``, and a section with neither line form gives ``no
+`Ran:` or `No test:` line under `## Where I ran` ``. Lines in a code fence don't count. `tests/stage_env.py` gains
+`WHERE_I_RAN` and `ADVERSARIAL_PASS`, and the well-formed adversarial fixtures in `tests/stage_env.py`,
+`tests/test_stage_review.py`, `tests/test_stage_review_reviewers.py`, `tests/test_stage_review_reports.py`,
+`tests/test_cmd_advance.py` and `tests/test_stage_gate_fix_pass.py` use them. New tests check the brief's section
+and five stage cases: PASS and CHANGES without the section, a section with neither line form, and a section with
+a `Ran:` line or only `No test:` lines, which routes to approve. `.claude/*` and `factory/lib/*` escalate, so the
+owner merges this.
