@@ -71,6 +71,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- A `hold` row from `job queue` says how many slots are in use and how many issues are ahead of it, for example
+  `concurrency 2 reached: 1 in use, behind 1 issue` ([#376](https://github.com/jrcopeti/software-factory/pull/376)).
 - `sync-base` and `job merge` run a gate with no verdict once more. After a second no verdict they reset the
   branch to its pre-merge head and refuse, with the job's stage unchanged ([#357](https://github.com/jrcopeti/software-factory/pull/357)).
 - Owner feedback is routed by its `[build]` and `[prose]` tags. `job feedback` refuses a numbered item without one once
