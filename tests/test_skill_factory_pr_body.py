@@ -42,8 +42,8 @@ class PrBodyBlockTest(unittest.TestCase):
 
     def test_runs_before_the_merge(self):
         bullet = self.steps
-        order = [bullet.index(w) for w in ("advance <id> approved", "pr_body.enabled", "job pr-body <issue>",
-                                          "job merge <issue>")]
+        order = [bullet.index(w) for w in ("advance <id> approved", "1. **PR body.**", "pr_body.enabled",
+                                          "job pr-body <issue>", "2. **Merge**", "job merge <issue>", "3. **Tour.**")]
         self.assertEqual(order, sorted(order))
 
     def test_pipeline_and_files_list_it(self):

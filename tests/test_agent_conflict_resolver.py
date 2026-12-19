@@ -151,9 +151,20 @@ class ConflictResolverAgentTest(unittest.TestCase):
         self.assertIn("for the conflict-resolver", self.spawning)
         self.assertIn("`resolver-<id>`", self.stopping)
 
-    def test_resolver_stopped_after_resolve_check_never_mid_merge(self):
-        self.assertIn("Stop `resolver-<id>` as soon as `job resolve-check` has run", self.stopping)
-        self.assertIn("never stop an agent that hasn't returned yet", self.stopping)
+    def test_resolver_is_done_after_resolve_check_and_never_stopped_mid_merge(self):
+        self.assertIn("Once `job resolve-check` has run, `resolver-<id>` is done, whatever it decided: "
+                      "never resume it or spawn another for that base", self.stopping)
+        self.assertIn("Never stop an agent that hasn't returned yet, unless", self.stopping)
+
+    def test_a_returned_agent_is_never_stopped(self):
+        s = self.stopping
+        self.assertIn("never call `TaskStop` on an agent that has returned", s)
+        self.assertIn("`TaskStop` only stops a task that is still running", s)
+        self.assertIn("call `TaskStop` once for each agent of that job that hasn't returned yet", s)
+        self.assertIn("If a call fails because the agent is already gone", s)
+        self.assertIn("don't retry it", s)
+        self.assertNotIn("stays idle and addressable", s)
+        self.assertNotIn("Stop `resolver-<id>` as soon as", self.conflicts + self.resuming)
 
     def test_a_job_the_owner_stops_has_its_running_agents_stopped(self):
         self.assertIn("unless the owner merged the job's PR (see below) or told you to stop the job", self.stopping)

@@ -84,8 +84,6 @@ Then:
    still blocks `approved`, and with auto-merge on, `job merge` runs again within the
    3-call limit.
 
-Stop `resolver-<id>` as soon as `job resolve-check` has run, as **Stopping a job's agents** says.
-
 ## Resuming a small conflict
 
 An `approved` job with a `resume` row noted `resolver merge waiting for resolve-check` is a small

@@ -64,14 +64,37 @@ class OrchestratorMergeSkillTest(unittest.TestCase):
 class OrchestratorSpecWriterSkillTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        text = (SOURCE / SKILL).read_text()
+        text = cls.text = (SOURCE / SKILL).read_text()
         cls.spawning = text[text.index("## Spawning agents") : text.index("## Stopping a job's agents")]
         start = text.index("**Retries.**")
         cls.retries = text[start : text.index("**Reviewers.**", start)]
+        cls.approve = " ".join(text[text.index("**approve.**") : text.index("**pr-tour prompt.**")].split())
+        cls.advancing = " ".join(text[text.index("## Advancing a job") : start].split())
 
     def test_header_is_filled_after_advance(self):
         self.assertRegex(self.spawning, r"(?s)Fill it from `job.json` after `job advance` has made the\s+move")
         self.assertRegex(self.spawning, r"(?s)`intake → spec` move is what creates the branch and the\s+worktree")
+
+    def test_retries_resume_once_with_two_exceptions(self):
+        retries = " ".join(self.retries.split())
+        self.assertIn("resume it once with that prompt", retries)
+        self.assertIn("Two exceptions: reviewers follow **Reviewers** below, and the approver's rewrite prompt is a "
+                      "respawn, as **approve.** says.", retries)
+        self.assertIn("Respawn the approver with it", self.approve)
+        self.assertNotIn("Resume the approver", self.approve)
+        self.assertIn("matching `protected_paths` or `escalate_paths`", self.approve)
+
+    def test_two_returns_do_not_start_the_loop(self):
+        self.assertIn("Two returns don't start this step: a reviewer's while others of its round still run "
+                      "(**Reviewers**), and a pr-tour or pr-body agent's (**approve.**).", self.advancing)
+        self.assertIn("a job specced before `owners` existed", self.advancing)
+
+    def test_owner_text_goes_in_on_stdin(self):
+        talk = self.text[self.text.index("## /factory <anything>") : self.text.index("## Guardrails")]
+        self.assertEqual(talk.count("<<'FACTORY_OWNER_TEXT'"), 4)
+        self.assertEqual(talk.count("--body-file - <<'FACTORY_OWNER_TEXT'"), 2)
+        self.assertNotIn('--body "', talk)
+        self.assertIn("use another delimiter", " ".join(talk.split()))
 
     def test_spec_writer_with_no_spec_is_spawned_once_more(self):
         self.assertRegex(self.retries, r"(?s)spec-writer that returns with no `spec.md`.{0,120}once more with `<header>`")
