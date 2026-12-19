@@ -885,3 +885,22 @@ PASS return: no section gives ``no `## Where I ran` section``, and a section wit
 and five stage cases: PASS and CHANGES without the section, a section with neither line form, and a section with
 a `Ran:` line or only `No test:` lines, which routes to approve. `.claude/*` and `factory/lib/*` escalate, so the
 owner merges this.
+
+## 2026-12-19: step 23 built (#381)
+
+The approver now writes `decision-<round>.md` for the round the job reached it in, and nothing in `factory/lib`
+names `decision.md`. `route` in `factory/lib/stages/approve.py` reads only the current round's file, so the mtime
+check against the round's reviews is gone, and the rewrite prompt and the refusal in `move` name the round's file.
+`escalate` in `factory/lib/stages/shared.py` writes the round's file, and the needs-human and approved comment in
+`factory/lib/stages/machine.py` posts it. The two renames in `factory/lib/stages/waiting.py` are gone, and the
+feedback cutoff for an approved job reads the mtime of the round's file before the round is raised. With no caller
+left, `rename_after_save` and its `_renames` queue are removed from `factory/lib/store.py`. The dashboard ranks every
+`decision-<r>.md` in the decision slot by round number and still lists an older job's `decision.md` after them.
+Fixtures 008 and 009 hold `decision-1.md`, and 010 keeps `decision.md` as an older job's leftover.
+
+`FreshDecisionTest` in `tests/test_stage_approve.py` gives way to `RoundDecisionTest`. It drives a job through two
+rounds and checks that `decision-1.md` doesn't satisfy round 2, that the folder ends with `decision-1.md` and
+`decision-2.md` only, that the needs-human and approved comments carry round 2's file, and that the rewrite prompt
+names it. The feedback and resolve-check tests assert that the round's file stays where it is as the round goes
+up, and the forced-escalation tests read the round's file. `tests/test_dashboard.py` checks the new rank in
+`fileRank`. `.claude/*` and `factory/lib/*` escalate, so the owner merges this.
