@@ -15,6 +15,7 @@
     ".claude/skills/add-step/SKILL.md",
     ".claude/skills/add-step/scripts/next-number.py",
     ".claude/skills/factory/SKILL.md",
+    ".claude/skills/factory/references/conflicts.md",
     ".claude/skills/plan-epic/SKILL.md",
     ".claude/skills/plan-epic/scripts/sync-issues.py",
     ".claude/skills/pr-body/SKILL.md",

@@ -660,3 +660,67 @@ follow-up.
 Round 2: the adversarial review showed that all-`[prose]` feedback on an approved job whose resolver merge
 `resolve-check` had accepted but not yet moved took the resolver's path and left the items unbriefed. `job feedback`
 now refuses that feedback before writing anything and says to run `job advance <id>` first.
+
+## 2026-12-19: step 19 built (#359)
+
+The owner asked for the factory skill to be read against this epic's changes, the DEVLOG and ADR 9, and trimmed
+without changing the workflow. The step was written into the plan after the work, at the owner's word, so it has no
+issue and no factory job: it was done in a session with the owner and reviewed in PR #359.
+
+The review found the skill matched the routes as built, with eleven places where its wording had drifted from the
+code and twelve where it held text the orchestrator never acts on. The fixes of the first kind: the `wait` row
+waits on the owner, an approved job holds "its slot", the `approved` refusal names `protected_paths` as
+`factory/lib/stages/approve.py` does, `job reject` moves a job to `rejected`, the last guardrail and the description
+name add-step, and the pipeline lists pr-body before pr-tour. Retries said "resume once" while the approve section
+said to respawn the approver for its rewrite prompt; the owner kept the respawn, and Retries now names it and the
+reviewers as its two exceptions. Step 1 of the loop says which returns don't start it: a reviewer's while others
+of its round still run, and a pr-tour or pr-body agent's. The `run: none` note no longer lists "a job without
+owners", so step 1's done-when (d) grep prints nothing again.
+
+What went, because a script holds it and prints the result: the reviewer pick rule in the pipeline, the preflight
+check list, the refusal causes in Retries, what makes a conflict small, and when `advance <id> build` is refused.
+The approve steps were written three times and are one list now, in the same order: PR body, merge, tour. The owner
+asked whether the tour should come before the merge and kept it after, since a tour of a PR the factory merged has
+no reader. The "fix passes ran out" case after `resolve-check` went too: a resolver round starts with no `fix`, so
+its first gate failure always goes to `build` or `prose`.
+
+The steps for a PR that conflicts with its base, about a fifth of the file, moved to
+`.claude/skills/factory/references/conflicts.md`. SKILL.md keeps `job sync-base`, "don't resume the builder" and
+the cases that call for reading the file. `manifest.json` lists it, and `tests/test_config_literals.py` scans
+`references/*.md` so the moved text stays under the copied-value check. `gh issue comment` and `gh issue create`
+take the owner's words on stdin, as `job feedback` and `job reject` do.
+
+Steps 12, 13 and 14 merged while the PR was open and changed SKILL.md. The merge kept the trimmed text and took
+their rules: the gate's exit 2 retry in step 3 of the loop, tagged feedback in the feedback bullet, and step 12's
+`sync-base` and `resolve-check` wording in the reference file. `tests/test_agent_conflict_resolver.py` reads the
+conflict steps from the reference file and gained a test of SKILL.md's pointer; the three `test_skill_factory*.py`
+files follow the one approve list. No file under `factory/` changed. Not done: a factory run on the new skill, so
+the first run with a conflict is the test of whether the orchestrator opens the reference file.
+
+Review of #359, same day. A code review and an adversarial pass, both on sonnet, found no regression. Their
+findings, all fixed: a line of the owner's text that is exactly `EOF` would end the heredoc early and run the rest
+as shell, so the four heredocs use a longer delimiter and the skill says to pick another when the text has that
+line; the `run: none` note lost its example for a job with no `owners`, which the code still prints, so it is back
+in words step 1's grep doesn't match; and no test pinned the two Retries exceptions or the approver's respawn, so
+`tests/test_skill_factory.py` now does. Both passes confirmed the "fix passes ran out" case is unreachable.
+
+The owner then reported that the orchestrator kept calling `TaskStop` at the end of each job and the call found no
+agent. The stopping section told it to stop every agent of a finished job, the pr-tour and pr-body agents after
+they returned, and the resolver after `resolve-check`, all of which had already returned, and `TaskStop` only
+stops a running task. The section now says a returned agent is never stopped, keeps `TaskStop` for an agent still
+running when the owner merged the PR or stopped the job, and says a failed call is not retried. What the old rule
+also did, keeping a finished job's agents from being resumed, is stated on its own: a job that comes back gets a
+fresh agent. All twelve agent files end with a one-line reply, and every one with Bash has the rule against
+handing back while a command runs; the pr-tour and pr-body prompts, which run on `general-purpose`, gained that
+line. This part is a change in what the orchestrator does, where the rest of the step is not.
+
+A second code review and adversarial pass on the stopping rule, again on sonnet. The adversarial pass ran each
+rule as a mutant and said to fix the tests first: the rule against resuming a finished job's agents, the builder
+resume rule and the new prompt line could each be deleted with the suite green, and nothing kept an old
+"stop its agents" sentence from coming back outside the section. `tests/test_skill_factory.py` and
+`tests/test_agent_conflict_resolver.py` now pin those, and one test fails when `TaskStop` is named anywhere but the
+stopping section. Both passes saw the section give two answers for a pr-tour or pr-body agent still running when the
+owner merges or stops the job; it now says to stop it with the others. It also says a returned agent can still be
+resumed while its job is moving, and that another heredoc delimiter is quoted the same way. Left as it was: the
+heredoc's closing line is indented inside the skill's bullets, as before this step, so the orchestrator has to
+write it at the start of the line.

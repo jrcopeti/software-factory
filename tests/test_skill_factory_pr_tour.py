@@ -13,12 +13,10 @@ class PrTourBlockTest(unittest.TestCase):
         start = cls.text.index("**approve.**")
         end = cls.text.index("## Before you start")
         cls.approve = cls.text[start:end]
-        a = cls.approve.index("- `APPROVE`")
-        e = cls.approve.index("- `ESCALATE`")
         r = cls.approve.index("`advance <id> approved` is refused")
         b = cls.approve.index(f"**{NAME}.**")
-        cls.approve_bullet = cls.approve[a:e]
-        cls.escalate_bullet = cls.approve[e:r]
+        cls.steps = cls.approve[:r]
+        cls.tour = " ".join(cls.steps[cls.steps.index("3. **Tour.**") :].split())  # a rewrap changes nothing
         cls.refused = cls.approve[r:b]
         cls.block = cls.approve[b : cls.approve.index("Never merge, even")]
 
@@ -52,18 +50,17 @@ class PrTourBlockTest(unittest.TestCase):
         self.assertIn("file:line", block)
 
     def test_places_point_at_block(self):
-        for place in (self.approve_bullet, self.escalate_bullet, self.refused):
+        for place in (self.tour, self.refused):
             self.assertIn(NAME, place)
-        self.assertNotIn("Call the Skill tool", self.approve_bullet)
-        self.assertNotIn("Call the Skill tool", self.escalate_bullet)
+        self.assertNotIn("Call the Skill tool", self.steps)
         self.assertNotIn("Call the Skill tool", self.refused)
+        self.assertIn("steps 1 and 3 run as for any escalation", " ".join(self.refused.split()))
 
     def test_threshold_and_first_line(self):
-        self.assertIn("pr_tour.when_files_over", self.approve_bullet)
-        self.assertIn("pr_tour.when_files_over", self.escalate_bullet)
-        self.assertIn("pr_tour.model", self.approve_bullet)
-        for place in (self.approve_bullet, self.escalate_bullet):
-            self.assertIn("from the first line of its reply", place)
+        self.assertIn("pr_tour.when_files_over", self.tour)
+        self.assertIn("pr_tour.model", self.tour)
+        self.assertIn("from the first line of its reply", self.tour)
+        self.assertIn("the approval or the escalation", self.tour)
 
 
 if __name__ == "__main__":

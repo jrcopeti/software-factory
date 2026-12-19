@@ -15,12 +15,9 @@ class PrBodyBlockTest(unittest.TestCase):
         start = cls.text.index("**approve.**")
         end = cls.text.index("## Before you start")
         cls.approve = cls.text[start:end]
-        a = cls.approve.index("- `APPROVE`")
-        e = cls.approve.index("- `ESCALATE`")
         r = cls.approve.index("`advance <id> approved` is refused")
         t = cls.approve.index("**pr-tour prompt.**")
-        cls.approve_bullet = cls.approve[a:e]
-        cls.escalate_bullet = cls.approve[e:r]
+        cls.steps = cls.approve[:r]
         cls.refused = cls.approve[r:t]
         b = cls.approve.index(f"**{NAME}.**")
         cls.block = cls.approve[b : cls.approve.index("**Auto-merge.**")]
@@ -36,16 +33,17 @@ class PrBodyBlockTest(unittest.TestCase):
             self.assertIn(word.lower(), self.block.lower())
         self.assertNotIn("Call the Skill tool", self.block)
 
-    def test_three_places_spawn_it(self):
-        for place in (self.approve_bullet, self.escalate_bullet, self.refused):
-            self.assertIn("pr_body.enabled", place)
-            self.assertIn("pr-body", place)
-            self.assertIn("job pr-body", place)
+    def test_one_step_spawns_it_for_every_decision(self):
+        step = self.steps[self.steps.index("1. **PR body.**") : self.steps.index("2. **Merge**")]
+        for word in ("pr_body.enabled", "pr-body agent", "job pr-body <issue>"):
+            self.assertIn(word, step)
+        self.assertRegex(self.steps, r"(?s)2\. \*\*Merge\*\*, only after `advance <id> approved`")
+        self.assertRegex(self.refused, r"(?s)steps 1 and 3 run as for any escalation, with\s+the pr-body prompt")
 
     def test_runs_before_the_merge(self):
-        bullet = self.approve_bullet
-        order = [bullet.index(w) for w in ("advance <id> approved", "pr_body.enabled", "job pr-body <issue>",
-                                          "job merge <issue>")]
+        bullet = self.steps
+        order = [bullet.index(w) for w in ("advance <id> approved", "1. **PR body.**", "pr_body.enabled",
+                                          "job pr-body <issue>", "2. **Merge**", "job merge <issue>", "3. **Tour.**")]
         self.assertEqual(order, sorted(order))
 
     def test_pipeline_and_files_list_it(self):

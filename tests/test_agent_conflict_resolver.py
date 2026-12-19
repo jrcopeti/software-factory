@@ -6,6 +6,7 @@ from tests.harness import SOURCE
 
 AGENT = ".claude/agents/conflict-resolver.md"
 SKILL = ".claude/skills/factory/SKILL.md"
+REFERENCE = ".claude/skills/factory/references/conflicts.md"
 
 
 def frontmatter(text):
@@ -17,7 +18,7 @@ def frontmatter(text):
 def between(text, start, end):
     """The text from `start` up to `end`; fails naming the missing anchor."""
     for anchor in (start, end):
-        assert anchor in text, f"{SKILL} has no {anchor!r}"
+        assert anchor in text, f"the skill has no {anchor!r}"
     return text[text.index(start) : text.index(end, text.index(start))]
 
 
@@ -33,15 +34,33 @@ class ConflictResolverAgentTest(unittest.TestCase):
         cls.meta = frontmatter(raw)
         cls.text = flat(raw)
         skill = (SOURCE / SKILL).read_text()
-        cls.conflicts = flat(between(skill, "**Conflicts with the base.**", "## Before you start"))
+        reference = (SOURCE / REFERENCE).read_text()
+        cls.pointer = flat(between(skill, "**Conflicts with the base.**", "## Before you start"))
+        cls.conflicts = flat(between(reference, "## Conflicts with the base", "## Resuming a small conflict"))
         cls.stopping = flat(between(skill, "## Stopping a job's agents", "## Advancing a job"))
         cls.auto_merge = flat(between(skill, "**Auto-merge.**", "**Conflicts with the base.**"))
-        cls.resuming = flat(between(skill, "**Resuming.**", "## /factory run <n>"))
+        cls.resuming = flat(reference[reference.index("## Resuming a small conflict") :])
+        cls.skill_resuming = flat(between(skill, "**Resuming.**", "## /factory run <n>"))
         cls.spawning = flat(between(skill, "## Spawning agents", "## Stopping a job's agents"))
 
     def test_shipped_in_the_core(self):
         files = json.loads((SOURCE / "manifest.json").read_text())["files"]
         self.assertIn(AGENT, files)
+        self.assertIn(REFERENCE, files)
+
+    def test_skill_says_when_to_read_the_reference(self):
+        p = self.pointer
+        self.assertIn("run `factory/bin/job sync-base <n>`", p)
+        self.assertIn("Don't resume the builder for a conflict", p)
+        self.assertIn(f"`<repo>/{REFERENCE}`", p)
+        self.assertIn("Read that file in full before you act", p)
+        for trigger in ("the result of `sync-base`", "`SMALL-CONFLICT` line from `sync-base` or `job merge`",
+                        "`conflict-resolver`", "`factory/bin/job resolve-check <id>`",
+                        "resolver merge waiting for resolve-check"):
+            self.assertIn(trigger, p)
+        self.assertIn("resolver merge waiting for resolve-check", self.skill_resuming)
+        self.assertIn("`references/conflicts.md`", self.skill_resuming)
+        self.assertIn("`references/conflicts.md`", self.auto_merge)
 
     def test_frontmatter_names_no_model_and_few_tools(self):
         self.assertEqual("conflict-resolver", self.meta["name"])
@@ -132,9 +151,28 @@ class ConflictResolverAgentTest(unittest.TestCase):
         self.assertIn("for the conflict-resolver", self.spawning)
         self.assertIn("`resolver-<id>`", self.stopping)
 
-    def test_resolver_stopped_after_resolve_check_never_mid_merge(self):
-        self.assertIn("Stop `resolver-<id>` as soon as `job resolve-check` has run", self.stopping)
-        self.assertIn("never stop an agent that hasn't returned yet", self.stopping)
+    def test_resolver_is_done_after_resolve_check_and_never_stopped_mid_merge(self):
+        self.assertIn("Once `job resolve-check` has run, `resolver-<id>` is done, whatever it decided: "
+                      "never resume it or spawn another for that base", self.stopping)
+        self.assertIn("Never stop an agent that hasn't returned yet, unless", self.stopping)
+
+    def test_a_returned_agent_is_never_stopped(self):
+        s = self.stopping
+        self.assertIn("never call `TaskStop` on an agent that has returned", s)
+        self.assertIn("`TaskStop` only stops a task that is still running", s)
+        self.assertIn("call `TaskStop` once for each agent of that job that hasn't returned yet", s)
+        self.assertIn("If a call fails because the agent is already gone", s)
+        self.assertIn("don't retry it", s)
+        self.assertNotIn("stays idle and addressable", s)
+        self.assertIn("It can still be resumed with `SendMessage` while its job is moving", s)
+        self.assertIn("wait for it too, unless one of those two cases applies. Then stop it with the others", s)
+
+    def test_a_finished_jobs_agents_are_never_resumed(self):
+        s = self.stopping
+        self.assertIn("Don't resume a finished job's agents with `SendMessage` either", s)
+        self.assertIn("If the job comes back", s)
+        self.assertIn("spawn a fresh agent told it is resuming", s)
+        self.assertNotIn("Stop `resolver-<id>` as soon as", self.conflicts + self.resuming)
 
     def test_a_job_the_owner_stops_has_its_running_agents_stopped(self):
         self.assertIn("unless the owner merged the job's PR (see below) or told you to stop the job", self.stopping)
