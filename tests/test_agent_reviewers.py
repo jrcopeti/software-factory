@@ -181,6 +181,13 @@ class AgentTextTest(unittest.TestCase):
         found = self.text.index("## Found, not caused by this change", caused)
         self.assertLess(found, self.text.index("## Hunted, nothing broke", found))
 
+    def test_layout_says_where_it_ran(self):
+        layout = self.text.split("\n## Write review-adversarial.md\n", 1)[1]
+        ran = layout.split("\n## Where I ran\n", 1)[1].split("\n```\n", 1)[0]
+        self.assertIn("Ran: <command> → <result>", ran)
+        self.assertIn("No test: <file> → <why no test was practical>", ran)
+        self.assertIn("malformed when the section is missing or has neither line form", flat(self.text))
+
     def test_inputs_come_from_the_job_folder(self):
         text = flat(self.text)
         self.assertIn("`<job folder>/spec.md`: its acceptance criteria", text)

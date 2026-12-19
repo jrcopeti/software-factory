@@ -13,6 +13,8 @@ READ_ONLY_GH = (["pr", "list"], ["pr", "view"], ["issue", "view"])
 NO_OWNERS = f"{JOB} has no owners in job.json: it was specced before step 34, so reject it and file the issue again"
 PROSE_OWNERS = {"prose": ["README.md"], "build": ["app.py"]}
 GATE = f"factory/bin/gate {JOB}"
+WHERE_I_RAN = f"\n## Where I ran\n.worktrees/{JOB}-adversarial\nRan: python3 -m unittest → OK\n"
+ADVERSARIAL_PASS = "VERDICT: PASS\n" + WHERE_I_RAN
 
 
 class NextEnv(Env):
@@ -133,7 +135,7 @@ class NextEnv(Env):
     def changes(self, n):
         self.at("review", pr=5, round=n)
         self.write(f"round-{n}/review-code.md", "VERDICT: CHANGES\n\n## Findings\n1. [build] fix it\n")
-        self.write(f"round-{n}/review-adversarial.md", "VERDICT: PASS\n")
+        self.write(f"round-{n}/review-adversarial.md", ADVERSARIAL_PASS)
 
     def small_conflict(self, **fields):
         """An approved job whose recorded small conflict starts at the worktree's real HEAD."""
@@ -184,7 +186,7 @@ class RouteEnv(NextEnv):
         prose = {"prose": {"head": "0" * 40, "files": owners["prose"], "mode": "brief", "round": 1, "briefed": 0}}
         self.at("review", pr=5, round=n, owners=owners, **(prose if owners["prose"] else {}))
         self.write(f"round-{n}/review-code.md", code)
-        self.write(f"round-{n}/review-adversarial.md", "VERDICT: PASS\n")
+        self.write(f"round-{n}/review-adversarial.md", ADVERSARIAL_PASS)
 
     def ready_build(self, n):
         """The builder's round n: a pushed commit and a READY build.md."""
@@ -234,7 +236,7 @@ class RouteEnv(NextEnv):
         self.checks("PASS", 2)
         self.ok("advance", JOB)
         self.write("round-2/review-code.md", "VERDICT: PASS\n")
-        self.write("round-2/review-adversarial.md", "VERDICT: PASS\n")
+        self.write("round-2/review-adversarial.md", ADVERSARIAL_PASS)
         self.ok("advance", JOB)
         self.assertEqual(self.stages(), ["build", "gate", "review", "approve"])
         self.assert_next("approve", "approver", "<header> PR: #5. Final round: 2.")

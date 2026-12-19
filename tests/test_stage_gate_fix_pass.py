@@ -4,6 +4,7 @@ import json
 import unittest
 
 from tests.harness import SOURCE, Env
+from tests.stage_env import ADVERSARIAL_PASS
 
 JOB = "001-add-dark-mode"
 BRANCH = "feat/issue-1-add-dark-mode-to"
@@ -424,7 +425,7 @@ class FixPassTest(Env):
         for r in ROUTED["reviewers"]:
             (self.d / "round-1" / f"review-{r}.md").write_text(
                 "VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n" if r == "code"
-                else "VERDICT: PASS\n")
+                else ADVERSARIAL_PASS)
         self.ok("advance", JOB, "build")
         state = self.job_state()
         self.assertEqual(state["round"], 2)

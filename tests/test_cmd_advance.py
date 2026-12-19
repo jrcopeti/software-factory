@@ -3,7 +3,7 @@
 import unittest
 
 from tests.harness import Env
-from tests.stage_env import BRANCH, JOB, ROUTED, NextEnv, RouteEnv
+from tests.stage_env import ADVERSARIAL_PASS, BRANCH, JOB, ROUTED, WHERE_I_RAN, NextEnv, RouteEnv
 
 
 class AdvanceByIdTest(NextEnv):
@@ -34,7 +34,7 @@ class AdvanceByIdTest(NextEnv):
         code: review -> needs-human is exempt, so the escalation goes through."""
         self.at("review", pr=5)
         self.review("code", "VERDICT: PASS\n")
-        self.review("adversarial", adversarial)
+        self.review("adversarial", adversarial + WHERE_I_RAN)
         res = self.job("advance", JOB, "needs-human")
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.job_state()["stage"], "needs-human")
@@ -50,7 +50,7 @@ class AdvanceByIdTest(NextEnv):
         self.at("review", pr=5)
         self.checks("PASS")
         self.review("code", "VERDICT: PASS\n")
-        self.review("adversarial", "VERDICT: PASS\n")
+        self.review("adversarial", ADVERSARIAL_PASS)
         res = self.job("advance", str(self.job_state()["issue"]), "approve")
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.job_state()["stage"], "approve")
