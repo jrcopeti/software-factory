@@ -17,16 +17,23 @@ class GateLeakTest(LeakBase):
         self.assert_leak(res, checks, "notes/idea.md", self.secret)
         self.assertIn("PR body", checks)
 
-    def test_unreadable_pr_body_fails(self):
-        self.fixtures["prs"] = {}  # the fake gh fails on an unknown PR
+    def test_unreadable_pr_body_gives_no_verdict(self):
+        counter = self.tmp / "runs"
+        (self.repo / "factory" / "checks.sh").write_text(f"#!/usr/bin/env bash\necho run >> '{counter}'\n")
+        self.fixtures["fail"] = [["pr", "view"]]
         self.save_fixtures()
         worktree = self.make_worktree(JOB, BRANCH)
-        self.write_job(JOB, stage="gate", round=1, branch=BRANCH, worktree=str(worktree), pr=7)
+        self.write_job(JOB, stage="gate", round=1, branch=BRANCH, worktree=str(worktree), pr=7,
+                       owners={"prose": [], "build": ["a.txt"]})
         (self.job_dir(JOB) / "round-1").mkdir(exist_ok=True)
         res = self.gate(JOB)
-        checks = (self.job_dir(JOB) / "round-1" / "checks.md").read_text()
-        self.assertEqual(res.returncode, 1)
-        self.assertIn("could not be read", checks)
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertRegex(res.stderr, r"^gate: PR body .*Bad credentials")
+        self.assertNotIn("GATE:", res.stdout)
+        self.assertFalse((self.job_dir(JOB) / "round-1" / "checks.md").exists())
+        self.assertFalse((self.job_dir(JOB) / "round-1" / "checks.log").exists())
+        self.assertFalse(counter.exists())
+        self.assertIn(f"run: factory/bin/gate {JOB}", self.job("next", JOB).stdout)
 
     def test_commit_message_fails(self):
         res, checks = self.run_gate({"a.txt": "clean\n"}, message=f"feat: {self.secret}")
