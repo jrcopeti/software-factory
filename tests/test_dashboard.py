@@ -442,14 +442,16 @@ class DashboardMergeStateTest(unittest.TestCase):
         self.assertIn("if (job.pr) prState(job.pr).then((state) => {", drawer)
         self.assertNotIn("await prState", drawer)  # the file list must not wait on gh
         self.assertIn("const merge = mergeTone(state)", drawer)
-        self.assertIn("$('d-links').innerHTML = links(job) + (drawerChips.get(job.id) || '')", drawer)
+        self.assertIn("$('d-links').innerHTML = drawerLinks(job)", drawer)
+        self.assertIn("(drawerChips.get(job.id) || '')", js_function(self.src, "drawerLinks"))
         self.assertIn("drawerChips.set(job.id, chip)", drawer)
         self.assertNotRegex(drawer, r"\b(const|let|var) tone\b")  # tone() is called further down
-        self.assertLess(drawer.index("$('d-links').innerHTML = links(job) + (drawerChips"), drawer.index("prState(job.pr)"))
+        self.assertLess(drawer.index("$('d-links').innerHTML = drawerLinks(job)"), drawer.index("prState(job.pr)"))
         self.assertLess(drawer.index("prState(job.pr)"), drawer.index("await listFiles"))
         self.assertIn("""merge === 'good' ? '<span class="chip PASS">Merge</span>' : merge === 'bad' ? '<span class="chip bad">Conflict</span>' : ''""", drawer)
-        self.assertIn("if (openJobId === job.id) $('d-links').innerHTML = links(job) + chip", drawer)
-        self.assertLess(drawer.index("links(job)"), drawer.index("Merge</span>"))
+        self.assertIn("if (openJobId === job.id) $('d-links').innerHTML = drawerLinks(job)", drawer)
+        self.assertLess(drawer.index("drawerChips.set(job.id, chip)"), drawer.index("if (openJobId === job.id)"))
+        self.assertLess(drawer.index("drawerLinks(job)"), drawer.index("Merge</span>"))
 
     def test_state_is_fetched_only_for_owner_cards_with_a_pr_and_for_the_drawer(self):
         self.assertEqual(self.src.count("prState("), 3)  # the definition and the two sites
