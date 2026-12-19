@@ -26,15 +26,6 @@ class FewerReviewersTest(NextEnv):
         self.write_job(**{**self.job_state(), "round_head": self.head()})
         self.checks("PASS", 1)
 
-    def base_commit(self, files):
-        """A commit on origin/main, fetched into the worktree, from the seed worktree (made on first use)."""
-        seed = self.repo / ".worktrees" / "seed"
-        if not seed.exists():
-            self.make_worktree("seed", "test/seed")
-        self.commit(seed, files)
-        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
-        self.git("fetch", "-q", "origin", cwd=self.wt)
-
     def gate_passes(self, run, reviews):
         """next at a passed gate names run, and advance sets job.reviews to reviews, all pending."""
         self.checks("PASS", self.job_state()["round"])
@@ -67,6 +58,26 @@ class FewerReviewersTest(NextEnv):
         self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
         self.push({"README.md": "# Reworded\n"})
         self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
+
+    def test_code_merged_in_from_the_base_counts_as_prose_only_after_branch_code_in_round_one(self):
+        self.round_two()
+        self.push({"app.py": "x = 2\n"})  # round 1's reviewed change, to a file the base never touches
+        self.start_round_two()
+        self.base_commit({"other.py": "y = 1\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
+
+    def test_a_base_merge_that_drops_the_branch_change_names_every_routed_reviewer(self):
+        self.round_two(code=PASS)
+        self.base_commit({"core.py": "a = 1\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.push({"core.py": "a = 2\n"})  # round 1's reviewed change
+        self.start_round_two()
+        self.base_commit({"core.py": "a = 3\n"})
+        self.git("merge", "-q", "--no-edit", "-X", "theirs", "origin/main", cwd=self.wt)  # keeps the base's version
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
 
     def test_a_build_finding_is_rechecked_when_the_builder_committed_nothing(self):
         self.round_two(owners=OWNERS)

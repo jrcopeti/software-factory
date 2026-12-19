@@ -38,9 +38,9 @@ gate (script)        → checks.sh; a FAIL is a fix pass in the same round, no r
 reviewers (routing, surface_reviewers)   → code + spec + adversarial always, security on that surface, ux + ui only with a frontend;
                        parallel, WAIT FOR ALL; a [build] finding → builder, only [prose] findings → prose-writer; then gate → reviewers
                        (a later round that changed only prose runs spec and the reviewers that said CHANGES; a file
-                       the base changed, still at the version a base merge brought in and untouched by the branch's
-                       own commits, doesn't count; a round after one with no reviews, or that doesn't start at the
-                       commit the last gate passed, runs every reviewer)
+                       the base changed, still at the version a base merge brought in, doesn't count only when the
+                       branch hadn't changed it since that merge's merge base; a round after one with no reviews,
+                       or that doesn't start at the commit the last gate passed, runs every reviewer)
 approver (models.approver)      → APPROVE: PR ready, decision as PR comment, label labels.approved
                        ESCALATE: PR ready, decision as PR comment, label labels.needs_human
 pr-tour (pr_tour.model)     → on ESCALATE, and on APPROVE unless the factory merged the PR, when the PR changes more than `pr_tour.when_files_over` files: a reading tour for the owner
@@ -109,7 +109,9 @@ Job: <id>. Job folder: <repo>/factory/jobs/<id>/. Main checkout: <repo>. Worktre
 ```
 
 `<header>` below means that line. Keep `Job folder: <path>/` exactly as shown:
-the job's cost is found by that string.
+the job's cost is found by that string. Fill it from `job.json` after `job advance` has made the
+move `job next` named, never before: the `intake → spec` move is what creates the branch and the
+worktree the header names.
 
 Agents that open pages get ports. With `n` the job number (`004` → 4), the
 builder gets `ports.base + ports.step * n`, `reviewer-ux` that plus 1 and `reviewer-ui`
@@ -185,7 +187,9 @@ that just returned: the spec failed the spec check, `build.md` or `prose.md` isn
 unticked criterion, a prose file the builder edited, a leftover `## Docs brief` line, nothing
 pushed, no PR, a dirty tree), or a review is missing or malformed. When `job next` names the same
 agent that just returned with such a prompt, resume it once with that prompt. If it happens again,
-stop the job and tell the user.
+stop the job and tell the user. A spec-writer that returns with no `spec.md` gets the usual
+`<header>` prompt again: spawn it once more with `<header>`. If it returns a second time with no
+`spec.md`, stop the job and tell the owner.
 
 **Reviewers.** Spawn every reviewer `run:` names **in one message**, so they run in parallel:
 `subagent_type` `reviewer-<r>`, model from `job.json` `agents.reviewers`. **WAIT FOR ALL.** Acting

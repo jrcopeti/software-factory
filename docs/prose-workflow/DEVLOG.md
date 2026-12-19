@@ -520,6 +520,100 @@ PASS is not reused; and one with an fsmonitor hook that hides an edit. All seven
 old gate. `CHANGELOG.md` has a Fixed entry. The threat-model text (when the gate records and
 reuses, and the residual risk of ignored files) went to the prose-writer.
 
+## 2026-12-18: step 15 built (#351)
+
+`route` in `factory/lib/stages/spec.py` now returns the spec-writer's `<header>` prompt when the
+job folder has no `spec.md`, before any spec check runs, so the first spec-writer of a job no longer
+gets "spec.md doesn't exist". A `spec.md` that fails the check still gets its refusal, and `move`
+and the checks in `owners.py` are unchanged. SKILL.md's Spawning agents section now says the header
+is filled from `job.json` after `job advance` has made the move, because the `intake → spec` move
+creates the branch and the worktree. Its Retries rule spawns a spec-writer that returns with no
+`spec.md` once more with `<header>`, then stops the job and tells the owner. `tests/test_stage_spec.py`
+gained three tests: `job next` right after `advance` moves a routed job into `spec` (it fails without
+the early return), the refusal for an untagged criterion, and `advance <id> build` refused with no
+`spec.md`. A new `tests/test_skill_factory.py` class finds both SKILL.md rules. `CHANGELOG.md` has a
+Fixed entry.
+
+## 2026-12-18: step 11 built (#350)
+
+In `factory/lib/stages/approve.py`, `route` now reads `decision.md` only when
+`written_this_round` finds it newer than every `review-*.md` in the round's folder. An older one
+counts as absent, so `job next` names the approver and `job advance` to `approved` or
+`needs-human` is refused with `job.json` unchanged. With no reviews in the folder, `decision.md`
+counts as fresh, as before. In `factory/lib/stages/waiting.py`, the `approved → gate|prose` move
+now queues the `decision.md` rename with `rename_after_save`, so it happens only once `job.json`
+is saved. A failed label call during `job resolve-check` leaves `decision.md` in place, and a
+second `resolve-check` moves the job on. `tests/test_stage_approve.py` gained `FreshDecisionTest`:
+a stale `APPROVE` and a stale `ESCALATE` that run the approver again, a fresh one of each that
+routes as before, and a fresh `APPROVE` with an escalate path that still asks for the rewrite.
+`tests/test_cmd_resolve_check.py` gained a test of the failed label call and the second run. The
+stale-decision tests and the resolve-check test failed against the old code. `CHANGELOG.md` has a
+Fixed entry.
+The refusal the user sees for a stale decision is the route mismatch ("next picks approve, not
+approved", run: approver), not a message naming `decision.md`, because `job advance` checks the
+route before the move.
+
+## 2026-12-19: step 17 built (#352)
+
+`factory/dashboard.html` now draws the reviewer chips a round picked. `roundVerdicts` works out
+the reviewers once and `roundRow` draws the same set. The current round at `review`, `approve`,
+`approved`, `needs-human` or `merged` draws the routed reviewers named in `job.reviews`, or every
+routed reviewer when that names none, as `round_reviewers` does. Before `review` it draws every
+routed reviewer. An earlier round draws only the reviewers with a review file in its folder. A
+round settles when every chip it draws has a verdict. `tests/test_dashboard_browser.py` gained two
+tests: a job whose round 2 picked only `spec` shows one reviewer chip in round 2, which turns `PASS`
+once its review is written and keeps that one chip after the job moves to round 3, and a job in
+round 1 at `review` with one review missing shows that chip as waiting. The first test failed
+against the old page, which drew every routed reviewer in round 2. `CHANGELOG.md` has a Fixed entry.
+
+## 2026-12-19: step 17a added
+
+Job 111 (step 17, #352) reached `needs-human` because the UI reviewer wrote PASS with "not looked at
+in a browser: I judged it on the diff plus the browser tests" and gave no environmental reason. The
+UX reviewer wrote PASS and said it did not open the page "since the browser tests already exercise
+it", with no `not looked at in a browser:` line at all. Both had read `factory/project.md`, whose
+Dashboard fixtures section says how to serve the board, so a missing fallback was not the cause: the
+"Look at it" rule was easy to talk around.
+
+Step 17a changes the "Look at it" section of both reviewer agent files. A passing browser test never
+replaces opening the page, the `not looked at in a browser:` exception needs an environmental cause
+(no `agent-browser`, the server fails to start from a clean checkout, no data), and where AGENTS.md
+names no dev server the agent follows the project's own serve steps without the agent files naming
+a section of `factory/project.md`. Any other cause for not looking means retry or `VERDICT: CHANGES`. A test in `tests/test_agent_reviewers.py` checks the wording in both files, including the same serve-steps sentence, and that neither names "Dashboard fixtures".
+Left out on purpose: making `job` refuse a review that skipped the page, which needs new parsing in
+`factory/lib`; it becomes its own step if the prompt change doesn't hold. `.claude/*` is an escalate
+path, so the PR will escalate to the owner for review.
+## 2026-12-19: step 16 built (#353)
+
+`not_from_base` in `factory/lib/paths.py` gained a keyword-only `branch_side` flag. Without it the
+helper behaves as before. With it, a file the branch side of a merge changed since that merge's
+merge base (`changed_paths(sha...m[1])`) is never left out on account of that merge.
+`pick_reviewers` in `factory/lib/reviews.py` passes the flag, so a round whose base merge keeps the
+base's version of a code file the branch changed in an earlier round gets every routed reviewer.
+A resolver round passes no flag and keeps the older rule, because
+`test_a_resolver_round_that_took_the_base_names_spec` pins spec alone for a resolver that took the
+base, and the resolver path was out of scope. `round_prose_files` in `factory/lib/owners.py` keeps
+the old rule, so the builder's prose-edit check is unchanged. `tests/test_stage_review_reviewers.py`
+gained a test of the dropped branch change (it failed against the old code) and a variant where the
+branch changed another code file and the merge brought in a file only the base changed, which stays
+prose-only. `tests/test_stage_build.py` gained a test where the builder's merge keeps the base's
+version of `README.md` and `advance` still leaves `build`. `base_commit` moved from the reviewer
+tests to `NextEnv` in `tests/stage_env.py` so both files share it. SKILL.md's pick rule names the
+merge base, and `CHANGELOG.md` has a Fixed entry.
+
+## 2026-12-19: step 13 built (#356)
+
+`save` in `factory/lib/store.py` now writes `job.tmp` first, then appends the moves to `events.jsonl`,
+then replaces `job.json` with the temp file and makes the queued renames. A failed temp write refuses
+through `Refused` with `job.json` unchanged and no event appended, and removes `job.tmp` when it is a
+regular file. A directory someone else put there stays. A failed append removes `job.tmp` and refuses
+with the existing "could not log the move" message. A refused save makes no renames, and the moves
+leave the queue only after the append succeeds. The docstring states the order and what each failure
+leaves. `tests/test_cmd_advance.py` gained a test with a directory at `job.tmp`: `job advance` exits
+non-zero with no traceback, `events.jsonl` and `job.json` are unchanged and the directory is still
+there. It failed against the old code with a raw `IsADirectoryError`. The existing "cannot be logged"
+test now also checks that no `job.tmp` is left. `CHANGELOG.md` has a Fixed entry.
+
 ## 2026-12-19: step 12 built (#357)
 
 `factory/bin/gate` now dies (exit 2, a `gate: PR body ...` line) when the leak check can't read the

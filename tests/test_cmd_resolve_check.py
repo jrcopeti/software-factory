@@ -208,6 +208,25 @@ class ResolveTest(ConflictEnv):
         self.assertEqual(self.merge_calls(), [])
         self.assertEqual(self.git("show", f"{BRANCH}:notes.txt", cwd=self.origin), "a\nmine\ntheirs")
 
+    def test_a_failed_label_call_keeps_the_decision_and_resolve_check_runs_again(self):
+        wt = self.at_small_conflict()
+        self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n"})
+        d = self.job_dir(JOB)
+        self.fixtures["fail"] = [["issue", "edit"]]
+        self.save_fixtures()
+        res = self.job("resolve-check", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.job_state()["stage"], "approved")
+        self.assertEqual((d / "decision.md").read_text(), "APPROVE\n\nFine.\n")
+        self.assertFalse((d / "decision-1.md").exists())
+        self.fixtures["fail"] = []
+        self.save_fixtures()
+        res = self.job("resolve-check", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertNotEqual(self.job_state()["stage"], "approved")
+        self.assertEqual((d / "decision-1.md").read_text(), "APPROVE\n\nFine.\n")
+        self.assertFalse((d / "decision.md").exists())
+
     def test_change_to_a_file_that_did_not_conflict_is_refused(self):
         wt = self.at_small_conflict()
         self.resolve(wt, {"notes.txt": "a\nmine\ntheirs\n", "other.txt": "x\nsneaky\n"})

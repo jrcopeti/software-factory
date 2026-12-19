@@ -162,6 +162,17 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- `save` writes the temp `job.json` before it logs the move, so a failed write logs no move and refuses cleanly
+  ([#356](https://github.com/jrcopeti/software-factory/pull/356)).
+- The dashboard draws a chip only for the reviewers a round picked, so a round that picked some of them settles
+  ([#352](https://github.com/jrcopeti/software-factory/pull/352)).
+- A base merge that drops the branch's change to a code file counts as a code change of the round, so every routed
+  reviewer runs ([#353](https://github.com/jrcopeti/software-factory/pull/353)).
+- The first spec-writer of a job gets its header as the prompt, not "spec.md doesn't exist"
+  ([#351](https://github.com/jrcopeti/software-factory/pull/351)).
+- The approve stage ignores a `decision.md` from an earlier round, one older than the round's reviews, and runs
+  the approver again. A failed `approved → gate|prose` move keeps `decision.md`
+  ([#350](https://github.com/jrcopeti/software-factory/pull/350)).
 - An unreadable PR body leaves the gate with no verdict (exit 2, no `checks.md`) instead of a leak finding
   ([#357](https://github.com/jrcopeti/software-factory/pull/357)).
 - `checks.md`, `checks.log` and the `GATE:` line no longer print the recorded run's source ([#357](https://github.com/jrcopeti/software-factory/pull/357)).
