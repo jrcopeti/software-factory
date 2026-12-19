@@ -58,7 +58,7 @@ under Upgrading. Each entry links to the pull request that made it.
   ([#308](https://github.com/jrcopeti/software-factory/pull/308)).
 - `software-factory update` removes the stop hook from `.claude/agents/builder.md`. `factory/bin/gate --hook` now exits
   2, so remove any hook of your own that calls it ([#339](https://github.com/jrcopeti/software-factory/pull/339)).
-- An `approved` job whose folder holds only `decision.md` can't take `job feedback` after updating, so finish or reject
+- After updating, `job feedback` refuses an `approved` job whose folder holds only `decision.md`, so finish or reject
   such jobs before you update. There is no migration ([#381](https://github.com/jrcopeti/software-factory/pull/381)).
 
 ### Added

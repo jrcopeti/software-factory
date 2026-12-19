@@ -904,3 +904,7 @@ rounds and checks that `decision-1.md` doesn't satisfy round 2, that the folder 
 names it. The feedback and resolve-check tests assert that the round's file stays where it is as the round goes
 up, and the forced-escalation tests read the round's file. `tests/test_dashboard.py` checks the new rank in
 `fileRank`. `.claude/*` and `factory/lib/*` escalate, so the owner merges this.
+
+Round 2, after the owner's feedback: `job feedback` on a job whose round has no `decision-<round>.md` now refuses
+with a message naming the missing file, where it raised `FileNotFoundError` before. `tests/test_cmd_feedback.py`
+covers it with an approved job that holds only `decision.md`.
