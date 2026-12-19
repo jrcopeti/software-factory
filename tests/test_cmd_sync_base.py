@@ -1,7 +1,8 @@
+import json
 import subprocess
 import unittest
 
-from tests.harness import Env
+from tests.harness import SOURCE, Env
 
 JOB = "001-add-dark-mode"
 BRANCH = "feat/issue-1-add-dark-mode-to"
@@ -248,6 +249,43 @@ class SyncBaseTest(Env):
         self.assertEqual(self.job_state()["stage"], "needs-human")
         self.assertEqual(self.tip(), tip)
         self.assertEqual(self.comments(), [])
+
+    def at_gated_merge(self, fail):
+        """An approved job with the brain set, a clean merge of a moved base waiting, and gh failing `pr view` as fail says."""
+        brain = self.tmp / "brain"
+        (brain / "notes").mkdir(parents=True)
+        (brain / "notes" / "idea.md").write_text("A note.\n")
+        self.set_config(brain={**json.loads((SOURCE / "templates" / "config.json").read_text())["brain"],
+                               "path": str(brain)})
+        wt = self.at_job({"notes.txt": "mine\n"})
+        self.push_to_main({"docs/DEVLOG.md": DEVLOG + "\n## day two\n\nsecond\n"})
+        self.fixtures["prs"]["5"]["body"] = "clean"
+        self.fixtures[fail] = [["pr", "view"]]
+        self.save_fixtures()
+        return wt
+
+    def test_gate_with_no_verdict_once_runs_again_and_pushes(self):
+        wt = self.at_gated_merge("fail_once")
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        head = self.git("rev-parse", "HEAD", cwd=wt)
+        self.assertEqual(self.tip(), head)
+        self.assertEqual(len(self.git("rev-list", "--parents", "-n", "1", head, cwd=wt).split()), 3)
+        self.assertEqual(self.job_state()["stage"], "approved")
+
+    def test_gate_with_no_verdict_twice_resets_and_refuses(self):
+        wt = self.at_gated_merge("fail")
+        head, tip = self.git("rev-parse", "HEAD", cwd=wt), self.tip()
+        res = self.job("sync-base", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertNotEqual(res.returncode, 3)
+        self.assertIn("gate: PR body", res.stderr)
+        self.assertEqual(self.job_state()["stage"], "approved")
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), head)
+        self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
+        self.assertEqual(self.tip(), tip)
+        self.assertEqual(self.comments(), [])
+        self.assertEqual(len([c for c in self.gh_calls() if c[:2] == ["pr", "view"]]), 2)
 
     # ---- stages
 

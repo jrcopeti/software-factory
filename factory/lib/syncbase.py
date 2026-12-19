@@ -89,6 +89,7 @@ def sync_with_base(job):
     """Bring the branch up to origin/<base> with a merge commit, gate it, push it.
     Conflicts only in PLAN.md, DEVLOG.md or CHANGELOG.md resolve by script, with a PR comment
     listing the hunks. Returns True when it pushed. Refuses when the PR branch on origin isn't the local HEAD.
+    A gate with no verdict (exit 2) runs once more; a second one resets to the pre-merge head and refuses.
     The job's stage doesn't change."""
     git(job, "fetch", "origin", BASE, job["branch"])
     head = git(job, "rev-parse", "HEAD").stdout.strip()
@@ -119,7 +120,15 @@ def sync_with_base(job):
             save(job)
             raise SmallConflict(f"SMALL-CONFLICT {job['id']} base={base} files={json.dumps(files)} "
                                 f"lines={lines} small_lines={limit} model={model}")
-    if run([sys.executable, str(BIN / "gate"), job["id"]], check=False).returncode != 0:
+    for _ in range(2):  # exit 2 is no verdict: run the gate once more
+        gated = run([sys.executable, str(BIN / "gate"), job["id"]], check=False)
+        if gated.returncode != 2:
+            break
+    else:
+        git(job, "reset", "--hard", head)
+        raise Refused(f"The gate gave no verdict twice on the merge of origin/{BASE} into {job['branch']}, "
+                      f"so it was undone: {gated.stderr.strip()}")
+    if gated.returncode != 0:
         hand_to_owner(job, f"The gate failed after merging origin/{BASE} into {job['branch']}. "
                            f"See round-{job['round']}/checks.md.")
     git(job, "push", "origin", f"HEAD:refs/heads/{job['branch']}")
