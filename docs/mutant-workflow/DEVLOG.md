@@ -413,3 +413,8 @@ prompt says what to do with an empty `owners.build`.
 The new tests in `tests/test_stage_build.py` and `tests/test_stage_prose.py` fail on the old code and pass on the
 new; the gate and the reviews come next. Open: a prose-only job blocked in its first prose round and later sent
 build → gate reaches the gate with no PR.
+
+Round 2: the adversarial review found that a prose-only build with an unpushed commit reached the gate, since the
+pushed check was skipped. Now the three checks are skipped only when the builder made no commit this round
+(`builds_branch`). The mutant review's two survivors got tests: a READY `build.md` left from round 1 runs the
+builder again, and a recorded PR makes `prose → gate` ask `gh` nothing.
