@@ -44,6 +44,7 @@ class DashboardBrowserTest(Env):
         self.session = self.tmp.name
         self.addCleanup(self.close_session)
         shutil.copy2(SOURCE / "factory" / "dashboard.html", self.repo / "factory" / "dashboard.html")
+        shutil.copytree(SOURCE / "factory" / "dashboard", self.repo / "factory" / "dashboard")
         shutil.copytree(FIXTURES, self.repo / "factory" / "jobs")
         for path in FIXTURES.glob("*/job.json"):
             pr = json.loads(path.read_text())["pr"]

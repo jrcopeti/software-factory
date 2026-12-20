@@ -12,7 +12,7 @@ import unittest
 import urllib.request
 from pathlib import Path
 
-from tests.dashboard_page import load
+from tests.dashboard_page import load, source
 
 SOURCE = Path(__file__).resolve().parents[1]
 SCRIPT = SOURCE / "factory" / "bin" / "dashboard"
@@ -153,19 +153,16 @@ class DashboardTest(unittest.TestCase):
                 self.assertEqual(r.status, 200)
 
 
-HTML = SOURCE / "factory" / "dashboard.html"
-
-
 def js_function(src, name):
     """The text of `function name(...) {...}` up to the next top-level closing brace."""
-    m = re.search(r"^(?:async )?function %s\(.*?^}" % name, src, re.S | re.M)
+    m = re.search(r"^(?:export )?(?:async )?function %s\(.*?^}" % name, src, re.S | re.M)
     assert m, name
     return m.group(0)
 
 
 class DashboardBrainLineTest(unittest.TestCase):
     def setUp(self):
-        self.src = HTML.read_text()
+        self.src = source()
 
     def test_card_shows_the_short_commit_and_count_with_paths_only_in_the_title(self):
         line = js_function(self.src, "brainLine")
@@ -178,7 +175,7 @@ class DashboardBrainLineTest(unittest.TestCase):
 
 class DashboardProseTest(unittest.TestCase):
     def test_the_build_column_lists_prose(self):
-        src = HTML.read_text()
+        src = source()
         self.assertIn("stages: ['build', 'prose', 'gate']", src)
         self.assertIn("'prose'", re.search(r"const LIVE = .*", src).group(0))
         self.assertIn("'build.md', 'prose.md'", src)
@@ -186,7 +183,7 @@ class DashboardProseTest(unittest.TestCase):
 
 class DashboardVersionTest(unittest.TestCase):
     def setUp(self):
-        self.src = HTML.read_text()
+        self.src = source()
 
     def test_version_element_after_logo_set_by_text_content(self):
         self.assertIn("fetchText('installed.json')", self.src)
@@ -216,7 +213,7 @@ class DashboardResolverBadgeTest(unittest.TestCase):
     """The resolver badge comes from dashboard.html's text; the repo has no JS runner."""
 
     def setUp(self):
-        self.src = HTML.read_text()
+        self.src = source()
         self.badge = js_function(self.src, "resolverBadge")
 
     def test_no_badge_without_resolver_bases(self):
@@ -275,7 +272,7 @@ class DashboardResolverBadgeTest(unittest.TestCase):
 class DashboardChipsTest(unittest.TestCase):
     """The routed-reviewer chips come from dashboard.html's text; the repo has no JS runner."""
 
-    HTML = (SOURCE / "factory" / "dashboard.html").read_text()
+    HTML = source()
 
     def test_short_labels_code_and_spec(self):
         short = re.search(r"const SHORT = \{(.*?)\}", self.HTML).group(1)
@@ -299,7 +296,7 @@ class DashboardColumnWidthTest(unittest.TestCase):
     """Columns keep 360px above 640px; text pins, as the repo has no browser runner."""
 
     def setUp(self):
-        self.src = HTML.read_text()
+        self.src = source()
         self.phone = re.search(r"@media \(max-width: 640px\) \{(.*?)\n  \}", self.src, re.S).group(1)
 
     def rule(self, selector, src=None):
@@ -344,7 +341,7 @@ class DashboardStatusBadgesTest(unittest.TestCase):
     """Builder and prose badges, card order, resolver tags; text pins, as the repo has no JS runner."""
 
     def setUp(self):
-        self.src = HTML.read_text()
+        self.src = source()
         self.stage = js_function(self.src, "stageBadge")
         self.card = js_function(self.src, "card")
 
@@ -401,7 +398,7 @@ class DashboardStatusBadgesTest(unittest.TestCase):
 
 class DashboardMergeStateTest(unittest.TestCase):
     def setUp(self):
-        self.src = HTML.read_text()
+        self.src = source()
         self.card = js_function(self.src, "card")
 
     def test_tone_is_green_only_for_open_mergeable_and_red_only_for_open_conflicting(self):
@@ -470,6 +467,15 @@ class DashboardMergeStateTest(unittest.TestCase):
         self.assertIn("if (!job.pr || (job.stage !== 'approved' && job.stage !== 'needs-human')) continue",
                       js_function(self.src, "fillMergeStates"))
         self.assertIn("prState(job.pr)", js_function(self.src, "refreshDrawer"))
+
+
+
+class DashboardModulesTest(unittest.TestCase):
+    def test_every_dashboard_file_is_installed_and_the_page_loads_main_as_a_module(self):
+        files = json.loads((SOURCE / "manifest.json").read_text())["files"]
+        for path in sorted((SOURCE / "factory" / "dashboard").iterdir()):
+            self.assertIn(f"factory/dashboard/{path.name}", files)
+        self.assertIn('<script type="module" src="dashboard/main.js">', source())
 
 
 if __name__ == "__main__":
