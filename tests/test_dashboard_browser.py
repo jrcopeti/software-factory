@@ -208,3 +208,37 @@ class DashboardBrowserTest(Env):
         shown = self.wait_for(DRAWER, lambda d: d["num"].startswith(job_id) and d["files"] == 2, f"the drawer of {job_id}")
         self.assertEqual(shown["note"], "")
         self.assertNotIn("error", shown["status"].split())
+
+    def test_seven_reviewers_fit_one_line_at_the_minimum_column_width(self):
+        if not shutil.which("agent-browser"):
+            self.fail(MISSING)
+        self.browse("set", "viewport", "1280", "800")
+        self.browse("open", self.serve())
+        rows = self.wait_for(round_chips("007-approve"), lambda rows: len(rows) == 1, "the round row of 007-approve")
+        self.assertEqual(rows[0], ["R1", [["gate", "PASS"], ["code", "PASS"], ["spec", "PASS"], ["adv", "PASS"],
+                                          ["mut", "PASS"], ["sec", "PASS"], ["ux", "PASS"], ["ui", "PASS"]]])
+
+        # The row's rendered width, its chips' tops, and its max-content width from a hidden clone in the same card.
+        fit = ("(() => { const row = [...document.querySelectorAll('[data-job=\"007-approve\"] .round')]"
+               ".find(r => r.querySelector('.r').textContent === 'R1');"
+               " const clone = row.cloneNode(true);"
+               " clone.style.cssText = 'position: absolute; visibility: hidden; width: max-content';"
+               " row.parentNode.appendChild(clone);"
+               " const needed = clone.getBoundingClientRect().width; clone.remove();"
+               " return JSON.stringify({width: row.getBoundingClientRect().width, needed,"
+               " tops: [...row.querySelectorAll('.chip')].map(c => c.getBoundingClientRect().top)}); })()")
+        shown = self.page(fit)
+        self.assertEqual(len(shown["tops"]), 8)
+        self.assertEqual(len(set(shown["tops"])), 1, f"the chips wrap: {shown['tops']}")
+        self.assertLessEqual(shown["needed"], shown["width"] - 16,
+                             f"the row needs {shown['needed']}px of its {shown['width']}px, less than 16px spare")
+
+        self.click('[data-job="007-approve"]')
+        md_files = sum(1 for _ in (FIXTURES / "007-approve").rglob("*.md"))
+        self.wait_for(DRAWER, lambda d: d["num"].startswith("007-approve") and d["files"] == md_files,
+                      "the drawer of 007-approve")
+        files = ("JSON.stringify([...document.querySelectorAll('#d-files button.file')].map(b => b.dataset.file)"
+                 ".filter(f => f.startsWith('round-1/')))")
+        self.assertEqual(self.page(files), ["round-1/checks.md", "round-1/review-code.md", "round-1/review-spec.md",
+                                            "round-1/review-adversarial.md", "round-1/review-mutant.md",
+                                            "round-1/review-security.md", "round-1/review-ux.md", "round-1/review-ui.md"])

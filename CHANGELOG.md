@@ -67,6 +67,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Added
 
+- The builder answers a mutant survivor with a killing test, or with an equivalent claim under
+  `## Equivalent claims` in `build.md` when no input tells the mutant from the code. A round answered only with
+  claims now leaves build without a commit ([#393](https://github.com/jrcopeti/software-factory/pull/393)).
 - `reviewer-mutant` is a new review lens that plants mutants in the branch's changed code and fails the round when the
   tests still pass on one. It does nothing until the owner routes `mutant` under a risk in `routing`. `NOTICE` credits
   its two sources ([#392](https://github.com/jrcopeti/software-factory/pull/392)).
@@ -89,6 +92,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The dashboard draws a `mut` chip for the mutant reviewer, and columns and cards keep a 360px minimum width (was
+  335px), so a round with all seven reviewers fits on one line. The drawer lists `review-mutant.md` after
+  `review-adversarial.md` ([#394](https://github.com/jrcopeti/software-factory/pull/394)).
 - A job for an issue whose title starts with an epic prefix, `<PREFIX>-<#>-<Name>`, gets the id
   `<counter>-<PREFIX>-<#>-<three words>` and the branch `<type>/issue-<n>-` with that slug in lowercase. A job's cost
   also counts the transcripts of the ids in its `former_ids` list

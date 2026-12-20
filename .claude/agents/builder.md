@@ -77,6 +77,26 @@ stop it, first.
   untagged owner feedback, is about prose, pass it the same way and leave the file alone. An entry
   is never edited or removed, and a `prose_paths` file the spec missed joins the prose files.
 
+## Answer a mutant review
+
+`review-mutant.md` lists mutants of your code that the tests let through. Answer
+each of its `[build]` findings this way:
+
+- A `[SURVIVED]` finding is fixed with a killing test: a test that asserts the
+  business outcome the finding names, through the public entry point, so the
+  finding's input fails on the mutant. Never write a test that asserts the
+  mutant's own behaviour, and never change the source line to get around the mutant.
+- When no input can tell the mutant from the code, add an entry under
+  `## Equivalent claims` in `build.md` instead. Each entry gives the finding's
+  number and round, why no input tells them apart, and whether that holds in
+  isolation or only for the current callers. The mutant reviewer judges each
+  claim in its next run. Never add an exclusion comment to the source, and never
+  mark that finding fixed.
+- A `[REASONED]` finding is fixed with the test it asks for.
+
+A claim answers only its own finding. Every other finding, from any review, still
+needs its fix, committed and pushed.
+
 ## Test
 
 Run only the tests that cover what you changed, never the full `checks.sh`. The gate
@@ -162,6 +182,11 @@ you didn't change anything.
   number, as `<n>. [x] [build] <criterion>: <evidence>`. Re-check each one this round and
   never copy a tick from an earlier round. `advance` refuses `build → gate` and
   `build → prose` while one is missing or marked `[ ]`.
+- Only when there is a claim, add a `## Equivalent claims` section between
+  `## Validation` and `## Log`, one numbered entry per finding, as under "Answer a
+  mutant review". With no claim, leave the heading out, and never write "None"
+  under it: any text under it counts as a claim, and a READY `build.md` with one
+  leaves build without a commit.
 - Write no line starting with `## Docs brief`: `advance` refuses it.
   Facts for the prose-writer go through `job brief-add`.
 

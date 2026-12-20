@@ -35,7 +35,7 @@ builder (models.builder)     → commits; the first push opens a draft PR "Close
 prose-writer (models.prose-writer) → only in a round with prose work (the first round it can run in a job with prose files, a round after a [prose] finding, new brief-add facts, a gate failure pinned on prose): writes them with the humanizer skill and only supported claims, ticks the [prose] criteria
 gate (script)        → checks.sh; a FAIL is a fix pass in the same round, no reviewers spawned: `job next` gives it to the
                        builder or the prose-writer, up to `max_fix_passes` passes, then needs-human
-reviewers (routing, surface_reviewers)   → code + spec + adversarial always, security on that surface, ux + ui only with a frontend;
+reviewers (routing, surface_reviewers)   → code + spec + adversarial always, mutant when routed and only in a job with tests, security on that surface, ux + ui only with a frontend;
                        parallel, WAIT FOR ALL; a [build] finding → builder, only [prose] findings → prose-writer; then gate → reviewers
                        (`job next` names each round's reviewers: all of them in round 1, fewer in a later round that changed only prose)
 approver (models.approver)      → APPROVE: PR ready, decision as PR comment, label labels.approved
