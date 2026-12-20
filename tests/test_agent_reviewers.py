@@ -204,6 +204,10 @@ class AgentTextTest(unittest.TestCase):
 
 
 MUTANT = SOURCE / ".claude/agents/reviewer-mutant.md"
+NUMBER = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|fifty|hundred)"
+# A cap written as a number in any common form: "at most 5", "never more than eight", "up to 10", "a cap of 3".
+CAP_NUMBER = re.compile(rf"(?i)\b(?:at most|more than|up to|maximum(?: of)?|max(?:imum)? is|cap(?: of| is)?|limit(?: of| is)?)"
+                        rf" `?{NUMBER}\b")
 
 
 class MutantAgentTest(unittest.TestCase):
@@ -256,7 +260,7 @@ class MutantAgentTest(unittest.TestCase):
     def test_cap_named_by_its_key_never_by_a_number(self):
         self.assertIn("at most `mutant.max_mutants` new mutants", self.flat)
         self.assertIn("`factory/config.json`", section(self.text, "## Plant mutants"))
-        self.assertIsNone(re.search(r"at most \d", self.flat))
+        self.assertEqual(CAP_NUMBER.findall(self.flat), [])
         self.assertIn("Replants and judged claims don't count against the cap.", self.flat)
 
     def test_later_mutants_stay_in_the_branch_diff(self):
