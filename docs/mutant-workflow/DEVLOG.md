@@ -73,3 +73,6 @@ Decisions made while building:
 - **A resolver round is found from `resolver-<k>.md`:** one newer than the last review, starting
   `RESOLVED <sha>`, lists the conflicted files the reviewer limits itself to.
 - **`[prose]` is never used by this lens,** since it never mutates prose. Every finding is `[build]`.
+- **Round 2:** the adversarial review showed the cap test let "never more than eight" through. It now
+  rejects a number after "at most", "more than", "up to", "maximum of", "cap of" or "limit of", in
+  digits or words.
