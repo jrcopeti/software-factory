@@ -7,6 +7,7 @@
     ".claude/agents/prose-writer.md",
     ".claude/agents/reviewer-adversarial.md",
     ".claude/agents/reviewer-code.md",
+    ".claude/agents/reviewer-mutant.md",
     ".claude/agents/reviewer-security.md",
     ".claude/agents/reviewer-spec.md",
     ".claude/agents/reviewer-ui.md",
