@@ -12,6 +12,7 @@ OWNERS = {"prose": [], "build": ["app.py"]}
 READ_ONLY_GH = (["pr", "list"], ["pr", "view"], ["issue", "view"])
 NO_OWNERS = f"{JOB} has no owners in job.json: it was specced before step 34, so reject it and file the issue again"
 PROSE_OWNERS = {"prose": ["README.md"], "build": ["app.py"]}
+PROSE_ONLY = {"prose": ["README.md"], "build": []}
 GATE = f"factory/bin/gate {JOB}"
 WHERE_I_RAN = f"\n## Where I ran\n.worktrees/{JOB}-adversarial\nRan: python3 -m unittest → OK\n"
 ADVERSARIAL_PASS = "VERDICT: PASS\n" + WHERE_I_RAN

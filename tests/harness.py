@@ -45,6 +45,12 @@ elif args[:2] == ["pr", "merge"]:
     json.dump(fx, open(os.path.join(d, "fixtures.json"), "w"))
 elif args[:2] == ["pr", "list"]:
     print(json.dumps(fx["pr_list"]))
+elif args[:2] == ["pr", "create"]:  # opens a PR numbered one past every known one
+    n = max([p["number"] for p in fx["pr_list"]] + [int(k) for k in fx["prs"]], default=0) + 1
+    url = "https://example.invalid/pull/" + str(n)
+    fx["pr_list"].append({{"number": n, "url": url}})
+    json.dump(fx, open(os.path.join(d, "fixtures.json"), "w"))
+    print(url)
 elif args[:2] == ["api", "user"]:
     print(fx["user"])
 elif args[:2] == ["api", "--paginate"]:

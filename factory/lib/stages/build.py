@@ -2,14 +2,15 @@
 
 import re
 
-from lib.owners import check_owners_route, prose_work, require_ticked, round_prose_files, start_prose, write_brief_add
+from lib.owners import (check_owners_route, check_owners_state, prose_work, require_ticked, round_prose_files,
+                        start_prose, write_brief_add)
 from lib.paths import round_base
 from lib.reports import first_line, section, section_in, unfenced, verdict
 from lib.reviews import fix_pin, fix_prompt, is_rerun, review_findings, start_rerun
-from lib.stages.shared import (build_prompt, earlier_round_files, escalate, feedback_round, pushed_refusal,
-                               written_this_round)
+from lib.stages.shared import (build_prompt, earlier_round_files, escalate, feedback_round, open_pr,
+                               pushed_refusal, written_this_round)
 from lib.store import job_dir, round_dir
-from lib.tools import BASE, Refused, ToolFailed, gh_json, git, require
+from lib.tools import BASE, Refused, ToolFailed, git, require
 
 
 def route(job):
@@ -51,7 +52,7 @@ def move(job, to):
                 start_rerun(job, "build")
         else:
             require(prose_work(job), f"no prose is needed this round: advance {job['id']} gate")
-        if not job["pr"]:
+        if builds_branch(job) and not job["pr"]:  # else the PR comes from prose
             pr = open_pr(job)
             job["pr"], job["pr_url"] = pr["number"], pr["url"]
         if to == "prose":
@@ -66,15 +67,17 @@ def move(job, to):
 
 def check_build_ready(job):
     """Whether a build may leave for gate or prose, read-only, reading the branch on origin with ls-remote;
-    returns owners.prose. advance and the route both call it."""
+    returns owners.prose. advance and the route both call it. Without builds_branch, no commit, push or PR is needed."""
     status = first_line(job_dir(job["id"]) / "build.md")
     require(status == "STATUS: READY", f"build.md starts with {status!r}, not STATUS: READY")
     require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
-    require(int(git(job, "rev-list", "--count", f"origin/{BASE}..HEAD").stdout) > 0,
-            f"{job['branch']} has no commits on top of origin/{BASE}")
-    pushed_refusal(job)
-    if not job["pr"]:
-        open_pr(job)
+    check_owners_state(job)
+    if builds_branch(job):
+        require(int(git(job, "rev-list", "--count", f"origin/{BASE}..HEAD").stdout) > 0,
+                f"{job['branch']} has no commits on top of origin/{BASE}")
+        pushed_refusal(job)
+        if not job["pr"]:
+            open_pr(job)
     edited = round_prose_files(job)
     require(not edited, f"the round's commits change prose files ({', '.join(edited)}): the builder must not edit them, "
                         f"so pass the facts with `job brief-add {job['id']} <path> <fact>` instead")
@@ -82,20 +85,26 @@ def check_build_ready(job):
     return check_owners_route(job)
 
 
-def open_pr(job):
-    """The one open PR from the job's branch, or refuse."""
-    prs = gh_json("pr", "list", "--head", job["branch"], "--state", "open", "--json", "number,url")
-    require(len(prs) == 1, f"expected one open PR from {job['branch']}, found {len(prs)}")
-    return prs[0]
+def builds_branch(job):
+    """Whether the build needs a pushed commit and an open PR: owners.build is set, or the builder committed this
+    round anyway, so the gate never judges an unpushed HEAD."""
+    return bool(job["owners"]["build"]) or committed_this_round(job)
+
+
+def committed_this_round(job):
+    return int(git(job, "rev-list", "--count", f"{round_base(job)}..HEAD").stdout) > 0
 
 
 def builder_ran(job, earlier):
-    """Whether this round's builder ran: a commit since the round began, or a READY build.md written after every
-    file in earlier with an unfenced numbered claim under `## Equivalent claims` for each of round n-1's mutant
-    findings, all `[SURVIVED]`, when that review was its only one at CHANGES and no feedback started this round."""
-    if int(git(job, "rev-list", "--count", f"{round_base(job)}..HEAD").stdout) > 0:
+    """Whether this round's builder ran: a commit since the round began, or a READY build.md written after every file
+    in earlier, alone for an empty owners.build, else with an unfenced numbered `## Equivalent claims` entry for each
+    of round n-1's mutant findings, all `[SURVIVED]`, when that review alone was at CHANGES and no feedback began n."""
+    if committed_this_round(job):
         return True
     b, n = job_dir(job["id"]) / "build.md", job["round"]
+    check_owners_state(job)
+    if not job["owners"]["build"]:
+        return first_line(b) == "STATUS: READY" and written_this_round(b, earlier)
     reviews = {p.name: verdict(p) for p in earlier_round_files(job, n) if re.fullmatch(r"review-.*\.md", p.name)}
     if not (first_line(b) == "STATUS: READY" and written_this_round(b, earlier)
             and reviews.pop("review-mutant.md", None) == "CHANGES"
