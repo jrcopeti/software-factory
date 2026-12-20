@@ -346,3 +346,55 @@ Decisions from the round:
 - No glossary term and no ADR. Old leftovers already on disk are out of scope, since there are none.
 - It changes `factory/lib/*` and `.claude/*`, so its job stops at `needs-human`. It has no order tie to the
   other steps.
+
+## 2026-12-20: step 8 smoke run, part one, and step 8a planned
+
+Two smoke issues, both at low risk, which routes `mutant` here on `sonnet`. Neither issue said anything about a
+weak test.
+
+**#416, a build job with tests (job 137, PR #418, merged by the factory).** The builder added
+`bullets(text, heading, limit=None)` to `smoke/reports.py` and eight tests. Before the gate, the owner cut
+`test_item_in_fence_left_out` down to `assertIsInstance(..., list)` and pushed that as its own commit, after
+checking by hand that a mutant which drops `unfenced(...)` then passes every test.
+
+- Round 1: `review-mutant.md` said `VERDICT: CHANGES`. It planted 10 mutants, 3 survived, and each survivor is a
+  `[build] [SURVIVED]` finding. The first is the planted gap, `section_in(unfenced(text), heading)` →
+  `section_in(text, heading)`. The other two are real gaps the builder's own tests had: an indented `- ` line and
+  a `-` with no space. The code, spec and adversarial reviews also flagged the weakened test.
+- Round 2: the builder restored the exact assertion and added two tests. `review-mutant.md` said `VERDICT: PASS`
+  and listed the three replanted mutants as killed. Done when 1 and 2 hold.
+- Cost and time. Each mutant review ran in about 26 seconds, at $0.084 for round 1 (10 mutants) and $0.086 for
+  round 2 (5 mutants). The adversarial review cost about the same, and the code and spec reviews cost about $0.05
+  to $0.06 each. The whole job came to $1.96 in 29 minutes, two gate runs of about three minutes each included.
+  The numbers come from the job's subagent transcripts, priced as `factory/lib/cost.py` does. At this size a
+  mutant review is cheap, so `mutant.max_mutants` stays as it is.
+
+Two things to read again in a larger job:
+
+- The review gives a mutant as `smoke/reports.py: <original> → <mutant>`, with no line number, though the plan
+  asks for `file:line`.
+- Round 2 planted two new `limit` mutants although no code line changed after round 1. The plan says later
+  rounds mutate only lines changed since the last review. Here it cost nothing and found nothing.
+
+**#417, a docs-only job (job 138, benched).** Its only file is `smoke/README.md`, a prose path, so `owners.build`
+is empty. The builder checked the `[build]` criteria, committed nothing and wrote READY, which is the right
+thing to do. But `check_build_ready` needs a commit on top of the base and an open PR before the prose stage,
+so `job next` named the builder again and again. No prose-only job can leave build today. `job reject` refuses a
+job in build, so the owner took the queue label off #417 and left the job folder as it is. Done when 3 waits.
+
+Step 8a fixes it. Decisions from the round:
+
+- The builder still runs on a prose-only job, because it checks the `[build]` criteria. When `owners.build` is
+  empty, build leaves with a READY `build.md` written this round and no commit.
+- `advance prose → gate` opens the draft PR when the job has none, after the prose-writer's commit. The script
+  does it, so the prose-writer stays a writer.
+- `job reject` from build is out of scope. It goes under Open.
+- The review of this plan PR found four gaps, now in the row. The builder never pushes the branch, so the
+  pushed check is skipped too. The commit check sits in `check_prose_ready`, which the route also calls, so a
+  prose round with no commit goes back to the prose-writer and never loops on a refused gate. A writer with
+  nothing to change writes BLOCKED. The PR step first looks up an open PR from the branch, so a retry after a
+  half-done move doesn't run `gh pr create` twice. `gh pr create` prints a URL, so the number is read back with
+  `gh pr list`, and the fake `gh` in `tests/harness.py` learns `pr create`.
+- `.claude/agents/builder.md` gets one line for a job with no build files.
+- No glossary term and no ADR: ADR 9's route table already has build → prose.
+- Step 8 stays `todo`. #417 runs again, from a fresh job folder, once 8a is merged.
