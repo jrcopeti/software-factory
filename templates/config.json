@@ -16,9 +16,17 @@
     "tests/*",
     "test/*",
     "*/tests/*",
+    "*/test/*",
+    "spec/*",
+    "*/__tests__/*",
+    "*Tests/*",
+    "test_*",
+    "*/test_*",
     "*_test.*",
     "*.test.*",
-    "*.spec.*"
+    "*.spec.*",
+    "*_spec.*",
+    "*Test.*"
   ],
   "frontend": false,
   "labels": {

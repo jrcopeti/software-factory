@@ -153,7 +153,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `conflicts.model` | `sonnet` | Model for that resolver |
 | `base_branch` | `main` | The branch PRs target |
 | `prose_paths` | empty | Globs, relative to the repo root, of public prose files such as the README; the builder never edits them, and the prose-writer writes the files in `owners.prose` (the spec's Docs brief plus any the builder adds with `job brief-add`) before the gate; a missing key means an empty list |
-| `test_paths` | `tests/*`, `test/*`, `*/tests/*`, `*_test.*`, `*.test.*`, `*.spec.*` | Globs of test files, matched as `protected_paths` is, so `*` also matches `/`; a routed `mutant` reviewer runs only in a job whose spec's files or branch diff match one, and a missing or empty list means no job has tests |
+| `test_paths` | `tests/*`, `test/*`, `*/tests/*`, `*/test/*`, `spec/*`, `*/__tests__/*`, `*Tests/*`, `test_*`, `*/test_*`, `*_test.*`, `*.test.*`, `*.spec.*`, `*_spec.*`, `*Test.*` | Globs of test files, matched as `protected_paths` is, so `*` also matches `/`; a routed `mutant` reviewer runs only in a job whose spec's files or branch diff match one, and a missing or empty list means no job has tests |
 | `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
 | `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
 | `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |

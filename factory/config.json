@@ -22,7 +22,8 @@
     "smoke/*.md"
   ],
   "test_paths": [
-    "tests/*"
+    "tests/*",
+    "smoke/test_*"
   ],
   "frontend": true,
   "labels": {
