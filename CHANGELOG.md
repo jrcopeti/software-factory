@@ -240,6 +240,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- A prose-only job leaves build with no commit, and the prose stage opens its draft PR
+  ([#421](https://github.com/jrcopeti/software-factory/pull/421)).
 - `build_prompt` reads review verdicts the way the review stage does, so a CHANGES review with other spacing gets the
   "address the reviews" prompt ([#404](https://github.com/jrcopeti/software-factory/pull/404)).
 - The UI and UX reviewers must open the page. A passing browser test is not a reason to skip it

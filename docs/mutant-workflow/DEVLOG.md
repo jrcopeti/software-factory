@@ -398,3 +398,18 @@ Step 8a fixes it. Decisions from the round:
 - `.claude/agents/builder.md` gets one line for a job with no build files.
 - No glossary term and no ADR: ADR 9's route table already has build → prose.
 - Step 8 stays `todo`. #417 runs again, from a fresh job folder, once 8a is merged.
+
+## 2026-12-20: step 8a, a prose-only job leaves build (#421)
+
+Built as the row says. When `owners.build` is empty, `check_build_ready` skips the commit, pushed and open-PR
+checks, `builder_ran` counts a READY `build.md` written this round, and `build.move` records no PR. A later
+round's build → gate keeps the PR the first prose round recorded. `check_prose_ready` now refuses a branch with no
+commit on top of the base, and `advance prose → gate` records the open PR, or runs `gh pr create --draft` with the
+spec's title and `Closes #<issue>` when none is open and reads the number back with `open_pr`. `open_pr` moved to
+`stages/shared.py`, since ADR 10 bars `prose.py` from importing `build.py`. The title and body go to `gh` as
+`--title=` and `--body=`, so a title can't be read as a flag. The fake `gh` learns `pr create`, and the builder
+prompt says what to do with an empty `owners.build`.
+
+The new tests in `tests/test_stage_build.py` and `tests/test_stage_prose.py` fail on the old code and pass on the
+new; the gate and the reviews come next. Open: a prose-only job blocked in its first prose round and later sent
+build → gate reaches the gate with no PR.
