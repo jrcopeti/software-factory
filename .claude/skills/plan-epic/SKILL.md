@@ -18,18 +18,20 @@ the two match. The factory starts only when the owner says `/factory run`.
 1. **Grill with docs.** Read `factory/conventions.md` and the project's docs (for example
    `AGENTS.md` and `docs/`), then call the Skill tool twice, for `mattpocock-skills:grilling` and
    `mattpocock-skills:domain-modeling` (together they are `grill-with-docs`). Grill until the
-   design tree is empty. **Ask** the owner to confirm the shared understanding. Done when the
+   design tree is empty. **Ask** the owner for the epic's prefix: three capital letters that no
+   other `docs/*/PLAN.md` uses. **Ask** the owner to confirm the shared understanding. Done when the
    owner says yes and the glossary and ADRs from the grill are written.
 
 2. **Write PLAN.md and DEVLOG.md.** Branch off a fresh base branch (`<base>` is `base_branch` in
    `factory/config.json`): `git checkout <base> && git pull && git checkout -b docs/<topic>-plan`.
    Follow the Plan and devlog section of `factory/conventions.md`. Write the Steps table in
-   exactly this shape, one row per step, each step small enough for one PR:
+   exactly this shape, one row per step, each step small enough for one PR, with the epic's prefix
+   in every row:
 
    ```markdown
-   | # | Step | Description | Done when | Not done | Status |
+   | Prefix | # | Step | Description | Done when | Status |
    |---|---|---|---|---|---|
-   | 1 | Name | (a) **name**: imperative text<br>(b) **name**: imperative text | (a) a check someone else can run<br>(b) another check | | todo |
+   | ABC | 1 | Name | <ol><li>**name**: imperative text</li><li>**name**: imperative text</li></ol> | <ol><li>a check someone else can run</li><li>another check</li></ol> | todo |
    ```
 
    The DEVLOG starts with one dated entry: the grill and the decisions it made. Done when

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from lib.config import BIN, CONFIG
 from lib.conflicts import (BASE_MARKER, CLOSE_MARKER, OPEN_MARKER, Unresolvable, conflict_hunks, count_conflicted_lines,
-                           count_marker_lines, fence, resolve_appends, resolve_rows)
+                           count_marker_lines, fence, resolve_appends, resolve_rows, table_header)
 from lib.stages.machine import advance, hand_to_owner, route_next
 from lib.stages.shared import sync
 from lib.store import check_conflicts, save
@@ -63,7 +63,7 @@ def resolve_conflicts(job, files):
                 continue
             _, ancestor, ours, theirs = part
             if Path(name).name == "PLAN.md":
-                lines = resolve_rows(name, ancestor, ours, theirs)
+                lines = resolve_rows(name, table_header(text), ancestor, ours, theirs)
             else:
                 lines = resolve_appends(name, ancestor, ours, theirs)
             text += lines

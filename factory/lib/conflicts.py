@@ -3,7 +3,8 @@
 import re
 
 
-STEP_ROW = re.compile(r"^\|\s*([^|\s][^|]*?)\s*\|")
+PIPE = re.compile(r"(?<!\\)\|")
+SEPARATOR = re.compile(r"^\|\s*-")
 STEP_NUMBER = re.compile(r"^(\d+)([a-z]*)$")
 
 
@@ -50,18 +51,36 @@ def step_order(key):
     return (int(m.group(1)), m.group(2)) if m else None
 
 
-def resolve_rows(name, ancestor, ours, theirs):
-    """PLAN: Steps-table rows from both sides, matched by step number."""
+def cells(line):
+    return [c.strip() for c in PIPE.split(line.strip())[1:-1]]
+
+
+def table_header(lines):
+    """The last line that starts with | and is directly followed by a separator row, or None."""
+    for i in range(len(lines) - 2, -1, -1):
+        if lines[i].startswith("|") and SEPARATOR.match(lines[i + 1]):
+            return lines[i]
+    return None
+
+
+def resolve_rows(name, header, ancestor, ours, theirs):
+    """PLAN: Steps-table rows from both sides, matched by the cell under the header's # column."""
+    if header is None:
+        raise Unresolvable(f"a conflicted hunk in {name} has no table header above it")
+    head = cells(header)
+    if "#" not in head:
+        raise Unresolvable(f"the table above a conflicted hunk in {name} has no # column: {header.strip()!r}")
+    col = head.index("#")
     sides = {}
     for label, lines in (("ancestor", ancestor), ("ours", ours), ("theirs", theirs)):
         rows = {}
         for line in lines:
             bare = line.rstrip("\r\n")
-            m = STEP_ROW.match(bare)
-            if not bare.strip() or not m or m.group(1) in rows:
+            row = cells(bare) if bare.startswith("|") else []
+            if len(row) <= col or not row[col] or row[col] in rows:
                 raise Unresolvable(f"a conflicted hunk in {name} has a line that isn't a Steps-table row "
                                    f"with its own step number: {bare!r}")
-            rows[m.group(1)] = line
+            rows[row[col]] = line
         sides[label] = rows
     base, mine, theirs_rows = sides["ancestor"], sides["ours"], sides["theirs"]
     order = list(base)

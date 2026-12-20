@@ -1230,3 +1230,10 @@ At the owner's request, after #293 merged, this repo's `factory/config.json` lis
 passes a new file under a protected path, so the approver now escalates a new workflow or hook instead
 of `job advance approved` refusing it, and `preflight` no longer warns about `.github/*`. This closes
 the owner's item for step 36.
+
+## 2026-12-20: step 35, items left open (moved from PLAN.md)
+
+PFX-1 (`docs/prefix-epic/PLAN.md`, step 1) removed the Not done column from the Steps table. Step 35 (#287) was
+the only step with a filled cell, so its text moves here unchanged:
+
+output of passing shards is not printed; a test that leaves a child process running holds the runner until the child exits; a `FACTORY_TEST_JOBS` that is not a number fails with a traceback; with `PYTHONIOENCODING=ascii` a failing test's traceback is lost (the exit code is right); `tests/run.py` is not on `escalate_paths` or `protected_paths` yet, which is the owner's change

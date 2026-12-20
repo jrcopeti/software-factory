@@ -60,3 +60,33 @@ The code review of the plan found ten problems, all fixed before the PR:
   pass as written were reworded.
 
 No ADR: the table and the names are easy to change back.
+
+## 2026-12-20: step 1, plan table with an epic prefix (#388)
+
+Built step 1 in one PR, as the plan's "One table shape" decision asks:
+
+- The conventions, both planning skills and the builder describe the table Prefix, #, Step,
+  Description, Done when, Status, with one `<ol>` per list cell and no Not done column. plan-epic
+  asks the owner for the prefix in its grill, and add-step copies it from the plan's rows.
+- `.claude/skills/plan-epic/scripts/convert-table.py` rewrites a plan's Steps table in place. It
+  ran on all seven plans with BRN, EXT, JOB, MUT, PFX, PRW and TST. Before that, each plan's
+  Steps table was saved under `tests/fixtures/plans/`, and a test converts each fixture and compares
+  every cell, list markup aside. A second run changes nothing.
+- `sync-issues.py` reads only the new table, titles issues `<PREFIX>-<#>-<Name>` and writes each
+  `<li>` as a line of a numbered list. It stops on a bad prefix, two prefixes in one plan, a prefix
+  another plan uses, a Not done column or no Prefix column, and names the converter for the last two.
+  A dry run on each plan prints `update` lines with the new titles and no `create` line.
+- In a conflict hunk, `resolve_rows` keys a row by the cell under the `#` column. A hunk holds only
+  rows, so `syncbase.py` passes in the nearest table header above it: the last line of the text so
+  far that starts with `|` and is followed by a separator row. With no such header, or no `#` cell
+  in it, the hunk refuses.
+- EXT-35's Not done text moved, unchanged, to a new entry at the end of the extraction DEVLOG
+  before its cell was emptied and the fixtures were saved.
+
+Extraction step 2's Done when has no `(a)`: it opens with a sentence and then `(b)`, so the
+converter leaves that cell as it is. The name check in `tests/test_agent_reviewers.py` now allows
+the extraction fixture, which copies the extraction plan's history.
+Review found that the converter wrote a CRLF plan back with LF endings, and that `sync-issues.py`
+silently dropped or garbled items on an unclosed `<li>`, text between items or a nested `<ol>`. The
+converter now keeps each line's ending, and `sync-issues.py` stops on any list markup other than one
+`<ol>` of closed `<li>` items.

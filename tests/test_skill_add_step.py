@@ -176,9 +176,10 @@ class NextNumberTest(unittest.TestCase):
         self.ok(plan)
         self.assertEqual(plan.read_text(), before)
 
-    def test_six_column_plan(self):
-        rows = "".join(f"| {n} | S{n} | Do it. | it works | | todo |\n" for n in ("1", "2"))
-        head = "| # | Step | Description | Done when | Not done | Status |\n| - | - | - | - | - | - |\n"
+    def test_prefix_table_plan(self):
+        rows = "".join(f"| ABC | {n} | S{n} | <ol><li>Do it.</li></ol> | <ol><li>it works</li></ol> | todo |\n"
+                       for n in ("1", "2"))
+        head = "| Prefix | # | Step | Description | Done when | Status |\n|---|---|---|---|---|---|\n"
         path = self.plan(body="# Plan\n\n## Steps\n\n" + head + rows)
         self.assertEqual(self.ok(path), ("3", "2"))
         self.assertEqual(self.ok(path, "--extends", "1"), ("1a", "1"))
@@ -186,7 +187,7 @@ class NextNumberTest(unittest.TestCase):
 
 class SixColumnHeaderTest(unittest.TestCase):
     def test_header_is_shared(self):
-        header = "| # | Step | Description | Done when | Not done | Status |"
+        header = "| Prefix | # | Step | Description | Done when | Status |"
         for rel in ("factory/conventions.md", ".claude/skills/plan-epic/SKILL.md", SKILL):
             self.assertIn(header, (SOURCE / rel).read_text(), rel)
 

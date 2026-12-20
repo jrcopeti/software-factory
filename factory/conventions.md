@@ -30,22 +30,21 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
 - The Steps table has one row per step, each small enough for one PR:
 
   ```markdown
-  | # | Step | Description | Done when | Not done | Status |
+  | Prefix | # | Step | Description | Done when | Status |
   |---|---|---|---|---|---|
-  | 1 | Name | (a) **name**: imperative text<br>(b) **name**: imperative text | (a) a check someone else can run<br>(b) another check | | todo |
+  | ABC | 1 | Name | <ol><li>**name**: imperative text</li><li>**name**: imperative text</li></ol> | <ol><li>a check someone else can run</li><li>another check</li></ol> | todo |
   ```
 
+- Prefix is three capital letters that stand for the epic. It is the same in every row of a plan
+  and different in every plan.
+- A step is named `<PREFIX>-<#>`, as in `PRW-23`.
 - Step is the step's name as plain text: no `**`, no trailing colon, one line.
-- Description starts straight with the list: one lettered bullet per piece of work,
-  counting up (`(a) **name**: imperative text`, `(b) **name**: imperative text`, and so on). A cell
-  is one line, so the bullets are separated by `<br>`.
-- Done when is lettered bullets too, `(a) <a check someone else can run>`, one per check,
-  separated by `<br>`. Never one run-on sentence.
-- Not done is empty unless part of the step was left undone. Then it holds a lettered list
-  `(a) <what>: <why>; <the follow-up, proposed in the PR description>`. The builder fills it when
-  it sets Status to done.
-- `sync-issues.py` still reads an older four-column table (no Description or Not done),
-  where the Step cell is `**Name:** description`.
+- Description holds one `<ol>` with one `<li>` per piece of work, each item
+  `**name**: imperative text`. A cell is one line, and GitHub numbers the items.
+- Done when holds one `<ol>` too, with one `<li>` per check someone else can run. Never one
+  run-on sentence.
+- A builder that leaves part of a step undone says so in `build.md` and in the PR description,
+  where it proposes the follow-up.
 - Status is `todo` or `done <date> (#<pr>)`.
 - A `|` inside a cell, even inside backticks (`` `VERDICT: PASS \| CHANGES` ``), is written `\|`.
   Unescaped, it splits the cell and `sync-issues.py` rejects the row.
