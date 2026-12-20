@@ -285,13 +285,18 @@ class DashboardChipsTest(unittest.TestCase):
     def test_round_order_has_review_spec_after_review_code(self):
         self.assertIn("'review-code', 'review-spec',", self.HTML)
 
+    def test_mutant_chip_is_mut_and_its_review_follows_adversarial(self):
+        short = re.search(r"const SHORT = \{(.*?)\}", self.HTML).group(1)
+        self.assertIn("mutant: 'mut'", short)
+        self.assertIn("'review-adversarial', 'review-mutant',", self.HTML)
+
     def test_chip_classes_for_every_verdict(self):
         for cls in ("PASS", "CHANGES", "FAIL", "wait"):
             self.assertIn(f".chip.{cls}", self.HTML)
 
 
 class DashboardColumnWidthTest(unittest.TestCase):
-    """Columns keep 335px above 640px; text pins, as the repo has no browser runner."""
+    """Columns keep 360px above 640px; text pins, as the repo has no browser runner."""
 
     def setUp(self):
         self.src = HTML.read_text()
@@ -300,11 +305,11 @@ class DashboardColumnWidthTest(unittest.TestCase):
     def rule(self, selector, src=None):
         return re.search(r"\n\s*" + re.escape(selector) + r" \{(.*?)\}", src or self.src, re.S).group(1)
 
-    def test_board_columns_keep_335px_and_scroll_sideways(self):
+    def test_board_columns_keep_360px_and_scroll_sideways(self):
         board = self.rule(".board")
-        self.assertIn("repeat(7, minmax(335px, 1fr))", board)
+        self.assertIn("repeat(7, minmax(360px, 1fr))", board)
         self.assertIn("overflow-x: auto", board)
-        self.assertIn("min-width: 335px", self.rule(".col"))
+        self.assertIn("min-width: 360px", self.rule(".col"))
 
     def test_the_four_column_wrap_is_gone(self):
         self.assertNotIn("max-width: 1100px", self.src)
@@ -312,7 +317,7 @@ class DashboardColumnWidthTest(unittest.TestCase):
     def test_phone_width_is_one_column_with_no_minimum_and_no_arrows(self):
         board = self.rule(".board", self.phone)
         self.assertIn("grid-template-columns: minmax(0, 1fr)", board)
-        self.assertNotIn("335px", board)
+        self.assertNotIn("360px", board)
         self.assertIn("min-width: 0", self.rule(".col, .card", self.phone))
         self.assertIn("display: none", self.rule(".col-head::after", self.phone))
 

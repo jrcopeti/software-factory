@@ -83,6 +83,27 @@ Decisions made while building:
   counts a mutant review with no section, or with neither line form, as malformed, and the step 1 row
   in the plan says so.
 
+## 2026-12-20: step 6, dashboard and the orchestrator's text (#394)
+
+The dashboard labels the mutant reviewer's chip `mut` (`SHORT`) and ranks `review-mutant.md` right
+after `review-adversarial.md` in the drawer (`ROUND_ORDER`). The `.board` column minimum and `.col`'s
+`min-width` went from 335px to 360px, and the phone rule is unchanged. The `007-approve` fixture now
+routes all seven reviewers and has a PASS review from each in round 1, so the board gets no new card.
+The factory skill's reviewer line names `mutant`: it runs when routed and only in a job with tests.
+Text tests in `tests/test_dashboard.py` pin the label, the order and the 360px width, and a new
+browser test checks the fixture's round row at a 1280x800 viewport.
+
+Decisions made while building:
+
+- **335px already fit, with about 0.02px to spare,** on the spec's measurement (macOS, 1280px
+  viewport). A test that only checks the chips share one vertical offset would pass with the width
+  reverted, so the plan's second Done when could not hold.
+- **So the browser test also asks for 16px of spare width** in the row, measured from a hidden
+  max-content clone of the row in the same card. That is about 5% of the row, room for a slightly
+  wider monospace font.
+- **360px** is the smallest round value that clears that margin. With 335px put back, the test fails:
+  the row needs 304.5px of its 309px.
+
 ## 2026-12-20: step 5, the builder answers a survivor (#393)
 
 `.claude/agents/builder.md` has a new "Answer a mutant review" section. A `[SURVIVED]` finding gets a
