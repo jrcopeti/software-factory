@@ -213,3 +213,38 @@ README rows. Code reviews and adversarial reviews ran over three rounds. Decisio
   per glob of the README's `test_paths` row, one for the cap row, and one for `factory/project.md`'s
   test-module naming rule.
 - **A test holds `factory/config.json` unrouted.** Step 7 removes it when it routes `mutant`.
+
+## 2026-12-20: steps 5b and 5c added, follow-ups to 5a
+
+Added after step 5a merged (#398). An adversarial pass on 5a's `builder_ran`, run outside the factory,
+and the round 2 and 3 code reviews found two things the step left open. They are split into two steps,
+one concern each.
+
+**5b, one verdict reader.** Six places in `factory/lib` read a review's verdict line. Five used
+`VERDICT:\s*(PASS|CHANGES)`, and `build_prompt` matched `VERDICT: CHANGES` exactly. This drift caused
+5a's round 3 bug, where a valid claim round looped back to the builder. Decisions:
+- `verdict(path)` moves to `factory/lib/reports.py`, beside `first_line`. `reports.py` imports nothing
+  from the factory, so every caller can use it without a cycle.
+- Every reader in `factory/lib` calls it. `build_prompt` then sees a spaced CHANGES review and gives the
+  builder the "Address every VERDICT: CHANGES" prompt in place of the bare one.
+- `factory/dashboard.html` keeps its own JS match: it is another language and also reads `GATE:` lines.
+- No existing test changes, which is what shows the rest is a pure refactor.
+
+**5c, claims answer every survivor.** Two cases 5a's criteria never decided:
+- One claim let every other mutant finding skip the builder, against `builder.md`'s "a claim answers
+  only its own finding". The unanswered finding came back a round later, at the cost of a gate run
+  and a review round.
+- A numbered line inside a code fence under `## Equivalent claims` counted as a claim, because the
+  claim regex ran before `unfenced()`.
+
+Decisions:
+- Claims count only when every round n-1 mutant finding is `[SURVIVED]` and there are at least as many
+  numbered claims as findings. A `[REASONED]` finding always needs its test.
+- Claims are still not matched to finding numbers, as step 5 decided. The mutant reviewer judges each
+  claim in its next run, so a fixed `Round <r>, finding <n>:` form would add a format contract for little.
+- `1)` and indented numbering stay unsupported. The builder is told to write numbered entries, and
+  neither form has been seen.
+- 5c needs 5b, because both change `builder_ran`.
+
+Neither step is urgent: in both cases the mutant reviewer catches the gap in the next round, so nothing
+bad merges. They save wasted rounds and early escalations.
