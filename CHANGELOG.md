@@ -60,6 +60,10 @@ under Upgrading. Each entry links to the pull request that made it.
   2, so remove any hook of your own that calls it ([#339](https://github.com/jrcopeti/software-factory/pull/339)).
 - After updating, `job feedback` refuses an `approved` job whose folder holds only `decision.md`, so finish or reject
   such jobs before you update. There is no migration ([#381](https://github.com/jrcopeti/software-factory/pull/381)).
+- After updating, convert each `docs/*/PLAN.md` with
+  `.claude/skills/plan-epic/scripts/convert-table.py <plan> <PREFIX>`, where `<PREFIX>` is three capital letters that no
+  other plan uses, because `sync-issues.py` refuses the old table. Move any filled Not done cell out of the plan first:
+  the script refuses one ([#388](https://github.com/jrcopeti/software-factory/pull/388)).
 
 ### Added
 
@@ -75,6 +79,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- A plan's Steps table is Prefix, #, Step, Description, Done when, Status. Description and Done when each hold one
+  `<ol>` with one `<li>` per item, and the Not done column is gone. `sync-issues.py` reads only this table and titles an
+  issue `<PREFIX>-<#>-<Name>`. The new `.claude/skills/plan-epic/scripts/convert-table.py` converts a plan in the old
+  table ([#388](https://github.com/jrcopeti/software-factory/pull/388)).
 - The approver writes one `decision-<round>.md` per round and no `decision.md`. The approve stage reads only the
   current round's file, and `job feedback` and `job resolve-check` no longer rename it
   ([#381](https://github.com/jrcopeti/software-factory/pull/381)).
