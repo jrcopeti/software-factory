@@ -420,10 +420,13 @@ class RepoTest(unittest.TestCase):
             others = {model for name, model in template["routing"][risk].items() if name != "mutant"}
             self.assertEqual(others, {template["routing"][risk]["mutant"]}, risk)
 
-    def test_this_repo_does_not_route_mutant_yet(self):
-        """Step MUT 7 routes it here: that step removes this test."""
+    def test_this_repo_routes_mutant_at_every_risk_beside_the_others(self):
         config = json.loads((SOURCE / "factory/config.json").read_text())
-        self.assertEqual([r for r, reviewers in config["routing"].items() if "mutant" in reviewers], [])
+        routed = [risk for risk, reviewers in config["routing"].items() if "mutant" in reviewers]
+        self.assertEqual(routed, ["low", "medium", "high"])
+        for risk in routed:
+            others = {model for name, model in config["routing"][risk].items() if name != "mutant"}
+            self.assertEqual(others, {config["routing"][risk]["mutant"]}, risk)
 
 if __name__ == "__main__":
     unittest.main()

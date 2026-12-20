@@ -152,6 +152,7 @@ class Env(unittest.TestCase):
         config.pop("brain", None)
         config["frontend"] = False
         config.pop("pr_body", None)
+        config["routing"] = json.loads((SOURCE / "templates" / "config.json").read_text())["routing"]
         path.write_text(json.dumps(config, indent=2) + "\n")
         self.set_checks(0)
         (self.repo / ".githooks").mkdir()
