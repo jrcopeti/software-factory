@@ -24,7 +24,7 @@ class BuilderMutantAnswerTest(unittest.TestCase):
 
     def test_an_equivalent_mutant_gets_a_claim_and_no_exclusion_comment(self):
         rule = self.rule("When no input can tell the mutant from the code")
-        self.assertIn("`## Equivalent claims` in `build.md`", rule)
+        self.assertIn("add a numbered entry under `## Equivalent claims` in `build.md`", rule)
         self.assertIn("finding's number and round", rule)
         self.assertIn("why no input tells them apart", rule)
         self.assertIn("in isolation or only for the current callers", rule)
@@ -36,11 +36,15 @@ class BuilderMutantAnswerTest(unittest.TestCase):
 
     def test_claims_go_before_the_log_only_with_a_claim_and_never_as_template_text(self):
         template = self.builder.split("```markdown\nSTATUS: READY", 1)[1].split("```", 1)[0]
-        self.assertNotIn("## Equivalent claims", template)  # copied placeholder text would count as a claim
+        self.assertNotIn("## Equivalent claims", template)
         self.assertIn("Only when there is a claim, add a `## Equivalent claims` section between `## Validation` and "
                       "`## Log`", self.flat)
-        self.assertIn('With no claim, leave the heading out, and never write "None" under it: any text under it counts '
-                      "as a claim", self.flat)
+        self.assertIn('With no claim, leave the heading out, and never write "None" under it.', self.flat)
+        self.assertNotIn("any text under it counts", self.flat)
+
+    def test_only_numbered_claims_leave_build_and_only_when_the_mutant_alone_asked(self):
+        self.assertIn("Only numbered entries count as claims. A READY `build.md` with one leaves build without a commit "
+                      "only when the mutant review was the only review that asked for changes", self.flat)
 
     def test_a_claim_answers_only_its_own_finding(self):
         self.assertIn("A claim answers only its own finding. Every other finding, from any review, still needs its fix, "

@@ -3,9 +3,12 @@
 import os
 import unittest
 
-from tests.stage_env import BRANCH, GATE, JOB, NO_OWNERS, PROSE_OWNERS, NextEnv, RouteEnv
+from tests.stage_env import ADVERSARIAL_PASS, BRANCH, GATE, JOB, NO_OWNERS, PROSE_OWNERS, ROUTED, NextEnv, RouteEnv
 
 CLAIM = "## Equivalent claims\n1. Round 1, finding 1: no input tells `<` from `<=` here, in isolation.\n"
+WITH_MUTANT = {"reviewers": {**ROUTED["reviewers"], "mutant": "sonnet"}}
+MUTANT_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] [SURVIVED] `<` to `<=` survives\n\n## Where I ran\nRan: mutmut\n"
+CODE_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] fix it\n"
 
 
 class BuildNextTest(NextEnv):
@@ -62,26 +65,94 @@ class BuildNextTest(NextEnv):
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.assert_next("build", "builder", "<header> Build round 1.")
 
+    def mutant_reviews(self, n, code="VERDICT: PASS\n", mutant=MUTANT_CHANGES):
+        """Round n's reviews, the mutant's at CHANGES unless told otherwise, written in its review stage."""
+        self.write(f"round-{n}/review-mutant.md", mutant)
+        self.write(f"round-{n}/review-code.md", code)
+        self.write(f"round-{n}/review-adversarial.md", ADVERSARIAL_PASS)
+
+    def after_mutant_review(self, code="VERDICT: PASS\n", mutant=MUTANT_CHANGES, agents=WITH_MUTANT, **extra):
+        """Round 2 of build with no commit yet, after round 1's reviews; extra names more review files."""
+        self.at("review", pr=5, agents=agents)
+        self.mutant_reviews(1, code, mutant)
+        for name, text in extra.items():
+            self.write(f"round-1/review-{name}.md", text)
+        self.ok("advance", JOB, "build")
+
     def test_build_answered_only_by_an_equivalent_claim_goes_to_the_gate(self):
-        self.at("build")
-        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.after_mutant_review()
         self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
         self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
 
     def test_build_with_no_commit_and_an_empty_equivalent_claims_section_runs_the_builder(self):
-        self.at("build")
-        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.after_mutant_review()
         self.write("build.md", "STATUS: READY\n\n# Build\n\n## Equivalent claims\n\n## Log\n")
-        self.assert_next("build", "builder", "<header> Build round 1.")
-
-    def test_build_with_no_commit_and_a_claim_from_an_earlier_round_runs_the_builder(self):
-        self.changes(1)
-        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
-        os.utime(self.d / "build.md", (0, 0))  # written before round 1's reviews
-        self.assertEqual(self.job("advance", JOB, "build").returncode, 0)
-        self.write_job(**{**self.job_state(), "round_head": self.head()})
         self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
                                              "every VERDICT: CHANGES, push, and update build.md for round 2.")
+
+    def test_build_with_no_commit_and_a_claim_from_an_earlier_round_runs_the_builder(self):
+        self.at("review", pr=5, agents=WITH_MUTANT)
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
+        os.utime(self.d / "build.md", (0, 0))  # written before round 1's reviews
+        self.mutant_reviews(1)
+        self.ok("advance", JOB, "build")
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
+
+    def test_build_with_no_commit_and_only_none_under_equivalent_claims_runs_the_builder(self):
+        self.after_mutant_review()
+        self.write("build.md", "STATUS: READY\n\n# Build\n\n## Equivalent claims\nNone.\n\n## Log\n")
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
+
+    def test_build_with_no_commit_and_a_claim_when_the_code_review_asked_too_runs_the_builder(self):
+        self.after_mutant_review(code=CODE_CHANGES)
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
+
+    def test_build_with_no_commit_and_a_claim_when_another_review_has_no_verdict_runs_the_builder(self):
+        self.after_mutant_review()
+        self.write("round-1/review-code.md", "Looked at it.\n")  # the review stage itself never passes this
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
+
+    def test_build_with_no_commit_and_a_claim_when_only_another_review_asked_runs_the_builder(self):
+        self.after_mutant_review(code=CODE_CHANGES, mutant="VERDICT: PASS\n\n## Where I ran\nRan: mutmut\n")
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
+
+    def test_build_with_no_commit_and_a_claim_when_every_other_review_passed_goes_to_the_gate(self):
+        agents = {"reviewers": {**WITH_MUTANT["reviewers"], "spec": "sonnet"}}
+        self.after_mutant_review(agents=agents, spec="VERDICT: PASS\n")
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_build_with_no_commit_and_a_claim_when_verdicts_have_the_spacing_reviews_allow_goes_to_the_gate(self):
+        self.after_mutant_review(code="VERDICT:PASS\n", mutant=MUTANT_CHANGES.replace("VERDICT: ", "VERDICT:  ", 1))
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_build_with_no_commit_and_a_claim_right_after_feedback_runs_the_builder(self):
+        self.at("needs-human", pr=5, agents=WITH_MUTANT)
+        self.mutant_reviews(1)
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.ok("feedback", JOB, stdin="Ship it as is.\n")
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
+        self.assert_next("build", "builder", "<header> Build round 2. The user gave feedback: read feedback-1.md "
+                                             "and address it, push, and update build.md for round 2.")
+
+    def test_build_with_no_commit_and_a_claim_two_rounds_after_feedback_goes_to_the_gate(self):
+        self.at("needs-human", pr=5, agents=WITH_MUTANT)
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.ok("feedback", JOB, stdin="Rename it.\n")
+        self.write_job(**{**self.job_state(), "stage": "review"})
+        self.mutant_reviews(2)
+        self.ok("advance", JOB, "build")
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
 
     def test_build_fix_round_after_review_changes_runs_the_builder(self):
         self.changes(1)

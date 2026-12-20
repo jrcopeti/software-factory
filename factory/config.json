@@ -68,23 +68,23 @@
       "adversarial": "sonnet"
     },
     "medium": {
-      "code": "sonnet",
-      "spec": "sonnet",
-      "adversarial": "sonnet"
+      "code": "opus",
+      "spec": "opus",
+      "adversarial": "opus"
     },
     "high": {
-      "code": "sonnet",
-      "spec": "sonnet",
-      "adversarial": "sonnet"
+      "code": "opus",
+      "spec": "opus",
+      "adversarial": "opus"
     }
   },
   "surface_reviewers": {
     "ui": {
-      "ux": "sonnet",
-      "ui": "sonnet"
+      "ux": "opus",
+      "ui": "opus"
     },
     "security": {
-      "security": "sonnet"
+      "security": "opus"
     }
   },
   "mutant": {

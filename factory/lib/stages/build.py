@@ -1,10 +1,13 @@
 """The build stage: its route, its moves and the checks before gate or prose."""
 
+import re
+
 from lib.owners import check_owners_route, prose_work, require_ticked, round_prose_files, start_prose, write_brief_add
 from lib.paths import round_base
 from lib.reports import first_line, section
 from lib.reviews import fix_pin, fix_prompt, is_rerun, start_rerun
-from lib.stages.shared import build_prompt, earlier_round_files, escalate, pushed_refusal, written_this_round
+from lib.stages.shared import (build_prompt, earlier_round_files, escalate, feedback_round, pushed_refusal,
+                               written_this_round)
 from lib.store import job_dir, round_dir
 from lib.tools import BASE, Refused, ToolFailed, gh_json, git, require
 
@@ -87,9 +90,20 @@ def open_pr(job):
 
 
 def builder_ran(job, earlier):
-    """Whether this round's builder ran: the branch has a commit since the round began, or build.md is READY,
-    written after every file in earlier and has an entry under `## Equivalent claims`."""
+    """Whether this round's builder ran: a commit since the round began, or a READY build.md written after every
+    file in earlier with a numbered entry under `## Equivalent claims`, when round n-1's mutant review was its
+    only review at CHANGES and the owner's feedback didn't start this round."""
     if int(git(job, "rev-list", "--count", f"{round_base(job)}..HEAD").stdout) > 0:
         return True
-    b = job_dir(job["id"]) / "build.md"
-    return first_line(b) == "STATUS: READY" and written_this_round(b, earlier) and bool(section(b, "Equivalent claims"))
+    b, n = job_dir(job["id"]) / "build.md", job["round"]
+    reviews = {p.name: verdict(p) for p in earlier_round_files(job, n) if re.fullmatch(r"review-.*\.md", p.name)}
+    return (first_line(b) == "STATUS: READY" and written_this_round(b, earlier)
+            and bool(re.search(r"^\d+\. ", section(b, "Equivalent claims") or "", re.M))
+            and reviews.pop("review-mutant.md", None) == "CHANGES"
+            and all(v == "PASS" for v in reviews.values()) and not feedback_round(job, n))
+
+
+def verdict(path):
+    """A review's PASS or CHANGES, read the way the review stage reads it, else None."""
+    m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", first_line(path) or "")
+    return m and m.group(1)

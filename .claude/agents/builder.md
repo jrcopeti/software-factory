@@ -86,7 +86,7 @@ each of its `[build]` findings this way:
   business outcome the finding names, through the public entry point, so the
   finding's input fails on the mutant. Never write a test that asserts the
   mutant's own behaviour, and never change the source line to get around the mutant.
-- When no input can tell the mutant from the code, add an entry under
+- When no input can tell the mutant from the code, add a numbered entry under
   `## Equivalent claims` in `build.md` instead. Each entry gives the finding's
   number and round, why no input tells them apart, and whether that holds in
   isolation or only for the current callers. The mutant reviewer judges each
@@ -185,8 +185,9 @@ you didn't change anything.
 - Only when there is a claim, add a `## Equivalent claims` section between
   `## Validation` and `## Log`, one numbered entry per finding, as under "Answer a
   mutant review". With no claim, leave the heading out, and never write "None"
-  under it: any text under it counts as a claim, and a READY `build.md` with one
-  leaves build without a commit.
+  under it. Only numbered entries count as claims. A READY `build.md` with one
+  leaves build without a commit only when the mutant review was the only review
+  that asked for changes and the owner's feedback didn't start the round.
 - Write no line starting with `## Docs brief`: `advance` refuses it.
   Facts for the prose-writer go through `job brief-add`.
 
