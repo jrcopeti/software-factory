@@ -245,6 +245,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- A corrupt `job.json` stops `job` commands with a message naming the file, not a traceback
+  ([#445](https://github.com/jrcopeti/software-factory/pull/445)).
 - A prose-only job leaves build with no commit, and the prose stage opens its draft PR
   ([#421](https://github.com/jrcopeti/software-factory/pull/421)).
 - `build_prompt` reads review verdicts the way the review stage does, so a CHANGES review with other spacing gets the

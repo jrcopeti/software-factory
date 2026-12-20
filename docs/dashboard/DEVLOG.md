@@ -189,3 +189,18 @@ those PRs.
 
 A third finding needs no step: the dashboard tests fail when `GIT_DIR` is set. They did on `origin/main`
 too, no hook or CI run sets it, and `tests/test_preflight.py` already sets it where it matters.
+
+## 2026-12-20: Step 8a, a corrupt job.json is refused (#445)
+
+`load()` in `factory/lib/store.py` now refuses a `job.json` it can't read or parse, or that isn't a JSON
+object. The message names `factory/jobs/<id>/job.json` and tells the owner to repair the file or move the
+folder out of `factory/jobs/`. `factory/bin/job` already catches `Refused`, so `job queue`, `job summary`,
+`job archive`, `job create` and finding a job by issue number print one line and exit 1, not a traceback.
+`all_jobs()` still refuses and doesn't skip the folder, so `job create` can't make a second job for the
+same issue. A folder with no `job.json` is still ignored.
+
+`read()` was left raising as before, because `preflight` and `gate` rely on its exceptions.
+
+The tests are in `tests/test_cmd_corrupt_job.py`, not the plan's `tests/test_store_corrupt_job.py`.
+ADR 12's prefix check fails on `test_store_`. They cover a lone `{`, an empty file, text that isn't JSON and
+a JSON list, and check that the good job's `job.json` is byte-identical afterwards.
