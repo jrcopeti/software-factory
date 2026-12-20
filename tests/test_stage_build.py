@@ -92,12 +92,12 @@ class BuildNextTest(NextEnv):
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.assert_next("build", "builder", "<header> Build round 1.")
 
-    def prose_only_round_two(self):
-        """A prose-only job whose round 1 went through prose with a PR, back in build after a [build] finding,
+    def prose_only_round_two(self, pr=5):
+        """A prose-only job whose round 1 went through prose with PR pr, back in build after a [build] finding,
         its READY build.md from round 1 older than the reviews."""
         prose = {"head": self.git("rev-parse", "origin/main"), "files": ["README.md"], "mode": "brief", "round": 1,
                  "briefed": 0}
-        self.no_commit("review", owners=PROSE_ONLY, pr=5, pr_url=PR["url"], prose=prose)
+        self.no_commit("review", owners=PROSE_ONLY, pr=pr, pr_url=pr and PR["url"], prose=prose)
         self.push({"README.md": "# Dark mode\n"})
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         os.utime(self.d / "build.md", (0, 0))
@@ -110,6 +110,21 @@ class BuildNextTest(NextEnv):
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.assert_next("gate", GATE, "none")
         self.assertEqual((self.job_state()["pr"], self.job_state()["pr_url"]), (5, PR["url"]))
+
+    def test_a_prose_only_round_two_with_no_commit_and_no_pr_skips_the_pr_check(self):
+        self.prose_only_round_two(pr=None)
+        self.fixtures["pr_list"] = []
+        self.save_fixtures()
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("gate", GATE, "none")
+        self.assertEqual(self.job_state()["pr"], None)
+
+    def test_a_prose_only_build_that_commits_records_its_open_pr(self):
+        self.no_commit("build", owners=PROSE_ONLY)
+        self.push({"app.py": "x = 2\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 1.")
+        self.assertEqual((self.job_state()["pr"], self.job_state()["pr_url"]), (PR["number"], PR["url"]))
 
     def test_a_prose_only_round_two_with_round_ones_build_md_runs_the_builder(self):
         self.prose_only_round_two()
