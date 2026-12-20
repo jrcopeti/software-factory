@@ -96,8 +96,14 @@ def builder_ran(job, earlier):
     if int(git(job, "rev-list", "--count", f"{round_base(job)}..HEAD").stdout) > 0:
         return True
     b, n = job_dir(job["id"]) / "build.md", job["round"]
-    reviews = {p.name: first_line(p) for p in earlier_round_files(job, n) if re.fullmatch(r"review-.*\.md", p.name)}
+    reviews = {p.name: verdict(p) for p in earlier_round_files(job, n) if re.fullmatch(r"review-.*\.md", p.name)}
     return (first_line(b) == "STATUS: READY" and written_this_round(b, earlier)
             and bool(re.search(r"^\d+\. ", section(b, "Equivalent claims") or "", re.M))
-            and reviews.pop("review-mutant.md", None) == "VERDICT: CHANGES"
-            and all(v == "VERDICT: PASS" for v in reviews.values()) and not feedback_round(job, n))
+            and reviews.pop("review-mutant.md", None) == "CHANGES"
+            and all(v == "PASS" for v in reviews.values()) and not feedback_round(job, n))
+
+
+def verdict(path):
+    """A review's PASS or CHANGES, read the way the review stage reads it, else None."""
+    m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", first_line(path) or "")
+    return m and m.group(1)

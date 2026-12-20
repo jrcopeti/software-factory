@@ -130,6 +130,11 @@ class BuildNextTest(NextEnv):
         self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
         self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
 
+    def test_build_with_no_commit_and_a_claim_when_verdicts_have_the_spacing_reviews_allow_goes_to_the_gate(self):
+        self.after_mutant_review(code="VERDICT:PASS\n", mutant=MUTANT_CHANGES.replace("VERDICT: ", "VERDICT:  ", 1))
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
     def test_build_with_no_commit_and_a_claim_right_after_feedback_runs_the_builder(self):
         self.at("needs-human", pr=5, agents=WITH_MUTANT)
         self.mutant_reviews(1)
