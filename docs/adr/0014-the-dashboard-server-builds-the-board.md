@@ -51,6 +51,47 @@ Archived is a field, not a stage. A stage says where a job is in the pipeline, a
 still merged or rejected. The job folder does not move either: the cost count and every `job <id>`
 lookup find a job by that path.
 
+## The archive workflow
+
+A finished job is in one of three states. The owner archives with the dashboard's button or with
+`job archive`. The factory archives with `job archive --auto`, which the factory skill runs once at
+the start of `/factory run`, and only when `dashboard.archive_after_days` is set.
+
+```
+                 owner: archive button, or
+                 job archive <job> / --all / --older-than <days>
+        ┌──────────────────────────────────────────────┐
+        │                                              ▼
+┌───────────────┐   factory: job archive --auto   ┌──────────┐
+│ Done          │ ───────────────────────────────▶│ Archived │
+│ (on the board)│   only if ended more than       │          │
+└───────────────┘   archive_after_days ago        └──────────┘
+                                                    │      ▲
+                    owner: unarchive button, or     │      │
+                    job unarchive                   │      │ owner: archive
+        ┌───────────────────────────────────────────┘      │ again (button
+        ▼                                                  │ or command),
+┌───────────────┐                                          │ clears kept
+│ Done, kept    │ ─────────────────────────────────────────┘
+│ (on the board)│
+└───────────────┘
+        ▲     │  factory: job archive --auto
+        └─────┘  skips a kept job, however old
+```
+
+| Action | Done | Done, kept | Archived |
+|---|---|---|---|
+| The owner archives (button or command) | archived | archived | no change |
+| The factory runs `job archive --auto` | archived, when it ended more than `archive_after_days` ago | skipped | no change |
+| The owner unarchives (button or command) | no change | no change | Done, kept |
+
+`kept` exists because the factory archives by age. Without it, a job that ended 30 days ago and that
+the owner had just put back on the board would be archived again by the next `/factory run`. With it,
+an unarchive holds until the owner archives the job again.
+
+The automatic archiving is its own command and not part of `job queue`. The factory skill also runs
+`job queue` to answer a question and after each finished job, and a question must not change a job.
+
 A browser-side loader module that kept the directory scraping was considered and dropped. It would
 have tidied the page and left the rules in two places.
 
