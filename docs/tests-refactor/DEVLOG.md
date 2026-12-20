@@ -213,3 +213,24 @@ Checks: `tests/same_tests.py origin/main` exits 0 and prints 4 `new` lines, all 
 
 Checks: `tests/same_tests.py origin/main` exits 0 and prints 2 `new` lines, both in `tests/test_repo_guards.py`.
 `python3 tests/run.py` ran 869 of 869 tests, 2 more than `origin/main`.
+
+## 2026-12-20: Step 8 added, tests never reach a real repo
+
+While job 142 (DSB-2) was in review, a reviewer checked whether the dashboard tests pass with `GIT_DIR` set.
+`test_worktree_gets_main_checkout_port` in `tests/test_dashboard.py` runs `git -C <temp folder>` with the
+caller's environment, and `-C` doesn't override `GIT_DIR`. So its `git init` and its empty `init` commit,
+made as author `t`, landed on the owner's real `main` twice, and its `git worktree add -b job` left a `job`
+branch checked out in a temp folder that was later deleted. The commits were empty, and the owner's `main`
+was reset to `origin/main`. The `job` branch was deleted and the dead worktree pruned, all outside this
+step.
+
+The owner chose a fix in the suite over a rule for reviewers: a reviewer can set `GIT_DIR` again, and so can
+anyone running the tests from a git hook. `tests/__init__.py` runs before any test, for both `tests/run.py`
+and `python3 -m unittest tests.<module>`, so it clears the variables there, using git's own list from
+`git rev-parse --local-env-vars`. The tests built on `tests/harness.py` already pass git a fresh
+environment. The 11 files that call git directly keep their helpers. `main_worktree` honouring `GIT_DIR`
+is right for the real dashboard, so no production code changes.
+
+The step adds tests, which the plan's Goal otherwise rules out. It is the one exception, because it guards
+the suite itself. It changes nothing on `escalate_paths`, and the owner dropped a sentence for `AGENTS.md`
+so that the job can be approved without a stop at `needs-human`.
