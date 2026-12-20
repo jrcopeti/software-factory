@@ -72,8 +72,8 @@ instead of a long grill one question at a time.
    question that depends on another one last, and give it a recommendation for each
    answer to the first. Done when the owner has answered every question.
 
-3. **Confirm the row.** Show the exact Steps row you will add (number, Step, Description,
-   Done when; Not done empty, Status `todo`), plus any Docs to update row and Needs the owner line. If an answer opened
+3. **Confirm the row.** Show the exact Steps row you will add (Prefix, number, Step,
+   Description, Done when, Status `todo`), plus any Docs to update row and Needs the owner line. If an answer opened
    a branch the round didn't cover, ask only that follow-up here, in the same message;
    never a second round. **Ask** the owner to confirm. Done when the owner says yes. If
    the request is still unclear, say what is missing and stop: never guess.
@@ -92,12 +92,12 @@ instead of a long grill one question at a time.
      It prints `number: <n>` and `after: <row number>`. If it exits non-zero, show its
      message, **Ask** the owner for a number and run it again with that number.
      Add the confirmed row in the existing table shape, with that number, right after
-     the `after` row, Status `todo`:
+     the `after` row, Status `todo`. Copy the Prefix of the plan's existing rows into it:
 
      ```markdown
-     | # | Step | Description | Done when | Not done | Status |
+     | Prefix | # | Step | Description | Done when | Status |
      |---|---|---|---|---|---|
-     | 8f | Name | (a) **name**: imperative text<br>(b) **name**: imperative text | (a) a check someone else can run<br>(b) another check | | todo |
+     | ABC | 8f | Name | <ol><li>**name**: imperative text</li><li>**name**: imperative text</li></ol> | <ol><li>a check someone else can run</li><li>another check</li></ol> | todo |
      ```
 
      Write a `|` inside a cell as `\|`. Never renumber or edit other rows. Add the
