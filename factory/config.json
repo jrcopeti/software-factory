@@ -21,6 +21,9 @@
     "docs/adr/*.md",
     "smoke/*.md"
   ],
+  "test_paths": [
+    "tests/*"
+  ],
   "frontend": true,
   "labels": {
     "queue": "factory",
@@ -82,6 +85,9 @@
     "security": {
       "security": "sonnet"
     }
+  },
+  "mutant": {
+    "max_mutants": 10
   },
   "protected_paths": [
     "factory/checks.sh",
