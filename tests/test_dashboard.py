@@ -34,6 +34,10 @@ class DashboardTest(unittest.TestCase):
         (self.factory / "jobs" / "job-a").mkdir(parents=True)
         (self.factory / "dashboard.html").write_text("<title>fake dashboard</title>")
         shutil.copy(SCRIPT, self.factory / "bin" / "dashboard")
+        for src in (SOURCE / "factory" / "lib").rglob("*.py"):
+            dest = self.factory / "lib" / src.relative_to(SOURCE / "factory" / "lib")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(src, dest)
 
     def launch(self, *args):
         proc = subprocess.Popen([sys.executable, str(self.factory / "bin" / "dashboard"), *args],
@@ -141,6 +145,13 @@ class DashboardTest(unittest.TestCase):
         with urllib.request.urlopen(url.rsplit("/", 1)[0] + "/installed.json") as r:
             self.assertEqual(r.status, 200)
             self.assertEqual(json.loads(r.read())["version"], "v0.1.5")
+
+    def test_serves_the_page_when_config_is_not_json(self):
+        (self.factory / "config.json").write_text("{not json")
+        url = self.launch()
+        with urllib.request.urlopen(url) as r:
+            self.assertEqual(r.status, 200)
+            self.assertIn("fake dashboard", r.read().decode())
 
     def test_two_launchers_on_two_paths(self):
         a, b = self.tmp / "pa", self.tmp / "pb"
