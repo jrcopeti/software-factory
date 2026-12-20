@@ -128,3 +128,27 @@ and dropping the "written this round" test fails the third.
   rule under the template now says never to write "None" there. The route still counts any non-empty
   section, as the step asks. Whether a claim should count only when `review-mutant.md` is the round's
   only CHANGES review is left to the owner.
+
+## 2026-12-20: step 5a added, tighten a round with only claims
+
+Step 5 (#393) was merged as it is, with two findings its adversarial reviews raised in rounds 1 to 3
+left to the owner. Any text under `## Equivalent claims`, even "None.", counts as a claim. And one claim
+lets a round with no commit leave build while another review's findings still need code. Step 5a
+closes both in the route, so the prompt is no longer the only guard. Decisions from the add-step round:
+
+- **Only numbered entries count.** `builder.md` already asks for one numbered entry per finding, so the
+  route checks that shape. "None.", prose or an empty section count as no claim.
+- **A claim counts only when the mutant review was the only one asking for changes.** With any other
+  review at CHANGES in the last round, the round still needs a commit.
+- **Never in a round started by `job feedback`.** A claim answers a mutant finding, not the owner's
+  feedback. Feedback that asks for a test change gets a commit, which counts as before. Feedback that
+  asks for a claim is not handled for now: it has not happened, and a feedback keyword for it would be
+  a step of its own.
+- **Claims are not matched to finding numbers.** The mutant reviewer judges each claim in its next run,
+  so the route checks only shape and which reviews asked for changes.
+- It needs only step 5. It reads review files by name, so it works before `mutant` is routed.
+- **Review fixes:** the step 5 route tests run in round 1 with no mutant review, so their fixtures
+  may gain an earlier round where only the mutant review says CHANGES. The test for a claim left from
+  an earlier round must keep only the mutant review at CHANGES, or it would pass without the "written
+  this round" check. A feedback round is told as `build_prompt` tells it, by the newest feedback file
+  being newer than the last round, so one old feedback file doesn't turn claims off for good.
