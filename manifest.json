@@ -40,6 +40,7 @@
     "factory/lib/config.py",
     "factory/lib/conflicts.py",
     "factory/lib/cost.py",
+    "factory/lib/dashboard_server.py",
     "factory/lib/issue.py",
     "factory/lib/leakcheck.py",
     "factory/lib/owners.py",

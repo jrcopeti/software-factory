@@ -125,3 +125,24 @@ it imports, so the listeners stay beside the drawer state they write. `main.js` 
 
 The fixture board drew the same HTML as before the split, and the dashboard tests and the browser
 test passed.
+
+## 2026-12-20: Step 2, the server code moves to factory/lib (#425)
+
+Everything in `factory/bin/dashboard` but `main` moved to a new `factory/lib/dashboard_server.py`:
+the constants, `die`, `main_worktree`, `port_for`, `cache_seconds`, `read_cache_seconds`, `PrStates`,
+`Handler` and `bind`. Names and bodies are unchanged. The script keeps its docstring and `main`, and
+gains the `sys.path` line that `job` and `gate` have.
+
+- **The config.** `read_cache_seconds` still reads `config.json` itself and falls back to 60 seconds.
+  The module imports nothing from `lib`, so the server still starts on a missing or broken config. A
+  new test in `tests/test_dashboard.py` starts the dashboard on a `config.json` that is not JSON and
+  gets the page.
+- **Test setups.** `tests/dashboard_page.py` loads the new module, so the existing assertions on
+  `port_for`, `main_worktree`, `bind` and `cache_seconds` are unchanged. `DashboardTest` now copies
+  `factory/lib/` beside the copied script. The harness already did.
+- **Layers and docs.** `dashboard_server` is in `ORDER` right after `reports`, and the file is in
+  `manifest.json`. The fixture recipe in `factory/project.md` copies `factory/lib/`. ADR 10 records
+  the move and the config exception.
+- **Review.** The mutant review found four old gaps that came along with the moved lines. New
+  `DashboardTest` tests now pin a known port and port 8999, a refused port in `bind`, the cache time
+  read from a valid `config.json`, and the project folder of a factory outside git.

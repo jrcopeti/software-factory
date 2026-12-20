@@ -1,5 +1,6 @@
 """factory/bin/dashboard: stable per-project port, localhost only, serves factory/."""
 
+import errno
 import json
 import os
 import re
@@ -11,6 +12,7 @@ import tempfile
 import unittest
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 from tests.dashboard_page import load, source
 
@@ -34,6 +36,10 @@ class DashboardTest(unittest.TestCase):
         (self.factory / "jobs" / "job-a").mkdir(parents=True)
         (self.factory / "dashboard.html").write_text("<title>fake dashboard</title>")
         shutil.copy(SCRIPT, self.factory / "bin" / "dashboard")
+        for src in (SOURCE / "factory" / "lib").rglob("*.py"):
+            dest = self.factory / "lib" / src.relative_to(SOURCE / "factory" / "lib")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(src, dest)
 
     def launch(self, *args):
         proc = subprocess.Popen([sys.executable, str(self.factory / "bin" / "dashboard"), *args],
@@ -80,6 +86,22 @@ class DashboardTest(unittest.TestCase):
         for i in range(500):
             self.assertTrue(8000 <= self.mod.port_for(f"/some/path/{i}") <= 8999)
 
+    def test_known_paths_keep_their_ports_up_to_the_top_of_the_range(self):
+        self.assertEqual(self.mod.port_for("/a/b"), 8015)
+        self.assertEqual(self.mod.port_for("/p/35"), 8999)
+
+    def test_installed_factory_outside_git_maps_to_its_project(self):
+        mod = load(self.factory / "lib" / "dashboard_server.py")
+        # a temp folder inside some git repo must not count as one
+        with mock.patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": str(self.tmp)}):
+            self.assertEqual(mod.main_worktree(self.factory), self.factory.parent)
+
+    def test_reads_the_cache_time_from_the_config_beside_it(self):
+        mod = load(self.factory / "lib" / "dashboard_server.py")
+        for value, expected in ((120, 120), (10, 30)):
+            (self.factory / "config.json").write_text(json.dumps({"dashboard": {"pr_state_cache_seconds": value}}))
+            self.assertEqual(mod.read_cache_seconds(), expected)
+
     def test_worktree_gets_main_checkout_port(self):
         repo = self.tmp / "repo"
         repo.mkdir()
@@ -99,6 +121,21 @@ class DashboardTest(unittest.TestCase):
         self.addCleanup(holder.close)
         holder.bind(("127.0.0.1", first))
         server = self.mod.bind(first, self.factory)
+        self.addCleanup(server.server_close)
+        self.assertEqual(server.server_address[1], first + 1)
+
+    def test_refused_port_moves_to_next(self):
+        first = self.free_ports(2)
+        self.mod.LOW, self.mod.HIGH = first, first + 1
+        real = self.mod.ThreadingHTTPServer
+
+        def refuse_first(address, handler):
+            if address[1] == first:
+                raise OSError(errno.EACCES, "permission denied")
+            return real(address, handler)
+
+        with mock.patch.object(self.mod, "ThreadingHTTPServer", refuse_first):
+            server = self.mod.bind(first, self.factory)
         self.addCleanup(server.server_close)
         self.assertEqual(server.server_address[1], first + 1)
 
@@ -141,6 +178,13 @@ class DashboardTest(unittest.TestCase):
         with urllib.request.urlopen(url.rsplit("/", 1)[0] + "/installed.json") as r:
             self.assertEqual(r.status, 200)
             self.assertEqual(json.loads(r.read())["version"], "v0.1.5")
+
+    def test_serves_the_page_when_config_is_not_json(self):
+        (self.factory / "config.json").write_text("{not json")
+        url = self.launch()
+        with urllib.request.urlopen(url) as r:
+            self.assertEqual(r.status, 200)
+            self.assertIn("fake dashboard", r.read().decode())
 
     def test_two_launchers_on_two_paths(self):
         a, b = self.tmp / "pa", self.tmp / "pb"

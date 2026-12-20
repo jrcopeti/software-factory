@@ -67,6 +67,7 @@ mkdir -p "$tmp/factory/bin"
 cp factory/dashboard.html "$tmp/factory/"
 cp -R factory/dashboard "$tmp/factory/"
 cp factory/bin/dashboard "$tmp/factory/bin/"
+cp -R factory/lib "$tmp/factory/"
 cp -R tests/fixtures/dashboard-jobs "$tmp/factory/jobs"
 python3 "$tmp/factory/bin/dashboard" "$tmp"
 ```
