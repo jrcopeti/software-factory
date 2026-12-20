@@ -473,9 +473,9 @@ class DashboardMergeStateTest(unittest.TestCase):
 class DashboardModulesTest(unittest.TestCase):
     def test_every_dashboard_file_is_installed_and_the_page_loads_main_as_a_module(self):
         files = json.loads((SOURCE / "manifest.json").read_text())["files"]
-        for path in sorted((SOURCE / "factory" / "dashboard").iterdir()):
-            self.assertIn(f"factory/dashboard/{path.name}", files)
-        self.assertIn('<script type="module" src="dashboard/main.js">', source())
+        dashboard = [f"factory/dashboard/{p.name}" for p in sorted((SOURCE / "factory" / "dashboard").iterdir())]
+        self.assertEqual([], [f for f in dashboard if f not in files])
+        self.assertEqual(1, source().count('<script type="module" src="dashboard/main.js">'))
 
 
 if __name__ == "__main__":
