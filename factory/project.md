@@ -62,10 +62,10 @@ reviewers have a board to look at. Serve it from a temp folder, never from the c
 
 ```bash
 tmp=$(mktemp -d)
-mkdir -p "$tmp/factory/bin" "$tmp/factory/lib"
+mkdir -p "$tmp/factory/bin"
 cp factory/dashboard.html "$tmp/factory/"
 cp factory/bin/dashboard "$tmp/factory/bin/"
-cp factory/lib/*.py "$tmp/factory/lib/"
+cp -R factory/lib "$tmp/factory/"
 cp -R tests/fixtures/dashboard-jobs "$tmp/factory/jobs"
 python3 "$tmp/factory/bin/dashboard" "$tmp"
 ```
