@@ -73,10 +73,14 @@ def gate_verdict(line):
 
 
 def line_of(path):
-    """first_line, with a file that can't be read or decoded read as an empty line, so one bad file costs one chip."""
+    """first_line, with bad bytes replaced as the page's decoder does, and a file that can't be read (a folder, say)
+    read as an empty line, so one bad file costs one chip."""
     try:
-        return first_line(path)
-    except (OSError, ValueError):
+        try:
+            return first_line(path)
+        except ValueError:
+            return path.read_bytes().decode(errors="replace").split("\n", 1)[0].strip()
+    except OSError:
         return ""
 
 
