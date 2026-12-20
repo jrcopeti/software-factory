@@ -189,3 +189,26 @@ those PRs.
 
 A third finding needs no step: the dashboard tests fail when `GIT_DIR` is set. They did on `origin/main`
 too, no hook or CI run sets it, and `tests/test_preflight.py` already sets it where it matters.
+
+## 2026-12-20: Step 3, the board model in Python (#426)
+
+A new `factory/lib/board.py` has `board(jobs_dir)`, which works out every card from the job folders the
+way `board.js`, `load.js` and `main.js` do today. Nothing calls it yet, and the page doesn't change.
+Step 4 serves it.
+
+- **The shape.** The result has `repo`, `problems`, `columns` and `jobs`. Each of the seven columns has
+  its label, who, cls, stages and its job ids newest first. Each job has its `job.json` fields, its
+  column, `live`, `owner`, `flag`, `risk`, `cost`, the brain line and paths, the builder and prose
+  badges, one entry per round with the gate and each drawn reviewer's verdict, and one entry per
+  resolver attempt. A job with an unknown stage adds a `problems` line and keeps its entry with no
+  column, so totals still count it. A missing `cost_usd` is 0.0.
+- **Reuse and no config.** `board.py` imports only `reports` from `lib`. `reviewers` and
+  `round_reviewers` moved there from `reviews.py` unchanged, and `reviews.py` imports them. `board.py`
+  reads each `job.json` itself, read-only, and the `name` of `config.json` with a silent fallback to
+  the first `issue_url`.
+- **One difference from the page.** Review verdicts are read with `reports.verdict`, as the review
+  stage reads them, so a review file that says `VERDICT: FAIL` or `GATE: PASS` is `invalid` here,
+  where the page shows it as a verdict. The gate line keeps the page's rule.
+- **Layers and tests.** `board` is in `ORDER` right after `reports`, and the file is in
+  `manifest.json`. New `tests/test_dashboard_board.py` runs `board()` on the fixture jobs and on small
+  jobs in a temp folder, and imports it in a subprocess from a copy of `factory/lib/` with no config.
