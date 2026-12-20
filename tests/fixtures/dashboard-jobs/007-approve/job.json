@@ -14,7 +14,12 @@
   "agents": {
     "reviewers": {
       "code": "m",
-      "spec": "m"
+      "spec": "m",
+      "adversarial": "m",
+      "mutant": "m",
+      "security": "m",
+      "ux": "m",
+      "ui": "m"
     }
   },
   "gate": null,
