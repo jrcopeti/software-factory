@@ -280,3 +280,22 @@ PASS. Two survivors and one claim names the builder, and two survivors and two c
 `[REASONED]` finding with one claim names the builder, and so does a claim that sits only inside a code
 fence. The two-survivors-one-claim, REASONED and fenced tests fail on the base branch's `builder_ran`. The
 step 5 and 5a tests and their fixtures were left unchanged and still pass.
+
+## 2026-12-20: step 4, preflight and the template guide (#410)
+
+`factory/bin/preflight` gets three checks that run only when some risk under `routing` lists `mutant`.
+`test_paths` must be a non-empty list of strings. `mutant.max_mutants` must be a positive whole number, typed
+the way the `concurrency` check types it, so a bool, `0`, a negative or a string fails. No risk may route `mutant`
+as its only reviewer: each such risk gets its own `FAIL` line naming `routing.<risk>`, and one `ok` line shows
+when none does. Each failure names its key and points to `templates/config.json`. This repo's
+`factory/config.json` doesn't route `mutant`, so preflight here prints none of the three. The docstring says so
+in one sentence.
+
+`templates/README.md` gets the guide to the three keys and to the optional `## Mutation` section of
+`factory/project.md`, written by the prose stage. Its example patterns were chosen so that none is a
+`test_paths` entry of either config, and `tests/test_config_literals.py` passes with no allowlist entry.
+
+Tests: a new `MutantPreflightTest` in `tests/test_preflight.py` routes `mutant` under the medium risk beside the
+other reviewers. It fails with `test_paths` missing and empty, with `mutant.max_mutants` missing, `0` and `"10"`,
+and with a risk that routes only `mutant`. With all three right, it finds an `ok` line for each check and no
+`FAIL`. With `mutant` routed nowhere and both keys removed, no line mentions them.
