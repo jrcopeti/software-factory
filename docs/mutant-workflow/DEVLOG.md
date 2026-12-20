@@ -103,3 +103,7 @@ and dropping the "written this round" test fails the third.
   `## Equivalent claims` counted as a claim, so a copied template sent a round with no commit to the
   gate. The heading left the template, and a rule under it says to add the section between Validation
   and Log only with a claim. The prompt also says a claim answers only its own finding.
+- **Round 3:** the adversarial review showed that "None." under the heading also counts as a claim. The
+  rule under the template now says never to write "None" there. The route still counts any non-empty
+  section, as the step asks. Whether a claim should count only when `review-mutant.md` is the round's
+  only CHANGES review is left to the owner.
