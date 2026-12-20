@@ -23,6 +23,27 @@ class NextNextTest(NextEnv):
     def test_help_lists_next(self):
         self.assertIn("job next <job>", self.job("--help").stdout)
 
+    def test_a_step_name_in_either_case_names_the_job_by_its_issue_title(self):
+        self.add_issue(1, "PRW-23-One decision file per round")
+        self.at("build", title="23 One decision file per round")
+        by_id = self.job("next", JOB)
+        self.assertEqual(by_id.returncode, 0, by_id.stderr)
+        for arg in ("PRW-23", "prw-23"):
+            res = self.job("next", arg)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(res.stdout, by_id.stdout)
+
+    def test_two_jobs_for_one_issue_are_listed(self):
+        self.add_issue(1, "PRW-23-One decision file per round")
+        self.write_job()
+        self.write_job("002-PRW-23-one-decision-file")
+        for arg in ("1", "PRW-23"):
+            res = self.job("next", arg)
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn(JOB, res.stderr)
+            self.assertIn("002-PRW-23-one-decision-file", res.stderr)
+            self.assertEqual(res.stdout, "")
+
 
 class NextRouteTest(RouteEnv):
     """`job next` and `job advance` walk a whole round."""

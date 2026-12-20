@@ -34,9 +34,9 @@ class MergeTest(Env):
         self.git("worktree", "remove", "--force", wt)
         self.git("fetch", "-q", "origin")
 
-    def assert_refused(self, *words):
+    def assert_refused(self, *words, arg=JOB):
         before = self.job_bytes()
-        res = self.job("merge", JOB)
+        res = self.job("merge", arg)
         self.assertNotEqual(res.returncode, 0)
         for word in words:
             self.assertIn(word, res.stderr)
@@ -169,6 +169,33 @@ class MergeTest(Env):
         self.assertEqual(self.job_state()["merged_by"], "factory")
         summary = self.job("summary")
         self.assertIn("factory", summary.stdout)
+
+    def assert_merges_by(self, arg):
+        wt = self.at_approved()
+        self.add_issue(1, "PRW-23-Add dark mode to the app")
+        head = self.git("rev-parse", "HEAD", cwd=wt)
+        res = self.job("merge", arg)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.merge_calls(), [["pr", "merge", "5", "--merge", "--match-head-commit", head]])
+        self.assertEqual(self.job_state()["stage"], "merged")
+
+    def test_merge_takes_the_issue_number(self):
+        self.assert_merges_by("1")
+
+    def test_merge_takes_an_uppercase_step_name(self):
+        self.assert_merges_by("PRW-23")
+
+    def test_merge_takes_a_lowercase_step_name(self):
+        self.assert_merges_by("prw-23")
+
+    def test_a_step_name_keeps_the_refusals(self):
+        self.at_approved(enabled=False)
+        self.add_issue(1, "PRW-23-Add dark mode to the app")
+        for arg in ("PRW-23", "prw-23"):
+            self.assert_refused("auto_merge", arg=arg)
+        self.set_config(auto_merge={"enabled": True})
+        self.set_pr(5, checks=[GREEN, IN_PROGRESS])
+        self.assert_refused("still pending", arg="PRW-23")
 
     def test_failed_comment_after_merge_still_records_the_merge(self):
         self.at_approved()

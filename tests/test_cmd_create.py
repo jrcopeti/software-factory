@@ -68,5 +68,67 @@ class CreateIdTest(Env):
             self.assertEqual(res.stdout.splitlines(), ["stage: spec", "run: spec-writer", "prompt: <header>"])
 
 
+class CreateByStepNameTest(Env):
+    """`job create` takes a step name and finds its issue by the issue's current title."""
+
+    def assert_creates_issue_373(self, arg):
+        self.add_issue(373, "PRW-23-One decision file per round")
+        res = self.job("create", arg)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        job_id = res.stdout.strip()
+        self.assertEqual(job_id, "001-PRW-23-one-decision-file")
+        self.assertEqual(self.job_state(job_id)["issue"], 373)
+        res = self.job("next", "373")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout.splitlines(), ["stage: intake", "run: intake", "prompt: <header>"])
+
+    def test_a_lowercase_step_name_creates_the_job_for_its_issue(self):
+        self.assert_creates_issue_373("prw-23")
+
+    def test_an_uppercase_step_name_creates_the_job_for_its_issue(self):
+        self.assert_creates_issue_373("PRW-23")
+
+    def test_a_step_name_never_matches_a_longer_one(self):
+        self.add_issue(23, "PRW-23-Long one")
+        self.add_issue(2, "PRW-2-Short one")
+        res = self.job("create", "PRW-2")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state(res.stdout.strip())["issue"], 2)
+
+    def test_no_matching_issue_names_the_step(self):
+        self.add_issue(23, "PRW-23-Long one")
+        self.add_issue(9, "Fix PRW-99-the thing")
+        res = self.job("create", "PRW-99")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("PRW-99", res.stderr)
+        self.assertFalse(self.job_dir("001-PRW-99").exists())
+
+    def test_two_matching_issues_list_both(self):
+        self.add_issue(373, "PRW-23-One decision file per round")
+        self.add_issue(374, "PRW-23-Another decision file")
+        res = self.job("create", "prw-23")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("PRW-23", res.stderr)
+        self.assertIn("#373", res.stderr)
+        self.assertIn("#374", res.stderr)
+
+    def test_a_closed_issue_is_refused_by_create(self):
+        self.add_issue(373, "PRW-23-One decision file per round", state="CLOSED")
+        res = self.job("create", "PRW-23")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("issue #373 is closed", res.stderr)
+
+    def test_a_bad_shape_never_lists_issues(self):
+        self.add_issue(23, "PRW-23-Long one")
+        for arg in ("PRW-2;3", "PR-23", "PRW-23 x", "PRWX-23", "PRW-٢٣", "PRW-23\n"):
+            res = self.job("create", arg)
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("bad arguments", res.stderr)
+            res = self.job("next", arg)
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn(f"no job {arg}", res.stderr)
+        self.assertEqual([c for c in self.gh_calls() if c[:2] == ["issue", "list"]], [])
+
+
 if __name__ == "__main__":
     unittest.main()

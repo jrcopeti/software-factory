@@ -30,9 +30,11 @@ if once:  # fails the first matching call only
     sys.exit("HTTP 502: Bad Gateway")
 if args[:2] == ["issue", "view"]:
     print(json.dumps(fx["issues"][args[2]]))
-elif args[:2] == ["issue", "list"]:
+elif args[:2] == ["issue", "list"]:  # honours --state and --label, ignores --search
+    state = args[args.index("--state") + 1] if "--state" in args else "open"
+    label = args[args.index("--label") + 1] if "--label" in args else None
     print(json.dumps([{{"number": i["number"], "title": i["title"]}} for i in fx["issues"].values()
-                      if i["state"] == "OPEN" and "factory" in [l["name"] for l in i["labels"]]]))
+                      if state in ("all", i["state"].lower()) and label in [None, *[l["name"] for l in i["labels"]]]]))
 elif args[:2] == ["pr", "view"]:
     print(json.dumps(fx["prs"][args[2]]))
 elif args[:2] == ["pr", "merge"]:

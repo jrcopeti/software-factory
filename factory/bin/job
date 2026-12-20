@@ -9,7 +9,7 @@ auto_merge in config.json: then only `job merge` merges, and only a safe PR.
 
 Usage:
   job queue                      what /factory run should do with each labeled issue
-  job create <issue>             new job for an open `factory` issue; prints the job id
+  job create <issue>             new job for an open `factory` issue, by issue number or step name; prints the job id
   job advance <job> [<stage>]    without <stage>, move a job to the stage `job next` picks; a <stage> next didn't
                                  pick is refused unless the move is exempt (the owner's commands, the review retry rule)
   job feedback <job>             needs-human or approved → build or prose, with your feedback (stdin) as feedback-<k>.md
@@ -29,7 +29,8 @@ Usage:
   job sync <job>                 refresh reviews, gate and cost from the job's files
   job summary [<job>...]         table of jobs: issue, stage, PR, cost, time
 
-<job> is a job id (004-dark-mode) or an issue number (12).
+<job> is a job id (004-dark-mode), an issue number (12) or a step name (PRW-23, in either case), found by the
+issue's current title.
 """
 
 import sys
@@ -40,7 +41,7 @@ from lib.brain import cmd_brain_add
 from lib.commands import (cmd_advance, cmd_brief_add, cmd_create, cmd_feedback, cmd_merge, cmd_next,
                           cmd_owners, cmd_pr_body, cmd_queue, cmd_reject, cmd_route, cmd_summary, cmd_sync)
 from lib.stages.shared import sync
-from lib.store import resolve
+from lib.store import issue_for_step, resolve, step_name
 from lib.syncbase import SmallConflict, cmd_resolve_check, cmd_sync_base
 from lib.tools import Refused, die
 
@@ -55,6 +56,8 @@ def main(argv):
             cmd_queue()
         elif cmd == "create" and len(args) == 1 and args[0].isdigit():
             cmd_create(args[0])
+        elif cmd == "create" and len(args) == 1 and step_name(args[0]):
+            cmd_create(str(issue_for_step(step_name(args[0]))))
         elif cmd == "brain-add" and len(args) == 2:
             cmd_brain_add(resolve(args[0]), args[1])
         elif cmd == "brief-add" and len(args) == 3:

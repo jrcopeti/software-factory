@@ -10,6 +10,25 @@ from tests.stage_env import JOB, OWNERS, PROSE_OWNERS, RouteEnv
 class FeedbackRouteTest(RouteEnv):
     """`job feedback` brings a parked job back."""
 
+    def feedback_by(self, arg):
+        """A needs-human job whose issue is now titled PRW-23-..., sent back with feedback named by arg."""
+        self.add_issue(1, "PRW-23-Add dark mode to the app")
+        self.at("needs-human", pr=5)
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.ok("feedback", arg, stdin="Go on.\n")
+        self.assertEqual(self.job_state()["stage"], "build")
+        self.assertEqual(self.job_state()["round"], 2)
+        self.assertIn("Go on.", (self.d / "feedback-1.md").read_text())
+
+    def test_feedback_takes_the_issue_number(self):
+        self.feedback_by("1")
+
+    def test_feedback_takes_an_uppercase_step_name(self):
+        self.feedback_by("PRW-23")
+
+    def test_feedback_takes_a_lowercase_step_name(self):
+        self.feedback_by("prw-23")
+
     def test_a_blocked_build_comes_back_only_through_feedback(self):
         self.at("build", pr=5)
         self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
