@@ -67,6 +67,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Added
 
+- `job` and `/factory run` take a step name such as `PRW-23`, in either case, wherever they take an issue
+  number. It is resolved through the issue's current title on GitHub, and stops when no issue, or more than one,
+  matches ([#390](https://github.com/jrcopeti/software-factory/pull/390)).
 - `job next <job>` prints where a job should be next (maybe the stage it is in), the agents or script to run there,
   and the prompt line or a note, and changes nothing ([#261](https://github.com/jrcopeti/software-factory/pull/261)).
 - The factory can rewrite a PR body with the pr skill, installed as `pr-body` and turned on with
