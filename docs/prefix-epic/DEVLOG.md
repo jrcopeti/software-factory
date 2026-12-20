@@ -205,3 +205,22 @@ Decisions.
 Decided while building: the empty Summary cell is written `|  |`, like the old empty Not done cell,
 so `sync-issues.py` stops on a plan that was converted but not filled in. A Summary avoids `<br>`
 and the list tags even inside backticks, since the stop reads the whole cell.
+
+## 2026-12-20: step 6, issues get the Summary and Tasks (by hand)
+
+Done in the owner's session, not by the factory.
+
+- **Issues:** the dry run of `sync-issues.py` on the seven plans printed 133 `update` lines, no
+  `create` line, no label removal and no close. The owner approved them and `--yes` applied them.
+  The `--no-factory` lists were 3,7,8 for mutant-workflow, 4,6 for this plan and 18 for
+  prose-workflow, each read from the plan's Needs the owner section. A second dry run prints
+  `in sync: nothing to do` for every plan.
+- **Check:** one issue from each plan (#138, #237, #278, #347, #409, #371, #326) has
+  `## Summary` above `## Tasks`, and so does #373, `PRW-23-One decision file per round`.
+- **MUT-3:** the dry run warned that #343 is closed while the mutant-workflow plan said `todo`.
+  The owner's PR #399 merged that step and its DEVLOG entry was written, but the Status cell was
+  missed. This change marks it done.
+
+Issue #409 still says `todo`. The next `sync-issues.py` run on this plan, after this change is
+merged, updates and closes it, and updates #343 on the mutant-workflow plan. With step 6 done, every step of this epic is
+merged or done by hand.
