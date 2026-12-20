@@ -1,8 +1,11 @@
 """Tests of the build stage of `job next` and `job advance`."""
 
+import os
 import unittest
 
 from tests.stage_env import BRANCH, GATE, JOB, NO_OWNERS, PROSE_OWNERS, NextEnv, RouteEnv
+
+CLAIM = "## Equivalent claims\n1. Round 1, finding 1: no input tells `<` from `<=` here, in isolation.\n"
 
 
 class BuildNextTest(NextEnv):
@@ -58,6 +61,27 @@ class BuildNextTest(NextEnv):
         self.write_job(**{**self.job_state(), "round_head": self.head()})
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.assert_next("build", "builder", "<header> Build round 1.")
+
+    def test_build_answered_only_by_an_equivalent_claim_goes_to_the_gate(self):
+        self.at("build")
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_build_with_no_commit_and_an_empty_equivalent_claims_section_runs_the_builder(self):
+        self.at("build")
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.write("build.md", "STATUS: READY\n\n# Build\n\n## Equivalent claims\n\n## Log\n")
+        self.assert_next("build", "builder", "<header> Build round 1.")
+
+    def test_build_with_no_commit_and_a_claim_from_an_earlier_round_runs_the_builder(self):
+        self.changes(1)
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
+        os.utime(self.d / "build.md", (0, 0))  # written before round 1's reviews
+        self.assertEqual(self.job("advance", JOB, "build").returncode, 0)
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
 
     def test_build_fix_round_after_review_changes_runs_the_builder(self):
         self.changes(1)

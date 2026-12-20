@@ -24,7 +24,7 @@ def route(job):
         return "build", "none", "none"  # route_next says why
     if status is None and fix:
         return "build", "builder", fix_prompt("build", n, fix["passes"], fix_pin(job, fix["head"])[1])
-    if status is None or not (fix or builder_ran(job)):
+    if status is None or not (fix or builder_ran(job, earlier)):
         return "build", "builder", build_prompt(job, n)
     try:
         check_build_ready(job)
@@ -86,6 +86,10 @@ def open_pr(job):
     return prs[0]
 
 
-def builder_ran(job):
-    """Whether the branch has a commit since the round began, the evidence that this round's builder ran."""
-    return int(git(job, "rev-list", "--count", f"{round_base(job)}..HEAD").stdout) > 0
+def builder_ran(job, earlier):
+    """Whether this round's builder ran: the branch has a commit since the round began, or build.md is READY,
+    written after every file in earlier and has an entry under `## Equivalent claims`."""
+    if int(git(job, "rev-list", "--count", f"{round_base(job)}..HEAD").stdout) > 0:
+        return True
+    b = job_dir(job["id"]) / "build.md"
+    return first_line(b) == "STATUS: READY" and written_this_round(b, earlier) and bool(section(b, "Equivalent claims"))
