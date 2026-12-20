@@ -13,6 +13,14 @@ class NextNextTest(NextEnv):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("no job 999-nothing", res.stderr)
 
+    def test_a_non_ascii_number_is_not_an_issue_number(self):
+        self.write_job()
+        for arg in ("\u00b2", "\u0661"):
+            res = self.job("next", arg)
+            self.assertEqual(res.returncode, 1)
+            self.assertIn(f"no job {arg}", res.stderr)
+            self.assertNotIn("Traceback", res.stderr)
+
     def test_next_takes_exactly_one_job(self):
         self.write_job()
         for args in ((), (JOB, "build")):
@@ -22,6 +30,27 @@ class NextNextTest(NextEnv):
 
     def test_help_lists_next(self):
         self.assertIn("job next <job>", self.job("--help").stdout)
+
+    def test_a_step_name_in_either_case_names_the_job_by_its_issue_title(self):
+        self.add_issue(1, "PRW-23-One decision file per round")
+        self.at("build", title="23 One decision file per round")
+        by_id = self.job("next", JOB)
+        self.assertEqual(by_id.returncode, 0, by_id.stderr)
+        for arg in ("PRW-23", "prw-23"):
+            res = self.job("next", arg)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(res.stdout, by_id.stdout)
+
+    def test_two_jobs_for_one_issue_are_listed(self):
+        self.add_issue(1, "PRW-23-One decision file per round")
+        self.write_job()
+        self.write_job("002-PRW-23-one-decision-file")
+        for arg in ("1", "PRW-23"):
+            res = self.job("next", arg)
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn(JOB, res.stderr)
+            self.assertIn("002-PRW-23-one-decision-file", res.stderr)
+            self.assertEqual(res.stdout, "")
 
 
 class NextRouteTest(RouteEnv):

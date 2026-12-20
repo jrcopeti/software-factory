@@ -106,3 +106,20 @@ converter now keeps each line's ending, and `sync-issues.py` stops on any list m
   New tests drive a capitalised job from `job create` through `job next` by id and by issue number,
   an advance from intake, and a dashboard card and drawer.
 - The factory skill and the Branches section of the conventions give both id shapes and `former_ids`.
+
+## 2026-12-20: step 3, the job command takes a step name (#390)
+
+- `resolve` in `factory/lib/store.py` takes a step name as well as an issue number or a job id, so
+  every `job` command that takes `<job>` gains it. A step name fully matches
+  `[A-Za-z]{3}-[0-9]+[A-Za-z]*` in ASCII and is normalised to `PRW-8f` before any `gh` call; any
+  other non-number still goes to `load()` and stops with `no job <arg>`.
+- The issue is found by one `gh issue list --state all --search` call, then a Python filter keeps
+  only titles that start with `<NAME>-`, so `PRW-2` never matches `PRW-23-...`. The title in
+  `job.json` is never read. No issue or several stop with the name and the issues found.
+- An issue number with several jobs now stops and lists the job ids, where it used to take the
+  first. `job create` takes a step name and then runs its usual checks, so a closed issue is refused.
+- The fake `gh` honours `--state` and `--label` on `issue list`. New tests drive create, next,
+  feedback and merge by step name in both cases, the prefix case, no match and two matches.
+Review found that a non-ASCII digit such as `²` crashed `resolve` with a traceback, because it
+passed `isdigit()` and then failed `int()`. `resolve` now takes only ASCII digits as an issue
+number, so such an argument stops with `no job <arg>`.

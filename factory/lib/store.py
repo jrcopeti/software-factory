@@ -4,6 +4,7 @@ Locking, saving, the stage sets and the slot check."""
 import fcntl
 import json
 import os
+import re
 from datetime import datetime, timezone
 
 from lib.config import CONFIG, JOBS, MODEL_NAME
@@ -204,14 +205,48 @@ def require_slot(job_id):
             f"concurrency {CONCURRENCY} reached; running: {', '.join(busy)}")
 
 
+STEP_NAME = re.compile(r"[A-Za-z]{3}-[0-9]+[A-Za-z]*")
+
+
+def step_name(arg):
+    """arg as an epic step name, prefix in capitals and number part in lowercase (`prw-8F` is `PRW-8f`),
+    or None when arg doesn't have that ASCII shape."""
+    if not (arg.isascii() and STEP_NAME.fullmatch(arg)):
+        return None
+    prefix, number = arg.split("-", 1)
+    return f"{prefix.upper()}-{number.lower()}"
+
+
+def issue_for_step(name):
+    """The number of the one issue whose current GitHub title starts with `<name>-`. Stops on none or several."""
+    from lib.tools import die, gh_json
+    issues = gh_json("issue", "list", "--state", "all", "--search", f'"{name}" in:title', "--limit", "200",
+                     "--json", "number,title")
+    matches = [i for i in issues if i["title"].startswith(f"{name}-")]
+    if not matches:
+        die(f"no issue's title starts with {name}-")
+    if len(matches) > 1:
+        die(f"{len(matches)} issues' titles start with {name}-: "
+            + ", ".join(f"#{i['number']} {i['title']}" for i in matches))
+    return matches[0]["number"]
+
+
 def resolve(arg, lock=True):
+    """The job an issue number, a step name (`PRW-23`, either case) or a job id names. Stops on no job or several."""
     from lib.tools import die
-    if arg.isdigit():
-        matches = [j for j in all_jobs(lock) if j["issue"] == int(arg)]
-        if not matches:
-            die(f"no job for issue #{arg}")
-        return matches[0]
-    return load(arg, lock)
+    if arg.isascii() and arg.isdigit():
+        number, named = int(arg), f"issue #{arg}"
+    elif step_name(arg):
+        number = issue_for_step(step_name(arg))
+        named = f"{step_name(arg)} (issue #{number})"
+    else:
+        return load(arg, lock)
+    matches = [j for j in all_jobs(lock) if j["issue"] == number]
+    if not matches:
+        die(f"no job for {named}")
+    if len(matches) > 1:
+        die(f"{len(matches)} jobs for {named}: " + ", ".join(j["id"] for j in matches))
+    return matches[0]
 
 
 def round_dir(job, n=None):
