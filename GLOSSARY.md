@@ -180,6 +180,47 @@ escalates (a blocked builder, used-up rounds, a closed PR), the factory writes t
 Each round has its own file, and an earlier round's file never counts.
 _Avoid_: verdict (that word is for reviews), decision.md
 
+## Dashboard
+
+**Dashboard**:
+The owner's local page that shows every job and its files. It reads the job folders through its own
+server and changes one thing only: whether a finished job is archived.
+_Avoid_: UI, console, monitor
+
+**Board**:
+The dashboard's main view: one column per group of stages, with a card for every job that is not
+archived.
+_Avoid_: kanban, grid
+
+**Card**:
+One job on the board or in the archive: its id, title, stage badges, rounds, PR status, cost, tokens
+and elapsed time.
+_Avoid_: tile, ticket
+
+**Drawer**:
+The panel that opens from a card and shows the job's files.
+_Avoid_: modal, sidebar
+
+**Archived job**:
+A merged or rejected job the owner has put away, so it leaves the board's Done column and shows only
+in the archive. Its stage does not change, and unarchiving it puts it back in Done.
+_Avoid_: hidden job, deleted job, closed job
+
+**Archive**:
+The dashboard view that lists the archived jobs.
+_Avoid_: history, trash
+
+**PR status**:
+What GitHub says about a job's pull request, as one word: Draft, Open, Mergeable, Conflict, Merged or
+Closed. Open means GitHub has not yet said whether it merges cleanly. It is the same word on the card
+and in the drawer, and it is never an instruction to the owner.
+_Avoid_: merge state, merge status, mergeable flag
+
+**Tokens**:
+The input, output, cache-write and cache-read tokens a job's agents used, counted from the same
+transcripts as its cost.
+_Avoid_: usage
+
 ## Mutation review
 
 **Mutant**:

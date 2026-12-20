@@ -1,0 +1,72 @@
+# Dashboard: devlog
+
+## 2026-12-20: Dashboard epic planned (steps 1 to 12)
+
+The owner asked for a design review of `factory/dashboard.html`, then for an epic that fixes what the
+review found and adds what the page lacks.
+
+Reading the source found these facts:
+
+- The page is 885 lines in one file: about 276 of CSS, 35 of markup and 560 of script.
+- Three functions each read a file's first line with rules of their own (`verdictOf`, `tone`, and
+  the stage and resolver badges), and file paths are built inline in six places.
+- `render()` fetches inside its per-job loop, so jobs load one after another, and every poll
+  re-reads the files of finished jobs.
+- The script has twelve module-level variables, five of them caches. PR state lives in three. The
+  first-line cache is never refreshed for a file that is not open, and `setInterval` starts a poll
+  while the last one may still run.
+- `tests/test_dashboard.py` matches about 140 strings in the page's source.
+- `factory/lib/reports.py` already reads a first line and a review verdict, `round_reviewers` in
+  `factory/lib/reviews.py` already picks a round's reviewers, and `sync` already writes the current
+  round's gate and review verdicts to `job.json`. Nothing in Python reads a resolver report's first
+  line or decides a file's tone.
+- `job.json` has `started` and `ended`. `events.jsonl` has one line per move and none for the job's
+  creation.
+- `factory/lib/cost.py` reads each message's token counts to price them and keeps only the price.
+- The Done column holds 136 jobs, 130 merged and 6 rejected.
+- The builder agent has no Skill tool, so a factory job can't run a design skill.
+
+The grill decided:
+
+- The prefix is DSB.
+- The server builds the board, in a new `factory/lib/board.py`, and the page draws what it gets
+  (ADR 14, which amends ADR 7). The browser-side loader module of the first proposal is dropped.
+- The page is split into files first, with no change in behaviour.
+- The source-text tests are replaced step by step with unit tests of `board.py` and browser tests.
+- Archived is a timestamp in `job.json`, not a stage, and only for a merged or rejected job. The
+  folder does not move.
+- `job archive` and `job unarchive` are `job` commands, with `--all` and `--older-than <days>`.
+  Each change is logged in `events.jsonl`. `job summary` is unchanged.
+- The dashboard server takes `POST /archive/<job>` and `POST /unarchive/<job>`, with an `Origin`
+  check. `/archived-jobs` is the same page in an archive view, a grid of cards.
+- Footer totals count the jobs of the view on screen.
+- Tokens are four counts in `job.json`, shown as one compact total. There is no backfill.
+- One PR status chip: Draft, Open, Mergeable, Conflict, Merged or Closed, the same on the card and
+  in the drawer. The `MERGE IT` flag stops changing colour. The board carries the status, refreshed
+  in the background, and `GET /pr-state/<n>` goes.
+- The drawer shows a job's start and end times.
+- The design direction is a step done by hand with the `ui-ux-pro-max` skill. Light mode follows the
+  system, with a remembered toggle. The redesign is last.
+- Each step runs alone, in order.
+
+One choice was made while writing the plan and was not put to the owner in the grill: a draft PR
+that conflicts reads Draft, not Conflict. It is in the plan's Decisions for the owner to confirm or
+change in the plan PR.
+
+`GLOSSARY.md` got a Dashboard section: Dashboard, Board, Card, Drawer, Archived job, Archive, PR
+status and Tokens.
+
+## 2026-12-20: Review of the plan, four fixes
+
+`/code-review` on the plan found four problems, all in how the server meets `factory/lib/`:
+
+- **The lock.** `store.load` holds a job's lock until its process exits. An archive made inside the
+  server would block every later `job` command on that job. The server now runs `job archive` and
+  `job unarchive` as subprocesses (steps 7 and 8, ADR 14).
+- **The config.** `reviews.py` and `tools.py` read `config.json` on import, so a board that imported
+  them would crash in the fixture folder and on a broken config. `board.py` now imports only
+  `reports.py`, and `reviewers` and `round_reviewers` move there (step 2).
+- **Reading `job.json`.** `store` is bound to `factory/jobs`, so the board reads `job.json` itself,
+  read-only. ADR 14 now amends ADR 10 on this point.
+- **A check that could not pass.** Step 5's `grep` for `pr-state` over `tests/` hits two plan-epic
+  fixtures. It now covers the dashboard's own files, with a test for the 404.

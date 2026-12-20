@@ -5,6 +5,9 @@ Status: accepted, 2026-12-07
 amended_by: PLAN step 28a, issue #204, 2026-12-13. The dashboard stays a static page except for one
 read-only endpoint, `GET /pr-state/<n>`.
 
+amended_by: [ADR 14](0014-the-dashboard-server-builds-the-board.md), 2026-12-20. The server builds
+the board and archives jobs; the port rule below stands.
+
 The dashboard is a static page served from `factory/`. `python3 -m http.server` always starts on port
 8000, so a second project's dashboard cannot start while another one runs.
 
