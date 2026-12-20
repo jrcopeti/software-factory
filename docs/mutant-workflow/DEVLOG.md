@@ -300,7 +300,7 @@ other reviewers. It fails with `test_paths` missing and empty, with `mutant.max_
 and with a risk that routes only `mutant`. With all three right, it finds an `ok` line for each check and no
 `FAIL`. With `mutant` routed nowhere and both keys removed, no line mentions them.
 
-## 2026-12-20: step 7, route it in this repo
+## 2026-12-20: step 7, route it in this repo (#412)
 
 Done by hand, outside the factory: `factory/config.json` is protected, so no job can change it. `mutant` goes under
 every risk of `routing`, on the model the other reviewers of each risk use: `sonnet` under `low`, `opus` under
