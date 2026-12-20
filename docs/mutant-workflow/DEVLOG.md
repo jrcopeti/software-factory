@@ -99,3 +99,7 @@ Tests: a new `tests/test_agent_builder.py` reads the three rules, the template a
 Three new route tests in `tests/test_stage_build.py` cover a claim this round (gate), an empty claims
 section (builder) and a claim left from round 1 (builder). Reverting the route change fails the first,
 and dropping the "written this round" test fails the third.
+- **Round 2:** the adversarial review showed that the template's placeholder line under
+  `## Equivalent claims` counted as a claim, so a copied template sent a round with no commit to the
+  gate. The heading left the template, and a rule under it says to add the section between Validation
+  and Log only with a claim. The prompt also says a claim answers only its own finding.
