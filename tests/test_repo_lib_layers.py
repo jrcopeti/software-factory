@@ -17,7 +17,7 @@ STAGE_MODULES = ("intake", "spec", "build", "prose", "gate", "review", "approve"
 # ADR 10's order: a module imports only from modules in earlier entries. The stage modules share one entry,
 # so none of them imports another.
 ORDER = [
-    "config", "checkskey", "leakcheck", "reports", "dashboard_server", "conflicts", "tools", "paths", "store",
+    "config", "checkskey", "leakcheck", "reports", "board", "dashboard_server", "conflicts", "tools", "paths", "store",
     "issue", "cost", "brain", "reviews", "owners",
     "stages/shared", {f"stages/{name}" for name in STAGE_MODULES}, "stages/machine",
     "syncbase", "commands",
