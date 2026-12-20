@@ -22,8 +22,8 @@ So the code moves into a package, `factory/lib/`, and three rules hold it in sha
   `tools`, then `paths` and `store`, then `issue`, `cost`, `brain` and `reviews`, then `owners`, `stages`,
   `syncbase` and `commands`. `tests/test_repo_lib_layers.py` holds the list and fails on an import that
   points the other way, and on a module over 400 lines. `reviewers` and `round_reviewers` live in
-  `reports`, so `board` can pick a round's reviewers without importing `reviews`. `reviews`, `stages.shared`
-  and `stages.review` still import them from `lib.reviews`.
+  `reports`, so `board` can pick a round's reviewers without importing `reviews`. `reviews` imports them
+  from `reports`, and `stages.shared` and `stages.review` still import them from `lib.reviews`.
 - **A stage's route and its move live in one module.** `factory/lib/stages/` has one module per
   stage (`intake`, `spec`, `build`, `prose`, `gate`, `review`, `approve`) and one, `waiting`, for
   `needs-info`, `needs-human` and `approved`. Each has two functions: `route(job)` returns what
