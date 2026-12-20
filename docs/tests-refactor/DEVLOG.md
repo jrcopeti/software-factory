@@ -234,3 +234,19 @@ is right for the real dashboard, so no production code changes.
 The step adds tests, which the plan's Goal otherwise rules out. It is the one exception, because it guards
 the suite itself. It changes nothing on `escalate_paths`, and the owner dropped a sentence for `AGENTS.md`
 so that the job can be approved without a stop at `needs-human`.
+
+## 2026-12-20: step 8 built (#446)
+
+- `tests/__init__.py` now removes from `os.environ`, on import, every variable that
+  `git rev-parse --local-env-vars` prints. When git can't be run, exits non-zero or prints no name, it uses a
+  hardcoded copy of the 15 names git 2.56 prints. The import prints nothing and changes no other variable.
+- 2 new tests in `tests/test_repo_git_env.py`. `test_every_discovered_test_is_in_the_tests_package` checks that
+  every test `tests/run.py` discovers has an id starting with `tests.`, so the package import runs first.
+  `test_a_run_with_git_dir_set_leaves_that_repo_unchanged` makes a repo in a temp folder, runs
+  `test_worktree_gets_main_checkout_port` with `GIT_DIR` set to that repo's `.git`, and checks that its `HEAD`,
+  branches and worktree list are unchanged.
+- With `tests/__init__.py` emptied, the sentinel failed: the temp repo gained a commit and a `job` branch. The
+  package test still passed.
+
+Checks: `tests/same_tests.py origin/main` exits 0 and prints 2 `new` lines, both in `tests/test_repo_git_env.py`.
+`python3 tests/run.py` ran 1111 of 1111 tests.
