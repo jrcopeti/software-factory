@@ -120,3 +120,6 @@ converter now keeps each line's ending, and `sync-issues.py` stops on any list m
   first. `job create` takes a step name and then runs its usual checks, so a closed issue is refused.
 - The fake `gh` honours `--state` and `--label` on `issue list`. New tests drive create, next,
   feedback and merge by step name in both cases, the prefix case, no match and two matches.
+Review found that a non-ASCII digit such as `²` crashed `resolve` with a traceback, because it
+passed `isdigit()` and then failed `int()`. `resolve` now takes only ASCII digits as an issue
+number, so such an argument stops with `no job <arg>`.
