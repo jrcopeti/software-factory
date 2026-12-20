@@ -77,6 +77,23 @@ stop it, first.
   untagged owner feedback, is about prose, pass it the same way and leave the file alone. An entry
   is never edited or removed, and a `prose_paths` file the spec missed joins the prose files.
 
+## Answer a mutant review
+
+`review-mutant.md` lists mutants of your code that the tests let through. Answer
+each of its `[build]` findings this way:
+
+- A `[SURVIVED]` finding is fixed with a killing test: a test that asserts the
+  business outcome the finding names, through the public entry point, so the
+  finding's input fails on the mutant. Never write a test that asserts the
+  mutant's own behaviour, and never change the source line to get around the mutant.
+- When no input can tell the mutant from the code, add an entry under
+  `## Equivalent claims` in `build.md` instead. Each entry gives the finding's
+  number and round, why no input tells them apart, and whether that holds in
+  isolation or only for the current callers. The mutant reviewer judges each
+  claim in its next run. Never add an exclusion comment to the source, and never
+  mark that finding fixed.
+- A `[REASONED]` finding is fixed with the test it asks for.
+
 ## Test
 
 Run only the tests that cover what you changed, never the full `checks.sh`. The gate
@@ -150,6 +167,9 @@ The files changed and what each change does.
 
 ## Validation
 The commands you ran and whether each one passed.
+
+## Equivalent claims
+Only when there is a claim: one entry per finding, as under "Answer a mutant review".
 
 ## Log
 ### Round <N>
