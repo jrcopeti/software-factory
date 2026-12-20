@@ -181,7 +181,7 @@ The owner's PR adds `test_paths` and `mutant.max_mutants` to both configs, after
 `surface_reviewers`, routes `mutant` on the template's reviewer model under `medium` and `high`, and adds the
 README rows. A code review and an adversarial review ran twice. Decisions:
 
-- **The template's `test_paths` grew to 14 patterns.** The first six missed Maven and Gradle (`src/test/`),
+- **The template's `test_paths` grew to 16 patterns.** The first six missed Maven and Gradle (`src/test/`),
   RSpec (`spec/`), pytest beside the code, Jest (`__tests__/`) and .NET (`*Tests/`), and a routed lens with no
   match is skipped without a word. The plan's "stays short" still holds per convention: one pattern covers a
   convention at any depth, and a loose pattern only costs an extra review.

@@ -18,6 +18,8 @@
     "*/tests/*",
     "*/test/*",
     "spec/*",
+    "*/spec/*",
+    "__tests__/*",
     "*/__tests__/*",
     "*Tests/*",
     "test_*",

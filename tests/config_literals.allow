@@ -26,6 +26,8 @@ README.md: test/* | | `test_paths` |  # the Configuration table lists the templa
 README.md: */tests/* | | `test_paths` |  # the Configuration table lists the template defaults
 README.md: */test/* | | `test_paths` |  # the Configuration table lists the template defaults
 README.md: spec/* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: */spec/* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: __tests__/* | | `test_paths` |  # the Configuration table lists the template defaults
 README.md: */__tests__/* | | `test_paths` |  # the Configuration table lists the template defaults
 README.md: *Tests/* | | `test_paths` |  # the Configuration table lists the template defaults
 README.md: test_* | | `test_paths` |  # the Configuration table lists the template defaults
