@@ -251,11 +251,11 @@ class MutantAgentTest(unittest.TestCase):
         for band in ("9-10:", "7-8:", "5-6:", "3-4:", "1-2:"):
             self.assertIn(band, static)
         self.assertIn("assert a mock or the implementation", static)
-        self.assertLess(self.text.index("## The static pass"), self.text.index("## Mutants"))
+        self.assertLess(self.text.index("## The static pass"), self.text.index("## Plant mutants"))
 
     def test_cap_named_by_its_key_never_by_a_number(self):
         self.assertIn("at most `mutant.max_mutants` new mutants", self.flat)
-        self.assertIn("`factory/config.json`", section(self.text, "## Mutants"))
+        self.assertIn("`factory/config.json`", section(self.text, "## Plant mutants"))
         self.assertIsNone(re.search(r"at most \d", self.flat))
         self.assertIn("Replants and judged claims don't count against the cap.", self.flat)
 

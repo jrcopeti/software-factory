@@ -68,7 +68,7 @@ Rate each gap 1 to 10:
 The static pass chooses where the mutants go: a mutant tries to prove a gap.
 Rate what is missing, never what is good. There is no praise section.
 
-## Mutants
+## Plant mutants
 
 Plant at most `mutant.max_mutants` new mutants this round. Read the value from
 `factory/config.json`.
