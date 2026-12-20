@@ -107,3 +107,21 @@ owner had just put back.
   to ADR 10, because the dashboard must start on a broken config.
 - **A check that could not fail.** `sync-issues.py` turns an escaped pipe in a cell into a plain one,
   which broke step 4's `grep`. It now uses three `-e` patterns.
+
+## 2026-12-20: Step 1 built, the page split into files (#440)
+
+The dashboard's CSS moved byte for byte from `factory/dashboard.html` to
+`factory/dashboard/dashboard.css`. Its script moved into five native ES modules beside it:
+`load.js`, `board.js`, `drawer.js`, `markdown.js` and `main.js`. The page loads `main.js` with
+`<script type="module">`. Only `import` lines and `export` prefixes were added, and no function
+body changed. `manifest.json` installs the six files. The source-text tests read the page and the
+modules as one string through `source()` in `tests/dashboard_page.py`, and a new test fails when a
+dashboard file is missing from the manifest.
+
+One placement differs from the plan. The click and keydown listeners went to `drawer.js`, not
+`main.js`. The click listener assigns `openPath` and `openText`, and a module can't assign a binding
+it imports, so the listeners stay beside the drawer state they write. `main.js` only reads
+`openJobId`.
+
+The fixture board drew the same HTML as before the split, and the dashboard tests and the browser
+test passed.
