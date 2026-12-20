@@ -28,7 +28,9 @@ _Avoid_: code, tag, key
 
 **Step**:
 One numbered row of an epic's `PLAN.md`, small enough for one pull request, filed as one issue.
-A row has a name, a description, a Done when, a Not done and a Status.
+A row has the epic's prefix, a number, a name, a description, a Done when and a Status. The
+description and the Done when are each a numbered list. A step is named by its prefix and number,
+as in `PRW-23` (see Epic prefix).
 The order is `epic → step → issue → job`.
 _Avoid_: task, ticket, story
 
