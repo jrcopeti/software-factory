@@ -190,3 +190,7 @@ with the code review at CHANGES too names the builder. A claim right after `job 
 builder, and one two rounds after it names the gate. The three step 5 route tests now run in round 2
 after a mutant-only CHANGES round. On the base branch's `builder_ran`, the "None.", code review and
 feedback tests fail. Dropping the "written this round" test fails the earlier-round claim test.
+
+Round 3: the adversarial review found that `builder_ran` matched verdict lines exactly, so a review the
+review stage accepted with other spacing, such as `VERDICT:PASS`, blocked a valid claim. `builder_ran` now
+reads verdicts with the review stage's `VERDICT:\s*(PASS|CHANGES)` match, and a route test covers it.
