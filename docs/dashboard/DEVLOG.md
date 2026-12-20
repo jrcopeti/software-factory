@@ -122,3 +122,6 @@ and refuses a day count that isn't a whole number, 0 or more. No new lib module 
 
 `tests/test_cmd_archive.py` covers each form, the refusals with `job.json` byte-identical, the skip lines, the
 event lines and a `job summary` that prints the same before and after.
+
+Review found that a digits-only day count of 4300 digits or more crashed `int()`. A count of 13 digits or more
+now archives nothing, since no date is that old, and a test covers an `ended` that doesn't parse.
