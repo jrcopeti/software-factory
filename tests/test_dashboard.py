@@ -92,7 +92,9 @@ class DashboardTest(unittest.TestCase):
 
     def test_installed_factory_outside_git_maps_to_its_project(self):
         mod = load(self.factory / "lib" / "dashboard_server.py")
-        self.assertEqual(mod.main_worktree(self.factory), self.factory.parent)
+        # a temp folder inside some git repo must not count as one
+        with mock.patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": str(self.tmp)}):
+            self.assertEqual(mod.main_worktree(self.factory), self.factory.parent)
 
     def test_reads_the_cache_time_from_the_config_beside_it(self):
         mod = load(self.factory / "lib" / "dashboard_server.py")
