@@ -12,6 +12,24 @@
   },
   "base_branch": "main",
   "prose_paths": [],
+  "test_paths": [
+    "tests/*",
+    "test/*",
+    "*/tests/*",
+    "*/test/*",
+    "spec/*",
+    "*/spec/*",
+    "__tests__/*",
+    "*/__tests__/*",
+    "*Tests/*",
+    "test_*",
+    "*/test_*",
+    "*_test.*",
+    "*.test.*",
+    "*.spec.*",
+    "*_spec.*",
+    "*Test.*"
+  ],
   "frontend": false,
   "labels": {
     "queue": "factory",
@@ -57,12 +75,14 @@
     "medium": {
       "code": "sonnet",
       "spec": "sonnet",
-      "adversarial": "sonnet"
+      "adversarial": "sonnet",
+      "mutant": "sonnet"
     },
     "high": {
       "code": "sonnet",
       "spec": "sonnet",
-      "adversarial": "sonnet"
+      "adversarial": "sonnet",
+      "mutant": "sonnet"
     }
   },
   "surface_reviewers": {
@@ -73,6 +93,9 @@
     "security": {
       "security": "sonnet"
     }
+  },
+  "mutant": {
+    "max_mutants": 10
   },
   "protected_paths": [
     "factory/checks.sh",

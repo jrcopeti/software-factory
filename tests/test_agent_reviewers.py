@@ -409,5 +409,20 @@ class RepoTest(unittest.TestCase):
         self.assertIn("Licensed under the Apache License, Version 2.0", apache)
         self.assertIn("http://www.apache.org/licenses/LICENSE-2.0", apache)
 
+    def test_template_routes_mutant_at_medium_and_high_with_its_keys(self):
+        template = json.loads((SOURCE / "templates/config.json").read_text())
+        routed = [risk for risk, reviewers in template["routing"].items() if "mutant" in reviewers]
+        self.assertEqual(routed, ["medium", "high"])
+        self.assertTrue(template["test_paths"])
+        self.assertIn("max_mutants", template["mutant"])
+        for risk in routed:
+            others = {model for name, model in template["routing"][risk].items() if name != "mutant"}
+            self.assertEqual(others, {template["routing"][risk]["mutant"]}, risk)
+
+    def test_this_repo_does_not_route_mutant_yet(self):
+        """Step MUT 7 routes it here: that step removes this test."""
+        config = json.loads((SOURCE / "factory/config.json").read_text())
+        self.assertEqual([r for r, reviewers in config["routing"].items() if "mutant" in reviewers], [])
+
 if __name__ == "__main__":
     unittest.main()
