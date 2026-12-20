@@ -26,6 +26,7 @@ class CorruptJobTest(Env):
         res = self.job(*args)
         self.assertNotEqual(res.returncode, 0, res.stdout)
         self.assertIn(BAD_PATH, res.stderr)
+        self.assertIn(f"repair it or move factory/jobs/{BAD} out of factory/jobs/", res.stderr)
         self.assertNotIn(str(self.repo), res.stderr)
         self.assertNotIn("Traceback", res.stdout + res.stderr)
         self.assertEqual(self.job_bytes(GOOD), before)
@@ -52,6 +53,14 @@ class CorruptJobTest(Env):
 
     def test_summary_refuses_a_json_list(self):
         self.corrupt("[]")
+        self.assert_refuses("summary")
+
+    def test_summary_refuses_a_job_json_it_cannot_read(self):
+        (self.job_dir(BAD) / "job.json").mkdir(parents=True)
+        self.assert_refuses("summary")
+
+    def test_summary_refuses_deeply_nested_json(self):
+        self.corrupt("[" * 200000)
         self.assert_refuses("summary")
 
     def test_create_refuses_and_makes_no_folder(self):
