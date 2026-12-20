@@ -82,3 +82,20 @@ Decisions made while building:
   Files with nothing planted moved there from Notes. `review_problem` in `factory/lib/reviews.py` now
   counts a mutant review with no section, or with neither line form, as malformed, and the step 1 row
   in the plan says so.
+
+## 2026-12-20: step 5, the builder answers a survivor (#393)
+
+`.claude/agents/builder.md` has a new "Answer a mutant review" section. A `[SURVIVED]` finding gets a
+killing test that asserts the business outcome through the public entry point. A mutant no input can
+tell from the code gets an entry under `## Equivalent claims` in `build.md`, with the finding's number
+and round, why, and whether it holds in isolation or only for the current callers. A `[REASONED]`
+finding gets the test it asks for. The `build.md` template shows the optional section before the Log.
+
+`builder_ran` in `factory/lib/stages/build.py` now also counts a READY `build.md` written this round
+with a non-empty `## Equivalent claims` section, so a round answered only with claims goes to the gate.
+`route` passes it the `earlier` list it already builds, so both use one "written this round" test.
+
+Tests: a new `tests/test_agent_builder.py` reads the three rules, the template and the shared heading.
+Three new route tests in `tests/test_stage_build.py` cover a claim this round (gate), an empty claims
+section (builder) and a claim left from round 1 (builder). Reverting the route change fails the first,
+and dropping the "written this round" test fails the third.
