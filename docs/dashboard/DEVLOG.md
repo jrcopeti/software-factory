@@ -107,3 +107,18 @@ owner had just put back.
   to ADR 10, because the dashboard must start on a broken config.
 - **A check that could not fail.** `sync-issues.py` turns an escaped pipe in a cell into a plain one,
   which broke step 4's `grep`. It now uses three `-e` patterns.
+
+## 2026-12-20: Step 8, the job archive command (#431)
+
+`factory/lib/store.py` gets `set_archived`, which sets `archived` to the current time on a merged or rejected
+job, or removes it, and logs an `archive` or `unarchive` line in `events.jsonl`. `save` now takes extra events
+and appends them with the queued moves, so `job.json` and the event change together. An unfinished job is
+refused and nothing is written. The stage, `ended` and the folder never change.
+
+`factory/lib/commands.py` gets `job archive <job>...`, `job archive --all`, `job archive --older-than <days>`
+and `job unarchive <job>...`. Named jobs are all or nothing: every one is checked before any is written, so one
+unfinished job refuses the whole run. `--older-than` skips a job with no `ended`, or one that doesn't parse,
+and refuses a day count that isn't a whole number, 0 or more. No new lib module was needed.
+
+`tests/test_cmd_archive.py` covers each form, the refusals with `job.json` byte-identical, the skip lines, the
+event lines and a `job summary` that prints the same before and after.
