@@ -418,3 +418,21 @@ Round 2: the adversarial review found that a prose-only build with an unpushed c
 pushed check was skipped. Now the three checks are skipped only when the builder made no commit this round
 (`builds_branch`). The mutant review's two survivors got tests: a READY `build.md` left from round 1 runs the
 builder again, and a recorded PR makes `prose → gate` ask `gh` nothing.
+
+## 2026-12-21: step 9 planned, Where I ran as bullets
+
+The owner found the `## Where I ran` section of the adversarial and mutant reviews hard to read: both briefs ask for
+each `Ran:` and `No test:` or `No mutant:` line with no bullet before it, so Markdown joins them into one paragraph
+in the dashboard drawer and on GitHub. Step 9 makes the section a bullet list, `- Worktree:` first.
+
+Decisions from the add-step round: the step lives in this plan, though the section began as prose-workflow step 22,
+because it covers both reviewers. The fix is in the briefs, not in the dashboard's Markdown renderer, and old review
+files stay as they are. The check is strict: only a `- ` bullet line counts, so a bare `Ran:` line, a `*` or `+`
+bullet, a numbered line and a fenced line are all refused. That makes a review written before the merge malformed,
+so the step runs with no other job in flight and the CHANGELOG gets an Upgrading line. The check doesn't require the
+`- Worktree:` line; only the brief asks for it. `.claude/*` and `factory/lib/*` escalate, so the owner merges it.
+
+The plan review found two gaps, both fixed in the row. `review_problem` also judges last round's reviews when a new
+round picks its reviewers, so a bare-line review from round 1 reruns its reviewer in round 2: the Upgrading line and
+the owner note now say "any round", not only jobs in `review`. And the clean-run rule in `reviewer-mutant.md` asks
+for a bare `No mutant:` line outside the layout block, so the briefs task and a grep check now cover it.
