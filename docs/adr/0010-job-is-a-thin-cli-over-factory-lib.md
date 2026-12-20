@@ -2,6 +2,9 @@
 
 Status: accepted, 2026-12-17
 
+amended_by: [ADR 14](0014-the-dashboard-server-builds-the-board.md), 2026-12-20. `factory/lib/board.py` reads
+`job.json` read-only for the dashboard; `store` is still the one module that writes it.
+
 `factory/bin/job` grew to 2,224 lines in one file and changed in 86 commits in December 2026. It
 held the job files, the GitHub and git calls, the routes, the moves, conflict resolution, the brain
 pin and the cost count together, and any function could call any other. A change to one stage was
