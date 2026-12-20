@@ -107,3 +107,21 @@ owner had just put back.
   to ADR 10, because the dashboard must start on a broken config.
 - **A check that could not fail.** `sync-issues.py` turns an escaped pipe in a cell into a plain one,
   which broke step 4's `grep`. It now uses three `-e` patterns.
+
+## 2026-12-20: Step 2, the server code moves to factory/lib (#425)
+
+Everything in `factory/bin/dashboard` but `main` moved to a new `factory/lib/dashboard_server.py`:
+the constants, `die`, `main_worktree`, `port_for`, `cache_seconds`, `read_cache_seconds`, `PrStates`,
+`Handler` and `bind`. Names and bodies are unchanged. The script keeps its docstring and `main`, and
+gains the `sys.path` line that `job` and `gate` have.
+
+- **The config.** `read_cache_seconds` still reads `config.json` itself and falls back to 60 seconds.
+  The module imports nothing from `lib`, so the server still starts on a missing or broken config. A
+  new test in `tests/test_dashboard.py` starts the dashboard on a `config.json` that is not JSON and
+  gets the page.
+- **Test setups.** `tests/dashboard_page.py` loads the new module, so the existing assertions on
+  `port_for`, `main_worktree`, `bind` and `cache_seconds` are unchanged. `DashboardTest` now copies
+  `factory/lib/` beside the copied script. The harness already did.
+- **Layers and docs.** `dashboard_server` is in `ORDER` right after `reports`, and the file is in
+  `manifest.json`. The fixture recipe in `factory/project.md` copies `factory/lib/`. ADR 10 records
+  the move and the config exception.
