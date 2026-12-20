@@ -33,4 +33,10 @@ Run them from the repo root:
 python3 -m unittest smoke/test_reports.py
 ```
 
+You can also run one test class on its own, from the repo root:
+
+```
+python3 -m unittest smoke.test_reports.HeadingsTest
+```
+
 `factory/checks.sh` leaves these tests out on purpose, because `tests/run.py` discovers only `tests/`.
