@@ -193,3 +193,18 @@ class DashboardBrowserTest(Env):
         self.assertEqual(self.page(tour), [])
         self.assertEqual(shown["note"], "")
         self.assertNotIn("error", shown["status"].split())
+
+    def test_a_capitalised_id_shows_a_card_and_opens_its_drawer(self):
+        if not shutil.which("agent-browser"):
+            self.fail(MISSING)
+        job_id = "012-PRW-23-one-decision-file"
+        self.write_job(job_id, "build", 1, {}, {"issue.md": "# Step", "spec.md": "# Spec"})
+        self.browse("open", self.serve())
+        self.wait_for(CARDS, lambda cards: job_id in cards, f"the card of {job_id}")
+        num = "JSON.stringify(document.querySelector('[data-job=\"%s\"] .num').textContent)" % job_id
+        self.assertEqual(self.page(num), "012 · PRW-23-one-decision-file")
+
+        self.click(f'[data-job="{job_id}"]')
+        shown = self.wait_for(DRAWER, lambda d: d["num"].startswith(job_id) and d["files"] == 2, f"the drawer of {job_id}")
+        self.assertEqual(shown["note"], "")
+        self.assertNotIn("error", shown["status"].split())
