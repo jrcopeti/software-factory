@@ -174,3 +174,22 @@ closes both in the route, so the prompt is no longer the only guard. Decisions f
   an earlier round must keep only the mutant review at CHANGES, or it would pass without the "written
   this round" check. A feedback round is told as `build_prompt` tells it, by the newest feedback file
   being newer than the last round, so one old feedback file doesn't turn claims off for good.
+
+## 2026-12-20: step 3 done, the config keys
+
+The owner's PR adds `test_paths` and `mutant.max_mutants` to both configs, after `prose_paths` and
+`surface_reviewers`, routes `mutant` on the template's reviewer model under `medium` and `high`, and adds the
+README rows. A code review and an adversarial review ran twice. Decisions:
+
+- **The template's `test_paths` grew to 14 patterns.** The first six missed Maven and Gradle (`src/test/`),
+  RSpec (`spec/`), pytest beside the code, Jest (`__tests__/`) and .NET (`*Tests/`), and a routed lens with no
+  match is skipped without a word. The plan's "stays short" still holds per convention: one pattern covers a
+  convention at any depth, and a loose pattern only costs an extra review.
+- **This repo's `test_paths` is `tests/*` and `smoke/test_*`,** narrow on purpose: every tracked test module
+  matches it.
+- **`max_mutants` is 10** in both configs, a placeholder until step 8 measures what a mutant review costs.
+- **The literal check covers the new keys.** `tests/test_config_literals.py` flags a copied cap
+  (`max_mutants 10`, `10 mutants`) and a copied `test_paths` glob, so the step's allowlist entries exist: one
+  per glob of the README's `test_paths` row, one for the cap row, and one for `factory/project.md`'s
+  test-module naming rule.
+- **A test holds `factory/config.json` unrouted.** Step 7 removes it when it routes `mutant`.
