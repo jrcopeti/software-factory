@@ -147,6 +147,9 @@ what was built.
   `gh pr create --draft --base <base> --head <branch> --title "<spec title>" --body "Closes #<issue>"`
   followed by a blank line and your Summary. Once it exists, just push; the PR
   updates itself. Never mark the PR ready and never merge it.
+- When `owners.build` in `job.json` is empty, the job has no build files: check
+  the `[build]` acceptance criteria, commit nothing, push nothing, open no PR,
+  and write a READY `build.md`. The prose stage opens the PR.
 
 ## Write build.md
 
