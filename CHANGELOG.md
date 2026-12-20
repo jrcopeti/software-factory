@@ -70,6 +70,10 @@ under Upgrading. Each entry links to the pull request that made it.
 - `reviewer-mutant` is a new review lens that plants mutants in the branch's changed code and fails the round when the
   tests still pass on one. It does nothing until the owner routes `mutant` under a risk in `routing`. `NOTICE` credits
   its two sources ([#392](https://github.com/jrcopeti/software-factory/pull/392)).
+- A routed `mutant` runs only in a job with tests: a path in the spec's files (`owners.build` and `owners.prose`) or
+  in the branch diff matches `test_paths`. A missing or empty `test_paths` means no job has tests. It runs in the
+  first round with tests, and after that follows the rule the other reviewers follow
+  ([#395](https://github.com/jrcopeti/software-factory/pull/395)).
 - `job` and `/factory run` take a step name such as `PRW-23`, in either case, wherever they take an issue
   number. It is resolved through the issue's current title on GitHub, and stops when no issue, or more than one,
   matches ([#390](https://github.com/jrcopeti/software-factory/pull/390)).
