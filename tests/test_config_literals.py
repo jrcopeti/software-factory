@@ -2,9 +2,9 @@
 
 The checked values are read from factory/config.json and templates/config.json (the defaults an
 install starts from), never hard-coded: model names, the
-label values, the first port, the path-list entries that are globs or dotfiles, and the small
-numbers only in phrases ("more than N files", "default N", "concurrency ... is N",
-"max_rounds N"). Scanned: skill bodies, agent prompts, AGENTS.md, INSTALL.md, factory/conventions.md,
+label values, the first port, the path-list entries that are globs or dotfiles, the test_paths
+globs, and the small numbers only in phrases ("more than N files", "default N",
+"concurrency ... is N", "max_rounds N", "max_mutants N", "N mutants"). Scanned: skill bodies, agent prompts, AGENTS.md, INSTALL.md, factory/conventions.md,
 factory/project.md, GLOSSARY.md, README.md and templates/*.md, without a leading YAML
 frontmatter block.
 
@@ -92,6 +92,13 @@ def patterns(config):
     add(f"default {n}", rf"\bdefaults? {n}\b")
     add(f"concurrency is {n}", rf"\bconcurrency\b[^.\n]{{0,40}}\b(?:is|to|=) {n}\b")
     add(f"max_rounds {config['max_rounds']}", rf"\bmax_rounds\W{{1,8}}{config['max_rounds']}\b")
+    cap = config.get("mutant", {}).get("max_mutants")
+    if cap is not None:
+        add(f"max_mutants {cap}", rf"\bmax_mutants\W{{1,8}}{cap}\b")
+        add(f"{cap} mutants", rf"\b{cap} (?:new )?mutants\b")
+
+    for entry in config.get("test_paths", []):
+        add(entry, rf"(?<![\w.*/]){re.escape(entry)}(?![\w*])")
 
     for key in ("protected_paths", "escalate_paths"):
         for entry in config.get(key, []):
@@ -196,6 +203,14 @@ class ConfigLiteralsTest(unittest.TestCase):
     def test_frontmatter_is_skipped(self):
         text = "---\nmodel: opus\n---\nbody\n"
         self.assertEqual([], scan(text, self.config))
+
+    def test_scanner_flags_the_mutant_cap_and_a_test_paths_glob(self):
+        config = json.loads(json.dumps(self.config))
+        config["mutant"] = {"max_mutants": 7}
+        config["test_paths"] = ["*_spec.*"]
+        text = "Plant at most 7 mutants.\nmax_mutants: 7\nmatches `*_spec.*`\nPlant 70 mutants.\n"
+        found = [(h[0], h[1]) for h in scan(text, config)]
+        self.assertEqual([(1, "7 mutants"), (2, "max_mutants 7"), (3, "*_spec.*")], found)
 
     def test_literals_come_from_the_config(self):
         config = json.loads(json.dumps(self.config))

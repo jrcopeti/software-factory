@@ -21,4 +21,22 @@ README.md: docs/adr/* | | `escalate_paths` |  # the Configuration table lists th
 README.md: 5100 | `ports.base`,  # the Configuration table lists the template defaults
 README.md: .github/* | | `protected_paths` |  # the Configuration table lists the template defaults
 README.md: .github/* | | `escalate_paths` |  # the Configuration table lists the template defaults
+README.md: tests/* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: test/* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: */tests/* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: */test/* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: spec/* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: */spec/* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: __tests__/* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: */__tests__/* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: *Tests/* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: test_* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: */test_* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: *_test.* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: *.test.* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: *.spec.* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: *_spec.* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: *Test.* | | `test_paths` |  # the Configuration table lists the template defaults
+README.md: max_mutants 10 | | `mutant.max_mutants` |  # the Configuration table lists the template defaults
+factory/project.md: test_* | module not named `test_*`  # this repo's test module naming rule, not a copy of test_paths
 templates/README.md: .github/*  # items 12 and 13 explain why the template lists it on both path lists

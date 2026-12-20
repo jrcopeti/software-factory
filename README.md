@@ -108,8 +108,8 @@ Then `/factory run` takes the issues, `concurrency` at a time:
   reuses a recorded pass for the same commit and the same `checks.sh` (and the config keys it names),
   and runs `checks.sh` itself only when it finds none. A recorded failure is never reused. The gate always runs the protected-path check, and runs the leak
   check when `brain.path` is set in `config.json`.
-  The review is a round of reviewers picked from the issue's risk and the surfaces it touches (code, spec, adversarial, security, and UX and UI when `frontend` is
-  on). If a reviewer fails the PR, a new round runs, up to `max_rounds`: the builder fixes `[build]` findings,
+  The review is a round of reviewers picked from the issue's risk and the surfaces it touches (code, spec, adversarial, mutant in a job with tests, security, and UX and UI when
+  `frontend` is on). If a reviewer fails the PR, a new round runs, up to `max_rounds`: the builder fixes `[build]` findings,
   and a review with only `[prose]` findings goes to the prose-writer without the builder.
 - The approver either recommends the PR or escalates it to the owner. A PR with more than
   `pr_tour.when_files_over` files that goes to the owner also gets a pr-tour, a guided reading order.
@@ -153,6 +153,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `conflicts.model` | `sonnet` | Model for that resolver |
 | `base_branch` | `main` | The branch PRs target |
 | `prose_paths` | empty | Globs, relative to the repo root, of public prose files such as the README; the builder never edits them, and the prose-writer writes the files in `owners.prose` (the spec's Docs brief plus any the builder adds with `job brief-add`) before the gate; a missing key means an empty list |
+| `test_paths` | `tests/*`, `test/*`, `*/tests/*`, `*/test/*`, `spec/*`, `*/spec/*`, `__tests__/*`, `*/__tests__/*`, `*Tests/*`, `test_*`, `*/test_*`, `*_test.*`, `*.test.*`, `*.spec.*`, `*_spec.*`, `*Test.*` | Globs of test files, matched as `protected_paths` is, so `*` also matches `/`; a routed `mutant` reviewer runs only in a job whose spec's files or branch diff match one, and a missing or empty list means no job has tests |
 | `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
 | `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
 | `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |
@@ -162,8 +163,9 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `dashboard.pr_state_cache_seconds` | `60` | How long the dashboard caches a PR's merge state, from 30 to 300 seconds |
 | `pr_body.enabled` | `false` | When `true`, the PR body is rewritten with the pr skill before the owner sees the PR |
 | `pr_body.model` | `sonnet` | Model for the agent that writes the PR body |
-| `routing` | `code`, `spec` and `adversarial` reviewers on `sonnet` for low, medium and high risk | Reviewers and models per risk |
+| `routing` | `code`, `spec` and `adversarial` reviewers on `sonnet` for low, medium and high risk, plus `mutant` on `sonnet` for medium and high | Reviewers and models per risk |
 | `surface_reviewers` | `ui`: `ux` and `ui`; `security`: `security`; all `sonnet` | Extra reviewers for the surfaces a PR touches |
+| `mutant.max_mutants` | `10` | Most new mutants the mutant reviewer plants in one round; replanted survivors and judged claims don't count |
 | `protected_paths` | `factory/checks.sh`, `factory/config.json`, `.github/*` | Paths no job may change, or the gate fails |
 | `escalate_paths` | `.claude/*`, `factory/project.md`, `CLAUDE.md`, `factory/bin/*`, `factory/lib/*`, `docs/adr/*`, `GLOSSARY.md`, `README.md`, `docs/threat-model.md`, `.github/*`, `AGENTS.md` | A PR that touches one goes to you |
 | `ports.base`, `ports.step` | `5100`, `10` | Port for a job's builder is `base + step * job number` |
