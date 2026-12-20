@@ -44,6 +44,8 @@ for you, and red when it needs your call. An Owner card reads the PR's live stat
 or a red `Conflict`, and the `approved` flag reads `MERGE IT` or `CONFLICT` to match. The drawer shows the same chip.
 The dashboard asks `gh` for that state and caches it for `dashboard.pr_state_cache_seconds`. The Build column also shows jobs in `prose`.
 
+To tidy finished jobs, run `factory/bin/job archive <job>...`, where `<job>` is a job id, an issue number or a step name. It marks merged or rejected jobs as archived. `job archive --all` archives every finished job, and `job archive --older-than <days>` archives those that ended more than that many whole days ago (0 or more). A finished job with no ended time is left alone. A job that is not yet merged or rejected is refused: if you name one, the command exits non-zero and changes no job. A named job already archived is skipped with a line saying so, and each run ends with a count of jobs changed. `factory/bin/job unarchive <job>...` undoes it. Each change is logged in the job's `events.jsonl`. Archiving changes no stage and moves no folder.
+
 If you contribute to this repo itself, run `git config core.hooksPath .githooks` in your clone and
 `brew install gitleaks exiftool` once. The hooks block secrets, personal data and image metadata.
 
