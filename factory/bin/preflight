@@ -9,6 +9,8 @@ conflicts block, and the skills the agents read outside this repo: pr-tour, and 
 domain-modeling skills that plan-epic calls. Prints one line per check and
 exits 1 if any fails. With `frontend` true it also checks `agent-browser` is on PATH.
 It warns, never fails, when `escalate_paths` has no `.github/*` entry, since `update` never edits config.json.
+When a risk under `routing` lists `mutant`, it also checks `test_paths`, `mutant.max_mutants`, and that no
+risk routes `mutant` alone.
 
 When config.json `brain.path` is set (a `~/` path), it also checks the brain is a directory
 that every `rules` glob matches in, fetches it, and fast-forwards a checkout with no tracked
@@ -267,6 +269,25 @@ def main(argv):
     check("dashboard.pr_state_cache_seconds a whole number from 30 to 300",
           isinstance(secs, int) and not isinstance(secs, bool) and 30 <= secs <= 300,
           "set dashboard.pr_state_cache_seconds to a whole number from 30 to 300 in factory/config.json")
+    routing = CONFIG["routing"]
+    if any(isinstance(v, dict) and "mutant" in v for v in routing.values()):
+        paths = CONFIG.get("test_paths")
+        check("test_paths a non-empty list of globs",
+              isinstance(paths, list) and bool(paths) and all(isinstance(p, str) for p in paths),
+              "set test_paths to a non-empty list of globs in factory/config.json (see templates/config.json)")
+        mutant = CONFIG.get("mutant")
+        most = mutant.get("max_mutants") if isinstance(mutant, dict) else None
+        check("mutant.max_mutants a positive whole number",
+              isinstance(most, int) and not isinstance(most, bool) and most >= 1,
+              "set mutant.max_mutants to a positive whole number (1 or more) in factory/config.json "
+              "(see templates/config.json)")
+        alone = [risk for risk, v in routing.items() if isinstance(v, dict) and set(v) == {"mutant"}]
+        for risk in alone:
+            check(f"routing.{risk} has a reviewer besides mutant", False,
+                  f"mutant can't be a risk's only reviewer; add another reviewer to routing.{risk} "
+                  "in factory/config.json (see templates/config.json)")
+        if not alone:
+            check("routing.<risk>: no risk has mutant as its only reviewer", True, "")
     agents = {p.stem for p in (REPO / ".claude/agents").glob("*.md")}
     missing = [k for k in ("intake", "spec-writer", "builder", "prose-writer", "approver", *SKILLS) if k not in CONFIG["models"]]
     check("a model in config.json for each agent",
