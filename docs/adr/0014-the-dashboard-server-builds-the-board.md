@@ -34,8 +34,9 @@ the board must also run on the fixture jobs. `store` stays the one module that w
 The server refreshes each PR status in the background and puts the last known one in the board, so the
 board never waits on `gh`. `GET /pr-state/<n>` goes away.
 
-**The server writes one thing.** `POST /archive/<job>` and `POST /unarchive/<job>` set or clear
-`archived` in a job's `job.json`. They run `job archive` or `job unarchive` as a subprocess, so
+**The server writes one thing: whether a finished job is archived.** `POST /archive/<job>` and
+`POST /unarchive/<job>` set or clear `archived` in a job's `job.json`, and an unarchive also marks the
+job as `kept`, so the factory's own archiving of old jobs leaves it on the board. They run `job archive` or `job unarchive` as a subprocess, so
 `factory/lib/store.py` is still the one module that writes `job.json`. The command refuses a job that
 is not merged or rejected.
 
@@ -55,4 +56,4 @@ have tidied the page and left the rules in two places.
 
 The cost is a server that must track the job-folder format, where before it only served files, and a
 dashboard that can change a job file, where before nothing but `job` could. The write is limited to
-one field of a finished job.
+the archive state of a finished job, and it goes through `job`.

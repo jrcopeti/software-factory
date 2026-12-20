@@ -202,8 +202,9 @@ The panel that opens from a card and shows the job's files.
 _Avoid_: modal, sidebar
 
 **Archived job**:
-A merged or rejected job the owner has put away, so it leaves the board's Done column and shows only
-in the archive. Its stage does not change, and unarchiving it puts it back in Done.
+A merged or rejected job that was put away, by the owner or by the factory once it is old enough, so
+it leaves the board's Done column and shows only in the archive. Its stage does not change, and
+unarchiving it puts it back in Done, where the factory leaves it.
 _Avoid_: hidden job, deleted job, closed job
 
 **Archive**:

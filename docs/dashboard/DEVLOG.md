@@ -70,3 +70,40 @@ status and Tokens.
   read-only. ADR 14 now amends ADR 10 on this point.
 - **A check that could not pass.** Step 5's `grep` for `pr-state` over `tests/` hits two plan-epic
   fixtures. It now covers the dashboard's own files, with a test for the 404.
+
+## 2026-12-20: Two open points become steps, 14 steps in all
+
+The owner asked for both of the plan's first two open points to be built, before the plan merged.
+
+- **The handler moves to `factory/lib/`.** New step 2 moves the HTTP handler, the port choice and the
+  PR state cache to `factory/lib/dashboard_server.py`. It comes right after the file split, so every
+  later step adds server code in its final place.
+- **The factory archives old jobs by itself.** New step 9 does it inside `job queue`, which every
+  `/factory run` starts with. A background thread in the dashboard server was rejected, because the
+  server should not write without the owner's click, and a scheduled task because every target
+  project would have to set it up. The key is `dashboard.archive_after_days`: off when missing or
+  `0`, and `7` in the template.
+
+The other steps were renumbered: the old 2 to 6 are now 3 to 7, the old 7 is 8, and the old 8 to 12
+are 10 to 14. The entries above use the old numbers.
+
+One choice was made while writing the step and not put to the owner: `job unarchive` marks a job as
+kept, and the queue never archives a kept job. Without it the next run would archive again a job the
+owner had just put back.
+
+## 2026-12-20: Second review of the plan, six fixes
+
+`/code-review` on the 14-step plan found six problems:
+
+- **Auto-archive moved out of `job queue`.** The factory skill also runs `job queue` to answer a
+  question and after each finished job, so archiving there would change jobs on a read-only
+  question. Step 9 now adds `job archive --auto`, and the skill runs it once at the start of
+  `/factory run`. The owner had agreed to "inside `job queue`"; the intent, once per run, is kept.
+- **"One field" was no longer true.** An unarchive also sets `kept`. The plan, ADR 14 and the
+  threat-model row now say the dashboard changes only whether a finished job is archived.
+- **The glossary said only the owner archives.** The Archived job entry now names the factory too.
+- **Step 2 left out `die`,** which `bind` and `main` both call.
+- **Step 2 moved a second reader of `config.json` into `factory/lib/`.** It is now a stated exception
+  to ADR 10, because the dashboard must start on a broken config.
+- **A check that could not fail.** `sync-issues.py` turns an escaped pipe in a cell into a plain one,
+  which broke step 4's `grep`. It now uses three `-e` patterns.
