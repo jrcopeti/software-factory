@@ -108,7 +108,7 @@ owner had just put back.
 - **A check that could not fail.** `sync-issues.py` turns an escaped pipe in a cell into a plain one,
   which broke step 4's `grep`. It now uses three `-e` patterns.
 
-## 2026-12-20: Step 8, the job archive command (#431)
+## 2026-12-20: Step 8, the job archive command (#439)
 
 `factory/lib/store.py` gets `set_archived`, which sets `archived` to the current time on a merged or rejected
 job, or removes it, and logs an `archive` or `unarchive` line in `events.jsonl`. `save` now takes extra events
