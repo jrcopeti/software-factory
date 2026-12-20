@@ -4,11 +4,13 @@
 Usage:
   sync-issues.py <docs/<topic>/PLAN.md> [--no-factory 6c,6d] [--yes]
 
-One issue per step, titled "<PREFIX>-<#>-<name>", with the step's description,
+One issue per step, titled "<PREFIX>-<#>-<name>", with the step's Summary, Tasks,
 Done when and Status in the body, in the repo that holds the plan. The table has
-the columns Prefix | # | Step | Description | Done when | Status, and every row
+the columns Prefix | # | Step | Summary | Tasks | Done when | Status, and every row
 carries the plan's prefix: three capital letters no other docs/*/PLAN.md uses.
-A plan in an older table is converted first with convert-table.py. A new issue for a
+Every Summary is one plain paragraph of 15 to 30 words, split on whitespace, with
+no <ol>, <li> or <br>. A plan in an older table is converted first with
+convert-table.py. A new issue for a
 step that isn't done gets the queue label (`labels.queue` in the repo's
 factory/config.json) unless the step is in --no-factory (a step only the owner
 can do); a step in --no-factory loses the label. The script never adds the
@@ -87,7 +89,11 @@ def parse_steps(plan):
         die(f"the Steps table has a 'not done' column, which is no longer read; {convert}")
     if "prefix" not in head:
         die(f"the Steps table has no 'prefix' column; {convert}")
-    for col in ("#", "step", "description", "done when", "status"):
+    if "description" in head:
+        die(f"the Steps table has a 'description' column, which is now 'tasks'; {convert}")
+    if "summary" not in head:
+        die(f"the Steps table has no 'summary' column; {convert}")
+    for col in ("#", "step", "tasks", "done when", "status"):
         if col not in head:
             die(f"the Steps table needs a '{col}' column; it has: {', '.join(head)}")
     idx = {h: head.index(h) for h in head}
@@ -102,9 +108,18 @@ def parse_steps(plan):
         if steps and prefix != steps[0]["prefix"]:
             die(f"step {c[idx['#']]} has the prefix {prefix}, but step {steps[0]['num']} has {steps[0]['prefix']}: "
                 "every row of a plan has the same prefix")
+        summary = c[idx["summary"]]
+        words = len(summary.split())
+        if not summary:
+            die(f"the Summary of step {c[idx['#']]} is empty")
+        if not 15 <= words <= 30:
+            die(f"the Summary of step {c[idx['#']]} has {words} words, not 15 to 30")
+        tag = next((t for t in ("<ol>", "<li>", "<br>") if t in summary), None)
+        if tag:
+            die(f"the Summary of step {c[idx['#']]} holds {tag}: it is one plain paragraph")
         name = c[idx["step"]].replace("**", "").rstrip(":").rstrip(".").strip()
-        steps.append({"prefix": prefix, "num": c[idx["#"]], "name": name,
-                      "desc": render(c[idx["description"]]).strip(),
+        steps.append({"prefix": prefix, "num": c[idx["#"]], "name": name, "summary": summary,
+                      "tasks": render(c[idx["tasks"]]).strip(),
                       "done_when": render(c[idx["done when"]]), "status": c[idx["status"]]})
     return steps
 
@@ -183,7 +198,8 @@ def marker(plan_rel, num):
 def body(plan_rel, s):
     return (f"{marker(plan_rel, s['num'])}\n"
             f"Epic: {plan_rel}, step {s['num']}\n\n"
-            f"## Description\n{s['desc']}\n\n"
+            f"## Summary\n{s['summary']}\n\n"
+            f"## Tasks\n{s['tasks']}\n\n"
             f"## Done when\n{s['done_when']}\n\n"
             f"## Status\n{s['status']}\n")
 

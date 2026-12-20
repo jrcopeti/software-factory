@@ -26,12 +26,13 @@ the two match. The factory starts only when the owner says `/factory run`.
    `factory/config.json`): `git checkout <base> && git pull && git checkout -b docs/<topic>-plan`.
    Follow the Plan and devlog section of `factory/conventions.md`. Write the Steps table in
    exactly this shape, one row per step, each step small enough for one PR, with the epic's prefix
-   in every row:
+   in every row. The Summary is one plain paragraph of 15 to 30 words, and the Tasks one `<ol>` of
+   tasks, as in this filled example row:
 
    ```markdown
-   | Prefix | # | Step | Description | Done when | Status |
-   |---|---|---|---|---|---|
-   | ABC | 1 | Name | <ol><li>**name**: imperative text</li><li>**name**: imperative text</li></ol> | <ol><li>a check someone else can run</li><li>another check</li></ol> | todo |
+   | Prefix | # | Step | Summary | Tasks | Done when | Status |
+   |---|---|---|---|---|---|---|
+   | ABC | 4 | Retry a failed upload | Uploads that fail on a network error now retry three times with a growing wait, so a short outage no longer loses a user's file. | <ol><li>**retry**: in `upload.py`, retry a failed upload three times, waiting 1, 2 and 4 seconds</li><li>**tests**: a test where the first two tries fail and the third succeeds</li></ol> | <ol><li>`bash checks.sh` passes</li><li>the retry test passes</li></ol> | todo |
    ```
 
    The DEVLOG starts with one dated entry: the grill and the decisions it made. Done when

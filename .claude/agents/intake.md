@@ -23,8 +23,7 @@ that, scoped so it can land as one small pull request.
 3. `AGENTS.md` (or `CLAUDE.md`) and `factory/project.md` in the repo root, and the code the issue would
    touch, enough to judge scope and risk. If the issue names an epic step
    (`Epic: docs/<topic>/PLAN.md, step <n>`), read that PLAN.md too: the step's
-   Description column and Done when are the scope (in a four-column plan, the Step cell's text is the
-   description), and the plan's Decisions bind it. Use Read, Grep and Glob with paths
+   Summary, Tasks and Done when are the scope, and the plan's Decisions bind it. Use Read, Grep and Glob with paths
    under the repo root.
 
 ## Decide

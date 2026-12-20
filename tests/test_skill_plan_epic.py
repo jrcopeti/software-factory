@@ -69,7 +69,8 @@ class PlanEpicSkillTest(unittest.TestCase):
 
 
 PLAN = "docs/topic/PLAN.md"
-HEAD = "| Prefix | # | Step | Description | Done when | Status |\n| - | - | - | - | - | - |\n"
+HEAD = "| Prefix | # | Step | Summary | Tasks | Done when | Status |\n| - | - | - | - | - | - | - |\n"
+SUMMARY = "This step changes one small thing in the factory so that a test can check the issue body."
 
 
 class SyncIssuesTest(Env):
@@ -83,7 +84,7 @@ class SyncIssuesTest(Env):
     def set_plan(self, *steps):
         """steps are (number, name, status) tuples; the plan is committed to the temp repo."""
         self.steps = steps
-        self.set_rows(*(("TOP", n, name, f"Do {name}.", f"{name} works", status) for n, name, status in steps))
+        self.set_rows(*(("TOP", n, name, SUMMARY, f"Do {name}.", f"{name} works", status) for n, name, status in steps))
 
     def set_rows(self, *rows, head=HEAD, path=PLAN):
         """rows are tuples of cells; the plan is committed to the temp repo."""
@@ -96,7 +97,7 @@ class SyncIssuesTest(Env):
 
     def body(self, num, name, status):
         return (f"<!-- epic:{PLAN} step:{num} -->\nEpic: {PLAN}, step {num}\n\n"
-                f"## Description\nDo {name}.\n\n## Done when\n{name} works\n\n## Status\n{status}\n")
+                f"## Summary\n{SUMMARY}\n\n## Tasks\nDo {name}.\n\n## Done when\n{name} works\n\n## Status\n{status}\n")
 
     def add_api_issue(self, number, num, name, status, title=None, body=None, labels=("factory",), state="open"):
         self.fixtures.setdefault("api_issues", []).append({
@@ -343,16 +344,16 @@ class SyncIssuesTest(Env):
     def test_a_prefix_that_is_not_three_capitals_stops(self):
         for bad in ("TO", "top", "TOPS", "T0P"):
             with self.subTest(bad=bad):
-                self.set_rows((bad, "1", "Alpha", "Do it.", "it works", "todo"))
+                self.set_rows((bad, "1", "Alpha", SUMMARY, "Do it.", "it works", "todo"))
                 self.assert_stops("three capital letters", repr(bad))
 
     def test_two_prefixes_in_one_plan_stop(self):
-        self.set_rows(("TOP", "1", "Alpha", "Do it.", "it works", "todo"),
-                      ("OTH", "2", "Beta", "Do it.", "it works", "todo"))
+        self.set_rows(("TOP", "1", "Alpha", SUMMARY, "Do it.", "it works", "todo"),
+                      ("OTH", "2", "Beta", SUMMARY, "Do it.", "it works", "todo"))
         self.assert_stops("OTH", "TOP", "same prefix")
 
     def test_a_prefix_another_plan_uses_stops(self):
-        self.set_rows(("TOP", "1", "Other", "Do it.", "it works", "todo"), path="docs/other/PLAN.md")
+        self.set_rows(("TOP", "1", "Other", SUMMARY, "Do it.", "it works", "todo"), path="docs/other/PLAN.md")
         self.set_plan(("1", "Alpha", "todo"))
         self.assert_stops("docs/other/PLAN.md", "TOP")
 
@@ -375,10 +376,59 @@ class SyncIssuesTest(Env):
         self.set_rows(("1", "Alpha", "Do it.", "it works", "todo"), head=old)
         self.assert_stops("prefix", "convert-table.py")
 
+    def test_a_description_column_stops_and_names_the_converter(self):
+        six = "| Prefix | # | Step | Description | Done when | Status |\n| - | - | - | - | - | - |\n"
+        self.set_rows(("TOP", "1", "Alpha", "Do it.", "it works", "todo"), head=six)
+        self.assert_stops("'description'", "convert-table.py")
+
+    def test_no_summary_column_stops_and_names_the_converter(self):
+        head = "| Prefix | # | Step | Tasks | Done when | Status |\n| - | - | - | - | - | - |\n"
+        self.set_rows(("TOP", "1", "Alpha", "Do it.", "it works", "todo"), head=head)
+        self.assert_stops("'summary'", "convert-table.py")
+
+    def summary_row(self, summary):
+        self.set_rows(("TOP", "4b", "Alpha", summary, "Do it.", "it works", "todo"))
+
+    def test_an_empty_summary_stops(self):
+        self.summary_row("")
+        self.assert_stops("Summary of step 4b", "empty")
+
+    def test_a_14_word_summary_stops(self):
+        self.summary_row(" ".join(["word"] * 14))
+        self.assert_stops("Summary of step 4b", "14 words")
+
+    def test_15_and_30_word_summaries_pass(self):
+        for n in (15, 30):
+            with self.subTest(words=n):
+                self.summary_row(" ".join(["word"] * n))
+                res = self.sync()
+                self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_a_31_word_summary_stops_and_names_the_step(self):
+        self.summary_row(" ".join(["word"] * 31))
+        self.assert_stops("Summary of step 4b", "31 words")
+
+    def test_a_summary_with_list_markup_stops(self):
+        for tag in ("<ol>", "<li>", "<br>"):
+            with self.subTest(tag=tag):
+                self.summary_row(" ".join(["word"] * 10) + f" `{tag}` " + " ".join(["word"] * 10))
+                self.assert_stops("Summary of step 4b", tag)
+
     # ---- body
 
+    def test_body_has_the_summary_above_the_tasks(self):
+        self.set_plan(("1", "Alpha", "todo"))
+        res = self.sync("--yes")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        [call] = self.writes()
+        body = call[call.index("--body") + 1]
+        self.assertTrue(body.startswith(f"<!-- epic:{PLAN} step:1 -->\nEpic: {PLAN}, step 1\n\n## Summary\n"), body)
+        self.assertIn(f"## Summary\n{SUMMARY}\n\n## Tasks\n", body)
+        self.assertLess(body.index("## Tasks\n"), body.index("## Done when\n"))
+        self.assertNotIn("## Description", body)
+
     def created(self, *row):
-        self.set_rows(("TOP", "1", "Alpha", *row, "todo"))
+        self.set_rows(("TOP", "1", "Alpha", SUMMARY, *row, "todo"))
         res = self.sync("--yes")
         self.assertEqual(res.returncode, 0, res.stderr)
         [call] = self.writes()
@@ -386,7 +436,7 @@ class SyncIssuesTest(Env):
 
     def test_title_comes_from_the_step_cell(self):
         for cell in ("Alpha", "**Alpha:**", "Alpha."):
-            self.set_rows(("TOP", "1", cell, "Intro.", "it works", "todo"))
+            self.set_rows(("TOP", "1", cell, SUMMARY, "Intro.", "it works", "todo"))
             res = self.sync("--yes")
             self.assertEqual(res.returncode, 0, res.stderr)
             [call] = self.writes()
@@ -397,21 +447,21 @@ class SyncIssuesTest(Env):
         _, body = self.created("Intro sentence.<ol><li>**a**: do a</li><li>**b**: do b<br>more b</li></ol>",
                                "<ol><li>runs `a \\| b`</li><li>exits 0</li></ol>")
         self.assertTrue(body.startswith(f"<!-- epic:{PLAN} step:1 -->\nEpic: {PLAN}, step 1\n\n"), body)
-        self.assertIn("## Description\nIntro sentence.\n\n1. **a**: do a\n2. **b**: do b\n   more b\n\n## Done when\n", body)
+        self.assertIn("## Tasks\nIntro sentence.\n\n1. **a**: do a\n2. **b**: do b\n   more b\n\n## Done when\n", body)
         self.assertIn("## Done when\n1. runs `a | b`\n2. exits 0\n\n## Status\ntodo\n", body)
         self.assertNotIn("Not done", body)
 
     def test_tags_in_code_spans_stay_in_their_item(self):
         _, body = self.created("<ol><li>write `<ol>` and `<li>`</li><li>keep `<br>` and `</ol>`</li></ol>", "it works")
-        self.assertIn("## Description\n1. write `<ol>` and `<li>`\n2. keep `<br>` and `</ol>`\n\n", body)
+        self.assertIn("## Tasks\n1. write `<ol>` and `<li>`\n2. keep `<br>` and `</ol>`\n\n", body)
 
     def test_a_cell_without_ol_turns_br_into_newlines(self):
         _, body = self.created("one<br>two `<br>`", "x<br>y")
-        self.assertIn("## Description\none\ntwo `<br>`\n\n## Done when\nx\ny\n\n## Status", body)
+        self.assertIn("## Tasks\none\ntwo `<br>`\n\n## Done when\nx\ny\n\n## Status", body)
 
     def test_text_after_the_list_follows_as_a_paragraph(self):
         _, body = self.created("<ol><li>a</li></ol>Then more.", "it works")
-        self.assertIn("## Description\n1. a\n\nThen more.\n\n", body)
+        self.assertIn("## Tasks\n1. a\n\nThen more.\n\n", body)
 
     def test_malformed_list_markup_stops(self):
         cases = {
@@ -424,11 +474,11 @@ class SyncIssuesTest(Env):
         }
         for name, cell in cases.items():
             with self.subTest(name):
-                self.set_rows(("TOP", "1", "Alpha", cell, "it works", "todo"))
+                self.set_rows(("TOP", "1", "Alpha", SUMMARY, cell, "it works", "todo"))
                 self.assert_stops("list markup", cell)
 
     def test_ol_row_in_sync_prints_nothing_to_do(self):
-        self.set_rows(("TOP", "1", "Alpha", "Intro.<ol><li>one</li><li>two</li></ol>", "<ol><li>it works</li></ol>", "todo"))
+        self.set_rows(("TOP", "1", "Alpha", SUMMARY, "Intro.<ol><li>one</li><li>two</li></ol>", "<ol><li>it works</li></ol>", "todo"))
         self.sync("--yes")
         body = self.writes()[0]
         body = body[body.index("--body") + 1]
@@ -439,9 +489,12 @@ class SyncIssuesTest(Env):
 
 
 FIXTURES = SOURCE / "tests" / "fixtures" / "plans"
+PREFIX_FIXTURES = SOURCE / "tests" / "fixtures" / "plans-prefix"
 PREFIXES = {"brain": "BRN", "extraction": "EXT", "job-refactor": "JOB", "mutant-workflow": "MUT",
             "prefix-epic": "PFX", "prose-workflow": "PRW", "tests-refactor": "TST"}
 OLD_HEAD = "| # | Step | Description | Done when | Not done | Status |\n|---|---|---|---|---|---|\n"
+NEW_HEAD = "| Prefix | # | Step | Summary | Tasks | Done when | Status |\n|---|---|---|---|---|---|---|\n"
+SIX_HEAD = "| Prefix | # | Step | Description | Done when | Status |\n|---|---|---|---|---|---|\n"
 
 
 def rows(text):
@@ -465,9 +518,9 @@ class ConvertTableTest(unittest.TestCase):
     def convert(self, path, prefix):
         return subprocess.run([str(SOURCE / CONVERT), str(path), prefix], capture_output=True, text=True)
 
-    def copy(self, topic):
+    def copy(self, topic, folder=FIXTURES):
         path = self.tmp / f"{topic}.md"
-        shutil.copy(FIXTURES / f"{topic}.md", path)
+        shutil.copy(folder / f"{topic}.md", path)
         return path
 
     def write(self, *rows, head=OLD_HEAD):
@@ -486,21 +539,22 @@ class ConvertTableTest(unittest.TestCase):
                 res = self.convert(path, prefix)
                 self.assertEqual(res.returncode, 0, res.stderr)
                 text = path.read_text()
-                self.assertIn("| Prefix | # | Step | Description | Done when | Status |\n", text)
+                self.assertIn(NEW_HEAD, text)
                 self.assertNotIn("Not done |", text)
                 before, after = rows((FIXTURES / f"{topic}.md").read_text()), rows(text)
                 self.assertEqual(len(after), len(before))
                 for old, new in zip(before, after):
-                    self.assertEqual(len(new), 6, new)
+                    self.assertEqual(len(new), 7, new)
                     self.assertEqual(new[0], prefix)
-                    self.assertEqual(new[1:3] + [new[5]], old[0:2] + [old[5]])
-                    self.assertEqual([bare(c) for c in new[3:5]], [bare(c) for c in old[2:4]])
+                    self.assertEqual(new[1:3] + [new[6]], old[0:2] + [old[5]])
+                    self.assertEqual(new[3], "")
+                    self.assertEqual([bare(c) for c in new[4:6]], [bare(c) for c in old[2:4]])
 
     def test_lettered_cells_become_one_ol(self):
         path = self.copy("prose-workflow")
         self.convert(path, "PRW")
         for row in rows(path.read_text()):
-            for cell in row[3:5]:
+            for cell in row[4:6]:
                 self.assertNotRegex(cell, r"(^|<br>)\(a\) ")
 
     def test_prefix_epic_step_1_keeps_its_code_spans(self):
@@ -508,17 +562,17 @@ class ConvertTableTest(unittest.TestCase):
         path = self.copy("prefix-epic")
         self.convert(path, "PFX")
         new = next(r for r in rows(path.read_text()) if r[1] == "1")
-        for before, after in zip(old[2:4], new[3:5]):
+        for before, after in zip(old[2:4], new[4:6]):
             spans = re.findall(r"`[^`]*`", before)
             self.assertEqual(re.findall(r"`[^`]*`", after), spans)
         for span in ("`<ol>`", "`<li>`", "`<br>`", "`<PREFIX>-<#>-<Name>`"):
-            self.assertIn(span, new[3])
+            self.assertIn(span, new[4])
 
     def test_intro_and_br_inside_an_item_are_kept(self):
         path = self.write(("1", "Alpha", "Intro.<br>(a) one<br>two<br>(c) still one<br>(b) b `<br>(c) x`", "it works", "", "todo"))
         self.assertEqual(self.convert(path, "TOP").returncode, 0)
         [row] = rows(path.read_text())
-        self.assertEqual(row[3], "Intro.<ol><li>one<br>two<br>(c) still one</li><li>b `<br>(c) x`</li></ol>")
+        self.assertEqual(row[4], "Intro.<ol><li>one<br>two<br>(c) still one</li><li>b `<br>(c) x`</li></ol>")
 
     def test_only_table_lines_change(self):
         path = self.write(("1", "Alpha", "(a) one<br>(b) two", "(a) runs `a \\| b`", "", "todo"))
@@ -526,8 +580,8 @@ class ConvertTableTest(unittest.TestCase):
         self.assertEqual(self.convert(path, "TOP").returncode, 0)
         self.assertEqual(path.read_text(), text.replace(
             OLD_HEAD + "| 1 | Alpha | (a) one<br>(b) two | (a) runs `a \\| b` |  | todo |\n",
-            "| Prefix | # | Step | Description | Done when | Status |\n|---|---|---|---|---|---|\n"
-            "| TOP | 1 | Alpha | <ol><li>one</li><li>two</li></ol> | <ol><li>runs `a \\| b`</li></ol> | todo |\n"))
+            NEW_HEAD +
+            "| TOP | 1 | Alpha |  | <ol><li>one</li><li>two</li></ol> | <ol><li>runs `a \\| b`</li></ol> | todo |\n"))
 
     def test_crlf_line_endings_are_kept(self):
         path = self.tmp / "PLAN.md"
@@ -537,14 +591,14 @@ class ConvertTableTest(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(path.read_bytes(), text.replace(
             OLD_HEAD.replace("\n", "\r\n") + "| 1 | Alpha | (a) one<br>(b) two | it works |  | todo |\r\n",
-            "| Prefix | # | Step | Description | Done when | Status |\r\n|---|---|---|---|---|---|\r\n"
-            "| TOP | 1 | Alpha | <ol><li>one</li><li>two</li></ol> | it works | todo |\r\n").encode())
+            NEW_HEAD.replace("\n", "\r\n") +
+            "| TOP | 1 | Alpha |  | <ol><li>one</li><li>two</li></ol> | it works | todo |\r\n").encode())
 
     def test_a_cell_without_letters_is_left_as_it_is(self):
         path = self.write(("1", "Alpha", "Plain text<br>more", "x<br>(b) y", "", "todo"))
         self.assertEqual(self.convert(path, "TOP").returncode, 0)
         [row] = rows(path.read_text())
-        self.assertEqual(row[3:5], ["Plain text<br>more", "x<br>(b) y"])
+        self.assertEqual(row[4:6], ["Plain text<br>more", "x<br>(b) y"])
 
     def test_a_second_run_changes_nothing(self):
         path = self.copy("extraction")
@@ -554,6 +608,46 @@ class ConvertTableTest(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("already has the new Steps table", res.stdout)
         self.assertEqual(path.read_bytes(), text)
+
+    def test_every_prefix_fixture_gets_an_empty_summary(self):
+        self.assertEqual(sorted(p.stem for p in PREFIX_FIXTURES.glob("*.md")), sorted(PREFIXES))
+        for topic, prefix in PREFIXES.items():
+            with self.subTest(topic=topic):
+                path = self.copy(topic, PREFIX_FIXTURES)
+                res = self.convert(path, prefix)
+                self.assertEqual(res.returncode, 0, res.stderr)
+                text = path.read_text()
+                self.assertIn(NEW_HEAD, text)
+                before, after = rows((PREFIX_FIXTURES / f"{topic}.md").read_text()), rows(text)
+                self.assertEqual(len(after), len(before))
+                for old, new in zip(before, after):
+                    self.assertEqual(len(new), 7, new)
+                    self.assertEqual(new[0:3] + [new[6]], old[0:3] + [old[5]])
+                    self.assertEqual(new[3], "")
+                    self.assertEqual(new[4:6], old[3:5])
+
+    def test_a_second_run_on_a_prefix_fixture_changes_nothing(self):
+        for topic, prefix in PREFIXES.items():
+            with self.subTest(topic=topic):
+                path = self.copy(topic, PREFIX_FIXTURES)
+                self.assertEqual(self.convert(path, prefix).returncode, 0)
+                text = path.read_bytes()
+                res = self.convert(path, prefix)
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertIn("already has the new Steps table", res.stdout)
+                self.assertEqual(path.read_bytes(), text)
+
+    def test_a_six_column_row_changes_only_by_its_new_summary(self):
+        path = self.write(("TOP", "1", "Alpha", "<ol><li>one</li></ol>", "runs `a \\| b`", "todo"), head=SIX_HEAD)
+        text = path.read_text()
+        self.assertEqual(self.convert(path, "TOP").returncode, 0)
+        self.assertEqual(path.read_text(), text.replace(
+            SIX_HEAD + "| TOP | 1 | Alpha | <ol><li>one</li></ol> | runs `a \\| b` | todo |\n",
+            NEW_HEAD + "| TOP | 1 | Alpha |  | <ol><li>one</li></ol> | runs `a \\| b` | todo |\n"))
+
+    def test_a_prefix_other_than_the_rows_is_refused(self):
+        path = self.copy("brain", PREFIX_FIXTURES)
+        self.assert_refused(path, "XYZ", "BRN", "XYZ")
 
     def assert_refused(self, path, prefix, *needles):
         text = path.read_bytes()

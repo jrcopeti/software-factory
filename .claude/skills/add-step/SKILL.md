@@ -73,7 +73,7 @@ instead of a long grill one question at a time.
    answer to the first. Done when the owner has answered every question.
 
 3. **Confirm the row.** Show the exact Steps row you will add (Prefix, number, Step,
-   Description, Done when, Status `todo`), plus any Docs to update row and Needs the owner line. If an answer opened
+   Summary, Tasks, Done when, Status `todo`), plus any Docs to update row and Needs the owner line. If an answer opened
    a branch the round didn't cover, ask only that follow-up here, in the same message;
    never a second round. **Ask** the owner to confirm. Done when the owner says yes. If
    the request is still unclear, say what is missing and stop: never guess.
@@ -92,12 +92,14 @@ instead of a long grill one question at a time.
      It prints `number: <n>` and `after: <row number>`. If it exits non-zero, show its
      message, **Ask** the owner for a number and run it again with that number.
      Add the confirmed row in the existing table shape, with that number, right after
-     the `after` row, Status `todo`. Copy the Prefix of the plan's existing rows into it:
+     the `after` row, Status `todo`. Copy the Prefix of the plan's existing rows into it.
+     The Summary is one plain paragraph of 15 to 30 words, and the Tasks one `<ol>` of
+     tasks, as in this filled example row:
 
      ```markdown
-     | Prefix | # | Step | Description | Done when | Status |
-     |---|---|---|---|---|---|
-     | ABC | 8f | Name | <ol><li>**name**: imperative text</li><li>**name**: imperative text</li></ol> | <ol><li>a check someone else can run</li><li>another check</li></ol> | todo |
+     | Prefix | # | Step | Summary | Tasks | Done when | Status |
+     |---|---|---|---|---|---|---|
+     | ABC | 4 | Retry a failed upload | Uploads that fail on a network error now retry three times with a growing wait, so a short outage no longer loses a user's file. | <ol><li>**retry**: in `upload.py`, retry a failed upload three times, waiting 1, 2 and 4 seconds</li><li>**tests**: a test where the first two tries fail and the third succeeds</li></ol> | <ol><li>`bash checks.sh` passes</li><li>the retry test passes</li></ol> | todo |
      ```
 
      Write a `|` inside a cell as `\|`. Never renumber or edit other rows. Add the

@@ -370,7 +370,8 @@ class RepoTest(unittest.TestCase):
         self.assertIn(res.returncode, (0, 1), res.stderr)  # 1 is "no match"; anything else is a git error
         files = set(res.stdout.split())
         self.assertLessEqual(files, {"NOTICE", "CHANGELOG.md", "docs/extraction/PLAN.md",
-                                     "docs/extraction/DEVLOG.md", "tests/fixtures/plans/extraction.md"})
+                                     "docs/extraction/DEVLOG.md", "tests/fixtures/plans/extraction.md",
+                                     "tests/fixtures/plans-prefix/extraction.md"})
         self.assertIn("NOTICE", files)
 
     def test_notice_includes_it_with_the_mit_license(self):
