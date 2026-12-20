@@ -39,7 +39,8 @@ class BuilderMutantAnswerTest(unittest.TestCase):
         self.assertNotIn("## Equivalent claims", template)  # copied placeholder text would count as a claim
         self.assertIn("Only when there is a claim, add a `## Equivalent claims` section between `## Validation` and "
                       "`## Log`", self.flat)
-        self.assertIn("With no claim, leave the heading out", self.flat)
+        self.assertIn('With no claim, leave the heading out, and never write "None" under it: any text under it counts '
+                      "as a claim", self.flat)
 
     def test_a_claim_answers_only_its_own_finding(self):
         self.assertIn("A claim answers only its own finding. Every other finding, from any review, still needs its fix, "

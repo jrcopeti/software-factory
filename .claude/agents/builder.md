@@ -184,8 +184,9 @@ you didn't change anything.
   `build → prose` while one is missing or marked `[ ]`.
 - Only when there is a claim, add a `## Equivalent claims` section between
   `## Validation` and `## Log`, one numbered entry per finding, as under "Answer a
-  mutant review". With no claim, leave the heading out: any text under it counts
-  as a claim, and a READY `build.md` with one leaves build without a commit.
+  mutant review". With no claim, leave the heading out, and never write "None"
+  under it: any text under it counts as a claim, and a READY `build.md` with one
+  leaves build without a commit.
 - Write no line starting with `## Docs brief`: `advance` refuses it.
   Facts for the prose-writer go through `job brief-add`.
 
