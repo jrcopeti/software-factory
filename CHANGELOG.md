@@ -66,12 +66,12 @@ under Upgrading. Each entry links to the pull request that made it.
   the script refuses one ([#388](https://github.com/jrcopeti/software-factory/pull/388)).
 - Add `test_paths` and the `mutant` block with `max_mutants` from `templates/config.json` to your
   `factory/config.json`, then add `mutant` under each risk in `routing` that should run it. Nothing changes until you
-  route it. `software-factory update` never edits that file.
+  route it. `software-factory update` never edits that file ([#399](https://github.com/jrcopeti/software-factory/pull/399)).
 
 ### Added
 
 - `test_paths` and `mutant.max_mutants` are new config keys, and the template routes `mutant` under the medium and
-  high risks. This repo's `factory/config.json` has both keys and doesn't route it yet.
+  high risks. This repo's `factory/config.json` has both keys and doesn't route it yet ([#399](https://github.com/jrcopeti/software-factory/pull/399)).
 - The builder answers a mutant survivor with a killing test, or with an equivalent claim under
   `## Equivalent claims` in `build.md` when no input tells the mutant from the code. A round answered only with
   claims now leaves build without a commit ([#393](https://github.com/jrcopeti/software-factory/pull/393)).
