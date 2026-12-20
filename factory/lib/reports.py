@@ -1,4 +1,4 @@
-"""Readers for the agents' Markdown files: the first line, the KEY: value header and `## ` sections."""
+"""Readers for the agents' Markdown files (first line, KEY: value header, `## ` sections) and a job's reviewers."""
 
 import re
 
@@ -11,6 +11,16 @@ def verdict(path):
     """A review's PASS or CHANGES, read the way the review stage reads it, else None."""
     m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", first_line(path) or "")
     return m.group(1) if m else None
+
+
+def reviewers(job):
+    return list(job["agents"]["reviewers"])
+
+
+def round_reviewers(job):
+    """The current round's reviewers: the routed ones that are keys of job.reviews, in routing order, or every
+    routed one when that leaves none."""
+    return [r for r in reviewers(job) if r in (job.get("reviews") or {})] or reviewers(job)
 
 
 def header(path):
