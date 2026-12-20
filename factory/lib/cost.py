@@ -29,15 +29,16 @@ def cost_usd(job):
     Claude Code writes each subagent's messages, with model and token usage, to
     <config>/projects/<project>/<session>/subagents/agent-<id>.jsonl. Every
     factory prompt starts with `Job folder: <path>`, which ties a transcript to
-    its job across sessions.
+    its job across sessions. Ids in the optional `former_ids` list count too,
+    so a renamed job keeps its cost.
     """
-    needle = f"Job folder: {job_dir(job['id'])}/"
+    needles = [f"Job folder: {job_dir(i)}/" for i in [job["id"], *job.get("former_ids", [])]]
     prices = CONFIG["prices_usd_per_mtok"]
     total = 0.0
     for path in transcripts_dir().glob("*/subagents/agent-*.jsonl"):
         with path.open() as f:
             first = f.readline()
-            if not first or needle not in prompt_text(first):
+            if not first or not any(n in prompt_text(first) for n in needles):
                 continue
             usage_by_message = {}
             for line in f:
