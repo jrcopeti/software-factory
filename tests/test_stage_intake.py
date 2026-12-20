@@ -66,6 +66,14 @@ class BranchNameTest(Env):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.job_state()["branch"], "fix/issue-1-fix-the-login-page")
 
+    def test_a_prefixed_title_gives_the_lowercase_step_name(self):
+        self.add_issue(1, "PRW-23-One decision file per round")
+        self.write_job(title="PRW-23-One decision file per round", agents=ROUTED)
+        self.write_intake(type="feat")
+        res = self.job("advance", JOB, "spec")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["branch"], "feat/issue-1-prw-23-one-decision-file")
+
     def test_leftover_local_branch_is_refused(self):
         self.accepted_job()
         self.git("branch", BRANCH)

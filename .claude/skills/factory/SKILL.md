@@ -58,6 +58,11 @@ failure doesn't use one, because its fix passes stay in the round. `factory/bin/
 session). It stays the owner's: you and the agents never change it except
 through the scripts. `factory/jobs/` is gitignored runtime state.
 
+A `<job-id>` is `<counter>-<slug>`. An issue titled `<PREFIX>-<#>-<Name>` gives
+`<counter>-<PREFIX>-<#>-<three words>`, such as `124-PRW-23-one-decision-file`; any
+other title gives `<counter>-<four words>`, such as `125-smoke-run-a-build`. The
+branch's `<slug>` is the id's slug in lowercase.
+
 ```
 <repo>/factory/config.json                     concurrency, rounds, labels, routing, prices
 <repo>/factory/checks.sh                       the repo's checks; the gate runs it

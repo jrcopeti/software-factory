@@ -90,3 +90,19 @@ Review found that the converter wrote a CRLF plan back with LF endings, and that
 silently dropped or garbled items on an unclosed `<li>`, text between items or a nested `<ol>`. The
 converter now keeps each line's ending, and `sync-issues.py` stops on any list markup other than one
 `<ol>` of closed `<li>` items.
+
+## 2026-12-20: step 2, job id from the epic prefix (#389)
+
+- `slugify` in `factory/lib/stages/shared.py` returns `<PREFIX>-<#>-<three words>` for a title that
+  is wholly `<PREFIX>-<#>-<Name>`: three ASCII capitals, ASCII digits and optional lowercase letters
+  as in `STEP_NUMBER`, then a hyphen. `job create` uses it for the id, so `PRW-23-One decision file
+  per round` gives `<counter>-PRW-23-one-decision-file`. Any other title, `prw-23-...` included,
+  keeps the four-word slug. A prefixed title with no name words gives `<PREFIX>-<#>`.
+- Intake's branch is the same slug in lowercase, so the id and the branch can't drift apart.
+- `cost_usd` also matches the `Job folder:` line of every id in the job's optional `former_ids`, and
+  counts a transcript once even when it names several of them. Nothing writes `former_ids` yet.
+- The reader audit found nothing to change: the counter scan, `resolve`, `all_jobs`, the `job` arg
+  routing, `bin/dashboard` and the dashboard's listing, sort and number split all accept capitals.
+  New tests drive a capitalised job from `job create` through `job next` by id and by issue number,
+  an advance from intake, and a dashboard card and drawer.
+- The factory skill and the Branches section of the conventions give both id shapes and `former_ids`.

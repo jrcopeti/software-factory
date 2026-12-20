@@ -57,7 +57,7 @@ def check_spec_ready(job):
     Returns the job's branch name. advance and the route both call it."""
     kind = job["intake"]["type"]
     require(kind in BRANCH_TYPES, f"intake.md says TYPE: {kind}, not one of {', '.join(BRANCH_TYPES)}")
-    branch = f"{kind}/issue-{job['issue']}-{slugify(job['title'])}"
+    branch = f"{kind}/issue-{job['issue']}-{slugify(job['title']).lower()}"
     stale = run(["git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"], check=False).returncode == 0
     stale = stale or bool(run(["git", "ls-remote", "--heads", "origin", branch]).stdout.strip())
     require(not stale, f"{branch} already exists, here or on origin, left by an earlier "

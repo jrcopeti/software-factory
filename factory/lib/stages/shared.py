@@ -87,5 +87,9 @@ def build_prompt(job, n):
 
 
 def slugify(title):
+    """A job id's slug: `PRW-23-one-decision-file` for a `<PREFIX>-<#>-<Name>` title, else four lowercase words."""
+    step = re.fullmatch(r"([A-Z]{3})-([0-9]+[a-z]*)-(.*)", title, re.DOTALL)
+    if step:
+        return "-".join([step[1], step[2]] + re.findall(r"[a-z0-9]+", step[3].lower())[:3])
     words = re.findall(r"[a-z0-9]+", title.lower())[:4]
     return "-".join(words) or "issue"
