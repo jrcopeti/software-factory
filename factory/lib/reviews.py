@@ -4,7 +4,7 @@ import re
 
 from lib import checkskey
 from lib.config import CONFIG, FACTORY
-from lib.paths import changed_paths, not_from_base, round_base
+from lib.paths import changed_paths, matching, not_from_base, round_base
 from lib.reports import first_line, header, section_in, unfenced
 from lib.store import read_events, round_dir
 from lib.tools import BASE, git, require
@@ -20,7 +20,30 @@ def round_reviewers(job):
     return [r for r in reviewers(job) if r in (job.get("reviews") or {})] or reviewers(job)
 
 
+def has_tests(job):
+    """Whether a path in owners.build or owners.prose, or one the branch changed against the base, matches
+    test_paths. With test_paths missing or empty, no job has tests."""
+    patterns = CONFIG.get("test_paths") or []
+    owners = job.get("owners") or {}
+    return bool(patterns) and bool(matching(owners.get("build", []) + owners.get("prose", [])
+                                            + changed_paths(job, f"origin/{BASE}...HEAD"), patterns))
+
+
 def pick_reviewers(job):
+    """The reviewers for the round about to be reviewed, in routing order, as routed_pick picks them, except mutant:
+    a job without tests (has_tests) never gets it, and a job with tests gets it whenever no earlier round has a
+    review-mutant.md, else by routed_pick's rule, as the other reviewers do."""
+    routed, picked = reviewers(job), routed_pick(job)
+    if "mutant" not in routed:
+        return picked
+    if not has_tests(job):
+        return [r for r in picked if r != "mutant"]
+    if not any((round_dir(job, n) / "review-mutant.md").exists() for n in range(1, job["round"])):
+        return [r for r in routed if r in picked or r == "mutant"]
+    return picked
+
+
+def routed_pick(job):
     """The reviewers for the round about to be reviewed, in routing order: every routed one in round 1 or when the
     round changed a file outside owners.prose that not_from_base keeps, or last round wrote no review, else spec
     plus each that said VERDICT: CHANGES last round, or every routed one when that leaves none. A file both sides

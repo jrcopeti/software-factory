@@ -1,6 +1,7 @@
 """ADR 9's fewer reviewers: round 1 and a round that changed code run every routed reviewer; a prose-only round
 runs spec plus each reviewer that said VERDICT: CHANGES last round."""
 
+import json
 import unittest
 
 from tests.stage_env import ADVERSARIAL_PASS, BRANCH, JOB, OWNERS, PROSE_OWNERS, WHERE_I_RAN, NextEnv
@@ -9,6 +10,12 @@ ROUTED = {"reviewers": {"code": "sonnet", "spec": "sonnet", "adversarial": "sonn
 EVERY = "reviewer-code, reviewer-spec, reviewer-adversarial"
 PASS = "VERDICT: PASS\n"
 CODE_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n"
+MUTANT_ROUTED = {"reviewers": {"code": "sonnet", "spec": "sonnet", "mutant": "sonnet"}}
+EVERY_WITH_MUTANT = "reviewer-code, reviewer-spec, reviewer-mutant"
+TESTED_OWNERS = {"prose": ["README.md"], "build": ["app.py", "tests/test_app.py"]}
+MUTANT_RAN = f"\n## Where I ran\n.worktrees/{JOB}-mutant\nRan: python3 -m unittest → OK\n"
+MUTANT_PASS = "VERDICT: PASS\n" + MUTANT_RAN
+MUTANT_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] [SURVIVED] app.py:1 x = 1 → x = 0\n" + MUTANT_RAN
 
 
 class FewerReviewersTest(NextEnv):
@@ -311,6 +318,88 @@ class FewerReviewersTest(NextEnv):
         self.assertEqual(self.job_state()["stage"], "needs-human")
         self.prose_feedback_round()
         self.gate_passes("reviewer-spec, reviewer-security", ["spec", "security"])
+
+
+class MutantPickTest(NextEnv):
+    """A routed mutant runs only in a job with tests: a path in owners or the branch diff matches test_paths. In a
+    later round it runs when no earlier round has a review-mutant.md, else by the rule the other reviewers follow."""
+
+    def setUp(self):
+        super().setUp()
+        self.set_config(test_paths=["tests/*"])
+
+    def gate_passes(self, run, reviews):
+        """next at a passed gate names run, and advance sets job.reviews to reviews, all pending."""
+        self.checks("PASS", self.job_state()["round"])
+        self.assert_next("review", run, f"<header> Review round {self.job_state()['round']}.")
+        self.assertEqual(self.job_state()["reviews"], {r: "pending" for r in reviews})
+
+    def round_two(self, reviews, owners=TESTED_OWNERS):
+        """A job in gate in round 2, its round starting at the worktree's HEAD, which round 1's gate passed, with
+        these round-1 reviews, the reviewers round 1 picked."""
+        self.at("gate", pr=5, round=2, agents=MUTANT_ROUTED, owners=owners, last_picked=list(reviews))
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.checks("PASS", 1)
+        for r, text in reviews.items():
+            self.write(f"round-1/review-{r}.md", text)
+
+    def test_round_one_without_a_test_file_leaves_out_mutant(self):
+        self.at("gate", pr=5, agents=MUTANT_ROUTED)
+        self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
+        self.assertNotIn("mutant", self.job_state()["reviews"])
+
+    def test_round_one_names_mutant_when_the_spec_lists_a_test_file(self):
+        self.at("gate", pr=5, agents=MUTANT_ROUTED, owners=TESTED_OWNERS)
+        self.gate_passes(EVERY_WITH_MUTANT, ["code", "spec", "mutant"])
+
+    def test_round_one_names_mutant_when_only_the_diff_touches_a_test_file(self):
+        self.at("gate", pr=5, agents=MUTANT_ROUTED)
+        self.push({"tests/test_app.py": "assert True\n"})
+        self.gate_passes(EVERY_WITH_MUTANT, ["code", "spec", "mutant"])
+
+    def test_mutant_is_first_named_in_the_round_that_adds_the_first_test_file(self):
+        self.round_two({"code": CODE_CHANGES, "spec": PASS}, owners=PROSE_OWNERS)
+        self.push({"tests/test_app.py": "assert True\n"})
+        self.gate_passes(EVERY_WITH_MUTANT, ["code", "spec", "mutant"])
+
+    def test_a_prose_only_round_names_mutant_when_no_earlier_round_has_its_review(self):
+        self.round_two({"code": PASS, "spec": PASS})  # round 1 ran before test_paths was set
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes("reviewer-spec, reviewer-mutant", ["spec", "mutant"])
+
+    def test_a_later_code_change_names_mutant(self):
+        self.round_two({"code": PASS, "spec": PASS, "mutant": MUTANT_PASS})
+        self.push({"README.md": "# Reworded\n", "app.py": "x = 2\n"})
+        self.gate_passes(EVERY_WITH_MUTANT, ["code", "spec", "mutant"])
+
+    def test_a_prose_only_round_names_mutant_after_its_own_changes(self):
+        self.round_two({"code": PASS, "spec": PASS, "mutant": MUTANT_CHANGES})
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes("reviewer-spec, reviewer-mutant", ["spec", "mutant"])
+
+    def test_a_prose_only_round_leaves_out_mutant_after_it_passed(self):
+        self.round_two({"code": PASS, "spec": PASS, "mutant": MUTANT_PASS})
+        self.push({"README.md": "# Reworded\n"})
+        self.gate_passes("reviewer-spec", ["spec"])
+
+    def test_a_job_without_tests_goes_to_approve_with_no_mutant_review(self):
+        self.at("gate", pr=5, agents=MUTANT_ROUTED)
+        self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
+        self.write("round-1/review-code.md", PASS)
+        self.write("round-1/review-spec.md", PASS)
+        self.assert_next("approve", "approver", "<header> PR: #5. Final round: 1.", advance=False)
+        self.ok("advance", JOB)
+        self.assertEqual(self.job_state()["stage"], "approve")
+        self.assertFalse((self.d / "round-1" / "review-mutant.md").exists())
+
+    def test_without_test_paths_mutant_is_never_named(self):
+        path = self.repo / "factory" / "config.json"
+        config = json.loads(path.read_text())
+        config.pop("test_paths")
+        path.write_text(json.dumps(config, indent=2) + "\n")
+        self.at("gate", pr=5, agents=MUTANT_ROUTED, owners=TESTED_OWNERS)
+        self.push({"tests/test_app.py": "assert True\n"})
+        self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
 
 
 if __name__ == "__main__":
