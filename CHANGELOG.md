@@ -225,6 +225,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- `build_prompt` reads review verdicts the way the review stage does, so a CHANGES review with other spacing gets the
+  "address the reviews" prompt ([#404](https://github.com/jrcopeti/software-factory/pull/404)).
 - The UI and UX reviewers must open the page. A passing browser test is not a reason to skip it
   ([#361](https://github.com/jrcopeti/software-factory/pull/361)).
 - `save` writes the temp `job.json` before it logs the move, so a failed write logs no move and refuses cleanly

@@ -248,3 +248,19 @@ Decisions:
 
 Neither step is urgent: in both cases the mutant reviewer catches the gap in the next round, so nothing
 bad merges. They save wasted rounds and early escalations.
+
+## 2026-12-20: step 5b, one verdict reader (#404)
+
+`verdict(path)` moved from `factory/lib/stages/build.py` to `factory/lib/reports.py`, beside `first_line`, and
+now returns None when there is no verdict. `routed_pick`, `review_tags` and `review_problem` in
+`factory/lib/reviews.py`, `sync` and `build_prompt` in `factory/lib/stages/shared.py`, and `builder_ran` in
+`factory/lib/stages/build.py` read review verdicts only through it, so `reports.py` is the one file in
+`factory/lib` with the `VERDICT:\s*(PASS|CHANGES)` match.
+
+Fix: `build_prompt` compared the first line to exactly `VERDICT: CHANGES`, so a CHANGES review with other
+spacing the review stage accepts, such as `VERDICT:  CHANGES`, got the bare builder prompt. It now gets
+"Address every VERDICT: CHANGES".
+
+Tests: one new route test in `tests/test_stage_build.py` gives round 1 a `VERDICT:  CHANGES` code review and
+asserts the round 2 prompt. It fails on the base branch's `build_prompt`. No existing test changed, which is
+what shows the rest is a pure refactor.

@@ -5,7 +5,7 @@ import re
 from lib import checkskey
 from lib.config import CONFIG, FACTORY
 from lib.paths import changed_paths, matching, not_from_base, round_base
-from lib.reports import first_line, header, section_in, unfenced
+from lib.reports import header, section_in, unfenced, verdict
 from lib.store import read_events, round_dir
 from lib.tools import BASE, git, require
 
@@ -70,7 +70,7 @@ def routed_pick(job):
         return routed
     picked_last = job.get("last_picked", routed)
     picked = [r for r in routed if r == "spec"
-              or re.fullmatch(r"VERDICT:\s*CHANGES", first_line(last / f"review-{r}.md") or "")
+              or verdict(last / f"review-{r}.md") == "CHANGES"
               or r in picked_last and (not (last / f"review-{r}.md").exists()
                                        or review_problem(job, r, last / f"review-{r}.md"))]
     return picked or routed
@@ -103,7 +103,7 @@ def review_tags(job, n):
     rd = round_dir(job, n)
     names = [] if not job["agents"] else round_reviewers(job) if n == job["round"] else reviewers(job)
     return {tag for r in names
-            if re.fullmatch(r"VERDICT:\s*CHANGES", first_line(rd / f"review-{r}.md") or "")
+            if verdict(rd / f"review-{r}.md") == "CHANGES"
             for _, tag, _ in review_findings(r, rd / f"review-{r}.md")}
 
 
@@ -217,8 +217,8 @@ def review_problem(job, r, path):
     """Why review-<r>.md is malformed, or None: no verdict on the first line, an adversarial review with no
     `Ran:` or `No test:` line under `## Where I ran`, a mutant review with no `Ran:` or `No mutant:` line there,
     or a CHANGES review whose findings aren't each tagged [build] or [prose]."""
-    verdict = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", first_line(path) or "")
-    if not verdict:
+    v = verdict(path)
+    if not v:
         return "no verdict on the first line"
     if r in WHERE_I_RAN:
         ran = section_in(unfenced(path.read_text()), "Where I ran")
@@ -227,7 +227,7 @@ def review_problem(job, r, path):
         # Up to three spaces of indent, as in Markdown: unfenced() indents fenced lines by four.
         if not re.search(rf"^ {{0,3}}(Ran|{WHERE_I_RAN[r]}):", ran, re.M):
             return f"no `Ran:` or `{WHERE_I_RAN[r]}:` line under `## Where I ran`"
-    if verdict.group(1) == "PASS":
+    if v == "PASS":
         return None
     findings = review_findings(r, path)
     if not findings:
