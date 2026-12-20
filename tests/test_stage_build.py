@@ -3,7 +3,8 @@
 import os
 import unittest
 
-from tests.stage_env import ADVERSARIAL_PASS, BRANCH, GATE, JOB, NO_OWNERS, PROSE_OWNERS, ROUTED, NextEnv, RouteEnv
+from tests.stage_env import (ADVERSARIAL_PASS, BRANCH, GATE, JOB, NO_OWNERS, OWNERS, PR, PROSE_OWNERS, ROUTED, NextEnv,
+                              RouteEnv)
 
 CLAIM = "## Equivalent claims\n1. Round 1, finding 1: no input tells `<` from `<=` here, in isolation.\n"
 WITH_MUTANT = {"reviewers": {**ROUTED["reviewers"], "mutant": "sonnet"}}
@@ -11,6 +12,7 @@ MUTANT_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] [SURVIVED] `<` to 
 CODE_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] fix it\n"
 TWO_SURVIVORS = MUTANT_CHANGES.replace("\n\n## Where", "\n2. [build] [SURVIVED] `+` to `-` survives\n\n## Where")
 MUTANT_REASONED = MUTANT_CHANGES.replace("[SURVIVED] `<` to `<=` survives", "[REASONED] no test pins the limit")
+PROSE_ONLY = {"prose": ["README.md"], "build": []}
 
 
 class BuildNextTest(NextEnv):
@@ -66,6 +68,36 @@ class BuildNextTest(NextEnv):
         self.write_job(**{**self.job_state(), "round_head": self.head()})
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.assert_next("build", "builder", "<header> Build round 1.")
+
+    def no_commit(self, stage, **fields):
+        """A job in stage whose worktree has no commit on the base and whose branch was never pushed."""
+        self.wt = self.make_worktree(JOB, BRANCH)
+        self.write_job(stage=stage, branch=BRANCH, round=1, worktree=str(self.wt), agents=ROUTED,
+                       round_head=self.git("rev-parse", "origin/main"), **fields)
+        (self.d / "round-1").mkdir()
+
+    def test_a_prose_only_build_with_no_commit_goes_to_prose_without_a_pr(self):
+        self.no_commit("build", owners=PROSE_ONLY)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 1.")
+        self.assertEqual((self.job_state()["pr"], self.job_state()["pr_url"]), (None, None))
+
+    def test_a_build_with_files_and_no_commit_runs_the_builder(self):
+        self.no_commit("build", owners=OWNERS)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("build", "builder", "<header> Build round 1.")
+
+    def test_a_prose_only_round_two_with_only_build_findings_goes_to_the_gate_with_its_pr(self):
+        prose = {"head": self.git("rev-parse", "origin/main"), "files": ["README.md"], "mode": "brief", "round": 1,
+                 "briefed": 0}
+        self.no_commit("review", owners=PROSE_ONLY, pr=5, pr_url=PR["url"], prose=prose)
+        self.push({"README.md": "# Dark mode\n"})
+        self.write("round-1/review-code.md", CODE_CHANGES)
+        self.write("round-1/review-adversarial.md", ADVERSARIAL_PASS)
+        self.ok("advance", JOB, "build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("gate", GATE, "none")
+        self.assertEqual((self.job_state()["pr"], self.job_state()["pr_url"]), (5, PR["url"]))
 
     def mutant_reviews(self, n, code="VERDICT: PASS\n", mutant=MUTANT_CHANGES):
         """Round n's reviews, the mutant's at CHANGES unless told otherwise, written in its review stage."""

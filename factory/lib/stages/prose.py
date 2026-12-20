@@ -6,9 +6,9 @@ from lib.owners import require_ticked
 from lib.paths import changed_paths
 from lib.reports import first_line, section
 from lib.reviews import fix_pin, fix_prompt, is_rerun, start_rerun
-from lib.stages.shared import earlier_round_files, escalate, pushed_refusal, written_this_round
+from lib.stages.shared import earlier_round_files, escalate, open_pr, pushed_refusal, written_this_round
 from lib.store import job_dir, round_dir
-from lib.tools import Refused, ToolFailed, git, require
+from lib.tools import BASE, Refused, ToolFailed, gh, gh_json, git, require
 
 
 def route(job):
@@ -37,7 +37,11 @@ def move(job, to):
     d = job_dir(job["id"])
     if to == "gate":
         check_prose_ready(job)
-        if is_rerun(job, "prose"):
+        rerun = is_rerun(job, "prose")
+        if not job["pr"]:
+            pr = draft_pr(job)
+            job["pr"], job["pr_url"] = pr["number"], pr["url"]
+        if rerun:
             start_rerun(job, "prose")
 
     else:  # → needs-human
@@ -53,6 +57,9 @@ def check_prose_ready(job):
     status = first_line(d / "prose.md")
     require(status == "STATUS: READY", f"prose.md starts with {status!r}, not STATUS: READY")
     require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
+    require(int(git(job, "rev-list", "--count", f"origin/{BASE}..HEAD").stdout) > 0,
+            f"{job['branch']} has no commits on top of origin/{BASE}: commit and push the prose files, "
+            f"or write STATUS: BLOCKED in prose.md when there is nothing to change")
     pushed_refusal(job)
     require_ticked(job, "prose.md", "prose")
     log = section(d / "prose.md", "Log") or ""
@@ -60,3 +67,13 @@ def check_prose_ready(job):
             f"prose.md has no `### Round {job['round']}` under `## Log`: the writer must rewrite prose.md for this round")
     outside = [p for p in changed_paths(job, f"{job['prose']['head']}..HEAD") if p not in job["prose"]["files"]]
     require(not outside, f"the prose-writer's commits change files outside prose.files: {', '.join(outside)}")
+
+
+def draft_pr(job):
+    """The one open PR from the job's branch, opened first as a draft titled from spec.md when none is open."""
+    if not gh_json("pr", "list", "--head", job["branch"], "--state", "open", "--json", "number,url"):
+        title = first_line(job_dir(job["id"]) / "spec.md") or ""
+        require(title.startswith("# "), f"spec.md's first line is {title!r}, not a `# ` title for the PR")
+        gh("pr", "create", "--draft", "--base", BASE, "--head", job["branch"], f"--title={title[2:]}",
+           f"--body=Closes #{job['issue']}")
+    return open_pr(job)

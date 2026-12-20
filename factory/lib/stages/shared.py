@@ -6,7 +6,7 @@ from lib.cost import cost_usd
 from lib.reports import header, verdict
 from lib.reviews import round_reviewers
 from lib.store import job_dir, round_dir
-from lib.tools import git, require
+from lib.tools import gh_json, git, require
 
 
 def sync(job):
@@ -56,6 +56,13 @@ def pushed_refusal(job):
     head = git(job, "rev-parse", "HEAD").stdout.strip()
     remote = (git(job, "ls-remote", "origin", f"refs/heads/{job['branch']}").stdout.split() or [""])[0]
     require(head == remote, f"{job['branch']} isn't pushed: local {head[:7]}, origin {remote[:7] or 'missing'}")
+
+
+def open_pr(job):
+    """The one open PR from the job's branch, or refuse."""
+    prs = gh_json("pr", "list", "--head", job["branch"], "--state", "open", "--json", "number,url")
+    require(len(prs) == 1, f"expected one open PR from {job['branch']}, found {len(prs)}")
+    return prs[0]
 
 
 def earlier_round_files(job, n):

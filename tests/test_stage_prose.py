@@ -140,6 +140,85 @@ class ProseTest(Env):
     def spec(self, criteria):
         (self.job_dir(JOB) / "spec.md").write_text(f"# Spec\n\n## Acceptance criteria\n{criteria}\n\n## Out of scope\n- x\n")
 
+    def prose_only(self):
+        """A prose-only job in prose with no PR open or recorded and no commit on the base."""
+        self.write_job(**{**self.job_state(), "owners": {"prose": ["README.md"], "build": []}})
+        (self.job_dir(JOB) / "spec.md").write_text("# Dark mode docs\n\n## Acceptance criteria\n1. [prose] says so\n")
+        self.fixtures["pr_list"] = []
+        self.save_fixtures()
+        self.write_build()
+        res = self.advance("prose")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def write_ticked_prose(self):
+        self.write_prose()
+        path = self.job_dir(JOB) / "prose.md"
+        path.write_text(path.read_text() + "\n## Acceptance criteria\n1. [x] [prose] says so: it does\n")
+
+    def creates(self):
+        return [c for c in self.gh_calls() if c[:2] == ["pr", "create"]]
+
+    def test_prose_to_gate_opens_the_draft_pr_of_a_prose_only_job(self):
+        self.prose_only()
+        self.commit(self.wt, {"README.md": "# Dark mode\n"})
+        self.push()
+        self.write_ticked_prose()
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.creates(), [["pr", "create", "--draft", "--base", "main", "--head", BRANCH,
+                                           "--title=Dark mode docs", "--body=Closes #1"]])
+        state = self.job_state()
+        self.assertEqual((state["stage"], state["pr"], state["pr_url"]), ("gate", 6, "https://example.invalid/pull/6"))
+
+    def test_prose_to_gate_with_a_pr_recorded_opens_none(self):
+        self.to_prose()
+        self.write_prose()
+        self.assertEqual(self.advance("gate").returncode, 0)
+        self.assertEqual(self.creates(), [])
+        self.assertEqual(self.job_state()["pr"], 5)
+
+    def test_prose_to_gate_records_the_open_pr_and_opens_none(self):
+        self.to_prose()
+        self.write_job(**{**self.job_state(), "pr": None, "pr_url": None})
+        self.write_prose()
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.creates(), [])
+        self.assertEqual((self.job_state()["pr"], self.job_state()["pr_url"]), (PR["number"], PR["url"]))
+
+    def test_prose_to_gate_with_two_open_prs_is_refused(self):
+        self.to_prose()
+        self.write_job(**{**self.job_state(), "pr": None, "pr_url": None})
+        self.fixtures["pr_list"] = [PR, {"number": 7, "url": "https://example.invalid/pull/7"}]
+        self.save_fixtures()
+        self.write_prose()
+        res = self.advance("gate")
+        self.assertIn(f"expected one open PR from {BRANCH}, found 2", res.stderr)
+        self.assertEqual((self.stage(), self.job_state()["pr"], self.creates()), ("prose", None, []))
+
+    def test_prose_to_gate_with_no_spec_title_opens_no_pr(self):
+        self.prose_only()
+        (self.job_dir(JOB) / "spec.md").write_text("Dark mode docs\n\n## Acceptance criteria\n1. [prose] says so\n")
+        self.commit(self.wt, {"README.md": "# Dark mode\n"})
+        self.push()
+        self.write_ticked_prose()
+        res = self.advance("gate")
+        self.assertIn("spec.md's first line is 'Dark mode docs', not a `# ` title", res.stderr)
+        self.assertEqual((self.stage(), self.job_state()["pr"], self.creates()), ("prose", None, []))
+
+    def test_prose_with_no_commit_on_the_base_goes_back_to_the_writer(self):
+        self.prose_only()
+        self.write_ticked_prose()
+        refusal = (f"{BRANCH} has no commits on top of origin/main: commit and push the prose files, "
+                   "or write STATUS: BLOCKED in prose.md when there is nothing to change")
+        res = self.job("next", JOB)
+        self.assertEqual(res.stdout.splitlines(), ["stage: prose", "run: prose-writer", f"prompt: {refusal}"])
+        self.assertEqual(self.creates(), [])
+        res = self.advance("gate")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(refusal, res.stderr)
+        self.assertEqual(self.stage(), "prose")
+
     def test_builder_commit_changing_prose_is_refused_at_gate(self):
         self.build({"README.md": "# Hi\n"})
         res = self.advance("gate")
