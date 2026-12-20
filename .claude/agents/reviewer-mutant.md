@@ -80,7 +80,7 @@ Plant at most `mutant.max_mutants` new mutants this round. Read the value from
   next, logging and formatting last.
 - **Clean run first.** Before you plant in a file, run its covering tests on
   the unmutated scratch worktree. When they fail there, plant nothing in that
-  file and say so under Notes.
+  file and say so with a `No mutant:` line under `## Where I ran`.
 - **One at a time.** Change one line in the scratch worktree: flip a
   comparison (`>` to `>=`), swap an operator, drop a call, return a constant,
   negate a condition, change a boundary by one. Run only the tests that cover
@@ -158,7 +158,12 @@ VERDICT: PASS | CHANGES
 - <finding and round>: judged: no distinguishing input found. Tried: <inputs>
 
 ## Notes
-Gaps rated 7 or lower with their rating, brittle tests, and files you planted nothing in, with why.
+Gaps rated 7 or lower with their rating, and brittle tests.
+
+## Where I ran
+.worktrees/<job-id>-mutant
+Ran: <command> → <result>
+No mutant: <file> → <why you planted nothing in it>
 ```
 
 - The first line must be exactly `VERDICT: PASS` or `VERDICT: CHANGES`.
@@ -173,5 +178,10 @@ Gaps rated 7 or lower with their rating, brittle tests, and files you planted no
   mutant from the code.
 - `## Mutants` lists every mutant you planted this round, replants included.
 - Under an empty list, write "None."
+- Every review, PASS or CHANGES, has a `## Where I ran` section. Its first line is the scratch
+  worktree path. Then write a `Ran:` line for the clean run and for each mutant you ran, and a
+  `No mutant:` line for each changed file you planted nothing in. Each line starts with exactly
+  `Ran:` or `No mutant:`, with no bullet before it. `job` counts a review as malformed when the
+  section is missing or has neither line form.
 
 When you're done, call Write for review-mutant.md first, then reply with one line: its first line. The reply is not the review, and the orchestrator never saves a reply as the review.

@@ -235,8 +235,21 @@ class MutantAgentTest(unittest.TestCase):
         block = layout.split("```markdown\n", 1)[1].split("\n```\n", 1)[0]
         self.assertTrue(block.startswith("VERDICT: PASS | CHANGES\n"))
         heads = re.findall(r"(?m)^## .+$", block)
-        self.assertEqual(heads, ["## Summary", "## Findings", "## Mutants", "## Judged claims", "## Notes"])
+        self.assertEqual(heads, ["## Summary", "## Findings", "## Mutants", "## Judged claims", "## Notes",
+                                 "## Where I ran"])
         self.assertIn("The first line must be exactly `VERDICT: PASS` or `VERDICT: CHANGES`.", self.text)
+
+    def test_layout_says_where_it_ran(self):
+        layout = self.text.split("\n## Write review-mutant.md\n", 1)[1]
+        ran = layout.split("\n## Where I ran\n", 1)[1].split("\n```\n", 1)[0]
+        self.assertTrue(ran.startswith(".worktrees/<job-id>-mutant\n"))
+        self.assertIn("Ran: <command> → <result>", ran)
+        self.assertIn("No mutant: <file> → <why you planted nothing in it>", ran)
+        rules = flat(layout.split("\n```\n", 1)[1])
+        self.assertIn("Every review, PASS or CHANGES, has a `## Where I ran` section.", rules)
+        self.assertIn("a `Ran:` line for the clean run and for each mutant you ran", rules)
+        self.assertIn("a `No mutant:` line for each changed file you planted nothing in", rules)
+        self.assertIn("malformed when the section is missing or has neither line form", rules)
 
     def test_findings_are_build_tagged_survivors_or_high_rated_gaps(self):
         layout = self.text.split("\n## Write review-mutant.md\n", 1)[1]
