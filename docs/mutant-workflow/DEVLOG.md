@@ -76,3 +76,9 @@ Decisions made while building:
 - **Round 2:** the adversarial review showed the cap test let "never more than eight" through. It now
   rejects a number after "at most", "more than", "up to", "maximum of", "cap of" or "limit of", in
   digits or words.
+- **Round 3, the owner's feedback:** every `review-mutant.md`, PASS or CHANGES, now ends with a
+  `## Where I ran` section like the adversarial review's: the scratch worktree path, a `Ran:` line for
+  the clean run and each mutant, and a `No mutant:` line for each changed file it planted nothing in.
+  Files with nothing planted moved there from Notes. `review_problem` in `factory/lib/reviews.py` now
+  counts a mutant review with no section, or with neither line form, as malformed, and the step 1 row
+  in the plan says so.
