@@ -125,3 +125,6 @@ gains the `sys.path` line that `job` and `gate` have.
 - **Layers and docs.** `dashboard_server` is in `ORDER` right after `reports`, and the file is in
   `manifest.json`. The fixture recipe in `factory/project.md` copies `factory/lib/`. ADR 10 records
   the move and the config exception.
+- **Review.** The mutant review found four old gaps that came along with the moved lines. New
+  `DashboardTest` tests now pin a known port and port 8999, a refused port in `bind`, the cache time
+  read from a valid `config.json`, and the project folder of a factory outside git.
