@@ -4,7 +4,7 @@ import json
 import unittest
 
 from tests.harness import Env
-from tests.stage_env import BRANCH, GATE, JOB, NO_OWNERS, PR, NextEnv, RouteEnv
+from tests.stage_env import BRANCH, GATE, JOB, NO_OWNERS, PR, PROSE_ONLY, NextEnv, RouteEnv
 
 
 class ProseNextTest(NextEnv):
@@ -142,7 +142,7 @@ class ProseTest(Env):
 
     def prose_only(self):
         """A prose-only job in prose with no PR open or recorded and no commit on the base."""
-        self.write_job(**{**self.job_state(), "owners": {"prose": ["README.md"], "build": []}})
+        self.write_job(**{**self.job_state(), "owners": PROSE_ONLY})
         (self.job_dir(JOB) / "spec.md").write_text("# Dark mode docs\n\n## Acceptance criteria\n1. [prose] says so\n")
         self.fixtures["pr_list"] = []
         self.save_fixtures()
@@ -176,6 +176,17 @@ class ProseTest(Env):
         self.assertEqual(self.advance("gate").returncode, 0)
         self.assertEqual(self.creates(), [])
         self.assertEqual(self.job_state()["pr"], 5)
+
+    def test_prose_to_gate_with_a_pr_recorded_asks_gh_nothing(self):
+        self.to_prose()
+        self.fixtures["pr_list"] = []
+        self.save_fixtures()
+        self.write_prose()
+        calls = len(self.gh_calls())
+        res = self.advance("gate")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual([c for c in self.gh_calls()[calls:] if c[0] == "pr"], [])
+        self.assertEqual((self.job_state()["pr"], self.job_state()["pr_url"]), (PR["number"], PR["url"]))
 
     def test_prose_to_gate_records_the_open_pr_and_opens_none(self):
         self.to_prose()
