@@ -174,3 +174,23 @@ closes both in the route, so the prompt is no longer the only guard. Decisions f
   an earlier round must keep only the mutant review at CHANGES, or it would pass without the "written
   this round" check. A feedback round is told as `build_prompt` tells it, by the newest feedback file
   being newer than the last round, so one old feedback file doesn't turn claims off for good.
+
+## 2026-12-20: step 5a, tighten a round with only claims (#398)
+
+`builder_ran` in `factory/lib/stages/build.py` now counts a claim only when it is a numbered entry under
+`## Equivalent claims`, the last round's `review-mutant.md` is its only review at CHANGES with every other
+review at PASS, and owner feedback didn't start the round. A commit still counts in every case. The
+feedback test moved out of `build_prompt` into `feedback_round` in `factory/lib/stages/shared.py`, which
+both call, so a feedback round is told one way. `builder.md` says only numbered entries count, and when
+a claim leaves build without a commit.
+
+Tests: five new route tests in `tests/test_stage_build.py`, each with no commit in the round. "None."
+under the heading names the builder. A claim with only the mutant at CHANGES names the gate, and one
+with the code review at CHANGES too names the builder. A claim right after `job feedback` names the
+builder, and one two rounds after it names the gate. The three step 5 route tests now run in round 2
+after a mutant-only CHANGES round. On the base branch's `builder_ran`, the "None.", code review and
+feedback tests fail. Dropping the "written this round" test fails the earlier-round claim test.
+
+Round 3: the adversarial review found that `builder_ran` matched verdict lines exactly, so a review the
+review stage accepted with other spacing, such as `VERDICT:PASS`, blocked a valid claim. `builder_ran` now
+reads verdicts with the review stage's `VERDICT:\s*(PASS|CHANGES)` match, and a route test covers it.
