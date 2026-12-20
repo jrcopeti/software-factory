@@ -49,6 +49,14 @@ def headings(text):
     return re.findall(r"^## (.*)$", unfenced(text), re.M)
 
 
+def bullets(text, heading, limit=None):
+    """Text of each `- ` item in the `## heading` section, in order, skipping any inside a code fence.
+    An empty list when the section is missing. With `limit`, at most the first `limit` items."""
+    body = section_in(unfenced(text), heading) or ""
+    items = [line[2:].strip() for line in body.split("\n") if line.startswith("- ")]
+    return items if limit is None else items[:limit]
+
+
 def fields(path):
     """The KEY: value header with its keys sorted, or an empty dict when the file is missing."""
     return dict(sorted(header(path).items())) if path.exists() else {}
