@@ -82,3 +82,25 @@ Decisions made while building:
   Files with nothing planted moved there from Notes. `review_problem` in `factory/lib/reviews.py` now
   counts a mutant review with no section, or with neither line form, as malformed, and the step 1 row
   in the plan says so.
+
+## 2026-12-20: step 2, the lens runs only in a job with tests (#395)
+
+Added `has_tests` to `factory/lib/reviews.py`: a job has tests when a path in `owners.build` or
+`owners.prose`, or a path the branch changed against the base (`origin/<base>...HEAD`), matches
+`test_paths` through `matching`. A missing or empty `test_paths` means no job has tests, and the result is
+worked out on every call, never stored in `job.json`. `pick_reviewers` now leaves a routed `mutant` out of a
+job without tests in every round and every fallback, and for a job with tests adds it whenever no earlier
+round has a `review-mutant.md`, even in a prose-only round. After that `mutant` follows the rule the other
+reviewers follow. A job that doesn't route `mutant` picks as before and never runs the has-tests check. Ten
+new tests in `MutantPickTest` in `tests/test_stage_review_reviewers.py` cover the step's Done when, and a
+CHANGELOG line describes the rule.
+
+Decisions made while building:
+
+- **The old picking rule moved, unchanged, into `routed_pick`.** `pick_reviewers` calls it and then applies
+  the `mutant` rule, so the ADR 9 rule and the mutant rule each sit in one place.
+- **The `mutant` filter runs after the `picked or routed` fallback,** so a job that routes `mutant` alone
+  with no tests gets an empty pick and `round_reviewers` falls back to every routed reviewer. Step 4's
+  preflight refuses that config.
+- **A prose-only round with tests and no earlier `review-mutant.md` names `mutant`,** for example when
+  `test_paths` was set after round 1. A test covers it.
