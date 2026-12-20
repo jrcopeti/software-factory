@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
-"""Convert a plan's Steps table to the table with an epic prefix.
+"""Convert a plan's Steps table to the seven-column table with Summary and Tasks.
 
 Usage:
   convert-table.py <docs/<topic>/PLAN.md> <PREFIX>
 
-Rewrites the old table (# | Step | Description | Done when | Not done | Status)
-in place: each row gets PREFIX (three capital letters) as its first cell, the
-Not done column goes, and the lettered items of a Description or Done when cell,
-(a) ...<br>(b) ..., become one <ol> with one <li> per item. Nothing else in the
-file changes. It refuses a plan with a filled Not done cell, and changes nothing
-on a plan that already has the new table.
+The new table is Prefix | # | Step | Summary | Tasks | Done when | Status, and
+every row gets an empty Summary cell after Step, written by hand afterwards.
+It rewrites two tables in place:
+- The six-column table (Prefix | # | Step | Description | Done when | Status):
+  Description is renamed Tasks and no other cell changes. It refuses a plan whose
+  rows carry a prefix other than PREFIX.
+- The old table (# | Step | Description | Done when | Not done | Status): each
+  row gets PREFIX (three capital letters) as its first cell, the Not done column
+  goes, and the lettered items of a Description or Done when cell,
+  (a) ...<br>(b) ..., become one <ol> with one <li> per item. It refuses a plan
+  with a filled Not done cell.
+Nothing else in the file changes, and a plan that already has the seven-column
+table is left as it is.
 """
 
 import re
@@ -17,8 +24,9 @@ import sys
 from pathlib import Path
 
 OLD = ["#", "step", "description", "done when", "not done", "status"]
-NEW = ["prefix", "#", "step", "description", "done when", "status"]
-HEADER = "| Prefix | # | Step | Description | Done when | Status |"
+SIX = ["prefix", "#", "step", "description", "done when", "status"]
+NEW = ["prefix", "#", "step", "summary", "tasks", "done when", "status"]
+HEADER = "| Prefix | # | Step | Summary | Tasks | Done when | Status |"
 PIPE = re.compile(r"(?<!\\)\|")
 
 
@@ -74,6 +82,16 @@ def convert_row(line, prefix):
         parts[i] = lead + to_list(body) + trail
     del parts[5]
     parts.insert(1, f" {prefix} ")
+    parts.insert(4, "  ")
+    return "|".join(parts)
+
+
+def add_summary(line):
+    """A six-column Prefix row with an empty Summary cell after Step."""
+    parts = PIPE.split(line)
+    if len(parts) != 8:
+        die(f"row has {len(parts) - 2} cells, the header 6: {line}")
+    parts.insert(4, "  ")
     return "|".join(parts)
 
 
@@ -103,18 +121,28 @@ def main(argv):
     if head == NEW:
         print(f"{argv[0]} already has the new Steps table: nothing to change")
         return
-    if head != OLD:
-        die(f"the Steps table is neither the old six-column table nor the new one; it has: {', '.join(head)}")
+    if head not in (OLD, SIX):
+        die(f"the Steps table is neither a six-column table nor the new one; it has: {', '.join(head)}")
     rows = lines[first + 2:end]
-    filled = [PIPE.split(r)[1].strip() for r in rows if len(PIPE.split(r)) == 8 and PIPE.split(r)[5].strip()]
-    if filled:
-        die(f"the Not done cell of step {', '.join(filled)} is filled: move its text out of the plan first")
     sep = PIPE.split(lines[first + 1])
     if len(sep) != 8:
         die(f"the separator row has {len(sep) - 2} cells, the header 6: {lines[first + 1]}")
+    eol = "\r" if lines[first].endswith("\r") else ""
+    if head == SIX:
+        others = sorted({PIPE.split(r)[1].strip() for r in rows} - {prefix})
+        if others:
+            die(f"the rows carry the prefix {', '.join(others)}, not {prefix}: nothing changed")
+        sep.insert(4, sep[3])
+        lines[first:end] = [HEADER + eol, "|".join(sep)] + [add_summary(r) for r in rows]
+        path.write_bytes("\n".join(lines).encode())
+        print(f"{argv[0]}: added an empty Summary to {len(rows)} rows")
+        return
+    filled = [PIPE.split(r)[1].strip() for r in rows if len(PIPE.split(r)) == 8 and PIPE.split(r)[5].strip()]
+    if filled:
+        die(f"the Not done cell of step {', '.join(filled)} is filled: move its text out of the plan first")
     del sep[5]
     sep.insert(1, sep[1])
-    eol = "\r" if lines[first].endswith("\r") else ""
+    sep.insert(4, sep[3])
     lines[first:end] = [HEADER + eol, "|".join(sep)] + [convert_row(r, prefix) for r in rows]
     path.write_bytes("\n".join(lines).encode())
     print(f"{argv[0]}: converted {len(rows)} rows with prefix {prefix}")
