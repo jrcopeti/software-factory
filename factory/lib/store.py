@@ -66,14 +66,23 @@ def _has_job_or_refuse(job_id):
 
 
 def load(job_id, lock=True):
-    """Read a job, holding its lock until this process exits, or without the lock for a read-only command."""
-    from lib.tools import die
+    """Read a job, holding its lock until this process exits, or without the lock for a read-only command.
+    Refuses a job.json it can't read or parse, or that isn't a JSON object."""
+    from lib.tools import Refused, die
     if not _has_job_or_refuse(job_id):
         die(f"no job {job_id}")
     if lock and job_id not in _locks:
         _locks[job_id] = open(job_dir(job_id) / ".lock", "w")
         fcntl.flock(_locks[job_id], fcntl.LOCK_EX)
-    return read(job_id)
+    path = f"factory/jobs/{job_id}/job.json"
+    fix = f"repair it or move factory/jobs/{job_id} out of factory/jobs/"
+    try:
+        job = read(job_id)
+    except (OSError, ValueError, RecursionError):
+        raise Refused(f"cannot read or parse {path}: {fix}") from None
+    if not isinstance(job, dict):
+        raise Refused(f"{path} is not a JSON object: {fix}")
+    return job
 
 
 _moves = []  # (job id, from, to, at) for each advance() move not saved yet
