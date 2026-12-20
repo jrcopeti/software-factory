@@ -52,7 +52,7 @@ def move(job, to):
                 start_rerun(job, "build")
         else:
             require(prose_work(job), f"no prose is needed this round: advance {job['id']} gate")
-        if job["owners"]["build"] and not job["pr"]:  # a prose-only job's PR comes from prose
+        if builds_branch(job) and not job["pr"]:  # else the PR comes from prose
             pr = open_pr(job)
             job["pr"], job["pr_url"] = pr["number"], pr["url"]
         if to == "prose":
@@ -67,12 +67,12 @@ def move(job, to):
 
 def check_build_ready(job):
     """Whether a build may leave for gate or prose, read-only, reading the branch on origin with ls-remote;
-    returns owners.prose. advance and the route both call it. An empty owners.build needs no commit, push or PR."""
+    returns owners.prose. advance and the route both call it. Without builds_branch, no commit, push or PR is needed."""
     status = first_line(job_dir(job["id"]) / "build.md")
     require(status == "STATUS: READY", f"build.md starts with {status!r}, not STATUS: READY")
     require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
     check_owners_state(job)
-    if job["owners"]["build"]:
+    if builds_branch(job):
         require(int(git(job, "rev-list", "--count", f"origin/{BASE}..HEAD").stdout) > 0,
                 f"{job['branch']} has no commits on top of origin/{BASE}")
         pushed_refusal(job)
@@ -83,6 +83,12 @@ def check_build_ready(job):
                         f"so pass the facts with `job brief-add {job['id']} <path> <fact>` instead")
     require_ticked(job, "build.md", "build")
     return check_owners_route(job)
+
+
+def builds_branch(job):
+    """Whether the build needs a pushed commit and an open PR: owners.build is set, or the builder committed this
+    round anyway, so the gate never judges an unpushed HEAD."""
+    return bool(job["owners"]["build"]) or int(git(job, "rev-list", "--count", f"{round_base(job)}..HEAD").stdout) > 0
 
 
 def builder_ran(job, earlier):
