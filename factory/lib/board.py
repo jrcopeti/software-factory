@@ -72,10 +72,21 @@ def gate_verdict(line):
     return m.group(1) if m else "invalid"
 
 
+def line_of(path):
+    """first_line, with a file that can't be read or decoded read as an empty line, so one bad file costs one chip."""
+    try:
+        return first_line(path)
+    except (OSError, ValueError):
+        return ""
+
+
 def review_verdict(path):
-    if first_line(path) is None:
-        return "pending"
-    return verdict(path) or "invalid"
+    try:
+        if first_line(path) is None:
+            return "pending"
+        return verdict(path) or "invalid"
+    except (OSError, ValueError):
+        return "invalid"
 
 
 def round_entry(folder, job, n):
@@ -83,7 +94,7 @@ def round_entry(folder, job, n):
     reviewer with no review file."""
     rd = folder / f"round-{n}"
     current = n == job.get("round")
-    gate = gate_verdict(first_line(rd / "checks.md"))
+    gate = gate_verdict(line_of(rd / "checks.md"))
     reviews = {}
     if gate == "PASS" and (job.get("agents") or {}).get("reviewers"):
         drawn = round_reviewers(job) if current and job.get("stage") in PICKED else reviewers(job)
@@ -98,7 +109,7 @@ def stage_badge(folder, stage, own, label):
     """The builder or prose badge: running in its own stage, else its file's first line, or None with no file."""
     if stage == own:
         return {"label": label, "state": "run", "title": f"{label} working"}
-    line = first_line(folder / f"{own}.md")
+    line = line_of(folder / f"{own}.md")
     if line is None:
         return None
     text = line or f"{own}.md empty"
@@ -110,7 +121,7 @@ def resolver_entries(folder, job):
     bases = job.get("resolver_bases") or []
     entries = []
     for i in range(len(bases)):
-        line = first_line(folder / f"resolver-{i + 1}.md")
+        line = line_of(folder / f"resolver-{i + 1}.md")
         if line is None:
             if job.get("small_conflict") and i == len(bases) - 1:
                 entries.append({"n": i + 1, "state": "run", "label": "resolver", "title": "resolver working"})
@@ -125,7 +136,7 @@ def repo(jobs_dir, jobs):
     """config.json's name, read here so a broken config never stops the board, else the first issue_url's owner/name."""
     try:
         name = json.loads((jobs_dir.parent / "config.json").read_text()).get("name")
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, RecursionError):
         name = None
     if isinstance(name, str) and name.strip():
         return name.strip()
