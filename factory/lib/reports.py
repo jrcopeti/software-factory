@@ -7,6 +7,12 @@ def first_line(path):
     return path.read_text().split("\n", 1)[0].strip() if path.exists() else None
 
 
+def verdict(path):
+    """A review's PASS or CHANGES, read the way the review stage reads it, else None."""
+    m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", first_line(path) or "")
+    return m.group(1) if m else None
+
+
 def header(path):
     """KEY: value lines at the top of an agent's file, up to the first blank line."""
     fields = {}

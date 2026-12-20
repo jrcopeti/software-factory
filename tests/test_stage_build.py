@@ -163,6 +163,14 @@ class BuildNextTest(NextEnv):
         self.push({"app.py": "x = 2\n"})
         self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
 
+    def test_build_fix_round_after_a_changes_review_with_the_spacing_reviews_allow_runs_the_builder(self):
+        self.changes(1)
+        self.write("round-1/review-code.md", "VERDICT:  CHANGES\n\n## Findings\n1. [build] fix it\n")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assertEqual(self.job("advance", JOB, "build").returncode, 0)
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
+
     def test_build_fix_pass_after_a_gate_failure_runs_the_builder(self):
         self.at("gate", pr=5)
         self.write("build.md", "STATUS: READY\n\n# Build\n")

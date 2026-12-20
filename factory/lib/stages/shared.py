@@ -3,7 +3,7 @@
 import re
 
 from lib.cost import cost_usd
-from lib.reports import first_line, header
+from lib.reports import header, verdict
 from lib.reviews import round_reviewers
 from lib.store import job_dir, round_dir
 from lib.tools import git, require
@@ -30,9 +30,8 @@ def sync(job):
             names = round_reviewers(job)
             job["reviews"] = {}
             for r in names:
-                line = first_line(rd / f"review-{r}.md")
-                m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", line or "")
-                job["reviews"][r] = m.group(1) if m else ("pending" if line is None else "invalid")
+                p = rd / f"review-{r}.md"
+                job["reviews"][r] = verdict(p) or ("invalid" if p.exists() else "pending")
     job["cost_usd"] = cost_usd(job)
     return job
 
@@ -86,7 +85,7 @@ def build_prompt(job, n):
     files, feedback = earlier_round_files(job, n), feedback_round(job, n)
     if feedback:
         return f"{prompt} The user gave feedback: read {feedback.name} and address it, push, and update build.md for round {n}."
-    if any(first_line(p) == "VERDICT: CHANGES" for p in files if p.name.startswith("review-")):
+    if any(verdict(p) == "CHANGES" for p in files if p.name.startswith("review-")):
         return (f"{prompt} Round {n - 1} reviews are in round-{n - 1}/. "
                 f"Address every VERDICT: CHANGES, push, and update build.md for round {n}.")
     return prompt

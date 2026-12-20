@@ -4,7 +4,7 @@ import re
 
 from lib.owners import check_owners_route, prose_work, require_ticked, round_prose_files, start_prose, write_brief_add
 from lib.paths import round_base
-from lib.reports import first_line, section
+from lib.reports import first_line, section, verdict
 from lib.reviews import fix_pin, fix_prompt, is_rerun, start_rerun
 from lib.stages.shared import (build_prompt, earlier_round_files, escalate, feedback_round, pushed_refusal,
                                written_this_round)
@@ -101,9 +101,3 @@ def builder_ran(job, earlier):
             and bool(re.search(r"^\d+\. ", section(b, "Equivalent claims") or "", re.M))
             and reviews.pop("review-mutant.md", None) == "CHANGES"
             and all(v == "PASS" for v in reviews.values()) and not feedback_round(job, n))
-
-
-def verdict(path):
-    """A review's PASS or CHANGES, read the way the review stage reads it, else None."""
-    m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", first_line(path) or "")
-    return m and m.group(1)
