@@ -41,6 +41,10 @@ heading that doesn't apply, write `None.`
   `escalate_paths`. Write kinds of change here, never a file or folder: a file goes on
   `escalate_paths` in `config.json`.
 
+A project that has a mutation-testing tool set up may add an optional `## Mutation` section that
+names the tool's command. It is not one of the six required headings. With it, the mutant
+reviewer runs that command on the changed files. Without it, the reviewer plants mutants by hand.
+
 Don't put settings here. A model, a label, a path or a limit goes in `config.json`, and the
 profile names the key if it needs to.
 
@@ -109,6 +113,8 @@ Go through the keys in this order:
     `pr_tour.when_files_over` is how many files a PR needs before it gets one. `routing` has one entry
     per risk level intake can give, and `surface_reviewers` one per surface. Each reviewer named in
     them must have a `.claude/agents/reviewer-<name>.md`. Read the next section before you change a model.
+    `routing` may also list the `mutant` reviewer under a risk. [The mutant reviewer](#the-mutant-reviewer)
+    below explains how.
 12. **`protected_paths`**: files no job may change. Keep `factory/checks.sh` and
     `factory/config.json` on it. Add your CI, git hooks and secret-scan rules. Don't add code or
     tests the factory is meant to change: a job that must touch one can only stop. The template
@@ -154,6 +160,36 @@ Go through the keys in this order:
     - `leak_allow` lists phrases the leak check lets through. Only the owner edits it.
 
 Check the file is valid JSON with `python3 -m json.tool factory/config.json`, then run `doctor`.
+
+### The mutant reviewer
+
+The mutant reviewer plants small bugs in the code a job changed and fails the round when the tests
+still pass. It runs only when `mutant` is listed under a risk in `routing`, and only in a job with
+tests.
+
+- **`test_paths`** says which files are tests. A job has tests when a file in its spec's files or
+  its branch diff matches one of the patterns. The matcher is the one `protected_paths` uses, and
+  `*` also matches `/`, so one `*` can span folders. A missing or empty list means no job has
+  tests, so the reviewer never runs. Some example patterns:
+  - `testing/*` for a single tests folder.
+  - `src/*_test.go` for tests beside the code. It also matches `src/api/handler_test.go`, because
+    `*` crosses `/`.
+  - `packages/*/tests/*` for a tests folder in every package.
+  - `*.spec.ts` for a suffix convention.
+
+  `templates/config.json` already lists patterns for common layouts, so start there and don't copy
+  them into other files. A pattern that is too loose only costs an extra review: the reviewer runs
+  in a job that has no real tests and finds nothing to plant against.
+- **`mutant.max_mutants`** is the most new mutants the reviewer plants in one round. Survivors it
+  plants again and claims it judges don't count against it. The default is in
+  `templates/config.json`.
+- **Routing.** To run the reviewer at a risk, add a `"mutant": "<model>"` entry under that risk in
+  `routing`, beside the other reviewers, with `<model>` set to a model alias. To skip it at a risk,
+  leave it out. A risk can't route `mutant` as its only reviewer.
+- **Preflight.** When `mutant` is routed under any risk, `preflight` fails if `test_paths` is
+  missing, empty or has an entry that isn't a string, if `mutant.max_mutants` isn't a positive
+  whole number, or if a risk routes `mutant` alone. Each failure names the key and ends with
+  `(see templates/config.json)`. With `mutant` not routed, none of these is checked.
 
 ## Models in frontmatter
 

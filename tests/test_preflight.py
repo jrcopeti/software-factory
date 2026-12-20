@@ -262,5 +262,69 @@ class SkillModelsTest(Env):
         self.assertIn("add plan-epic, add-step to models", check)
 
 
+class MutantPreflightTest(Env):
+    def setUp(self):
+        super().setUp()
+        self.config = json.loads((self.repo / "factory" / "config.json").read_text())
+        medium = self.config["routing"]["medium"]
+        medium["mutant"] = next(iter(medium.values()))  # beside the other reviewers, on one of their models
+
+    def preflight(self):
+        (self.repo / "factory" / "config.json").write_text(json.dumps(self.config, indent=2) + "\n")
+        res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight", "--offline"])
+        lines = [l for l in (res.stdout + res.stderr).splitlines()
+                 if any(key in l for key in ("test_paths", "mutant.max_mutants", "routing."))]
+        return res, lines
+
+    def assert_fails(self, key):
+        res, lines = self.preflight()
+        failing = [l for l in lines if l.startswith("FAIL")]
+        self.assertEqual(len(failing), 1, lines)
+        self.assertIn(key, failing[0])
+        self.assertIn("templates/config.json", failing[0])
+        self.assertEqual(res.returncode, 1)
+
+    def test_missing_test_paths_fails(self):
+        self.config.pop("test_paths")
+        self.assert_fails("test_paths")
+
+    def test_empty_test_paths_fails(self):
+        self.config["test_paths"] = []
+        self.assert_fails("test_paths")
+
+    def test_missing_max_mutants_fails(self):
+        self.config["mutant"].pop("max_mutants")
+        self.assert_fails("mutant.max_mutants")
+
+    def test_zero_max_mutants_fails(self):
+        self.config["mutant"]["max_mutants"] = 0
+        self.assert_fails("mutant.max_mutants")
+
+    def test_string_max_mutants_fails(self):
+        self.config["mutant"]["max_mutants"] = "10"
+        self.assert_fails("mutant.max_mutants")
+
+    def test_a_risk_routing_only_mutant_fails(self):
+        self.config["routing"]["low"] = {"mutant": self.config["routing"]["medium"]["mutant"]}
+        self.assert_fails("routing.low")
+
+    def test_all_three_right_pass(self):
+        res, lines = self.preflight()
+        self.assertEqual([l for l in lines if l.startswith("FAIL")], [], lines)
+        for key in ("test_paths", "mutant.max_mutants", "routing."):
+            self.assertEqual(len([l for l in lines if l.startswith("ok") and key in l]), 1, lines)
+
+    def test_nothing_checked_when_mutant_is_not_routed(self):
+        for reviewers in self.config["routing"].values():
+            reviewers.pop("mutant", None)
+        self.config.pop("test_paths")
+        self.config.pop("mutant")
+        res, _ = self.preflight()
+        out = res.stdout + res.stderr
+        self.assertNotIn("Traceback", out)
+        self.assertNotIn("test_paths", out)
+        self.assertNotIn("max_mutants", out)
+
+
 if __name__ == "__main__":
     unittest.main()
