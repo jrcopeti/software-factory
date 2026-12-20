@@ -108,6 +108,45 @@ owner had just put back.
 - **A check that could not fail.** `sync-issues.py` turns an escaped pipe in a cell into a plain one,
   which broke step 4's `grep`. It now uses three `-e` patterns.
 
+## 2026-12-20: Step 1 built, the page split into files (#440)
+
+The dashboard's CSS moved byte for byte from `factory/dashboard.html` to
+`factory/dashboard/dashboard.css`. Its script moved into five native ES modules beside it:
+`load.js`, `board.js`, `drawer.js`, `markdown.js` and `main.js`. The page loads `main.js` with
+`<script type="module">`. Only `import` lines and `export` prefixes were added, and no function
+body changed. `manifest.json` installs the six files. The source-text tests read the page and the
+modules as one string through `source()` in `tests/dashboard_page.py`, and a new test fails when a
+dashboard file is missing from the manifest.
+
+One placement differs from the plan. The click and keydown listeners went to `drawer.js`, not
+`main.js`. The click listener assigns `openPath` and `openText`, and a module can't assign a binding
+it imports, so the listeners stay beside the drawer state they write. `main.js` only reads
+`openJobId`.
+
+The fixture board drew the same HTML as before the split, and the dashboard tests and the browser
+test passed.
+
+## 2026-12-20: Step 2, the server code moves to factory/lib (#425)
+
+Everything in `factory/bin/dashboard` but `main` moved to a new `factory/lib/dashboard_server.py`:
+the constants, `die`, `main_worktree`, `port_for`, `cache_seconds`, `read_cache_seconds`, `PrStates`,
+`Handler` and `bind`. Names and bodies are unchanged. The script keeps its docstring and `main`, and
+gains the `sys.path` line that `job` and `gate` have.
+
+- **The config.** `read_cache_seconds` still reads `config.json` itself and falls back to 60 seconds.
+  The module imports nothing from `lib`, so the server still starts on a missing or broken config. A
+  new test in `tests/test_dashboard.py` starts the dashboard on a `config.json` that is not JSON and
+  gets the page.
+- **Test setups.** `tests/dashboard_page.py` loads the new module, so the existing assertions on
+  `port_for`, `main_worktree`, `bind` and `cache_seconds` are unchanged. `DashboardTest` now copies
+  `factory/lib/` beside the copied script. The harness already did.
+- **Layers and docs.** `dashboard_server` is in `ORDER` right after `reports`, and the file is in
+  `manifest.json`. The fixture recipe in `factory/project.md` copies `factory/lib/`. ADR 10 records
+  the move and the config exception.
+- **Review.** The mutant review found four old gaps that came along with the moved lines. New
+  `DashboardTest` tests now pin a known port and port 8999, a refused port in `bind`, the cache time
+  read from a valid `config.json`, and the project folder of a factory outside git.
+
 ## 2026-12-20: Step 8, the job archive command (#439)
 
 `factory/lib/store.py` gets `set_archived`, which sets `archived` to the current time on a merged or rejected

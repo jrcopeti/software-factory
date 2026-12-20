@@ -115,6 +115,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The dashboard is now `factory/dashboard.html` plus a CSS file and ES modules in `factory/dashboard/`, and
+  `software-factory update` installs them ([#440](https://github.com/jrcopeti/software-factory/pull/440)).
 - This repo's `factory/config.json` routes `mutant` under every risk, on the model of the other reviewers of each,
   so a job with tests now gets a mutant review. The template still routes it only under medium and high
   ([#412](https://github.com/jrcopeti/software-factory/pull/412)).

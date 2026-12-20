@@ -46,7 +46,8 @@ instructions work as written, commands are copy-pasteable, and links resolve.
 ## UI
 
 This project has no app and no design tokens. Its only rendered output is Markdown docs and
-`factory/dashboard.html`, whose colours are the CSS variables at its top.
+`factory/dashboard.html`, whose colours are the CSS variables at the top of
+`factory/dashboard/dashboard.css`.
 
 ## Approver escalations
 
@@ -64,7 +65,9 @@ reviewers have a board to look at. Serve it from a temp folder, never from the c
 tmp=$(mktemp -d)
 mkdir -p "$tmp/factory/bin"
 cp factory/dashboard.html "$tmp/factory/"
+cp -R factory/dashboard "$tmp/factory/"
 cp factory/bin/dashboard "$tmp/factory/bin/"
+cp -R factory/lib "$tmp/factory/"
 cp -R tests/fixtures/dashboard-jobs "$tmp/factory/jobs"
 python3 "$tmp/factory/bin/dashboard" "$tmp"
 ```

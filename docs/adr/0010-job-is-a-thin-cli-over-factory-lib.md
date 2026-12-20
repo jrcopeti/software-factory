@@ -15,9 +15,10 @@ So the code moves into a package, `factory/lib/`, and three rules hold it in sha
 
 - **`factory/bin/` holds only executables.** Each one puts `factory/` on `sys.path` and imports from
   `lib`. `factory/bin/job` keeps the usage text and the dispatch from a command to its function, and
-  nothing else.
+  nothing else. `factory/bin/dashboard` follows the rule too: it keeps only `main` and imports the
+  server code (the HTTP handler, the port choice and the PR state cache) from `lib.dashboard_server`.
 - **Imports point one way.** The modules are in one ordered list, and a module imports only from
-  modules earlier in it: `config`, `checkskey`, `leakcheck`, `reports` and `conflicts`, then `tools`,
+  modules earlier in it: `config`, `checkskey`, `leakcheck`, `reports`, `dashboard_server` and `conflicts`, then `tools`,
   then `paths` and `store`, then `issue`, `cost`, `brain` and `reviews`, then `owners`, `stages`,
   `syncbase` and `commands`. `tests/test_repo_lib_layers.py` holds the list and fails on an import that
   points the other way, and on a module over 400 lines.
@@ -34,7 +35,10 @@ So the code moves into a package, `factory/lib/`, and three rules hold it in sha
 and `advance` still checks a move before it makes it. This ADR only says where that code lives.
 
 `store` is the one module that reads and writes `job.json` and `events.jsonl`. `gate` and
-`preflight` go through it and read `config.json` through `config`.
+`preflight` go through it and read `config.json` through `config`. The one exception is
+`dashboard_server`, which reads `config.json` itself and falls back to its default when the file
+can't be read or parsed. `lib.config` stops on a broken file, and the dashboard must still start on
+one.
 
 Plain modules and a dict were chosen over a `Stage` base class with a subclass per stage: nothing
 varies between stages that a base class would hold, and two functions are less to learn. `gh` and
