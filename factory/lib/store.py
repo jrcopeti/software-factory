@@ -96,8 +96,8 @@ def append_event(job_id, *events):
         f.write(lines.encode())
 
 
-def save(job):
-    """Write job.tmp, append one events.jsonl line per queued move, then replace job.json.
+def save(job, *events):
+    """Write job.tmp, append one events.jsonl line per queued move and per extra event, then replace job.json.
     A failed temp write refuses with job.json unchanged, no event appended and no temp file of its own left.
     A failed append refuses with job.json unchanged and no temp file."""
     from lib.tools import Refused
@@ -110,16 +110,38 @@ def save(job):
             tmp.unlink()
         raise Refused(f"could not write {tmp.name}, so job.json is unchanged: {e}")
     moves = [m for m in _moves if m[0] == job["id"]]
-    if moves:
+    lines = [{"at": at, "kind": "advance", "from": old, "to": new, "round": job["round"]}
+             for _, old, new, at in moves] + list(events)
+    if lines:
         try:
-            append_event(job["id"], *({"at": at, "kind": "advance", "from": old, "to": new, "round": job["round"]}
-                                      for _, old, new, at in moves))
+            append_event(job["id"], *lines)
         except OSError as e:
             tmp.unlink()
-            raise Refused(f"could not log the move to events.jsonl, so job.json is unchanged: {e}")
+            what = "the move" if moves else "the change"
+            raise Refused(f"could not log {what} to events.jsonl, so job.json is unchanged: {e}")
     for move in moves:
         _moves.remove(move)
     tmp.replace(path)
+
+
+def require_finished(job):
+    """Refuse a job whose stage is not merged or rejected, naming the job and its stage."""
+    from lib.tools import require
+    require(job["stage"] in TERMINAL, f"{job['id']} is in {job['stage']}: only a merged or rejected job can be "
+                                      "archived or unarchived")
+
+
+def set_archived(job, archived):
+    """Set archived to the current time, or remove it, on a merged or rejected job, and log an archive or
+    unarchive event with the same time. job.json and the event change together, and an unfinished job is refused."""
+    from lib.tools import now
+    require_finished(job)
+    at = now()
+    if archived:
+        job["archived"] = at
+    else:
+        job.pop("archived", None)
+    save(job, {"at": at, "kind": "archive" if archived else "unarchive"})
 
 
 def read_events(job_id):

@@ -75,6 +75,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Added
 
+- `job archive` marks merged or rejected jobs as archived: the named jobs, every finished job with `--all`, or
+  those that ended more than a number of days ago with `--older-than <days>`. `job unarchive` undoes it. Each change
+  is logged in the job's `events.jsonl` ([#431](https://github.com/jrcopeti/software-factory/issues/431)).
 - `test_paths` and `mutant.max_mutants` are new config keys, and the template routes `mutant` under the medium and
   high risks. This repo's `factory/config.json` has both keys and doesn't route it yet ([#399](https://github.com/jrcopeti/software-factory/pull/399)).
 - The builder answers a mutant survivor with a killing test, or with an equivalent claim under

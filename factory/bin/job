@@ -28,6 +28,11 @@ Usage:
   job next <job>                 print the stage a job should be next, what runs there and the prompt line; changes nothing
   job sync <job>                 refresh reviews, gate and cost from the job's files
   job summary [<job>...]         table of jobs: issue, stage, PR, cost, time
+  job archive <job>...           mark each named merged or rejected job as archived; an unfinished one refuses the run
+  job archive --all              archive every merged or rejected job not archived yet
+  job archive --older-than <days>
+                                 archive the merged or rejected jobs that ended more than <days> days ago
+  job unarchive <job>...         clear archived on each named merged or rejected job
 
 <job> is a job id (004-dark-mode), an issue number (12) or a step name (PRW-23, in either case), found by the
 issue's current title.
@@ -38,8 +43,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # factory/, for the lib package
 from lib.brain import cmd_brain_add
-from lib.commands import (cmd_advance, cmd_brief_add, cmd_create, cmd_feedback, cmd_merge, cmd_next,
-                          cmd_owners, cmd_pr_body, cmd_queue, cmd_reject, cmd_route, cmd_summary, cmd_sync)
+from lib.commands import (cmd_advance, cmd_archive, cmd_archive_all, cmd_brief_add, cmd_create, cmd_feedback,
+                          cmd_merge, cmd_next, cmd_owners, cmd_pr_body, cmd_queue, cmd_reject, cmd_route, cmd_summary,
+                          cmd_sync)
 from lib.stages.shared import sync
 from lib.store import issue_for_step, resolve, step_name
 from lib.syncbase import SmallConflict, cmd_resolve_check, cmd_sync_base
@@ -86,6 +92,12 @@ def main(argv):
             cmd_sync(args[0])
         elif cmd == "summary":
             cmd_summary(args)
+        elif cmd == "archive" and args == ["--all"]:
+            cmd_archive_all()
+        elif cmd == "archive" and len(args) == 2 and args[0] == "--older-than" and args[1] != "--all":
+            cmd_archive_all(args[1])
+        elif cmd in ("archive", "unarchive") and args and not any(a.startswith("-") for a in args):
+            cmd_archive(args, cmd == "archive")
         else:
             die(f"bad arguments: {' '.join(argv)}\n\n{__doc__.strip()}")
     except SmallConflict as e:
