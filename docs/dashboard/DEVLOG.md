@@ -164,3 +164,28 @@ event lines and a `job summary` that prints the same before and after.
 
 Review found that a digits-only day count of 4300 digits or more crashed `int()`. A count of 13 digits or more
 now archives nothing, since no date is that old, and a test covers an `ended` that doesn't parse.
+
+## 2026-12-20: Step 8a added, and step 5 amended
+
+Two problems the reviewers found while building steps 1, 2 and 8 become plan work. Neither was caused by
+those PRs.
+
+- **Step 8a, a corrupt `job.json` is refused.** `all_jobs()` in `factory/lib/store.py` loads every job
+  folder, and `read()` raises on a `job.json` it can't parse. `factory/bin/job` catches only `Refused`, so
+  one bad file crashes `job queue`, `job create`, `job summary`, `job archive` and finding a job by issue
+  number, each with a traceback. From step 9 on, every `/factory run` starts with `job archive --auto`, so
+  the step comes right after 8. `load()` will refuse with a message that names the file, as
+  `_has_job_or_refuse` does for a folder it can't search. It doesn't skip the folder, because `job create`
+  could then make a second job for the same issue. An empty file, text that isn't JSON and JSON that isn't
+  an object all count as corrupt. Saves write `job.tmp` and then replace `job.json`, so only a hand edit or
+  a disk fault can leave one corrupt. The dashboard side is already step 4's `problems` line.
+- **Step 5 gets one task and one check.** `refreshDrawer` in `factory/dashboard/drawer.js` never checks the
+  open job again after its awaits, so switching jobs during a refresh can paint the old job's files and
+  document into the new drawer until the next poll. It can also reset `openPath`, so the file clicked in
+  the new job is lost. The task makes a stale call return before it changes any drawer state. Step 4's polls that never overlap don't cover it,
+  because `openDrawer` and a file click call `refreshDrawer` outside the poll loop. Step 5 rewrites this
+  function, so the fix goes there rather than into a separate step that its rewrite would undo. Adding to
+  an existing row is an exception to how add-step works, and the owner agreed to it for this PR.
+
+A third finding needs no step: the dashboard tests fail when `GIT_DIR` is set. They did on `origin/main`
+too, no hook or CI run sets it, and `tests/test_preflight.py` already sets it where it matters.
