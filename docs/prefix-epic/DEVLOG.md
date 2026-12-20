@@ -146,3 +146,38 @@ Done in the owner's session, not by the factory.
 
 This step's own issue, #387, still says `todo`. The next `sync-issues.py` run on this plan, after
 this change is merged, updates and closes it.
+
+## 2026-12-20: steps 5 and 6 planned, Summary and Tasks columns
+
+The owner asked for two changes to the Steps table. Description becomes Tasks, because a task is
+the smallest piece of work (epic → step → task). A new Summary column goes between Step and Tasks,
+so a reader can tell what a step does without reading every task. The other columns stay as they
+are. The owner wanted the examples clear enough that an agent sees how to write a row.
+
+Reading the source found these facts:
+
+- The seven plans hold 142 rows, 131 of them done.
+- `sync-issues.py` finds the columns by name and compares each issue's whole body, so a new body
+  edits every filed issue.
+- `convert-table.py` converts only the old table with Not done. `next-number.py` and `resolve_rows`
+  find the `#` column by name, so they need tests and no change.
+- `.claude/agents/intake.md` and `.claude/agents/spec-writer.md` name the Description column.
+
+The owner settled these:
+
+- **Home:** this epic, reopened, since it owns the table's shape. The "epic is closed" decision now
+  says so. A new epic was the alternative.
+- **Old rows:** every row gets a Summary, done rows too, so the table is the same everywhere.
+- **Length:** 15 to 30 words, one plain paragraph. The owner first said 30 to 50, then shortened it.
+- **Enforcement:** `sync-issues.py` stops on an empty, short, long or list-holding Summary, and the
+  issue body gets `## Summary` above `## Tasks`.
+- **Issues:** retitling is not needed but every body changes, so step 6 is a by-hand sync like
+  step 4.
+
+Decided while writing the plan, not in the grill: the convert script grows a six-to-seven-column
+conversion so a target project can convert too; the placeholder row in the conventions and both
+skills becomes one filled example row; steps 5 and 6 are written in the old table, because
+`sync-issues.py` rejects the new one until step 5 is merged; and step 5 drops the four-column clause
+from intake and spec-writer, which this plan's Open listed.
+
+No ADR: the columns are easy to change back.

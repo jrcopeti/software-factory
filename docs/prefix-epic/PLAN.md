@@ -3,19 +3,45 @@
 **Goal:** give every step a short name, such as `PRW-23`, that the plan, the issue, the job and
 `/factory run` all share. The name starts with a prefix that stands for the epic.
 
-**Done when:** steps 1 to 4 are merged or done by hand, every `docs/*/PLAN.md` has the new Steps
-table, `sync-issues.py` prints `in sync: nothing to do` for each of them, and
-`/factory run PFX-1` names the same job as `/factory run` with that step's issue number.
+**Done when:** steps 1 to 6 are merged or done by hand, every `docs/*/PLAN.md` has the
+seven-column Steps table with a Summary in every row, `sync-issues.py` prints
+`in sync: nothing to do` for each of them, and `/factory run PFX-1` names the same job as
+`/factory run` with that step's issue number.
 
 ## Decisions
 
-- **The epic is closed.** It has these four steps and ends when they are done. It is not a home
-  for other improvements.
+- **The epic owns the Steps table's shape.** It closed after four steps and was reopened for
+  steps 5 and 6, which change the table again. It is still not a home for other improvements.
 - **An epic has a prefix.** Three capital letters, picked when the epic is planned and never changed:
   EXT (extraction), PRW (prose-workflow), BRN (brain), JOB (job-refactor), MUT (mutant-workflow),
   TST (tests-refactor), PFX (prefix-epic). No two plans share a prefix.
 - **The prefix is a column.** The Steps table is Prefix, #, Step, Description, Done when, Status, in
   that order. Every row of one plan carries the same prefix. The `#` cell keeps its shape (`8`, `8f`).
+- **Summary and Tasks (PFX-5).** The Description column is renamed Tasks, and a Summary column
+  goes between Step and Tasks. The table becomes Prefix, #, Step, Summary, Tasks, Done when,
+  Status, and the other columns keep their content.
+- **A task is the smallest piece of work:** epic → step → task. Each `<li>` of the Tasks cell is
+  one task, written `**name**: imperative text` as before.
+- **A Summary is 15 to 30 words.** One plain paragraph that tells a reader who hasn't read the
+  Tasks what the step changes and why. It has no `<ol>`, `<li>`, `<br>` or `**`. Words are counted
+  by splitting on whitespace, so a code span counts as one word per space-separated part.
+- **One filled example row.** The conventions and both planning skills show this row in place of
+  the placeholder one, so an agent sees a real Summary and real tasks:
+
+  ```markdown
+  | Prefix | # | Step | Summary | Tasks | Done when | Status |
+  |---|---|---|---|---|---|---|
+  | ABC | 4 | Retry a failed upload | Uploads that fail on a network error now retry three times with a growing wait, so a short outage no longer loses a user's file. | <ol><li>**retry**: in `upload.py`, retry a failed upload three times, waiting 1, 2 and 4 seconds</li><li>**tests**: a test where the first two tries fail and the third succeeds</li></ol> | <ol><li>`bash checks.sh` passes</li><li>the retry test passes</li></ol> | todo |
+  ```
+
+- **Every row gets a Summary, done rows too.** The convert script adds an empty Summary column and
+  renames Description, changing no other cell. The builder of step 5 then writes a Summary for
+  every row from its Tasks and Done when. `sync-issues.py` requires a Summary in every row.
+- **The issue body shows the Summary.** It has `## Summary` above `## Tasks`, then Done when and
+  Status. The marker line does not change.
+- **These rows start in the old table.** Steps 5 and 6 are written in the six-column table,
+  because `sync-issues.py` rejects the seven-column one until step 5 is merged. Step 5 converts this
+  plan with the others.
 - **A step is named `<PREFIX>-<#>`,** as in `PRW-23`. New text in docs, agents and skills uses that
   name. Old DEVLOG entries are not rewritten.
 - **An issue is titled `<PREFIX>-<#>-<Name>`,** as in `PRW-23-One decision file per round`: hyphens,
@@ -59,6 +85,8 @@ table, `sync-issues.py` prints `in sync: nothing to do` for each of them, and
 | PFX | 2 | Job id from the epic prefix | <ol><li>**slug**: when an issue title starts with `<PREFIX>-<#>-`, `job create` builds the id as the counter, the prefix in capitals, the step number, and the first three words of the name in lowercase: `124-PRW-23-one-decision-file`. Any other title keeps today's id</li><li>**branch**: intake's branch is `<type>/issue-<n>-` and the same slug in lowercase</li><li>**readers**: every place in `factory/lib/`, `factory/bin/` and `factory/dashboard.html` that matches or sorts a job id accepts capitals</li><li>**cost**: `factory/lib/cost.py` also counts the transcripts that name a folder for any id in the job's `former_ids` list in `job.json`, so a renamed job keeps its cost. A job without the list works as today</li><li>**docs**: `.claude/skills/factory/SKILL.md` and the Branches section of `factory/conventions.md` give the two shapes of a job id</li><li>**tests**: a title with a prefix gives the new id and a lowercase branch; a title without one gives the old id; a job with the new id goes from `job create` to `job next` and shows on the dashboard; a job renamed with its old id in `former_ids` reports the same cost as before the rename</li></ol> | <ol><li>`bash factory/checks.sh` passes</li><li>in a test repo, `job create` on an issue titled `PRW-23-One decision file per round` prints an id that ends in `-PRW-23-one-decision-file`</li><li>that job's branch, after intake accepts it, ends in `-prw-23-one-decision-file`</li><li>`job create` on an issue titled `Smoke run (a): build only` prints an id that ends in `-smoke-run-a-build`</li><li>the test of a renamed job's cost passes</li></ol> | done 2026-12-20 (#389) |
 | PFX | 3 | The job command takes a step name | <ol><li>**resolve**: wherever `factory/bin/job` takes an issue number or a job id, it also takes `<PREFIX>-<#>` in either case. It looks up the one issue whose title starts with that name and a hyphen, so `PRW-2` never matches `PRW-23`, and then goes on as if it had been given that issue's number. It never reads the title saved in `job.json`, so a job made before its issue was retitled is found too. `job create` takes only an open issue</li><li>**stops**: it stops with a message that lists what it found when no issue or job matches, or more than one does</li><li>**skill**: `.claude/skills/factory/SKILL.md` says that `/factory run`, feedback and reject take an issue number or a step name</li><li>**tests**: `create`, `next`, `feedback` and `merge` by step name in both cases, the prefix case of (a), no match, and two matches</li></ol> | <ol><li>`bash factory/checks.sh` passes</li><li>in a test repo where issue 373 is titled `PRW-23-One decision file per round`, `job create prw-23` prints a job id, and `job next 373` then names that job</li><li>`job next PRW-23` prints the same line as `job next` with that job's id, also for a job whose `job.json` title is `23 One decision file per round`</li><li>`job create PRW-99` exits non-zero and names `PRW-99`</li></ol> | done 2026-12-20 (#390) |
 | PFX | 4 | Issues and old jobs get the new names | <ol><li>**issues**: for each of the seven plans, run `sync-issues.py` as a dry run with that plan's `--no-factory` list, show it to the owner, and run it with `--yes` on approval. A `create` line is shown to the owner on its own first: it means a step that never had an issue</li><li>**old jobs**: for each folder in `factory/jobs/` whose issue carries an epic marker, rename the folder to the new id and set `id`, `title` and `worktree` in its `job.json` to match, and add the old id to its `former_ids` list. Save the output of `factory/bin/job summary` before the first rename. A job that is not merged or rejected is left until it is. A job whose issue has no marker keeps its id</li><li>**check**: run `factory/bin/job summary` and open the dashboard</li></ol> | <ol><li>a second dry run of `sync-issues.py` prints `in sync: nothing to do` for each plan</li><li>`gh issue list --state all --search "PRW- in:title"` shows `PRW-23-One decision file per round`</li><li>`factory/bin/job summary` exits 0, lists every renamed job under its new id, and shows the same cost for each job and the same total as the output saved before the renames</li><li>the dashboard shows the old jobs with their new ids</li></ol> | done 2026-12-20 (by hand) |
+| PFX | 5 | Summary and Tasks columns | <ol><li>**conventions**: in `factory/conventions.md`, change the Steps table to the columns Prefix, #, Step, Summary, Tasks, Done when, Status, and replace the placeholder row with the filled example row in this plan's Decisions. Say that Summary is one plain paragraph of 15 to 30 words that tells a reader what the step changes and why, with no `<ol>`, `<li>`, `<br>` or `**`; that Tasks holds one `<ol>` with one `<li>` per task, each `**name**: imperative text`; and that a task is the smallest piece of work: epic → step → task</li><li>**sync-issues**: `.claude/skills/plan-epic/scripts/sync-issues.py` reads only the seven-column table. The issue body has `## Summary` with the cell's text, then `## Tasks` with the numbered list, then Done when and Status. It stops with a message that names the step when a Summary cell is empty, has fewer than 15 or more than 30 words split on whitespace, or holds `<ol>`, `<li>` or `<br>`. It stops on a table with a Description column or no Summary column, and that message names the convert script. Its docstring gives the new columns</li><li>**convert script**: `.claude/skills/plan-epic/scripts/convert-table.py` also converts the six-column table with Prefix: it renames Description to Tasks and puts an empty Summary column after Step, changing no other cell. The old table with Not done goes straight to the seven-column one. It stops when its `<PREFIX>` argument differs from the rows' prefix, and changes nothing on a plan that already has the seven-column table</li><li>**plans**: save the Steps table of each of the seven plans, as it is now, under `tests/fixtures/plans-prefix/`. Run the script on all seven plans, then write a Summary for every row from its Tasks and Done when. Change no other cell. This issue is the owner's instruction to fill the Summary cell of every other step's row, an exception to the builder's rule that it never touches another step's row; the spec says so, so the reviewers apply it too</li><li>**skills and agents**: `.claude/skills/plan-epic/SKILL.md` and `.claude/skills/add-step/SKILL.md` show the seven-column table with the filled example row, give the Summary's word range, and name Summary and Tasks wherever they name the Description column today, as in add-step's step that adds the row. `.claude/agents/intake.md` and `.claude/agents/spec-writer.md` read the Summary, Tasks and Done when as the scope, and drop the four-column clause from this plan's Open</li><li>**glossary and changelog**: `GLOSSARY.md` gets a Task entry (one item of a step's Tasks, the smallest piece of work: epic → step → task), and its Step entry lists a summary and tasks in place of a description and no longer avoids the word task. `CHANGELOG.md` says that a target project runs the convert script on each plan and writes a Summary for each row before `sync-issues.py` accepts it</li><li>**tests**: update `tests/test_skill_plan_epic.py` and `tests/test_skill_add_step.py` to the new table: a body with `## Summary` above `## Tasks`; one test for each stop in (b), with Summaries of 14, 15, 30 and 31 words; one that runs the script on each fixture of (d) and checks that every Tasks and Done when cell equals the Description and Done when cell before; one that a second run changes nothing; one that `next-number.py` reads the new table; and the plans in `tests/test_cmd_sync_base.py` move to the seven-column table, with a test of two changed rows of one plan. Any other file outside `factory/jobs/`, the DEVLOGs, `CHANGELOG.md`'s old entries and `tests/fixtures/plans/` that still shows the old header or names the Description column changes too</li></ol> | <ol><li>`bash factory/checks.sh` passes</li><li>`grep -lF "\| Description \|" docs/*/PLAN.md factory/conventions.md .claude/skills/*/SKILL.md` prints nothing and exits 1, and so does `grep -rlF -e "Description column" -e "Step, Description" factory/conventions.md GLOSSARY.md .claude tests/test_cmd_sync_base.py`</li><li>a dry run of `sync-issues.py` stops on none of the seven plans, and on `docs/prose-workflow/PLAN.md` prints `update` lines and no `create` line</li><li>running `convert-table.py` again on any plan changes no file</li><li>on GitHub, a converted row of `docs/prose-workflow/PLAN.md` shows the Summary as one paragraph and Tasks as a numbered list</li><li>in a test repo, a plan with a 31-word Summary makes `sync-issues.py` exit non-zero and name that step</li></ol> | todo |
+| PFX | 6 | Issues get the Summary and Tasks | <ol><li>**issues**: for each of the seven plans, run `sync-issues.py` as a dry run with the `--no-factory` list from that plan's Needs the owner section, show it to the owner, and run it with `--yes` on approval. A `create` line is shown to the owner on its own first: it means a step that never had an issue</li><li>**check**: open one issue from each plan on GitHub and check that `## Summary` sits above `## Tasks`</li></ol> | <ol><li>a second dry run of `sync-issues.py` prints `in sync: nothing to do` for each plan</li><li>`gh issue view` on the issue of PRW-23 shows a `## Summary` section and a `## Tasks` section</li></ol> | todo |
 
 ## Needs the owner
 
@@ -71,6 +99,15 @@ table, `sync-issues.py` prints `in sync: nothing to do` for each of them, and
   issues, use the issue number.
 - **Step 4** is done by hand in the owner's session, not by the factory: its issue never gets the
   queue label. It starts after steps 1 to 3 are merged, and the owner approves each dry run.
+- **Step 5** changes files on `escalate_paths`, so its job stops at `needs-human`. It rewrites the
+  Steps table of every plan: run it with no other job in flight, and after every open PR that marks
+  a step done has merged (today #406, MUT-5c), or those PRs conflict on the plan. Its builder
+  writes the Summary of every row in every plan: the owner allows this one exception to the rule in
+  `.claude/agents/builder.md` that a builder never touches another step's row. No other cell of
+  another row changes.
+- **Step 6** is done by hand in the owner's session, like step 4: its issue never gets the queue
+  label. It starts after step 5 is merged. Until then, any `sync-issues.py` run on a converted plan
+  rewrites every issue body of that plan, which is step 6's work.
 
 ## Docs to update
 
@@ -80,9 +117,11 @@ table, `sync-issues.py` prints `in sync: nothing to do` for each of them, and
 | 1 | `CHANGELOG.md` | The new table, the new issue title, and the convert script for a target project's plans. |
 | 2 | `CHANGELOG.md` | The new job id for an issue whose title has an epic prefix. |
 | 3 | `CHANGELOG.md` | `job` and `/factory run` take a step name. |
+| 5 | `GLOSSARY.md` | A new Task entry; the Step entry lists a summary and tasks. |
+| 5 | `CHANGELOG.md` | The Summary and Tasks columns, the new issue body, and converting a target project's plans. |
 
-Each step's spec puts its rows in `## Files`. `GLOSSARY.md` is on `prose_paths`, so step 1 also gets
-a Docs brief heading for it and the prose-writer writes it.
+Each step's spec puts its rows in `## Files`. `GLOSSARY.md` is on `prose_paths`, so steps 1 and 5
+also get a Docs brief heading for it and the prose-writer writes it.
 
 ## Open
 
@@ -90,12 +129,12 @@ a Docs brief heading for it and the prose-writer writes it.
   that GitHub keeps the attribute in a table cell and in an issue body.
 - **Cross-references in old plans:** done rows and Decisions still say "step 23". They are not
   rewritten. Whether a later step converts them is not decided.
-- **The brain's plan guideline** describes the old table. It is the owner's to update, through the
+- **The brain's plan guideline** describes the old table, and after step 5 lacks the Summary. It is the owner's to update, through the
   brain's inbox.
 - **"Four-column plan" in intake and spec-writer** (left by PFX-1, #388): `.claude/agents/intake.md`
   and `.claude/agents/spec-writer.md` still say that in a four-column plan the Step cell is the
   description. No plan here is four-column and `sync-issues.py` files no issue from one, so the
-  clause never applies. Drop it the next time those files change.
+  clause never applies. Step 5 drops it.
 - **`convert-table.py` and four-column plans:** the script converts only the six-column table and
   stops on a four-column one. A target project that still has a plan from before EXT-25 has no
   scripted way to convert it. Whether any such project exists is not known.
