@@ -92,3 +92,14 @@ a Docs brief heading for it and the prose-writer writes it.
   rewritten. Whether a later step converts them is not decided.
 - **The brain's plan guideline** describes the old table. It is the owner's to update, through the
   brain's inbox.
+- **"Four-column plan" in intake and spec-writer** (left by PFX-1, #388): `.claude/agents/intake.md`
+  and `.claude/agents/spec-writer.md` still say that in a four-column plan the Step cell is the
+  description. No plan here is four-column and `sync-issues.py` files no issue from one, so the
+  clause never applies. Drop it the next time those files change.
+- **`convert-table.py` and four-column plans:** the script converts only the six-column table and
+  stops on a four-column one. A target project that still has a plan from before EXT-25 has no
+  scripted way to convert it. Whether any such project exists is not known.
+- **`job create` and non-ASCII digits** (left by PFX-3, #390): `resolve` takes only ASCII digits,
+  but `factory/bin/job` sends `create` on a bare `isdigit()`. `job create ²` stops with a traceback,
+  and `٣` passes the raw string to `gh`. No job folder is made either way. The fix is `isascii()`
+  on that line and one test.
