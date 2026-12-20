@@ -42,9 +42,11 @@ class BuilderMutantAnswerTest(unittest.TestCase):
         self.assertIn('With no claim, leave the heading out, and never write "None" under it.', self.flat)
         self.assertNotIn("any text under it counts", self.flat)
 
-    def test_only_numbered_claims_leave_build_and_only_when_the_mutant_alone_asked(self):
-        self.assertIn("Only numbered entries count as claims. A READY `build.md` with one leaves build without a commit "
-                      "only when the mutant review was the only review that asked for changes", self.flat)
+    def test_only_numbered_claims_for_every_survivor_leave_build_and_only_when_the_mutant_alone_asked(self):
+        self.assertIn("Only numbered entries count as claims. A READY `build.md` with claims leaves build without a "
+                      "commit only when every mutant finding has its own numbered claim, none is `[REASONED]`, the "
+                      "mutant review was the only review that asked for changes, and the owner's feedback didn't "
+                      "start the round.", self.flat)
 
     def test_a_claim_answers_only_its_own_finding(self):
         self.assertIn("A claim answers only its own finding. Every other finding, from any review, still needs its fix, "

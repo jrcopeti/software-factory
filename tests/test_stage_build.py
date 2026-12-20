@@ -9,6 +9,8 @@ CLAIM = "## Equivalent claims\n1. Round 1, finding 1: no input tells `<` from `<
 WITH_MUTANT = {"reviewers": {**ROUTED["reviewers"], "mutant": "sonnet"}}
 MUTANT_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] [SURVIVED] `<` to `<=` survives\n\n## Where I ran\nRan: mutmut\n"
 CODE_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] fix it\n"
+TWO_SURVIVORS = MUTANT_CHANGES.replace("\n\n## Where", "\n2. [build] [SURVIVED] `+` to `-` survives\n\n## Where")
+MUTANT_REASONED = MUTANT_CHANGES.replace("[SURVIVED] `<` to `<=` survives", "[REASONED] no test pins the limit")
 
 
 class BuildNextTest(NextEnv):
@@ -153,6 +155,29 @@ class BuildNextTest(NextEnv):
         self.ok("advance", JOB, "build")
         self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
         self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_build_with_no_commit_and_one_claim_for_two_survivors_runs_the_builder(self):
+        self.after_mutant_review(mutant=TWO_SURVIVORS)
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
+
+    def test_build_with_no_commit_and_a_claim_for_each_of_two_survivors_goes_to_the_gate(self):
+        self.after_mutant_review(mutant=TWO_SURVIVORS)
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}2. Round 1, finding 2: same on zero.\n")
+        self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def test_build_with_no_commit_and_a_claim_for_a_reasoned_finding_runs_the_builder(self):
+        self.after_mutant_review(mutant=MUTANT_REASONED)
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
+
+    def test_build_with_no_commit_and_only_a_fenced_claim_runs_the_builder(self):
+        self.after_mutant_review()
+        self.write("build.md", "STATUS: READY\n\n# Build\n\n## Equivalent claims\n```\n1. Round 1, finding 1\n```\n")
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
 
     def test_build_fix_round_after_review_changes_runs_the_builder(self):
         self.changes(1)

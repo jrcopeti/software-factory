@@ -78,6 +78,9 @@ under Upgrading. Each entry links to the pull request that made it.
 - A round answered only with equivalent claims leaves build only when the mutant review was the only one asking
   for changes and owner feedback didn't start the round. Only numbered entries count as claims
   ([#398](https://github.com/jrcopeti/software-factory/pull/398)).
+- A round answered only with equivalent claims leaves build only when every mutant survivor has its own claim.
+  No finding may be REASONED, and a numbered line inside a code fence doesn't count as a claim
+  ([#406](https://github.com/jrcopeti/software-factory/pull/406)).
 - `reviewer-mutant` is a new review lens that plants mutants in the branch's changed code and fails the round when the
   tests still pass on one. It does nothing until the owner routes `mutant` under a risk in `routing`. `NOTICE` credits
   its two sources ([#392](https://github.com/jrcopeti/software-factory/pull/392)).

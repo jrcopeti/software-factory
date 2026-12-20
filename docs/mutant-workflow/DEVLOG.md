@@ -264,3 +264,19 @@ spacing the review stage accepts, such as `VERDICT:  CHANGES`, got the bare buil
 Tests: one new route test in `tests/test_stage_build.py` gives round 1 a `VERDICT:  CHANGES` code review and
 asserts the round 2 prompt. It fails on the base branch's `build_prompt`. No existing test changed, which is
 what shows the rest is a pure refactor.
+
+## 2026-12-20: step 5c, claims answer every survivor (#406)
+
+`builder_ran` in `factory/lib/stages/build.py` keeps every step 5a condition and adds two more for a round
+with no commit. Every finding of the last round's `review-mutant.md`, read with `review_findings`, must be
+`[build] [SURVIVED]`, so a `[REASONED]` finding or any other tag needs a commit. There must also be at least
+one numbered claim under `## Equivalent claims` and at least as many as there are findings. The claims are
+counted after `unfenced()`, so a numbered line inside a code fence is not a claim. A commit still counts as
+before. `builder.md` now says a round leaves build without a commit only when every mutant finding has its
+own numbered claim and none is `[REASONED]`, and `tests/test_agent_builder.py` pins that sentence.
+
+Tests: four new route tests in `tests/test_stage_build.py`, each with no commit and every other review at
+PASS. Two survivors and one claim names the builder, and two survivors and two claims names the gate. One
+`[REASONED]` finding with one claim names the builder, and so does a claim that sits only inside a code
+fence. The two-survivors-one-claim, REASONED and fenced tests fail on the base branch's `builder_ran`. The
+step 5 and 5a tests and their fixtures were left unchanged and still pass.
