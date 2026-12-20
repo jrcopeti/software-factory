@@ -210,6 +210,46 @@ class TaggedFindingsTest(Env):
             f"VERDICT: PASS\n\n## Where I ran\n.worktrees/{JOB}-adversarial\n"
             "No test: app.py → only a comment changed\nNo test: README.md → prose\n")
 
+    def assert_mutant(self, review, reason=None):
+        self.write_job(stage="review", round=1, pr=5, owners=OWNERS, branch="test/issue-1-x",
+                       agents={"reviewers": {"code": "sonnet", "mutant": "sonnet"}})
+        self.write_intake()
+        self.set_pr(5)
+        self.make_worktree(JOB)
+        (self.job_dir(JOB) / "round-1").mkdir()
+        (self.job_dir(JOB) / "round-1" / "review-code.md").write_text(PASS)
+        (self.job_dir(JOB) / "round-1" / "review-mutant.md").write_text(review)
+        head = self.git("rev-parse", "HEAD", cwd=self.repo / ".worktrees" / JOB)
+        (self.job_dir(JOB) / "round-1" / "checks.md").write_text(f"GATE: PASS\nCOMMIT: {head}\n")
+        before = self.job_bytes()
+        res = self.job("next", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        if reason:
+            self.assertIn(f"reviewer-mutant: Rewrite round-1/review-mutant.md: {reason}.", res.stdout)
+            self.assertEqual(self.job_bytes(), before)
+        else:
+            self.assertIn("stage: approve", res.stdout.splitlines())
+
+    def test_mutant_pass_without_where_i_ran_is_malformed(self):
+        self.assert_mutant("VERDICT: PASS\n\n## Mutants\nNone.\n", "no `## Where I ran` section")
+
+    def test_mutant_changes_without_where_i_ran_is_malformed(self):
+        self.assert_mutant("VERDICT: CHANGES\n\n## Findings\n1. [build] [SURVIVED] Off by one.\n",
+                           "no `## Where I ran` section")
+
+    def test_mutant_where_i_ran_without_a_ran_or_no_mutant_line_is_malformed(self):
+        self.assert_mutant(
+            f"VERDICT: PASS\n\n## Where I ran\n.worktrees/{JOB}-mutant\nI ran the tests, all green.\n"
+            "No test: app.py → the adversarial form\n- Ran: a bulleted line\n```\nRan: a fenced line\n```\n",
+            "no `Ran:` or `No mutant:` line under `## Where I ran`")
+
+    def test_mutant_where_i_ran_with_a_ran_line_is_accepted(self):
+        self.assert_mutant(f"VERDICT: PASS\n\n## Where I ran\n.worktrees/{JOB}-mutant\nRan: python3 t.py → OK\n")
+
+    def test_mutant_where_i_ran_with_only_no_mutant_lines_is_accepted(self):
+        self.assert_mutant(f"VERDICT: PASS\n\n## Where I ran\n.worktrees/{JOB}-mutant\n"
+                           "No mutant: README.md → Markdown gets only the static pass\n")
+
     def test_prose_reason_lists_the_prose_files(self):
         self.setup_round(owners={"prose": ["README.md", "docs/agents.md"], "build": ["app.py"]},
                          code="VERDICT: CHANGES\n\n## Findings\n1. [prose] app.py:3 Reword the help.\n")

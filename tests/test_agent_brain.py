@@ -16,6 +16,7 @@ OTHERS = [
     "reviewer-ui",
     "reviewer-ux",
     "reviewer-adversarial",
+    "reviewer-mutant",
     "reviewer-spec",
     "conflict-resolver",
 ]

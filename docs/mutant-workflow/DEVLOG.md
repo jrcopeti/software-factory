@@ -51,3 +51,34 @@ The code review of the plan found four problems, all fixed before the PR:
   back to every routed reviewer. Preflight refuses that config.
 - **After a base merge the reviewer would mutate code the job never wrote.** Step 1 limits later
   mutants to the branch's own diff, and to the conflicted files in a resolver round.
+
+## 2026-12-20: step 1, the mutant reviewer (#392)
+
+Added `.claude/agents/reviewer-mutant.md`, modelled on the adversarial reviewer. It runs a static pass
+that rates test gaps 1 to 10, plants at most `mutant.max_mutants` mutants by hand in a scratch worktree
+`.worktrees/<job-id>-mutant`, and writes `round-<N>/review-mutant.md` with `## Summary`, `## Findings`,
+`## Mutants`, `## Judged claims` and `## Notes`. Also added: a `MutantAgentTest` class and three
+`RepoTest` checks in `tests/test_agent_reviewers.py`, `reviewer-mutant` in `OTHERS` of
+`tests/test_agent_brain.py`, the manifest line, two `NOTICE` credits (the mutation-testing skill, MIT,
+with its full text, and the pr-test-analyzer agent of pr-review-toolkit, Apache-2.0, with the standard
+notice and URL), and a CHANGELOG line.
+
+The lens is not routed yet: no risk under `routing` names `mutant`, and the config keys come in step 3.
+
+Decisions made while building:
+
+- **The reviewer names the commit it reviewed** in the first Summary bullet. A later run needs it to
+  find the lines that changed since its last review, so it diffs that commit against the branch and
+  keeps only lines that are also in `git diff <base>...<branch>`.
+- **A resolver round is found from `resolver-<k>.md`:** one newer than the last review, starting
+  `RESOLVED <sha>`, lists the conflicted files the reviewer limits itself to.
+- **`[prose]` is never used by this lens,** since it never mutates prose. Every finding is `[build]`.
+- **Round 2:** the adversarial review showed the cap test let "never more than eight" through. It now
+  rejects a number after "at most", "more than", "up to", "maximum of", "cap of" or "limit of", in
+  digits or words.
+- **Round 3, the owner's feedback:** every `review-mutant.md`, PASS or CHANGES, now ends with a
+  `## Where I ran` section like the adversarial review's: the scratch worktree path, a `Ran:` line for
+  the clean run and each mutant, and a `No mutant:` line for each changed file it planted nothing in.
+  Files with nothing planted moved there from Notes. `review_problem` in `factory/lib/reviews.py` now
+  counts a mutant review with no section, or with neither line form, as malformed, and the step 1 row
+  in the plan says so.
