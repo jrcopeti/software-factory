@@ -89,11 +89,37 @@ class ArchiveTest(Env):
         self.assert_archived(A)
         self.assertEqual({j: self.job_bytes(j) for j in (B, C)}, before)
 
+    def test_older_than_leaves_a_job_whose_ended_does_not_parse(self):
+        self.finished(A, issue=1, ended=days_ago(40))
+        self.finished(B, issue=2, ended="garbage")
+        before = self.job_bytes(B)
+        self.assertEqual(self.ok("archive", "--older-than", "30"), [f"{A}: archived", "1 job archived"])
+        self.assert_archived(A)
+        self.assertEqual(self.job_bytes(B), before)
+        self.assertEqual(self.events(B), [])
+
+    def test_older_than_zero_archives_every_job_with_an_ended_time(self):
+        self.finished(A, issue=1, ended=days_ago(1))
+        self.finished(B, issue=2, ended=None)
+        self.assertEqual(self.ok("archive", "--older-than", "0"), [f"{A}: archived", "1 job archived"])
+        self.assertNotIn("archived", self.job_state(B))
+
+    def test_older_than_takes_a_day_count_of_any_length(self):
+        self.finished(A, issue=1, ended="0001-01-01T00:00:00Z")
+        self.finished(B, issue=2, ended=days_ago(40))
+        before = {j: self.job_bytes(j) for j in (A, B)}
+        for value in ("1" + "0" * 12, "9" * 5000):
+            with self.subTest(digits=len(value)):
+                self.assertEqual(self.ok("archive", "--older-than", value), ["0 jobs archived"])
+                self.assertEqual({j: self.job_bytes(j) for j in (A, B)}, before)
+        self.assertEqual(self.ok("archive", "--older-than", "0" * 5000 + "30"),
+                         [f"{A}: archived", f"{B}: archived", "2 jobs archived"])
+
     def test_older_than_refuses_a_bad_day_count(self):
         self.finished(A, issue=1)
         self.finished(B, issue=2, ended=days_ago(40))
         before = {j: self.job_bytes(j) for j in (A, B)}
-        for value in ("-1", "1.5", "abc", ""):
+        for value in ("-1", "1.5", "abc", "", "\u0663"):
             with self.subTest(value=value):
                 err = self.refused("archive", "--older-than", value)
                 self.assertIn(repr(value), err)
@@ -120,6 +146,19 @@ class ArchiveTest(Env):
         self.assertIn(f"{B} is in build", err)
         self.assertEqual({j: self.job_bytes(j) for j in (A, B)}, before)
         self.assertEqual(self.events(A) + self.events(B), [])
+
+    def test_a_job_named_twice_is_archived_once(self):
+        self.finished(A, issue=7)
+        self.assertEqual(self.ok("archive", A, "7", A), [f"{A}: archived", "1 job archived"])
+        self.assertEqual(len(self.events(A)), 1)
+
+    def test_a_failed_event_append_leaves_the_job_unchanged(self):
+        self.finished(A)
+        before = self.job_bytes(A)
+        (self.job_dir(A) / "events.jsonl").mkdir()
+        self.assertIn("could not log the change to events.jsonl", self.refused("archive", A))
+        self.assertEqual(self.job_bytes(A), before)
+        self.assertFalse((self.job_dir(A) / "job.tmp").exists())
 
     def test_an_archived_job_is_skipped(self):
         self.finished(A, issue=1, archived="2026-02-01T00:00:00Z")

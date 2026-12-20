@@ -363,5 +363,7 @@ def cmd_archive_all(days=None):
             f"--older-than {days!r}: expected a whole number of days, 0 or more")
     jobs = [j for j in all_jobs() if j["stage"] in TERMINAL and "archived" not in j]
     if days is not None:
-        jobs = [j for j in jobs if _ended_before(j, int(days) * 86400)]
+        days = days.lstrip("0") or "0"
+        # A count of 13 digits or more is older than any date, and int() refuses one of 4300 digits or more.
+        jobs = [j for j in jobs if len(days) <= 12 and _ended_before(j, int(days) * 86400)]
     _set_all(jobs, True)
