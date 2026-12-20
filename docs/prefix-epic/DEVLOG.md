@@ -123,3 +123,26 @@ converter now keeps each line's ending, and `sync-issues.py` stops on any list m
 Review found that a non-ASCII digit such as `²` crashed `resolve` with a traceback, because it
 passed `isdigit()` and then failed `int()`. `resolve` now takes only ASCII digits as an issue
 number, so such an argument stops with `no job <arg>`.
+
+## 2026-12-20: step 4, issues and old jobs get the new names (by hand)
+
+Done in the owner's session, not by the factory.
+
+- **Issues:** the dry run of `sync-issues.py` on the seven plans printed 128 `update` lines, no
+  `create` line, no label removal and no close. The owner approved them and `--yes` applied them.
+  The `--no-factory` lists were 3,7,8 for mutant-workflow, 4 for this plan and 18 for
+  prose-workflow, each read from the plan's Needs the owner section. A second dry run prints
+  `in sync: nothing to do` for every plan.
+- **Old jobs:** `job queue` first moved job 127 to `merged`, so all 124 jobs were merged or
+  rejected. `job summary` was saved, then 112 folders were renamed, with `id`, `title` and
+  `worktree` set in `job.json` and the old id added to `former_ids`. The new id comes from the
+  issue's title as it is now, so two jobs changed words as well: 006 is
+  `006-EXT-2a-prices-and-escalate` and 045 is `045-BRN-5-the-builder-and`.
+- **Kept:** 12 jobs whose issue has no epic marker keep their id: the smoke runs, job 007, and
+  jobs 002 (#15) and 081 (#267), whose issues were never filed from a plan row.
+- **Check:** `job summary` exits 0 and matches the saved output row for row, with the same total.
+  The dashboard lists the 124 jobs with the new ids. `job next PRW-23` and `job next 373` name the
+  same job, and so do `job next PFX-1` and `job next 384`.
+
+This step's own issue, #387, still says `todo`. The next `sync-issues.py` run on this plan, after
+this change is merged, updates and closes it.
