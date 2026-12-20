@@ -14,7 +14,7 @@ class BuilderMutantAnswerTest(unittest.TestCase):
 
     def rule(self, start):
         """The flattened bullet of the mutant section that starts with start."""
-        return start + re.split(r" - | ## ", self.flat.split(start, 1)[1], maxsplit=1)[0]
+        return " ".join((start + re.split(r"\n- |\n\n", self.builder.split(start, 1)[1], maxsplit=1)[0]).split())
 
     def test_a_survivor_is_fixed_with_a_test_of_the_business_outcome(self):
         rule = self.rule("A `[SURVIVED]` finding")
@@ -34,9 +34,16 @@ class BuilderMutantAnswerTest(unittest.TestCase):
     def test_a_reasoned_gap_is_fixed_with_the_test_it_asks_for(self):
         self.assertEqual(self.rule("A `[REASONED]`"), "A `[REASONED]` finding is fixed with the test it asks for.")
 
-    def test_the_template_places_the_claims_before_the_log_and_only_with_a_claim(self):
+    def test_claims_go_before_the_log_only_with_a_claim_and_never_as_template_text(self):
         template = self.builder.split("```markdown\nSTATUS: READY", 1)[1].split("```", 1)[0]
-        self.assertRegex(template, r"## Validation\n.*\n\n## Equivalent claims\nOnly when there is a claim.*\n\n## Log")
+        self.assertNotIn("## Equivalent claims", template)  # copied placeholder text would count as a claim
+        self.assertIn("Only when there is a claim, add a `## Equivalent claims` section between `## Validation` and "
+                      "`## Log`", self.flat)
+        self.assertIn("With no claim, leave the heading out", self.flat)
+
+    def test_a_claim_answers_only_its_own_finding(self):
+        self.assertIn("A claim answers only its own finding. Every other finding, from any review, still needs its fix, "
+                      "committed and pushed.", self.flat)
 
     def test_builder_and_mutant_reviewer_use_the_same_heading(self):
         reviewer = (self.ROOT / ".claude" / "agents" / "reviewer-mutant.md").read_text()

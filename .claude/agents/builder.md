@@ -94,6 +94,9 @@ each of its `[build]` findings this way:
   mark that finding fixed.
 - A `[REASONED]` finding is fixed with the test it asks for.
 
+A claim answers only its own finding. Every other finding, from any review, still
+needs its fix, committed and pushed.
+
 ## Test
 
 Run only the tests that cover what you changed, never the full `checks.sh`. The gate
@@ -168,9 +171,6 @@ The files changed and what each change does.
 ## Validation
 The commands you ran and whether each one passed.
 
-## Equivalent claims
-Only when there is a claim: one entry per finding, as under "Answer a mutant review".
-
 ## Log
 ### Round <N>
 What you did this round. List each gate failure (one Log line per fix pass) and,
@@ -182,6 +182,10 @@ you didn't change anything.
   number, as `<n>. [x] [build] <criterion>: <evidence>`. Re-check each one this round and
   never copy a tick from an earlier round. `advance` refuses `build → gate` and
   `build → prose` while one is missing or marked `[ ]`.
+- Only when there is a claim, add a `## Equivalent claims` section between
+  `## Validation` and `## Log`, one numbered entry per finding, as under "Answer a
+  mutant review". With no claim, leave the heading out: any text under it counts
+  as a claim, and a READY `build.md` with one leaves build without a commit.
 - Write no line starting with `## Docs brief`: `advance` refuses it.
   Facts for the prose-writer go through `job brief-add`.
 
