@@ -86,3 +86,7 @@ Built step 1 in one PR, as the plan's "One table shape" decision asks:
 Extraction step 2's Done when has no `(a)`: it opens with a sentence and then `(b)`, so the
 converter leaves that cell as it is. The name check in `tests/test_agent_reviewers.py` now allows
 the extraction fixture, which copies the extraction plan's history.
+Review found that the converter wrote a CRLF plan back with LF endings, and that `sync-issues.py`
+silently dropped or garbled items on an unclosed `<li>`, text between items or a nested `<ol>`. The
+converter now keeps each line's ending, and `sync-issues.py` stops on any list markup other than one
+`<ol>` of closed `<li>` items.
