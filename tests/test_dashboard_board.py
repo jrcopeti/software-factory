@@ -180,14 +180,39 @@ class TempBoardTest(unittest.TestCase):
             with self.subTest(stage=stage):
                 self.assertEqual(self.entry(f"00{i}-{stage}")["rounds"][0]["reviews"], {"spec": "PASS"})
 
-    def test_unreadable_review_and_gate_files_are_invalid(self):
+    def test_undecodable_or_unreadable_review_files_are_invalid(self):
         self.gated("001-a", {"code": b"VERDICT: PASS\n\xe2\x80", "spec": b"\xff"}, stage="review")
-        self.gated("002-b", {}, stage="build")
-        (self.jobs_dir / "002-b" / "round-1" / "checks.md").write_bytes(b"GATE: PASS\n\xff")
         (self.jobs_dir / "001-a" / "round-1" / "review-adversarial.md").mkdir()
         self.assertEqual(self.entry("001-a")["rounds"][0]["reviews"],
                          {"code": "invalid", "spec": "invalid", "adversarial": "invalid"})
-        self.assertEqual(self.entry("002-b")["rounds"][0]["gate"], "invalid")
+
+    def test_gate_line_with_bad_bytes_or_an_unreadable_checks_md(self):
+        for id, content in (("001-later", b"GATE: PASS\n\xff"), ("002-first", b"\xffGATE: PASS\n"), ("003-dir", None)):
+            self.gated(id, {"code": "VERDICT: PASS\n"}, stage="build")
+            checks = self.jobs_dir / id / "round-1" / "checks.md"
+            checks.unlink()
+            checks.mkdir() if content is None else checks.write_bytes(content)
+        self.assertEqual(self.entry("001-later")["rounds"][0]["reviews"]["code"], "PASS")
+        self.assertEqual([self.entry(i)["rounds"][0]["gate"] for i in ("001-later", "002-first", "003-dir")],
+                         ["PASS", "invalid", "invalid"])
+
+    def test_badges_and_resolvers_with_bad_bytes_or_an_unreadable_file(self):
+        self.job("001-a", stage="approved", resolver_bases=["a", "b"], small_conflict={"round": 1},
+                 files={"build.md": b"STATUS: READY\n\xff", "resolver-1.md": b"RESOLVED abc1234\n\xe2\x80"})
+        self.job("002-b", stage="approved", resolver_bases=["a"])
+        (self.jobs_dir / "001-a" / "prose.md").mkdir()
+        (self.jobs_dir / "001-a" / "resolver-2.md").mkdir()
+        (self.jobs_dir / "002-b" / "build.md").mkdir()
+        (self.jobs_dir / "002-b" / "resolver-1.md").mkdir()
+        a, b = self.entry("001-a"), self.entry("002-b")
+        self.assertEqual(a["builder"], {"label": "builder", "state": "PASS", "title": "STATUS: READY"})
+        self.assertEqual(a["prose"], {"label": "prose", "state": "bad", "title": "prose.md empty"})
+        self.assertEqual(a["resolvers"], [
+            {"n": 1, "state": "PASS", "label": "RESOLVED abc1234", "title": "RESOLVED abc1234"},
+            {"n": 2, "state": "bad", "label": "resolver report empty", "title": "resolver report empty"}])
+        self.assertEqual(b["builder"], {"label": "builder", "state": "bad", "title": "build.md empty"})
+        self.assertEqual(b["resolvers"],
+                         [{"n": 1, "state": "bad", "label": "resolver report empty", "title": "resolver report empty"}])
 
     def test_job_without_reviewers_draws_no_one(self):
         self.gated("001-a", {}, stage="review", agents=None)
@@ -208,6 +233,7 @@ class TempBoardTest(unittest.TestCase):
         self.job("002-none", stage="spec")
         self.job("003-ready", stage="review", files={"build.md": "STATUS: READY\n", "prose.md": "STATUS: BLOCKED\n"})
         self.job("004-empty", stage="review", files={"build.md": "\nmore\n"})
+        self.job("006-extra", stage="review", files={"build.md": "STATUS: READY now\n"})
         self.job("005-prose", stage="prose")
         self.assertEqual(self.entry("001-run")["builder"],
                          {"label": "builder", "state": "run", "title": "builder working"})
@@ -216,6 +242,8 @@ class TempBoardTest(unittest.TestCase):
                          {"label": "builder", "state": "PASS", "title": "STATUS: READY"})
         self.assertEqual(self.entry("003-ready")["prose"],
                          {"label": "prose", "state": "bad", "title": "STATUS: BLOCKED"})
+        self.assertEqual(self.entry("006-extra")["builder"],
+                         {"label": "builder", "state": "bad", "title": "STATUS: READY now"})
         self.assertEqual(self.entry("004-empty")["builder"],
                          {"label": "builder", "state": "bad", "title": "build.md empty"})
         self.assertEqual(self.entry("005-prose")["prose"], {"label": "prose", "state": "run", "title": "prose working"})
