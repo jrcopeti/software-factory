@@ -103,3 +103,28 @@ Decisions made while building:
   wider monospace font.
 - **360px** is the smallest round value that clears that margin. With 335px put back, the test fails:
   the row needs 304.5px of its 309px.
+
+## 2026-12-20: step 5, the builder answers a survivor (#393)
+
+`.claude/agents/builder.md` has a new "Answer a mutant review" section. A `[SURVIVED]` finding gets a
+killing test that asserts the business outcome through the public entry point. A mutant no input can
+tell from the code gets an entry under `## Equivalent claims` in `build.md`, with the finding's number
+and round, why, and whether it holds in isolation or only for the current callers. A `[REASONED]`
+finding gets the test it asks for. The `build.md` template shows the optional section before the Log.
+
+`builder_ran` in `factory/lib/stages/build.py` now also counts a READY `build.md` written this round
+with a non-empty `## Equivalent claims` section, so a round answered only with claims goes to the gate.
+`route` passes it the `earlier` list it already builds, so both use one "written this round" test.
+
+Tests: a new `tests/test_agent_builder.py` reads the three rules, the template and the shared heading.
+Three new route tests in `tests/test_stage_build.py` cover a claim this round (gate), an empty claims
+section (builder) and a claim left from round 1 (builder). Reverting the route change fails the first,
+and dropping the "written this round" test fails the third.
+- **Round 2:** the adversarial review showed that the template's placeholder line under
+  `## Equivalent claims` counted as a claim, so a copied template sent a round with no commit to the
+  gate. The heading left the template, and a rule under it says to add the section between Validation
+  and Log only with a claim. The prompt also says a claim answers only its own finding.
+- **Round 3:** the adversarial review showed that "None." under the heading also counts as a claim. The
+  rule under the template now says never to write "None" there. The route still counts any non-empty
+  section, as the step asks. Whether a claim should count only when `review-mutant.md` is the round's
+  only CHANGES review is left to the owner.
