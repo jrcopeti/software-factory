@@ -88,14 +88,18 @@ def check_build_ready(job):
 def builds_branch(job):
     """Whether the build needs a pushed commit and an open PR: owners.build is set, or the builder committed this
     round anyway, so the gate never judges an unpushed HEAD."""
-    return bool(job["owners"]["build"]) or int(git(job, "rev-list", "--count", f"{round_base(job)}..HEAD").stdout) > 0
+    return bool(job["owners"]["build"]) or committed_this_round(job)
+
+
+def committed_this_round(job):
+    return int(git(job, "rev-list", "--count", f"{round_base(job)}..HEAD").stdout) > 0
 
 
 def builder_ran(job, earlier):
     """Whether this round's builder ran: a commit since the round began, or a READY build.md written after every file
     in earlier, alone for an empty owners.build, else with an unfenced numbered `## Equivalent claims` entry for each
     of round n-1's mutant findings, all `[SURVIVED]`, when that review alone was at CHANGES and no feedback began n."""
-    if int(git(job, "rev-list", "--count", f"{round_base(job)}..HEAD").stdout) > 0:
+    if committed_this_round(job):
         return True
     b, n = job_dir(job["id"]) / "build.md", job["round"]
     check_owners_state(job)
