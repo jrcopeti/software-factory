@@ -122,32 +122,52 @@ def prefixes(plan):
 
 
 def render(text):
-    """A cell as Markdown: an <ol> becomes a numbered list, and each other <br> a newline.
-    Tags inside a backtick code span stay as they are."""
+    """A cell as Markdown: its one <ol> becomes a numbered list, and each other <br> a newline.
+    Tags inside a backtick code span stay as they are. Any other list markup stops the script."""
     tokens = []
     for part in re.split(r"(`[^`]*`)", text):
         tokens += [part] if part.startswith("`") else re.split(r"(<ol>|</ol>|<li>|</li>|<br>)", part)
-    if "<ol>" not in tokens:
-        return "".join("\n" if t == "<br>" else t for t in tokens)
+
+    def bad(why):
+        die(f"a cell's list markup {why}; a cell holds at most one <ol> of <li> items: {text}")
+
     before, items, after, item, place = [], [], [], None, "before"
     for t in tokens:
         if place == "before":
             if t == "<ol>":
                 place = "list"
+            elif t in ("</ol>", "<li>", "</li>"):
+                bad(f"has {t} outside an <ol>")
             else:
                 before.append("\n" if t == "<br>" else t)
         elif place == "list":
             if t == "<li>":
+                if item is not None:
+                    bad("opens an <li> before the last one is closed")
                 item = []
-            elif t == "</li>" and item is not None:
+            elif t == "</li>":
+                if item is None:
+                    bad("closes an <li> that was not opened")
                 items.append("".join(item).strip())
                 item = None
             elif t == "</ol>":
+                if item is not None:
+                    bad("closes the <ol> with an <li> still open")
                 place = "after"
             elif item is not None:
+                if t == "<ol>":
+                    bad("nests an <ol>")
                 item.append("\n   " if t == "<br>" else t)
+            elif t.strip():
+                bad(f"has {t.strip()!r} between its items")
+        elif t in ("<ol>", "</ol>", "<li>", "</li>"):
+            bad(f"has {t} after the </ol>")
         else:
             after.append("\n" if t == "<br>" else t)
+    if place == "list":
+        bad("never closes the <ol>")
+    if place == "before":
+        return "".join(before)
     numbered = "\n".join(f"{n}. {i}" for n, i in enumerate(items, 1))
     return "\n\n".join(b for b in ("".join(before).strip(), numbered, "".join(after).strip()) if b)
 

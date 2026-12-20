@@ -84,7 +84,7 @@ def main(argv):
     if not re.fullmatch(r"[A-Z]{3}", prefix):
         die(f"the prefix must be three capital letters, not {prefix!r}")
     try:
-        text = path.read_text()
+        text = path.read_bytes().decode()
     except OSError as e:
         die(f"can't read {argv[0]}: {e.strerror}")
     lines = text.split("\n")
@@ -114,8 +114,9 @@ def main(argv):
         die(f"the separator row has {len(sep) - 2} cells, the header 6: {lines[first + 1]}")
     del sep[5]
     sep.insert(1, sep[1])
-    lines[first:end] = [HEADER, "|".join(sep)] + [convert_row(r, prefix) for r in rows]
-    path.write_text("\n".join(lines))
+    eol = "\r" if lines[first].endswith("\r") else ""
+    lines[first:end] = [HEADER + eol, "|".join(sep)] + [convert_row(r, prefix) for r in rows]
+    path.write_bytes("\n".join(lines).encode())
     print(f"{argv[0]}: converted {len(rows)} rows with prefix {prefix}")
 
 

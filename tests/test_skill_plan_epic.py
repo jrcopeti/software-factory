@@ -413,6 +413,20 @@ class SyncIssuesTest(Env):
         _, body = self.created("<ol><li>a</li></ol>Then more.", "it works")
         self.assertIn("## Description\n1. a\n\nThen more.\n\n", body)
 
+    def test_malformed_list_markup_stops(self):
+        cases = {
+            "an unclosed li": "<ol><li>a</li><li>b</ol>",
+            "text between items": "<ol><li>a</li> stray <li>b</li></ol>",
+            "a nested ol": "<ol><li>a<ol><li>n</li></ol>tail</li><li>b</li></ol>",
+            "an unclosed ol": "<ol><li>a</li>",
+            "an li outside the ol": "<li>a</li>",
+            "a second ol": "<ol><li>a</li></ol><ol><li>b</li></ol>",
+        }
+        for name, cell in cases.items():
+            with self.subTest(name):
+                self.set_rows(("TOP", "1", "Alpha", cell, "it works", "todo"))
+                self.assert_stops("list markup", cell)
+
     def test_ol_row_in_sync_prints_nothing_to_do(self):
         self.set_rows(("TOP", "1", "Alpha", "Intro.<ol><li>one</li><li>two</li></ol>", "<ol><li>it works</li></ol>", "todo"))
         self.sync("--yes")
@@ -514,6 +528,17 @@ class ConvertTableTest(unittest.TestCase):
             OLD_HEAD + "| 1 | Alpha | (a) one<br>(b) two | (a) runs `a \\| b` |  | todo |\n",
             "| Prefix | # | Step | Description | Done when | Status |\n|---|---|---|---|---|---|\n"
             "| TOP | 1 | Alpha | <ol><li>one</li><li>two</li></ol> | <ol><li>runs `a \\| b`</li></ol> | todo |\n"))
+
+    def test_crlf_line_endings_are_kept(self):
+        path = self.tmp / "PLAN.md"
+        text = "# Plan\r\n\r\n## Steps\r\n\r\n" + OLD_HEAD.replace("\n", "\r\n") + "| 1 | Alpha | (a) one<br>(b) two | it works |  | todo |\r\n\r\n## Open\r\n"
+        path.write_bytes(text.encode())
+        res = self.convert(path, "TOP")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(path.read_bytes(), text.replace(
+            OLD_HEAD.replace("\n", "\r\n") + "| 1 | Alpha | (a) one<br>(b) two | it works |  | todo |\r\n",
+            "| Prefix | # | Step | Description | Done when | Status |\r\n|---|---|---|---|---|---|\r\n"
+            "| TOP | 1 | Alpha | <ol><li>one</li><li>two</li></ol> | it works | todo |\r\n").encode())
 
     def test_a_cell_without_letters_is_left_as_it_is(self):
         path = self.write(("1", "Alpha", "Plain text<br>more", "x<br>(b) y", "", "todo"))
