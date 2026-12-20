@@ -79,6 +79,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- A job for an issue whose title starts with an epic prefix, `<PREFIX>-<#>-<Name>`, gets the id
+  `<counter>-<PREFIX>-<#>-<three words>` and the branch `<type>/issue-<n>-` with that slug in lowercase. A job's cost
+  also counts the transcripts of the ids in its `former_ids` list
+  ([#389](https://github.com/jrcopeti/software-factory/pull/389)).
 - A plan's Steps table is Prefix, #, Step, Description, Done when, Status. Description and Done when each hold one
   `<ol>` with one `<li>` per item, and the Not done column is gone. `sync-issues.py` reads only this table and titles an
   issue `<PREFIX>-<#>-<Name>`. The new `.claude/skills/plan-epic/scripts/convert-table.py` converts a plan in the old

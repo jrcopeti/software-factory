@@ -13,7 +13,13 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
 ## Branches
 
 - Conventional Branch: `<type>/<slug>`.
-- Factory jobs use `<type>/issue-<n>-<slug>`.
+- Factory jobs use `<type>/issue-<n>-<slug>`, where `<slug>` is the job id's slug in lowercase.
+- A job id is `<counter>-<slug>`. For an issue titled `<PREFIX>-<#>-<Name>`, the slug is the prefix in capitals, the
+  `#` and the first three words of the name: id `<counter>-<PREFIX>-<#>-<three words>`, branch
+  `<type>/issue-<n>-<prefix>-<#>-<three words>`. For any other title it is the first four words: id
+  `<counter>-<four words>`, branch `<type>/issue-<n>-<four words>`.
+- `former_ids` in a job's `job.json` lists the job's earlier ids; `factory/lib/cost.py` also counts the transcripts
+  that name them, so a renamed job keeps its cost.
 - The types are those in `branch_types` in `factory/config.json`.
 - A branch carries one type.
 
