@@ -212,3 +212,9 @@ Step 4 serves it.
 - **Layers and tests.** `board` is in `ORDER` right after `reports`, and the file is in
   `manifest.json`. New `tests/test_dashboard_board.py` runs `board()` on the fixture jobs and on small
   jobs in a temp folder, and imports it in a subprocess from a copy of `factory/lib/` with no config.
+- **Review.** The adversarial review showed that one agent file that isn't valid UTF-8 made the whole
+  `board()` call raise, and so did a deeply nested `config.json`. Now an unreadable review or
+  `checks.md` reads as `invalid`, an unreadable badge or resolver file as an empty line, and the
+  config read also catches `RecursionError`. The mutant review found six untested rules, and each now
+  has a test: earlier rounds in a picked stage, the Owner and Done stages, the live stages, only the
+  last resolver running, a `name` that isn't a string, and a brain with no files.
