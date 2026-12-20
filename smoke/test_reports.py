@@ -31,7 +31,13 @@ class BulletsTest(unittest.TestCase):
 
     def test_item_in_fence_left_out(self):
         text = "## A\n- one\n```\n- fenced\n## Inside\n```\n- two"
-        self.assertIsInstance(bullets(text, "A"), list)
+        self.assertEqual(bullets(text, "A"), ["one", "two"])
+
+    def test_indented_item_left_out(self):
+        self.assertEqual(bullets("## A\n- one\n  - nested\n- two", "A"), ["one", "two"])
+
+    def test_dash_without_space_left_out(self):
+        self.assertEqual(bullets("## A\n- one\n-x\n--\n- two", "A"), ["one", "two"])
 
     def test_item_in_other_section_left_out(self):
         text = "## B\n- before\n## A\n- one\n## C\n- after"
