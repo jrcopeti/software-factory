@@ -1,10 +1,10 @@
-"""Tests of `headings`, `fields` and `has_section` in smoke/reports.py."""
+"""Tests of `headings`, `bullets`, `fields` and `has_section` in smoke/reports.py."""
 
 import tempfile
 import unittest
 from pathlib import Path
 
-from smoke.reports import fields, has_section, headings
+from smoke.reports import bullets, fields, has_section, headings
 
 
 class HeadingsTest(unittest.TestCase):
@@ -17,6 +17,43 @@ class HeadingsTest(unittest.TestCase):
     def test_heading_in_fence_left_out(self):
         text = "## Before\n```\n## Inside\n```\n~~~\n## Tilde\n~~~\n## After"
         self.assertEqual(headings(text), ["Before", "After"])
+
+
+class BulletsTest(unittest.TestCase):
+    TEXT = "## A\n- a\n- b\n- c"
+
+    def test_items_in_order_marker_removed_and_stripped(self):
+        text = "## A\n- one\n-   two  \ntext\n- three"
+        self.assertEqual(bullets(text, "A"), ["one", "two", "three"])
+
+    def test_missing_section_gives_empty_list(self):
+        self.assertEqual(bullets("## A\n- one", "Missing"), [])
+
+    def test_item_in_fence_left_out(self):
+        text = "## A\n- one\n```\n- fenced\n## Inside\n```\n- two"
+        self.assertEqual(bullets(text, "A"), ["one", "two"])
+
+    def test_indented_item_left_out(self):
+        self.assertEqual(bullets("## A\n- one\n  - nested\n- two", "A"), ["one", "two"])
+
+    def test_dash_without_space_left_out(self):
+        self.assertEqual(bullets("## A\n- one\n-x\n--\n- two", "A"), ["one", "two"])
+
+    def test_item_in_other_section_left_out(self):
+        text = "## B\n- before\n## A\n- one\n## C\n- after"
+        self.assertEqual(bullets(text, "A"), ["one"])
+
+    def test_limit_below_count(self):
+        self.assertEqual(bullets(self.TEXT, "A", 2), ["a", "b"])
+
+    def test_limit_equal_to_count(self):
+        self.assertEqual(bullets(self.TEXT, "A", 3), ["a", "b", "c"])
+
+    def test_limit_above_count(self):
+        self.assertEqual(bullets(self.TEXT, "A", 5), ["a", "b", "c"])
+
+    def test_limit_zero_gives_empty_list(self):
+        self.assertEqual(bullets(self.TEXT, "A", 0), [])
 
 
 class FieldsTest(unittest.TestCase):
