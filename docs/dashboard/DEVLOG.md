@@ -218,3 +218,8 @@ Step 4 serves it.
   config read also catches `RecursionError`. The mutant review found six untested rules, and each now
   has a test: earlier rounds in a picked stage, the Owner and Done stages, the live stages, only the
   last resolver running, a `name` that isn't a string, and a brain with no files.
+- **Second review round.** A badge, resolver or gate file whose first line is fine and whose bad
+  bytes come later now reads its first line, with the bad bytes replaced as the page's decoder does.
+  Before, one bad byte made the whole file read as empty. A review file like that still reads as
+  `invalid`, because the factory's own verdict reader can't read it. New tests put a folder where a
+  `checks.md`, badge or resolver file belongs.
