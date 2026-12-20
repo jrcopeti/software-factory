@@ -13,6 +13,14 @@ class NextNextTest(NextEnv):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("no job 999-nothing", res.stderr)
 
+    def test_a_non_ascii_number_is_not_an_issue_number(self):
+        self.write_job()
+        for arg in ("\u00b2", "\u0661"):
+            res = self.job("next", arg)
+            self.assertEqual(res.returncode, 1)
+            self.assertIn(f"no job {arg}", res.stderr)
+            self.assertNotIn("Traceback", res.stderr)
+
     def test_next_takes_exactly_one_job(self):
         self.write_job()
         for args in ((), (JOB, "build")):

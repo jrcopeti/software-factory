@@ -234,7 +234,7 @@ def issue_for_step(name):
 def resolve(arg, lock=True):
     """The job an issue number, a step name (`PRW-23`, either case) or a job id names. Stops on no job or several."""
     from lib.tools import die
-    if arg.isdigit():
+    if arg.isascii() and arg.isdigit():
         number, named = int(arg), f"issue #{arg}"
     elif step_name(arg):
         number = issue_for_step(step_name(arg))
