@@ -210,6 +210,43 @@ class DashboardBrowserTest(Env):
         self.assertEqual(shown["note"], "")
         self.assertNotIn("error", shown["status"].split())
 
+    def test_an_open_drawer_picks_up_a_new_file_on_the_next_poll(self):
+        if not shutil.which("agent-browser"):
+            self.fail(MISSING)
+        self.write_job("094-poll", "build", 1, {}, {"issue.md": "# Poll"})
+        self.browse("open", self.serve())
+        self.wait_for(CARDS, lambda cards: "094-poll" in cards, "the card of 094-poll")
+        self.click('[data-job="094-poll"]')
+        self.wait_for(DRAWER, lambda d: d["num"].startswith("094-poll") and d["files"] == 1, "the drawer of 094-poll")
+
+        (self.repo / "factory" / "jobs" / "094-poll" / "spec.md").write_text("# Spec\n")
+        shown = self.wait_for(DRAWER, lambda d: d["files"] == 2 or "error" in d["status"].split(),
+                              "the new file in the open drawer")
+        self.assertNotIn("error", shown["status"].split(), f"the status bar shows an error: {shown['statusText']}")
+        self.assertEqual(shown["files"], 2)
+
+    def test_a_job_that_fails_to_load_shows_its_error_in_the_status_bar(self):
+        if not shutil.which("agent-browser"):
+            self.fail(MISSING)
+        folder = self.repo / "factory" / "jobs" / "095-broken"
+        folder.mkdir()
+        (folder / "job.json").write_text("{")
+        self.browse("open", self.serve())
+        shown = self.wait_for(DRAWER, lambda d: "error" in d["status"].split() and "JSON" in d["statusText"],
+                              "the JSON error in the status bar")
+        self.assertNotIn("jobs/ ·", shown["statusText"])
+
+    def test_the_page_applies_its_stylesheet(self):
+        if not shutil.which("agent-browser"):
+            self.fail(MISSING)
+        self.browse("open", self.serve())
+        self.wait_for(CARDS, lambda cards: cards, "the fixture cards")
+        style = ("JSON.stringify({bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),"
+                 " body: getComputedStyle(document.body).backgroundColor})")
+        shown = self.page(style)
+        self.assertNotEqual(shown["bg"], "", "the page has no --bg colour, so its stylesheet did not load")
+        self.assertNotEqual(shown["body"], "rgba(0, 0, 0, 0)", "the page's background is not painted")
+
     def test_seven_reviewers_fit_one_line_at_the_minimum_column_width(self):
         if not shutil.which("agent-browser"):
             self.fail(MISSING)
