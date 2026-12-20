@@ -163,6 +163,17 @@ class BuildNextTest(NextEnv):
         self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
         self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
 
+    def test_build_answered_only_by_an_equivalent_claim_with_a_push_from_elsewhere_runs_the_builder(self):
+        self.after_mutant_review()
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
+        other = self.tmp / "other"
+        self.git("clone", "-q", "--branch", BRANCH, str(self.origin), str(other), cwd=self.tmp)
+        self.commit(other, {"app.py": "x = 3\n"})
+        self.git("push", "-q", "origin", BRANCH, cwd=other)
+        remote = self.git("rev-parse", "HEAD", cwd=other)
+        self.assert_next("build", "builder", f"{BRANCH} isn't pushed: local {self.head()[:7]}, origin {remote[:7]}")
+        self.assertNotEqual(self.job("advance", JOB, "gate").returncode, 0)
+
     def test_build_with_no_commit_and_an_empty_equivalent_claims_section_runs_the_builder(self):
         self.after_mutant_review()
         self.write("build.md", "STATUS: READY\n\n# Build\n\n## Equivalent claims\n\n## Log\n")
