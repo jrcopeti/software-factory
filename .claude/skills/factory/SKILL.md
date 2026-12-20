@@ -20,7 +20,7 @@ a script's output) when you need it.
 
 ```
 /factory run          drain the queue: every open queue-labeled issue, `concurrency` at a time; also resumes
-/factory run <n>      run one issue now
+/factory run <n>      run one issue now, by issue number or step name (PRW-23)
 /factory <anything>   talk to the factory: ask about jobs, give feedback, file a feature
 ```
 
@@ -328,9 +328,10 @@ where it is) and follow its last section.
 
 ## /factory run <n>
 
-Run one issue with the same stages. If `factory/bin/job queue` shows a job for
-it, resume that job; otherwise `factory/bin/job create <n>`. Finish with the
-summary line for that job.
+Run one issue with the same stages. `<n>` is an issue number or a step name
+(`PRW-23`, in either case), which `job` finds by the issue's current title. If
+`factory/bin/job queue` shows a job for it, resume that job; otherwise
+`factory/bin/job create <n>`. Finish with the summary line for that job.
 
 ## /factory <anything>
 
@@ -345,7 +346,8 @@ new feature, ask.
 - **What needs them**: run `factory/bin/job queue`. For each `wait` line, say
   what the job is waiting for: the question in the round's `decision-<N>.md` for `needs-human`,
   the question in `intake.md` for `needs-info`.
-- **Feedback on a `needs-human` or `approved` job**: pass their words verbatim on stdin. Here and
+- **Feedback on a `needs-human` or `approved` job**: `<n>` here and in reject is the issue number or
+  the step name (`PRW-23`). Pass their words verbatim on stdin. Here and
   in the three commands below, a line of their text that is exactly the heredoc's delimiter would
   end it early and run the rest as shell, so when their text has such a line, use another
   delimiter, quoted the same way:
