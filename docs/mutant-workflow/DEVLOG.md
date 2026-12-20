@@ -312,6 +312,10 @@ every risk of `routing`, on the model the other reviewers of each risk use: `son
 - **The unrouted test goes.** `test_this_repo_does_not_route_mutant_yet` in `tests/test_agent_reviewers.py` is
   replaced by a test that this repo routes `mutant` under all three risks, on the same model as the other
   reviewers of each risk.
+- **The test harness routes like the template.** `tests/harness.py` copied this repo's `routing`, so every
+  low-risk harness job picked up `mutant` and the suite tested this repo's choice, not the shipped defaults. It now
+  resets `routing` to `templates/config.json`'s, beside the other keys it resets, and a test in
+  `tests/test_cmd_route.py` holds it there. An adversarial pass found it.
 - **Step 3's status was still `todo`.** Its devlog entry and #399 show it merged, so the row now says done.
 
 Checks: `factory/bin/preflight` prints `preflight: ready` with the three mutant `ok` lines, and the routing

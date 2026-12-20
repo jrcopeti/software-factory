@@ -1,6 +1,6 @@
 import json
 
-from tests.harness import Env
+from tests.harness import SOURCE, Env
 
 
 class RouteTest(Env):
@@ -18,6 +18,12 @@ class RouteTest(Env):
 
     def test_route_base_reviewers(self):
         self.assertEqual(self.route_reviewers(), self.base_reviewers())
+
+    def test_harness_routes_like_the_template_whatever_this_repo_routes(self):
+        template = json.loads((SOURCE / "templates" / "config.json").read_text())["routing"]
+        config = json.loads((self.repo / "factory" / "config.json").read_text())
+        self.assertEqual(config["routing"], template)
+        self.assertEqual(self.route_reviewers(), set(template["low"]))
 
     def test_route_ui_with_frontend_off(self):
         self.assertEqual(self.route_reviewers(surfaces="ui"), self.base_reviewers())

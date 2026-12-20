@@ -420,6 +420,8 @@ class BrainTest(Env):
         fake = self.tmp / "source"
         shutil.copytree(real / "factory" / "bin", fake / "factory" / "bin")
         (fake / "factory" / "config.json").write_text(json.dumps(source))
+        (fake / "templates").mkdir()
+        shutil.copy2(real / "templates" / "config.json", fake / "templates" / "config.json")
         harness.SOURCE = fake
         try:
             self.addCleanup(setattr, harness, "SOURCE", real)
