@@ -3,6 +3,8 @@
 import re
 import sys
 import tempfile
+import time
+from datetime import datetime
 from pathlib import Path
 
 from lib.brain import brain_drift, pin_brain
@@ -16,7 +18,7 @@ from lib.stages.machine import advance, route_next, route_target
 from lib.stages.shared import slugify, sync
 from lib.stages.waiting import resolved
 from lib.store import (TERMINAL, WAITING, job_dir, save, all_jobs, running, check_concurrency, check_conflicts,
-                       require_slot, resolve)
+                       require_finished, require_slot, resolve, set_archived)
 from lib.syncbase import sync_with_base
 from lib.tools import (BASE, CONCURRENCY, LABELS, Refused, comment, die, gh, gh_json, git, leak_refusal, now, operator,
                        pr_state, require, scan_refusal)
@@ -321,3 +323,47 @@ def cmd_summary(args):
     for r in rows:
         print("  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())
     print(f"total ${sum(j['cost_usd'] for j in jobs):.2f} (API-equivalent, factory agents only)")
+
+
+def _set_all(jobs, archived):
+    verb = "archived" if archived else "unarchived"
+    for j in jobs:
+        set_archived(j, archived)
+        print(f"{j['id']}: {verb}")
+    print(f"{len(jobs)} job{'' if len(jobs) == 1 else 's'} {verb}")
+
+
+def cmd_archive(refs, archived=True):
+    """Archive, or unarchive, each named job. Every job is checked first: one unfinished job refuses the run
+    and none is written. A job already in the asked state is skipped with a line saying so."""
+    jobs = list({j["id"]: j for j in map(resolve, refs)}.values())
+    for j in jobs:
+        require_finished(j)
+    todo = []
+    for j in jobs:
+        if ("archived" in j) == archived:
+            print(f"{j['id']} is already {'archived' if archived else 'not archived'}: skipped")
+        else:
+            todo.append(j)
+    _set_all(todo, archived)
+
+
+def _ended_before(job, seconds):
+    try:
+        ended = datetime.fromisoformat(job["ended"].replace("Z", "+00:00")).timestamp()
+    except (KeyError, TypeError, AttributeError, ValueError):
+        return False
+    return time.time() - ended > seconds
+
+
+def cmd_archive_all(days=None):
+    """Archive every merged or rejected job not archived yet, or with days, only those that ended more than
+    days × 24 hours ago. A job whose ended is missing or doesn't parse is left alone."""
+    require(days is None or (days.isascii() and days.isdigit()),
+            f"--older-than {days!r}: expected a whole number of days, 0 or more")
+    jobs = [j for j in all_jobs() if j["stage"] in TERMINAL and "archived" not in j]
+    if days is not None:
+        days = days.lstrip("0") or "0"
+        # A count of 13 digits or more is older than any date, and int() refuses one of 4300 digits or more.
+        jobs = [j for j in jobs if len(days) <= 12 and _ended_before(j, int(days) * 86400)]
+    _set_all(jobs, True)

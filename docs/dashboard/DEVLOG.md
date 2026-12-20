@@ -146,3 +146,21 @@ gains the `sys.path` line that `job` and `gate` have.
 - **Review.** The mutant review found four old gaps that came along with the moved lines. New
   `DashboardTest` tests now pin a known port and port 8999, a refused port in `bind`, the cache time
   read from a valid `config.json`, and the project folder of a factory outside git.
+
+## 2026-12-20: Step 8, the job archive command (#439)
+
+`factory/lib/store.py` gets `set_archived`, which sets `archived` to the current time on a merged or rejected
+job, or removes it, and logs an `archive` or `unarchive` line in `events.jsonl`. `save` now takes extra events
+and appends them with the queued moves, so `job.json` and the event change together. An unfinished job is
+refused and nothing is written. The stage, `ended` and the folder never change.
+
+`factory/lib/commands.py` gets `job archive <job>...`, `job archive --all`, `job archive --older-than <days>`
+and `job unarchive <job>...`. Named jobs are all or nothing: every one is checked before any is written, so one
+unfinished job refuses the whole run. `--older-than` skips a job with no `ended`, or one that doesn't parse,
+and refuses a day count that isn't a whole number, 0 or more. No new lib module was needed.
+
+`tests/test_cmd_archive.py` covers each form, the refusals with `job.json` byte-identical, the skip lines, the
+event lines and a `job summary` that prints the same before and after.
+
+Review found that a digits-only day count of 4300 digits or more crashed `int()`. A count of 13 digits or more
+now archives nothing, since no date is that old, and a test covers an `ended` that doesn't parse.
