@@ -28,11 +28,16 @@ _Avoid_: code, tag, key
 
 **Step**:
 One numbered row of an epic's `PLAN.md`, small enough for one pull request, filed as one issue.
-A row has the epic's prefix, a number, a name, a description, a Done when and a Status. The
-description and the Done when are each a numbered list. A step is named by its prefix and number,
-as in `PRW-23` (see Epic prefix).
+A row has the epic's prefix, a number, a name, a summary, tasks, a Done when and a Status. The
+summary is one short plain paragraph of 15 to 30 words. The tasks and the Done when are each a
+numbered list. A step is named by its prefix and number, as in `PRW-23` (see Epic prefix).
 The order is `epic → step → issue → job`.
-_Avoid_: task, ticket, story
+_Avoid_: ticket, story
+
+**Task**:
+One item in a step's Tasks list, the smallest piece of work. The order is `epic → step → task`.
+Each task is written `**name**: imperative text`.
+_Avoid_: subtask, item
 
 **Add-step**:
 The skill that adds one step to an existing epic after a one-round grill (five to ten questions asked at once), numbering it (next letter for a follow-up, next whole number for new work, or a number the owner gives), opens the plan PR, and

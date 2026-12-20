@@ -181,3 +181,27 @@ skills becomes one filled example row; steps 5 and 6 are written in the old tabl
 from intake and spec-writer, which this plan's Open listed.
 
 No ADR: the columns are easy to change back.
+
+## 2026-12-20: step 5, Summary and Tasks columns (#411)
+
+Built step 5. The Steps table is now Prefix, #, Step, Summary, Tasks, Done when, Status in all seven
+plans, the conventions and both planning skills, which show the filled example row from this plan's
+Decisions.
+
+- `sync-issues.py` reads only the seven-column table. The issue body has `## Summary` above
+  `## Tasks`. It stops, naming the step, on an empty Summary, one outside 15 to 30 words, or one
+  holding `<ol>`, `<li>` or `<br>`. A table with a Description column or no Summary column stops
+  with a message that names the convert script.
+- `convert-table.py` also converts the six-column table with Prefix, and takes the old table with
+  Not done straight to seven columns. It refuses a six-column table whose rows carry a prefix other
+  than its argument.
+- The Steps tables were saved as they were under `tests/fixtures/plans-prefix/` before the
+  conversion. A test converts each fixture and checks that only the empty Summary cell is new.
+- Every row of every plan, 144 in all and done rows included, got a Summary written from its Tasks
+  and Done when, as the owner allowed. No other cell of another row changed.
+- Intake and spec-writer read Summary, Tasks and Done when as the scope, and the four-column clause
+  and its Open bullet are gone.
+
+Decided while building: the empty Summary cell is written `|  |`, like the old empty Not done cell,
+so `sync-issues.py` stops on a plan that was converted but not filled in. A Summary avoids `<br>`
+and the list tags even inside backticks, since the stop reads the whole cell.

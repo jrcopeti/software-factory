@@ -67,6 +67,11 @@ under Upgrading. Each entry links to the pull request that made it.
 - Add `test_paths` and the `mutant` block with `max_mutants` from `templates/config.json` to your
   `factory/config.json`, then add `mutant` under each risk in `routing` that should run it. Nothing changes until you
   route it. `software-factory update` never edits that file ([#399](https://github.com/jrcopeti/software-factory/pull/399)).
+- The Steps table is now Prefix, #, Step, Summary, Tasks, Done when, Status, and an issue body has `## Summary` above
+  `## Tasks`. After updating, run `.claude/skills/plan-epic/scripts/convert-table.py <plan> <PREFIX>` on each
+  `docs/*/PLAN.md`, then write a Summary in every row, because `sync-issues.py` refuses a plan until each row has one. A
+  Summary is one plain paragraph of 15 to 30 words, counted by splitting on whitespace
+  ([#411](https://github.com/jrcopeti/software-factory/pull/411)).
 
 ### Added
 

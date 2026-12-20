@@ -8,8 +8,14 @@ JOB = "001-add-dark-mode"
 BRANCH = "feat/issue-1-add-dark-mode-to"
 GREEN = {"status": "COMPLETED", "conclusion": "SUCCESS"}
 
-PLAN = ("# Plan\n\nIntro.\n\n| Prefix | # | Step | Status |\n|---|---|---|---|\n| TST | 1 | one | todo |\n| TST | 2 | two | todo |\n"
-        "| TST | 3 | three | todo |\n| TST | 4 | four | todo |\n\nTail.\n")
+
+def row(num, name, status="todo"):
+    """A Steps row of the seven-column table, its Summary, Tasks and Done when the same in every row."""
+    return f"| TST | {num} | {name} | Short summary. | <ol><li>**do**: do it</li></ol> | <ol><li>it works</li></ol> | {status} |\n"
+
+
+PLAN = ("# Plan\n\nIntro.\n\n| Prefix | # | Step | Summary | Tasks | Done when | Status |\n|---|---|---|---|---|---|---|\n"
+        + row("1", "one") + row("2", "two") + row("3", "three") + row("4", "four") + "\nTail.\n")
 DEVLOG = "# Devlog\n\n## day one\n\nfirst\n"
 CHANGELOG = "# Changelog\n\n- one\n"
 SEED = {"docs/PLAN.md": PLAN, "docs/DEVLOG.md": DEVLOG, "CHANGELOG.md": CHANGELOG, "notes.txt": "a\n"}
@@ -87,22 +93,22 @@ class SyncBaseTest(Env):
         self.assertEqual(self.git("rev-parse", "main", cwd=self.origin), main)
 
     def test_new_rows_from_both_sides_go_by_step_number(self):
-        four = "| TST | 4 | four | todo |\n"
-        self.at_job({"docs/PLAN.md": PLAN.replace(four, four + "| TST | 6 | job six | todo |\n")})
-        self.push_to_main({"docs/PLAN.md": PLAN.replace(four, four + "| TST | 5 | base five | todo |\n")})
+        four = row("4", "four")
+        self.at_job({"docs/PLAN.md": PLAN.replace(four, four + row("6", "job six"))})
+        self.push_to_main({"docs/PLAN.md": PLAN.replace(four, four + row("5", "base five"))})
         res = self.job("sync-base", JOB)
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertIn(four + "| TST | 5 | base five | todo |\n| TST | 6 | job six | todo |\n", self.pushed("docs/PLAN.md"))
+        self.assertIn(four + row("5", "base five") + row("6", "job six"), self.pushed("docs/PLAN.md"))
 
     def test_two_rows_marked_done_on_each_side_resolve(self):
-        job_done = PLAN.replace("| 3 | three | todo |", "| 3 | three | done 2026-12-20 (#5) |")
-        base_done = PLAN.replace("| 2 | two | todo |", "| 2 | two | done 2026-12-19 (#4) |")
+        job_done = PLAN.replace(row("3", "three"), row("3", "three", "done 2026-12-20 (#5)"))
+        base_done = PLAN.replace(row("2", "two"), row("2", "two", "done 2026-12-19 (#4)"))
         self.at_job({"docs/PLAN.md": job_done})
         self.push_to_main({"docs/PLAN.md": base_done})
         res = self.job("sync-base", JOB)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.pushed("docs/PLAN.md") + "\n",
-                         job_done.replace("| 2 | two | todo |", "| 2 | two | done 2026-12-19 (#4) |"))
+                         job_done.replace(row("2", "two"), row("2", "two", "done 2026-12-19 (#4)")))
         self.assertEqual(len(self.comments()), 1)
 
     def test_devlog_keeps_both_entries_base_first(self):
@@ -237,8 +243,8 @@ class SyncBaseTest(Env):
         self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
 
     def test_plan_prose_in_hunk_refuses(self):
-        wt = self.at_job({"docs/PLAN.md": PLAN.replace("| 3 | three | todo |\n", "| 3 | three | todo |\nJob prose.\n")}, stage="needs-human")
-        self.push_to_main({"docs/PLAN.md": PLAN.replace("| 3 | three | todo |\n", "| 3 | three | todo |\nBase prose.\n")})
+        wt = self.at_job({"docs/PLAN.md": PLAN.replace(row("3", "three"), row("3", "three") + "Job prose.\n")}, stage="needs-human")
+        self.push_to_main({"docs/PLAN.md": PLAN.replace(row("3", "three"), row("3", "three") + "Base prose.\n")})
         self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
 
     def test_rows_under_a_table_without_a_number_column_refuse(self):
