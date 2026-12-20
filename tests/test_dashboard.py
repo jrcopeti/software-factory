@@ -469,7 +469,6 @@ class DashboardMergeStateTest(unittest.TestCase):
         self.assertIn("prState(job.pr)", js_function(self.src, "refreshDrawer"))
 
 
-
 class DashboardModulesTest(unittest.TestCase):
     def test_every_dashboard_file_is_installed_and_the_page_loads_main_as_a_module(self):
         files = json.loads((SOURCE / "manifest.json").read_text())["files"]
