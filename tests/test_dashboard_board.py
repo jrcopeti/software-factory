@@ -45,6 +45,12 @@ class FixtureBoardTest(unittest.TestCase):
         self.assertEqual(columns["Done"]["cls"], "merged-col")
         self.assertEqual(columns["Spec"]["cls"], "")
 
+    def test_live_is_true_for_the_seven_live_stages_only(self):
+        live = {"intake", "spec", "build", "prose", "gate", "review", "approve"}
+        for job in self.result["jobs"]:
+            with self.subTest(job=job["id"]):
+                self.assertEqual(job["live"], job["stage"] in live)
+
     def test_flags_and_owner(self):
         self.assertEqual({i: (j["flag"], j["owner"]) for i, j in self.jobs.items() if j["flag"]},
                          {"002-needs-info": ("asked author", False), "008-approved": ("MERGE IT", True),
@@ -87,7 +93,7 @@ class TempBoardTest(unittest.TestCase):
         (folder / "job.json").write_text(json.dumps(data))
         for name, text in (files or {}).items():
             (folder / name).parent.mkdir(parents=True, exist_ok=True)
-            (folder / name).write_text(text)
+            (folder / name).write_bytes(text if isinstance(text, bytes) else text.encode())
 
     def entry(self, id):
         return next(j for j in board(self.jobs_dir)["jobs"] if j["id"] == id)
@@ -124,6 +130,10 @@ class TempBoardTest(unittest.TestCase):
         self.assertEqual(self.entry("002-b")["brain"]["line"], "brain @ 1234567, 1 file used")
         self.assertIsNone(self.entry("003-c")["brain"])
 
+    def test_brain_line_with_no_files(self):
+        self.job("001-a", brain={"commit": "abcdef0123"})
+        self.assertEqual(self.entry("001-a")["brain"], {"line": "brain @ abcdef0, 0 files used", "paths": []})
+
     def gated(self, id, review_files, gate="GATE: PASS", n=1, **fields):
         """A job whose round n has the gate line and a review-<r>.md per entry of review_files."""
         files = {f"round-{n}/checks.md": gate + "\nCOMMIT: abc\n"}
@@ -157,6 +167,27 @@ class TempBoardTest(unittest.TestCase):
     def test_unpicked_stage_draws_every_routed_reviewer(self):
         self.gated("001-a", {"spec": "VERDICT: PASS\n"}, stage="gate", reviews={"spec": {}})
         self.assertEqual(list(self.entry("001-a")["rounds"][0]["reviews"]), ["code", "spec", "adversarial"])
+
+    def test_earlier_round_in_a_picked_stage_keeps_every_routed_report(self):
+        self.job("001-a", {"round-1/checks.md": "GATE: PASS\n", "round-1/review-code.md": "VERDICT: CHANGES\n"},
+                 stage="review", round=2, reviews={"spec": {}},
+                 agents={"reviewers": {"code": "m", "spec": "m", "adversarial": "m"}})
+        self.assertEqual(self.entry("001-a")["rounds"][0]["reviews"], {"code": "CHANGES"})
+
+    def test_owner_and_done_stages_draw_only_the_picked_reviewers(self):
+        for i, stage in enumerate(("approve", "approved", "needs-human", "merged")):
+            self.gated(f"00{i}-{stage}", {"spec": "VERDICT: PASS\n"}, stage=stage, reviews={"spec": {}})
+            with self.subTest(stage=stage):
+                self.assertEqual(self.entry(f"00{i}-{stage}")["rounds"][0]["reviews"], {"spec": "PASS"})
+
+    def test_unreadable_review_and_gate_files_are_invalid(self):
+        self.gated("001-a", {"code": b"VERDICT: PASS\n\xe2\x80", "spec": b"\xff"}, stage="review")
+        self.gated("002-b", {}, stage="build")
+        (self.jobs_dir / "002-b" / "round-1" / "checks.md").write_bytes(b"GATE: PASS\n\xff")
+        (self.jobs_dir / "001-a" / "round-1" / "review-adversarial.md").mkdir()
+        self.assertEqual(self.entry("001-a")["rounds"][0]["reviews"],
+                         {"code": "invalid", "spec": "invalid", "adversarial": "invalid"})
+        self.assertEqual(self.entry("002-b")["rounds"][0]["gate"], "invalid")
 
     def test_job_without_reviewers_draws_no_one(self):
         self.gated("001-a", {}, stage="review", agents=None)
@@ -220,6 +251,23 @@ class TempBoardTest(unittest.TestCase):
         self.job("002-b", issue_url="https://example.invalid/own/name/issues/2")
         self.job("003-c", issue_url="https://example.invalid/other/repo/issues/3")
         self.assertEqual(board(self.jobs_dir)["repo"], "own/name")
+
+    def test_only_the_last_resolver_of_a_small_conflict_runs(self):
+        self.job("001-a", stage="approved", resolver_bases=["a", "b"], small_conflict={"round": 1})
+        self.assertEqual(self.entry("001-a")["resolvers"],
+                         [{"n": 2, "state": "run", "label": "resolver", "title": "resolver working"}])
+
+    def test_repo_with_a_name_that_is_not_a_string(self):
+        self.job("001-a", issue_url="https://example.invalid/o/r/issues/1")
+        for name in (5, None, ["x"]):
+            (self.factory / "config.json").write_text(json.dumps({"name": name}))
+            with self.subTest(name=name):
+                self.assertEqual(board(self.jobs_dir)["repo"], "o/r")
+
+    def test_repo_with_a_deeply_nested_config(self):
+        (self.factory / "config.json").write_text("[" * 200000)
+        self.job("001-a", issue_url="https://example.invalid/o/r/issues/1")
+        self.assertEqual(board(self.jobs_dir)["repo"], "o/r")
 
     def test_repo_with_a_config_that_is_not_json(self):
         (self.factory / "config.json").write_text("{not json")
