@@ -70,15 +70,21 @@ def written_this_round(path, earlier):
     return path.exists() and all(path.stat().st_mtime > p.stat().st_mtime for p in earlier if p.exists())
 
 
+def feedback_round(job, n):
+    """The newest feedback-*.md when it came after every file in round n-1, else None; never in round 1."""
+    feedback = max(job_dir(job["id"]).glob("feedback-*.md"), key=lambda p: p.stat().st_mtime, default=None)
+    files = earlier_round_files(job, n)
+    return feedback if n > 1 and feedback and all(feedback.stat().st_mtime > p.stat().st_mtime for p in files) else None
+
+
 def build_prompt(job, n):
     """The builder's prompt for round n, with what the round is for: the owner's feedback when it came after
     everything in round n-1, else round n-1's CHANGES reviews."""
     prompt = f"<header> Build round {n}."
     if n == 1:
         return prompt
-    d, files = job_dir(job["id"]), earlier_round_files(job, n)
-    feedback = max(d.glob("feedback-*.md"), key=lambda p: p.stat().st_mtime, default=None)
-    if feedback and all(feedback.stat().st_mtime > p.stat().st_mtime for p in files):
+    files, feedback = earlier_round_files(job, n), feedback_round(job, n)
+    if feedback:
         return f"{prompt} The user gave feedback: read {feedback.name} and address it, push, and update build.md for round {n}."
     if any(first_line(p) == "VERDICT: CHANGES" for p in files if p.name.startswith("review-")):
         return (f"{prompt} Round {n - 1} reviews are in round-{n - 1}/. "
