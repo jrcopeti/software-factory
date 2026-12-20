@@ -321,3 +321,28 @@ every risk of `routing`, on the model the other reviewers of each risk use: `son
 Checks: `factory/bin/preflight` prints `preflight: ready` with the three mutant `ok` lines, and the routing
 one-liner of the Done when column prints `['low', 'medium', 'high']`.
 
+## 2026-12-20: step 7a planned, remove a reviewer's scratch worktree
+
+A tester found a gap that was there before this epic. The mutant reviewer works in a scratch worktree,
+`.worktrees/<job-id>-mutant`, and only its own prompt removes it. `advance` in `factory/lib/stages/machine.py`
+removes only the job's main worktree when the job ends. So a reviewer that crashes, times out or is stopped
+leaves its scratch copy behind. Since step 7 routes `mutant` at every risk, every job now runs it, which makes a
+leftover more likely. A leftover also breaks the reviewer's next run, because `git worktree add` fails on a
+folder that is already there.
+
+The adversarial reviewer has the same gap with `.worktrees/<job-id>-adversarial`. Nobody has seen a leftover:
+in 133 jobs `git worktree list` shows none, so the agents have always cleaned up after themselves. The gap
+was found by reading the code.
+
+Decisions from the round:
+
+- 7a covers both reviewers, because it is the same two lines and one fix.
+- Cleanup removes exact names from one tuple of suffixes, never a `.worktrees/<job-id>-*` glob, so a worktree
+  the owner made beside a job stays.
+- Two places clean up: `advance` on a move to `merged` or `rejected`, even when the main worktree is already
+  gone; and each reviewer's prompt, which clears a leftover before its `git worktree add`. Both delete a
+  scratch folder that git no longer tracks, since `git worktree remove` refuses one and `add` still fails on
+  it, and then run `git worktree prune`. A failed scratch removal never blocks the move.
+- No glossary term and no ADR. Old leftovers already on disk are out of scope, since there are none.
+- It changes `factory/lib/*` and `.claude/*`, so its job stops at `needs-human`. It has no order tie to the
+  other steps.
