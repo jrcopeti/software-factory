@@ -82,6 +82,12 @@ class BuildNextTest(NextEnv):
         self.assert_next("prose", "prose-writer", "<header> Prose round 1.")
         self.assertEqual((self.job_state()["pr"], self.job_state()["pr_url"]), (None, None))
 
+    def test_a_build_with_malformed_owners_and_no_commit_is_refused(self):
+        self.no_commit("build", owners={"prose": []})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_fails("job.json has a malformed owners")
+        self.assertNotIn("Traceback", self.job("next", JOB).stderr)
+
     def test_a_build_with_files_and_no_commit_runs_the_builder(self):
         self.no_commit("build", owners=OWNERS)
         self.write("build.md", "STATUS: READY\n\n# Build\n")

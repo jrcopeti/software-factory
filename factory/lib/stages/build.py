@@ -2,7 +2,8 @@
 
 import re
 
-from lib.owners import check_owners_route, prose_work, require_ticked, round_prose_files, start_prose, write_brief_add
+from lib.owners import (check_owners_route, check_owners_state, prose_work, require_ticked, round_prose_files,
+                        start_prose, write_brief_add)
 from lib.paths import round_base
 from lib.reports import first_line, section, section_in, unfenced, verdict
 from lib.reviews import fix_pin, fix_prompt, is_rerun, review_findings, start_rerun
@@ -70,6 +71,7 @@ def check_build_ready(job):
     status = first_line(job_dir(job["id"]) / "build.md")
     require(status == "STATUS: READY", f"build.md starts with {status!r}, not STATUS: READY")
     require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
+    check_owners_state(job)
     if job["owners"]["build"]:
         require(int(git(job, "rev-list", "--count", f"origin/{BASE}..HEAD").stdout) > 0,
                 f"{job['branch']} has no commits on top of origin/{BASE}")
@@ -90,6 +92,7 @@ def builder_ran(job, earlier):
     if int(git(job, "rev-list", "--count", f"{round_base(job)}..HEAD").stdout) > 0:
         return True
     b, n = job_dir(job["id"]) / "build.md", job["round"]
+    check_owners_state(job)
     if not job["owners"]["build"]:
         return first_line(b) == "STATUS: READY" and written_this_round(b, earlier)
     reviews = {p.name: verdict(p) for p in earlier_round_files(job, n) if re.fullmatch(r"review-.*\.md", p.name)}
