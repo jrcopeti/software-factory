@@ -65,17 +65,20 @@
     "low": {
       "code": "sonnet",
       "spec": "sonnet",
-      "adversarial": "sonnet"
+      "adversarial": "sonnet",
+      "mutant": "sonnet"
     },
     "medium": {
       "code": "opus",
       "spec": "opus",
-      "adversarial": "opus"
+      "adversarial": "opus",
+      "mutant": "opus"
     },
     "high": {
       "code": "opus",
       "spec": "opus",
-      "adversarial": "opus"
+      "adversarial": "opus",
+      "mutant": "opus"
     }
   },
   "surface_reviewers": {

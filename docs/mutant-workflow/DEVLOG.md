@@ -299,3 +299,21 @@ Tests: a new `MutantPreflightTest` in `tests/test_preflight.py` routes `mutant` 
 other reviewers. It fails with `test_paths` missing and empty, with `mutant.max_mutants` missing, `0` and `"10"`,
 and with a risk that routes only `mutant`. With all three right, it finds an `ok` line for each check and no
 `FAIL`. With `mutant` routed nowhere and both keys removed, no line mentions them.
+
+## 2026-12-20: step 7, route it in this repo
+
+Done by hand, outside the factory: `factory/config.json` is protected, so no job can change it. `mutant` goes under
+every risk of `routing`, on the model the other reviewers of each risk use: `sonnet` under `low`, `opus` under
+`medium` and `high`. Decisions:
+
+- **`low` routes it too, here only.** The owner's choice for this repo's factory. `templates/config.json` keeps
+  `mutant` under `medium` and `high`, so a new install still skips it on small jobs.
+
+- **The unrouted test goes.** `test_this_repo_does_not_route_mutant_yet` in `tests/test_agent_reviewers.py` is
+  replaced by a test that this repo routes `mutant` under all three risks, on the same model as the other
+  reviewers of each risk.
+- **Step 3's status was still `todo`.** Its devlog entry and #399 show it merged, so the row now says done.
+
+Checks: `factory/bin/preflight` prints `preflight: ready` with the three mutant `ok` lines, and the routing
+one-liner of the Done when column prints `['low', 'medium', 'high']`.
+

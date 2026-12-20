@@ -107,6 +107,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- This repo's `factory/config.json` routes `mutant` under every risk, on the model of the other reviewers of each,
+  so a job with tests now gets a mutant review. The template still routes it only under medium and high.
 - The dashboard draws a `mut` chip for the mutant reviewer, and columns and cards keep a 360px minimum width (was
   335px), so a round with all seven reviewers fits on one line. The drawer lists `review-mutant.md` after
   `review-adversarial.md` ([#394](https://github.com/jrcopeti/software-factory/pull/394)).
