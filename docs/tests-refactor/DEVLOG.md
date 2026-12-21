@@ -250,3 +250,33 @@ so that the job can be approved without a stop at `needs-human`.
 
 Checks: `tests/same_tests.py origin/main` exits 0 and prints 2 `new` lines, both in `tests/test_repo_git_env.py`.
 `python3 tests/run.py` ran 1111 of 1111 tests.
+
+## 2026-12-21: Step 8a added, test helpers clean their own git env
+
+Step 8 (#446) clears git's repo-location variables when the `tests` package is imported. Its reviewers
+found three gaps, grouped here because fixing one changes the others.
+
+- **Direct runs leak.** `python3 tests/test_installer.py` never imports the package, and line 427 runs
+  `git add -f` with the caller's environment. The adversarial reviewer staged two files in the repo
+  `GIT_DIR` named this way, on `origin/main` too. Nine places in eight files run git with the caller's
+  environment or hand a copy of `os.environ` to a subprocess. They now use `clean_env()` from a new
+  helper module, `tests/git_env.py`, which also holds the list `tests/__init__.py` clears. Importing it
+  as `tests.git_env` means a direct run either loads the package or fails at import.
+  `tests/harness.py` already builds its environment from scratch, and `tests/same_tests.py` is meant to
+  read the real repo, so neither changes.
+- **The sentinel loses its target.** Once the dashboard helper is clean, step 8's sentinel would pass
+  without testing anything. It now runs a fixture whose only job is to leak, `tests/git_leak_fixture.py`,
+  and fails unless the child prints `Ran 1 test`. The name avoids `leak_`, taken by `tests/leak_env.py`.
+- **`GIT_COMMON_DIR` goes untested.** The sentinel runs the fixture twice, once with only `GIT_DIR` and
+  once with only `GIT_COMMON_DIR`, so clearing one of them alone fails.
+
+The plan review changed four details. `tests/test_installer.py` line 427 takes the isolated `self.env`
+that line 54 builds, not a bare `clean_env()`, so the developer's global git config stays out, and line
+560 already does this. The fixture commits with its own name and email, so it can't fail quietly on a
+host where git can't guess one and let the `GIT_COMMON_DIR` check pass without testing anything. The
+grep check uses separate `-e` patterns, which BSD grep reads the same way, and skips
+`mock.patch.dict(os.environ, ...)`. The fake `gh` script in `tests/harness.py` is exempt from the
+`env=` check, because it runs under the environment harness builds.
+
+`next-number.py` refuses this plan because of its step 0, so the owner gave the number, 8a, and the row
+was placed after step 8 by hand.
