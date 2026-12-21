@@ -399,7 +399,7 @@ class DashboardMergeStateTest(unittest.TestCase):
         self.assertIn("drawerChips.set(job.id, chip)", drawer)
         self.assertNotRegex(drawer, r"\b(const|let|var) tone\b")  # tone() is called further down
         self.assertLess(drawer.index("$('d-links').innerHTML = drawerLinks(job)"), drawer.index("prState(job.pr)"))
-        self.assertLess(drawer.index("prState(job.pr)"), drawer.index("await fetchText(`job/"))
+        self.assertLess(drawer.index("prState(job.pr)"), drawer.index("await fetch(`job/"))
         self.assertIn("""merge === 'good' ? '<span class="chip PASS">Merge</span>' : merge === 'bad' ? '<span class="chip bad">Conflict</span>' : ''""", drawer)
         self.assertIn("drawerChips.set(job.id, chip)\n    if (openJobId === job.id) $('d-links').innerHTML = drawerLinks(job)", drawer)
         self.assertNotIn("await findTour", drawer)  # the links and the file list must not wait on the tour check

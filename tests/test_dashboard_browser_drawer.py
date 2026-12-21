@@ -133,6 +133,13 @@ class DashboardDrawerBrowserTest(Env):
         self.assertNotIn("Ended", shown["times"])
 
     def test_a_late_fetch_from_an_earlier_job_leaves_the_drawer_alone(self):
+        self.late_fetch("098-slow")
+
+    def test_a_late_file_text_from_an_earlier_job_leaves_the_drawer_alone(self):
+        self.late_fetch("jobs/098-slow/")  # job/098-slow.json answers, the open file's text is held
+
+    def late_fetch(self, held_url):
+        """Hold the fetches of job 098-slow whose URL holds held_url, open 099-fast and click a file, then release."""
         for job_id in ("098-slow", "099-fast"):
             self.write_job(job_id, stage="build")
             (self.job_dir(job_id) / "spec.md").write_text(f"STATUS: READY\n\nThe spec of {job_id}.\n")
@@ -140,9 +147,9 @@ class DashboardDrawerBrowserTest(Env):
         (self.job_dir("098-slow") / "issue.md").write_text("# Issue\n\nThe issue of 098-slow.\n")
         self.open_board()
         self.wait_for(CARDS, lambda cards: "099-fast" in cards, "the cards of the two jobs")
-        self.page(HOLD % "098-slow")
+        self.page(HOLD % held_url)
         self.click('[data-job="098-slow"]')
-        self.wait_for(HELD, lambda h: h["held"] > 0, "a held fetch of 098-slow")
+        self.wait_for(HELD, lambda h: h["held"] > 0, f"a held fetch of {held_url}")
         # Open the second job while the first one's drawer is still waiting, the way a card click does.
         self.page("JSON.stringify(document.querySelector('[data-job=\"099-fast\"]').click() ?? 'clicked')")
         self.wait_for(DRAWER, lambda d: d["num"].startswith("099-fast") and d["files"], "the drawer of 099-fast")
@@ -170,3 +177,51 @@ class DashboardDrawerBrowserTest(Env):
         shown = self.wait_for(DRAWER, lambda d: d["on"] == ["decision-1.md"] and d["verdict"]
                               and "good" in d["verdict"][0][0], "the decision-1 banner")
         self.assertEqual(shown["verdict"], [["verdict good", "APPROVE"]])
+
+    def test_the_banner_follows_a_first_line_rewritten_between_the_two_fetches(self):
+        self.write_job("096-flip", stage="review", round=1)
+        review = self.job_dir("096-flip") / "round-1" / "review-code.md"
+        review.parent.mkdir()
+        review.write_text("VERDICT: PASS\n\nAll good.\n")
+        self.open_board()
+        self.open_drawer("096-flip", lambda d: d["verdict"] == [["verdict good", "VERDICT: PASS"]])
+        # The endpoint reads the old first line, the held text fetch then reads the new one.
+        self.page(HOLD % "review-code.md")
+        self.wait_for(HELD, lambda h: h["held"] > 0, "a held text fetch")
+        review.write_text("VERDICT: CHANGES\n\nFix it.\n")
+        self.page("JSON.stringify(window.releaseHeld())")
+        shown = self.wait_for(DRAWER, lambda d: d["verdict"] == [["verdict warn", "VERDICT: CHANGES"]],
+                              "the banner to turn warn")
+        self.assertEqual(shown["dots"]["round-1/review-code.md"], "v warn")
+
+    def test_a_removed_job_folder_leaves_the_drawer_and_the_status_bar_alone(self):
+        self.write_job("095-gone", stage="build")
+        (self.job_dir("095-gone") / "spec.md").write_text("STATUS: READY\n\nThe spec of 095-gone.\n")
+        self.open_board()
+        self.open_drawer("095-gone", lambda d: "The spec of 095-gone." in d["doc"])
+        shutil.rmtree(self.job_dir("095-gone"))
+        self.wait_for(CARDS, lambda cards: "095-gone" not in cards, "the card of 095-gone to leave the board")
+        time.sleep(4.5)  # two more polls
+        shown = self.page(DRAWER)
+        self.assertNotIn("error", shown["status"].split(), shown["statusText"])
+        self.assertEqual(shown["files"], ["spec.md"])
+        self.assertIn("The spec of 095-gone.", shown["doc"])
+
+    def test_a_job_with_no_card_keeps_its_header_and_still_draws_its_files(self):
+        self.write_job("094-broken", stage="review", round=1)
+        review = self.job_dir("094-broken") / "round-1" / "review-code.md"
+        review.parent.mkdir()
+        review.write_text("VERDICT: CHANGES\n")
+        (self.job_dir("094-broken") / "spec.md").write_text("# Spec\n")
+        self.open_board()
+        before = self.open_drawer("094-broken", lambda d: "round-1/review-code.md" in d["dots"])
+        (self.job_dir("094-broken") / "job.json").write_text("{")
+        review.write_text("VERDICT: PASS\n")
+        shown = self.wait_for(DRAWER, lambda d: d["dots"].get("round-1/review-code.md") == "v good",
+                              "the review's dot to turn good with no card")
+        self.assertEqual((shown["num"], shown["times"]), (before["num"], before["times"]))
+        self.assertEqual(self.page("JSON.stringify(document.getElementById('d-title').textContent)"),
+                         "Add dark mode to the app")
+        self.assertEqual(shown["on"], ["spec.md"])
+        self.wait_for(DRAWER, lambda d: "094-broken: job.json is not valid JSON" in d["statusText"],
+                      "the board's problem line in the status bar")

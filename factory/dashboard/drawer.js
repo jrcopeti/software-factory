@@ -6,6 +6,7 @@ import { jobs } from './main.js'
 export let openJobId = null
 let openPath = null
 let openText = null
+let openTone = null
 
 // The last merge chip per job, so a poll tick redraws it instead of blinking it away.
 const drawerChips = new Map()
@@ -32,7 +33,11 @@ export async function refreshDrawer() {
     if (openJobId === job.id) $('d-links').innerHTML = drawerLinks(job)
   })
 
-  const { card, files } = JSON.parse(await fetchText(`job/${encodeURIComponent(id)}.json`))
+  const res = await fetch(`job/${encodeURIComponent(id)}.json`, { cache: 'no-store' })
+  // 404: the job's folder is gone, so the drawer stays as it was, as when a job leaves the board.
+  if (stale() || res.status === 404) return
+  if (!res.ok) throw new Error(`job/${id}.json: HTTP ${res.status}`)
+  const { card, files } = await res.json()
   if (stale()) return
   const base = `jobs/${id}/`
   const open = files.find((f) => f.path === asked) || files[0] || null
@@ -59,8 +64,10 @@ export async function refreshDrawer() {
       <span class="v ${f.tone || ''}"></span>${name}</button>`
   }).join('') || '<div class="empty">No files yet.</div>'
 
-  if (text !== openText) {
+  // The tone comes from the endpoint's read, so a first line rewritten between the two fetches redraws on the next poll.
+  if (text !== openText || open?.tone !== openTone) {
     openText = text
+    openTone = open?.tone
     $('d-doc').innerHTML = text === null ? '<p class="note">Intake hasn’t written anything yet.</p>' : markdown(text, open.tone)
   }
 }
