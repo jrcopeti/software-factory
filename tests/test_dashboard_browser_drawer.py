@@ -32,6 +32,8 @@ HOLD = ("(() => { const real = window.fetch; window.held = []; window.settled = 
         ".then(() => real(url, opts)).finally(() => { window.settled++ }) };"
         " window.releaseHeld = () => { window.released = true; window.held.splice(0).forEach((go) => go()); return 'released' };"
         " return JSON.stringify('held') })()")
+# The same, but each held fetch fails, as when the server stops, once it is let through.
+FAIL = HOLD.replace(".then(() => real(url, opts))", ".then(() => { throw new TypeError('Failed to fetch') })")
 HELD = "JSON.stringify({held: window.held.length, settled: window.settled})"
 SETTLED = "JSON.stringify(document.querySelector('.drawer').getAnimations().length > 0)"
 
@@ -284,3 +286,61 @@ class DashboardDrawerBrowserTest(Env):
         self.assertIn("The spec of 099-fast.", shown["doc"])
         self.assertNotIn("HTTP 404", shown["doc"])
         self.assertNotIn("error", shown["status"].split(), shown["statusText"])
+
+    def test_a_late_404_on_an_earlier_jobs_file_text_leaves_the_drawer_alone(self):
+        for job_id in ("098-slow", "099-fast"):
+            self.write_job(job_id, stage="build")
+            (self.job_dir(job_id) / "spec.md").write_text(f"STATUS: READY\n\nThe spec of {job_id}.\n")
+        self.open_board()
+        self.wait_for(CARDS, lambda cards: "099-fast" in cards, "the cards of the two jobs")
+        self.page(HOLD % "jobs/098-slow/")
+        self.click('[data-job="098-slow"]')
+        self.wait_for(HELD, lambda h: h["held"] > 0, "a held text fetch of 098-slow")
+        # The held file goes away before its fetch is let through, so the late answer is a 404.
+        (self.job_dir("098-slow") / "spec.md").unlink()
+        self.page("JSON.stringify(document.querySelector('[data-job=\"099-fast\"]').click() ?? 'clicked')")
+        self.wait_for(DRAWER, lambda d: "The spec of 099-fast." in d["doc"], "the drawer of 099-fast")
+        held = self.page(HELD)["held"]
+        self.page("JSON.stringify(window.releaseHeld())")
+        self.wait_for(HELD, lambda h: h["settled"] >= held, "the held fetches to settle")
+        time.sleep(1.5)  # the late calls finish after their fetch settles; give them time to draw if they would
+        shown = self.page(DRAWER)
+        self.assertTrue(shown["num"].startswith("099-fast"), shown["num"])
+        self.assertIn("The spec of 099-fast.", shown["doc"])
+        self.assertNotIn("HTTP 404", shown["doc"])
+        self.assertNotIn("error", shown["status"].split(), shown["statusText"])
+
+    def test_a_failed_fetch_from_an_earlier_job_leaves_the_drawer_and_the_status_bar_alone(self):
+        for job_id in ("098-slow", "099-fast"):
+            self.write_job(job_id, stage="build")
+            (self.job_dir(job_id) / "spec.md").write_text(f"STATUS: READY\n\nThe spec of {job_id}.\n")
+        self.open_board()
+        self.wait_for(CARDS, lambda cards: "099-fast" in cards, "the cards of the two jobs")
+        self.page(FAIL % "job/098-slow.json")
+        self.click('[data-job="098-slow"]')
+        self.wait_for(HELD, lambda h: h["held"] > 0, "a held fetch of job/098-slow.json")
+        self.page("JSON.stringify(document.querySelector('[data-job=\"099-fast\"]').click() ?? 'clicked')")
+        self.wait_for(DRAWER, lambda d: "The spec of 099-fast." in d["doc"], "the drawer of 099-fast")
+        held = self.page(HELD)["held"]
+        self.page("JSON.stringify(window.releaseHeld())")
+        self.wait_for(HELD, lambda h: h["settled"] >= held, "the held fetches to fail")
+        time.sleep(1.5)  # the late calls finish after their fetch settles; give them time to draw if they would
+        shown = self.page(DRAWER)
+        self.assertTrue(shown["num"].startswith("099-fast"), shown["num"])
+        self.assertIn("The spec of 099-fast.", shown["doc"])
+        self.assertNotIn("Failed to fetch", shown["doc"])
+        self.assertNotIn("error", shown["status"].split(), shown["statusText"])
+
+    def test_the_open_jobs_own_failed_file_text_shows_its_error(self):
+        self.write_job("097-own", stage="build")
+        (self.job_dir("097-own") / "spec.md").write_text("STATUS: READY\n\nThe spec of 097-own.\n")
+        self.open_board()
+        self.wait_for(CARDS, lambda cards: "097-own" in cards, "the card of 097-own")
+        self.page(HOLD % "jobs/097-own/")
+        self.click('[data-job="097-own"]')
+        self.wait_for(HELD, lambda h: h["held"] > 0, "a held text fetch of 097-own")
+        (self.job_dir("097-own") / "spec.md").unlink()
+        self.page("JSON.stringify(window.releaseHeld())")
+        shown = self.wait_for(DRAWER, lambda d: "HTTP 404" in d["doc"], "the open file's 404 note")
+        self.assertIn("jobs/097-own/spec.md: HTTP 404", shown["doc"])
+        self.assertTrue(shown["num"].startswith("097-own"), shown["num"])

@@ -30,6 +30,8 @@ export async function refreshDrawer() {
   const asked = openPath
   // Another job or file was opened during an await: that call draws the drawer, not this one.
   const stale = () => openJobId !== id || openPath !== asked
+  // A fetch that fails once the drawer has moved on is the earlier job's, so it is dropped, not shown.
+  const late = (err) => { if (!stale()) throw err }
   // The board's entry names the PR, so its state is asked for before the file list is awaited.
   const job = jobs.find((j) => j.id === id) || {}
   if (job.id) findTour(job).then(() => {
@@ -42,7 +44,7 @@ export async function refreshDrawer() {
     if (openJobId === job.id) $('d-links').innerHTML = drawerLinks(job)
   })
 
-  const res = await fetch(`job/${encodeURIComponent(id)}.json`, { cache: 'no-store' })
+  const res = await fetch(`job/${encodeURIComponent(id)}.json`, { cache: 'no-store' }).catch(late)
   if (stale()) return
   // A drawn job whose folder is gone stays as it was, as when a job leaves the board.
   if (res.status === 404 && drawnJobId === id) return
@@ -51,7 +53,7 @@ export async function refreshDrawer() {
   if (stale()) return
   const base = `jobs/${id}/`
   const open = files.find((f) => f.path === asked) || files[0] || null
-  const text = open ? await fetchText(base + open.path) : null
+  const text = open ? await fetchText(base + open.path).catch(late) : null
   if (stale()) return
   openPath = open?.path ?? null
 
