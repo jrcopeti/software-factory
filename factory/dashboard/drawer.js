@@ -84,6 +84,8 @@ export async function refreshDrawer() {
     // The current refresh's errors, from a card open, a file click or a poll, show in the document.
     if (!current()) return
     openText = undefined
+    // The note sits under the file that failed, which a file click has already made openPath.
+    $('d-files').querySelectorAll('.file').forEach((b) => b.classList.toggle('on', b.dataset.file === openPath))
     $('d-doc').innerHTML = `<p class="note">${esc(err.message)}</p>`
   }
 }
@@ -116,9 +118,6 @@ document.addEventListener('click', (e) => {
   if (fileEl) {
     openPath = fileEl.dataset.file
     openText = undefined
-    // The clicked file is marked at once, so a failed fetch's note sits under the file that failed.
-    $('d-files').querySelectorAll('.file.on').forEach((b) => b.classList.remove('on'))
-    fileEl.classList.add('on')
     $('d-doc').parentElement.scrollTop = 0
     return refreshDrawer()
   }

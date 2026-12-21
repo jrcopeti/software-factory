@@ -204,6 +204,21 @@ class DashboardDrawerBrowserTest(Env):
         self.assertEqual(shown["files"], ["spec.md"])
         self.assertIn("The spec of 095-gone.", shown["doc"])
 
+    def test_a_file_click_in_a_removed_job_folder_keeps_the_highlight_on_the_shown_file(self):
+        self.write_job("095-gone", stage="build")
+        (self.job_dir("095-gone") / "spec.md").write_text("STATUS: READY\n\nThe spec of 095-gone.\n")
+        (self.job_dir("095-gone") / "build.md").write_text("# Build\n\nThe build of 095-gone.\n")
+        self.open_board()
+        self.open_drawer("095-gone", lambda d: "The spec of 095-gone." in d["doc"])
+        shutil.rmtree(self.job_dir("095-gone"))
+        self.wait_for(CARDS, lambda cards: "095-gone" not in cards, "the card of 095-gone to leave the board")
+        self.click('[data-file="build.md"]')
+        time.sleep(4.5)  # the click's refresh and two polls, all quiet 404s
+        shown = self.page(DRAWER)
+        self.assertNotIn("error", shown["status"].split(), shown["statusText"])
+        self.assertIn("The spec of 095-gone.", shown["doc"])
+        self.assertEqual(shown["on"], ["spec.md"])
+
     def test_a_job_with_no_card_keeps_its_header_and_still_draws_its_files(self):
         self.write_job("094-broken", stage="review", round=1)
         review = self.job_dir("094-broken") / "round-1" / "review-code.md"
