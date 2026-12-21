@@ -35,6 +35,16 @@ HOLD = ("(() => { const real = window.fetch; window.held = []; window.settled = 
 # The same, but each held fetch fails, as when the server stops, once it is let through.
 FAIL = HOLD.replace(".then(() => real(url, opts))", ".then(() => { throw new TypeError('Failed to fetch') })")
 HELD = "JSON.stringify({held: window.held.length, settled: window.settled})"
+# Every fetch whose URL names the job fails at once, every time.
+REJECT = ("(() => { const real = window.fetch;"
+          " window.fetch = (url, opts) => String(url).includes('%s')"
+          " ? Promise.reject(new TypeError('Failed to fetch')) : real(url, opts);"
+          " return JSON.stringify('rejecting') })()")
+# Notes whether the status bar ever showed an error, however briefly.
+WATCH = ("(() => { const bar = document.getElementById('status'); window.sawError = '';"
+         " new MutationObserver(() => { if (bar.classList.contains('error')) window.sawError = bar.textContent })"
+         ".observe(bar, {attributes: true, childList: true, subtree: true, characterData: true});"
+         " return JSON.stringify('watching') })()")
 SETTLED = "JSON.stringify(document.querySelector('.drawer').getAnimations().length > 0)"
 
 
@@ -344,3 +354,37 @@ class DashboardDrawerBrowserTest(Env):
         shown = self.wait_for(DRAWER, lambda d: "HTTP 404" in d["doc"], "the open file's 404 note")
         self.assertIn("jobs/097-own/spec.md: HTTP 404", shown["doc"])
         self.assertTrue(shown["num"].startswith("097-own"), shown["num"])
+
+    def test_the_open_jobs_own_failed_endpoint_fetch_shows_its_error(self):
+        self.write_job("097-own", stage="build")
+        (self.job_dir("097-own") / "spec.md").write_text("STATUS: READY\n\nThe spec of 097-own.\n")
+        self.open_board()
+        self.wait_for(CARDS, lambda cards: "097-own" in cards, "the card of 097-own")
+        self.page(REJECT % "job/097-own.json")
+        self.click('[data-job="097-own"]')
+        shown = self.wait_for(DRAWER, lambda d: d["doc"], "the drawer's note")
+        self.assertEqual(shown["doc"], "Failed to fetch")
+        self.assertTrue(shown["num"].startswith("097-own"), shown["num"])
+
+    def test_a_late_failure_on_the_previous_file_of_the_same_job_leaves_the_status_bar_alone(self):
+        self.write_job("097-own", stage="build")
+        spec = self.job_dir("097-own") / "spec.md"
+        spec.write_text("STATUS: READY\n\nThe spec of 097-own.\n")
+        (self.job_dir("097-own") / "build.md").write_text("# Build\n\nThe build of 097-own.\n")
+        self.open_board()
+        self.open_drawer("097-own", lambda d: "The spec of 097-own." in d["doc"])
+        self.page(WATCH)
+        self.page(HOLD % "jobs/097-own/spec.md")
+        self.wait_for(HELD, lambda h: h["held"] > 0, "a poll's held text fetch of spec.md")
+        # The held file goes away before its fetch is let through, so the late answer is a 404.
+        spec.unlink()
+        self.click('[data-file="build.md"]')
+        self.wait_for(DRAWER, lambda d: "The build of 097-own." in d["doc"], "the build file of 097-own")
+        held = self.page(HELD)["held"]
+        self.page("JSON.stringify(window.releaseHeld())")
+        self.wait_for(HELD, lambda h: h["settled"] >= held, "the held fetches to settle")
+        time.sleep(1.5)  # the late calls finish after their fetch settles; give them time to report if they would
+        shown = self.page(DRAWER)
+        self.assertEqual(shown["on"], ["build.md"])
+        self.assertIn("The build of 097-own.", shown["doc"])
+        self.assertEqual(self.page("JSON.stringify(window.sawError)"), "")
