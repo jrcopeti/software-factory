@@ -116,6 +116,9 @@ document.addEventListener('click', (e) => {
   if (fileEl) {
     openPath = fileEl.dataset.file
     openText = undefined
+    // The clicked file is marked at once, so a failed fetch's note sits under the file that failed.
+    $('d-files').querySelectorAll('.file.on').forEach((b) => b.classList.remove('on'))
+    fileEl.classList.add('on')
     $('d-doc').parentElement.scrollTop = 0
     return refreshDrawer()
   }

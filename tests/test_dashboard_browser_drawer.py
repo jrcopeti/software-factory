@@ -56,7 +56,7 @@ SEEN = ("(() => { window.seen = []; const look = () => window.seen.push({"
         " {childList: true, subtree: true, characterData: true}));"
         " return JSON.stringify('recording') })()")
 # The late answers the table crosses with its scenarios: the held fetch answers, finds its file gone, or fails.
-LATE_ANSWERS = {"200": HOLD, "404": HOLD, "failure": FAIL}
+LATE_ANSWERS = {"200": HOLD, "404": HOLD, "failure": FAIL}  # a 404 row also removes the held file or folder
 # Each scenario holds one fetch, then moves the drawer on: to another job, or to another file of the same job.
 LATE_SCENARIOS = {
     "switch_job_endpoint": {"held": "job/098-slow.json", "gone": "098-slow", "job": "099-fast",
@@ -296,6 +296,35 @@ class DashboardDrawerBrowserTest(Env):
         shown = self.wait_for(DRAWER, lambda d: "Failed to fetch" in d["doc"], "the failed click's note")
         self.assertEqual(shown["doc"], "Failed to fetch")
         time.sleep(2.5)  # a poll fails the same way; it must not reach the status bar either
+        self.assertEqual(self.page(DRAWER)["on"], ["build.md"])
+        self.assertEqual(self.page("JSON.stringify(window.sawError)"), "")
+
+    def test_a_refresh_still_waiting_when_the_drawer_closes_draws_nothing(self):
+        self.closed_while_waiting(HOLD)
+
+    def test_a_failure_still_waiting_when_the_drawer_closes_draws_nothing(self):
+        self.closed_while_waiting(FAIL)
+
+    def closed_while_waiting(self, script):
+        """Open 098-slow with its job fetch held, close the drawer, then let the held fetch answer."""
+        self.write_job("098-slow", stage="build")
+        (self.job_dir("098-slow") / "spec.md").write_text("STATUS: READY\n\nThe spec of 098-slow.\n")
+        self.open_board()
+        self.wait_for(CARDS, lambda cards: "098-slow" in cards, "the card of 098-slow")
+        self.page(WATCH)
+        self.page(script % "job/098-slow.json")
+        self.click('[data-job="098-slow"]')
+        self.wait_for(HELD, lambda h: h["held"] > 0, "a held fetch of job/098-slow.json")
+        self.browse("press", "Escape")
+        closed = self.page(DRAWER)
+        self.page(SEEN)
+        held = self.page(HELD)["held"]
+        self.page("JSON.stringify(window.releaseHeld())")
+        self.wait_for(HELD, lambda h: h["settled"] >= held, "the held fetches to settle")
+        time.sleep(1.5)  # the late calls finish after their fetch settles; give them time to draw if they would
+        self.assertEqual(self.page("JSON.stringify(window.seen)"), [])
+        shown = self.page(DRAWER)
+        self.assertEqual((shown["num"], shown["files"], shown["doc"]), (closed["num"], closed["files"], closed["doc"]))
         self.assertEqual(self.page("JSON.stringify(window.sawError)"), "")
 
     def test_the_next_good_poll_redraws_the_open_file_after_its_fetch_failed(self):
