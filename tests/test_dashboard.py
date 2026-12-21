@@ -248,18 +248,6 @@ class DashboardResolverRowTest(unittest.TestCase):
         rule = re.search(r"@media \(prefers-reduced-motion: reduce\) \{(.*?)\}", self.src).group(1)
         self.assertIn(".chip.resolver-run", rule)
 
-    def test_drawer_lists_the_report_with_the_intake_files_and_order_is_unchanged(self):
-        order = re.search(r"const ORDER = \[(.*?)\]", self.src).group(1)
-        self.assertNotIn("resolver", order)
-        self.assertIn("resolver-<k>.md", js_function(self.src, "fileRank"))
-
-    def test_drawer_ranks_each_rounds_decision_in_the_decision_slot(self):
-        order = re.search(r"const ORDER = \[(.*?)\]", self.src).group(1)
-        self.assertIn("'prose.md', 'decision.md', 'rejection.md'", order)
-        rank = js_function(self.src, "fileRank")
-        self.assertIn("path.match(/^decision-(\\d+)\\.md$/)", rank)
-        self.assertIn("return [0, ORDER.indexOf('decision.md') - 1 / (Number(decision[1]) + 1), path]", rank)
-
 
 class DashboardChipsTest(unittest.TestCase):
     """The routed-reviewer chips come from dashboard.html's text; the repo has no JS runner."""
@@ -271,13 +259,9 @@ class DashboardChipsTest(unittest.TestCase):
         self.assertIn("code: 'code'", short)
         self.assertIn("spec: 'spec'", short)
 
-    def test_round_order_has_review_spec_after_review_code(self):
-        self.assertIn("'review-code', 'review-spec',", self.HTML)
-
     def test_mutant_chip_is_mut_and_its_review_follows_adversarial(self):
         short = re.search(r"const SHORT = \{(.*?)\}", self.HTML).group(1)
         self.assertIn("mutant: 'mut'", short)
-        self.assertIn("'review-adversarial', 'review-mutant',", self.HTML)
 
     def test_chip_classes_for_every_verdict(self):
         for cls in ("PASS", "CHANGES", "FAIL", "wait"):
@@ -348,11 +332,6 @@ class DashboardStatusBadgesTest(unittest.TestCase):
         self.assertIn("<p>${inline(first.slice(8).trim())}</p>", md)
         self.assertLess(md.index("<p>${inline(first.slice(8)"), md.index("while (i < lines.length"))
 
-    def test_tone_knows_resolved_and_blocked(self):
-        tone = js_function(self.src, "tone")
-        self.assertIn(r"/^RESOLVED \S+$/.test(first)) return 'good'", tone)
-        self.assertIn(r"/^BLOCKED:/.test(first)) return 'stop'", tone)
-
     def test_every_pulsing_class_stops_under_reduced_motion(self):
         rule = re.search(r"@media \(prefers-reduced-motion: reduce\) \{(.*?)\}", self.src).group(1)
         pulsing = re.findall(r"(\.[\w.-]+) \{ animation: (?:pulse|breathe)", self.src)
@@ -418,9 +397,9 @@ class DashboardMergeStateTest(unittest.TestCase):
         self.assertIn("$('d-links').innerHTML = drawerLinks(job)", drawer)
         self.assertIn("(drawerChips.get(job.id) || '')", js_function(self.src, "drawerLinks"))
         self.assertIn("drawerChips.set(job.id, chip)", drawer)
-        self.assertNotRegex(drawer, r"\b(const|let|var) tone\b")  # tone() is called further down
+        self.assertNotRegex(drawer, r"\b(const|let|var) tone\b")  # the tones come from the endpoint, as f.tone and open.tone
         self.assertLess(drawer.index("$('d-links').innerHTML = drawerLinks(job)"), drawer.index("prState(job.pr)"))
-        self.assertLess(drawer.index("prState(job.pr)"), drawer.index("await listFiles"))
+        self.assertLess(drawer.index("prState(job.pr)"), drawer.index("await fetch(`job/"))
         self.assertIn("""merge === 'good' ? '<span class="chip PASS">Merge</span>' : merge === 'bad' ? '<span class="chip bad">Conflict</span>' : ''""", drawer)
         self.assertIn("drawerChips.set(job.id, chip)\n    if (openJobId === job.id) $('d-links').innerHTML = drawerLinks(job)", drawer)
         self.assertNotIn("await findTour", drawer)  # the links and the file list must not wait on the tour check

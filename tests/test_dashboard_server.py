@@ -171,6 +171,44 @@ class BoardJsonTest(Env):
         self.assertEqual((status, body["jobs"], body["problems"]), (200, [], []))
 
 
+class JobJsonTest(Env):
+    serve = PrStateTest.serve
+    get = PrStateTest.get
+
+    def test_fixture_job_gets_its_card_and_files(self):
+        shutil.copytree(FIXTURES, self.repo / "factory" / "jobs", dirs_exist_ok=True)
+        status, ctype, body = self.get(self.serve(), "/job/008-approved.json?t=1")
+        self.assertEqual((status, ctype), (200, "application/json"))
+        self.assertEqual(body["card"]["id"], "008-approved")
+        paths = [f["path"] for f in body["files"]]
+        self.assertLess(paths.index("decision-1.md"), paths.index("resolver-1.md"))
+
+    def test_an_id_that_is_not_a_job_folder_gets_404(self):
+        shutil.copytree(FIXTURES, self.repo / "factory" / "jobs", dirs_exist_ok=True)
+        (self.repo / "factory" / "jobs" / "x").write_text("{}")
+        base = self.serve()
+        for path in ("/job/..%2f..%2fconfig.json", "/job/../config.json", "/job/.json", "/job/nope.json",
+                     "/job/x.json", "/job/008-approved.json/", "/job/008-approved", "/job/"):
+            self.assertEqual(self.get(base, path)[0], 404, path)
+
+    def test_a_percent_encoded_id_is_decoded(self):
+        for name in ("001-a b", "002-café"):
+            self.write_job(name)
+            (self.job_dir(name) / "spec.md").write_text("STATUS: READY\n")
+        base = self.serve()
+        for name, path in (("001-a b", "/job/001-a%20b.json"), ("002-café", "/job/002-caf%C3%A9.json")):
+            status, _, body = self.get(base, path)
+            self.assertEqual(status, 200, path)
+            self.assertEqual((status, body["card"]["id"], body["files"]),
+                             (200, name, [{"path": "spec.md", "group": "Job", "tone": "good"}]), path)
+
+    def test_answers_with_a_config_that_is_not_json(self):
+        self.write_job("001-good")
+        (self.repo / "factory" / "config.json").write_text("{not json")
+        status, _, body = self.get(self.serve(), "/job/001-good.json")
+        self.assertEqual((status, body["card"]["id"], body["files"]), (200, "001-good", []))
+
+
 class CacheSecondsTest(unittest.TestCase):
     def test_clamp(self):
         seconds = load().cache_seconds

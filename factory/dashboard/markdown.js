@@ -1,14 +1,5 @@
 import { esc } from './board.js'
 
-export function tone(first) {
-  if (/^(VERDICT:\s*PASS|GATE:\s*PASS|APPROVE|STATUS:\s*READY|DECISION:\s*ACCEPT)$/.test(first)) return 'good'
-  if (/^(VERDICT:\s*CHANGES|DECISION:\s*NEEDS-INFO)$/.test(first)) return 'warn'
-  if (/^RESOLVED \S+$/.test(first)) return 'good'
-  if (/^BLOCKED:/.test(first)) return 'stop'
-  if (/^(ESCALATE|REJECTED|STATUS:\s*BLOCKED|GATE:\s*FAIL|DECISION:\s*REJECT)$/.test(first)) return 'stop'
-  return null
-}
-
 function inline(s) {
   const codes = []
   s = esc(s).replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`)
@@ -31,16 +22,16 @@ function splitSummary(lines) {
   }
 }
 
-export function markdown(src) {
+// tone: the open file's colour from the server, which draws the verdict banner; unset for a part of a file.
+export function markdown(src, tone) {
   const split = splitSummary(src.replace(/\r/g, '').split('\n'))
   const lines = split.lines
   let i = 0
   let html = ''
   const first = (lines[0] || '').trim()
-  const t = tone(first)
-  if (t) {
+  if (tone) {
     const blocked = first.startsWith('BLOCKED:')
-    html += `<div class="verdict ${t}">${blocked ? 'RESOLVE: BLOCKED' : esc(first)}</div>`
+    html += `<div class="verdict ${tone}">${blocked ? 'RESOLVE: BLOCKED' : esc(first)}</div>`
     if (blocked && first.slice(8).trim()) html += `<p>${inline(first.slice(8).trim())}</p>`
     i = 1
     // The rest of a KEY: value header block (intake.md, checks.md).
