@@ -460,3 +460,7 @@ covered. Step 5a replaces those guards with one design.
 - **Round-2 review:** `PrRefresh` gets `stop()`, which ends the thread after its pass, and `PrRefreshTest` stops
   each thread before it restores the environment, so a test thread never runs the real `gh`. `DONE` now comes from
   the Done column, and `board` and `pr_numbers` share `job_folders`.
+- **Round-3 review:** `stop()` takes a `timeout` (one `gh` call plus a second by default), joins only a started
+  thread and returns whether the thread ended. Two tests cover it: a `stop()` during a slow `gh` pass ends the
+  thread, and a `stop()` on a refresh that never started returns True. The list or object stage test now pins
+  `pr_numbers` to `[1, 2, 3]`, and ADR 7 gets an amendment line saying `GET /pr-state/<n>` is gone.
