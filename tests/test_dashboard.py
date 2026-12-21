@@ -397,7 +397,7 @@ class DashboardMergeStateTest(unittest.TestCase):
         self.assertIn("$('d-links').innerHTML = drawerLinks(job)", drawer)
         self.assertIn("(drawerChips.get(job.id) || '')", js_function(self.src, "drawerLinks"))
         self.assertIn("drawerChips.set(job.id, chip)", drawer)
-        self.assertNotRegex(drawer, r"\b(const|let|var) tone\b")  # tone() is called further down
+        self.assertNotRegex(drawer, r"\b(const|let|var) tone\b")  # the tones come from the endpoint, as f.tone and open.tone
         self.assertLess(drawer.index("$('d-links').innerHTML = drawerLinks(job)"), drawer.index("prState(job.pr)"))
         self.assertLess(drawer.index("prState(job.pr)"), drawer.index("await fetch(`job/"))
         self.assertIn("""merge === 'good' ? '<span class="chip PASS">Merge</span>' : merge === 'bad' ? '<span class="chip bad">Conflict</span>' : ''""", drawer)

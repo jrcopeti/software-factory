@@ -261,3 +261,26 @@ class DashboardDrawerBrowserTest(Env):
                          "The other job")
         self.assertEqual(shown["files"], [])
         self.assertNotIn("093-first", shown["doc"])
+
+    def test_a_late_404_from_an_earlier_job_leaves_the_drawer_and_the_status_bar_alone(self):
+        self.write_job("099-fast", stage="build")
+        (self.job_dir("099-fast") / "spec.md").write_text("STATUS: READY\n\nThe spec of 099-fast.\n")
+        # board() takes the card id from job.json, and the endpoint matches folder names, so 092-other answers 404.
+        self.write_job("092-other", stage="build")
+        self.job_dir("092-other").rename(self.job_dir("092-folder"))
+        self.open_board()
+        self.wait_for(CARDS, lambda cards: "092-other" in cards and "099-fast" in cards, "the cards of the two jobs")
+        self.page(HOLD % "092-other")
+        self.click('[data-job="092-other"]')
+        self.wait_for(HELD, lambda h: h["held"] > 0, "a held fetch of job/092-other.json")
+        self.page("JSON.stringify(document.querySelector('[data-job=\"099-fast\"]').click() ?? 'clicked')")
+        self.wait_for(DRAWER, lambda d: "The spec of 099-fast." in d["doc"], "the drawer of 099-fast")
+        held = self.page(HELD)["held"]
+        self.page("JSON.stringify(window.releaseHeld())")
+        self.wait_for(HELD, lambda h: h["settled"] >= held, "the held 404s to settle")
+        time.sleep(1.5)  # the late calls finish after their fetch settles; give them time to draw if they would
+        shown = self.page(DRAWER)
+        self.assertTrue(shown["num"].startswith("099-fast"), shown["num"])
+        self.assertIn("The spec of 099-fast.", shown["doc"])
+        self.assertNotIn("HTTP 404", shown["doc"])
+        self.assertNotIn("error", shown["status"].split(), shown["statusText"])
