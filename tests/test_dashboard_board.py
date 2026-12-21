@@ -1,6 +1,7 @@
 """factory/lib/board.py's board(), on the dashboard fixture jobs and on small jobs in a temp folder."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -267,6 +268,38 @@ class TempBoardTest(unittest.TestCase):
         self.assertEqual(result["problems"], ['Job 001-a has unknown stage "limbo"'])
         self.assertEqual([c["jobs"] for c in result["columns"]], [[]] * 7)
         self.assertEqual([(j["id"], j["column"]) for j in result["jobs"]], [("001-a", None)])
+
+    def bad_folder_problem(self, name):
+        """The one problem line from board() with job folder `name` beside a good job, which is still drawn."""
+        self.job("001-good")
+        result = board(self.jobs_dir)
+        self.assertEqual([j["id"] for j in result["jobs"]], ["001-good"])
+        self.assertEqual([c["jobs"] for c in result["columns"] if c["jobs"]], [["001-good"]])
+        self.assertEqual(len(result["problems"]), 1, result["problems"])
+        self.assertIn(name, result["problems"][0])
+        return result["problems"][0]
+
+    def test_job_json_that_is_not_valid_json_is_a_problem(self):
+        for text in (b"{", b'{"id": "\xff"}', b"[" * 200000):
+            with self.subTest(text=text[:10]):
+                shutil.rmtree(self.jobs_dir)
+                (self.jobs_dir / "095-broken").mkdir(parents=True)
+                (self.jobs_dir / "095-broken" / "job.json").write_bytes(text)
+                self.assertTrue(self.bad_folder_problem("095-broken").startswith(
+                    "Job 095-broken: job.json is not valid JSON ("))
+
+    def test_job_json_that_is_a_json_array_is_a_problem(self):
+        (self.jobs_dir / "095-list").mkdir()
+        (self.jobs_dir / "095-list" / "job.json").write_text('[{"id": "095-list", "stage": "build"}]')
+        self.assertEqual(self.bad_folder_problem("095-list"), "Job 095-list: job.json is not a JSON object")
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads a mode-000 folder")
+    def test_job_folder_python_cannot_search_is_a_problem(self):
+        self.job("095-locked")
+        folder = self.jobs_dir / "095-locked"
+        folder.chmod(0)
+        self.addCleanup(folder.chmod, 0o755)
+        self.assertTrue(self.bad_folder_problem("095-locked").startswith("Job 095-locked: job.json can't be read ("))
 
     def test_repo_from_config_name(self):
         (self.factory / "config.json").write_text(json.dumps({"name": "  my-repo \n"}))

@@ -24,12 +24,26 @@ ISSUE_URL = re.compile(r"^https://[^/]+/([^/]+/[^/]+)/issues/")
 
 
 def board(jobs_dir):
-    """The repo line, the problems, the seven columns with their job ids newest first, and one entry per job."""
-    folders = sorted(d for d in jobs_dir.iterdir() if (d / "job.json").is_file()) if jobs_dir.is_dir() else []
+    """The repo line, the problems, the seven columns with their job ids newest first, and one entry per job.
+    A folder whose job.json can't be read, parsed or isn't an object is one problem line and no entry."""
+    folders = sorted(d for d in jobs_dir.iterdir() if d.is_dir()) if jobs_dir.is_dir() else []
     columns = [{**c, "stages": list(c["stages"]), "jobs": []} for c in COLUMNS]
     problems, jobs = [], []
     for folder in folders:
-        entry = card(folder, json.loads((folder / "job.json").read_text()))
+        try:
+            job = json.loads((folder / "job.json").read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            continue
+        except OSError as err:
+            problems.append(f"Job {folder.name}: job.json can't be read ({err.strerror or err})")
+            continue
+        except (ValueError, RecursionError) as err:
+            problems.append(f"Job {folder.name}: job.json is not valid JSON ({err})")
+            continue
+        if not isinstance(job, dict):
+            problems.append(f"Job {folder.name}: job.json is not a JSON object")
+            continue
+        entry = card(folder, job)
         column = next((c for c in columns if c["label"] == entry["column"]), None)
         if column:
             column["jobs"].insert(0, entry["id"])
