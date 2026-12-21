@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from textwrap import dedent
 
+from tests.git_env import clean_env
+
 SOURCE = Path(__file__).resolve().parents[1]
 
 A = """
@@ -38,9 +40,9 @@ class SameTestsTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         (self.tmp / "tests").mkdir()
         shutil.copy2(SOURCE / "tests" / "same_tests.py", self.tmp / "tests" / "same_tests.py")
-        self.env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
-                    "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
-                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+        self.env = clean_env(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull,
+                             GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
+                             GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")
 
     def write(self, name, text):
         (self.tmp / "tests" / name).write_text(dedent(text).lstrip())

@@ -2,6 +2,7 @@ import json
 import subprocess
 import unittest
 
+from tests.git_env import clean_env
 from tests.harness import SOURCE, Env
 
 JOB = "001-add-dark-mode"
@@ -132,7 +133,8 @@ class SyncBaseTest(Env):
         self.push_to_main({"CHANGELOG.md": crlf + "- base\r\n"})
         res = self.job("sync-base", JOB)
         self.assertEqual(res.returncode, 0, res.stderr)
-        raw = subprocess.run(["git", "show", f"{BRANCH}:CHANGELOG.md"], cwd=self.origin, capture_output=True).stdout
+        raw = subprocess.run(["git", "show", f"{BRANCH}:CHANGELOG.md"], cwd=self.origin, capture_output=True,
+                             env=clean_env()).stdout
         self.assertEqual(raw, b"# Changelog\r\n\r\n- one\r\n- base\r\n- job\r\n")
 
     def assert_non_utf8_refuses(self, name, text, job_line, base_line):

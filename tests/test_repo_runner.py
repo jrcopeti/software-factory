@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from textwrap import dedent
 
+from tests.git_env import clean_env
 from tests.harness import SOURCE, Env
 
 PASSING = "import unittest\nclass A(unittest.TestCase):\n    def test_ok(self): pass\n"
@@ -29,7 +30,7 @@ class RunnerTest(unittest.TestCase):
         """Run the copied tests/run.py with `modules` in the project's tests/."""
         for name, text in modules.items():
             (self.tmp / "tests" / f"{name}.py").write_text(dedent(text))
-        env = {**os.environ, "FACTORY_TEST_JOBS": jobs, "FACTORY_TEST_SLOT_DIR": str(self.tmp / "slots")}
+        env = clean_env(FACTORY_TEST_JOBS=jobs, FACTORY_TEST_SLOT_DIR=str(self.tmp / "slots"))
         res = subprocess.run([sys.executable, "tests/run.py"], cwd=self.tmp, env=env,
                              stdin=subprocess.DEVNULL, capture_output=True)
         return res.returncode, (res.stdout + res.stderr).decode(errors="replace")
