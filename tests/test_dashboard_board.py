@@ -335,6 +335,11 @@ class TempBoardTest(unittest.TestCase):
         self.job("001-a", round=100)
         self.assertEqual((len(self.entry("001-a")["rounds"]), board(self.jobs_dir)["problems"]), (100, []))
 
+    def test_a_finite_negative_cost_keeps_its_card_and_its_sign(self):
+        self.job("001-a", cost_usd=-1.5)
+        result = board(self.jobs_dir)
+        self.assertEqual(([j["cost"] for j in result["jobs"]], result["problems"]), ([-1.5], []))
+
     def test_a_string_cost_that_is_not_finite_is_a_problem_and_board_json_stays_strict(self):
         for cost in ("NaN", "nan", "inf", "-Infinity", "1e999", "9" * 400):
             with self.subTest(cost=cost[:10]):
