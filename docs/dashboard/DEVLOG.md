@@ -205,6 +205,27 @@ The tests are in `tests/test_cmd_corrupt_job.py`, not the plan's `tests/test_sto
 ADR 12's prefix check fails on `test_store_`. They cover a lone `{`, an empty file, text that isn't JSON and
 a JSON list, and check that the good job's `job.json` is byte-identical afterwards.
 
+## 2026-12-21: Step 8b added, a malformed job.json is refused
+
+The adversarial reviewer on #445 found that a `job.json` holding `{}` still crashes `job summary` with a
+`KeyError` traceback that shows the absolute repo path. `main` did the same before 8a, and 8a covered only
+files that aren't a JSON object. Step 8b follows on from 8a in the same function.
+
+- **Keys checked:** `id`, `issue`, `title`, `stage`, `round` and `worktree`, plus `pr`, `cost_usd`,
+  `started` and `ended`. The round settled on the first six. The plan review then showed that `job queue`
+  reads `pr`, and `job summary` reads `pr`, `cost_usd`, `started` and `ended`, all without a default, so a
+  file with only the six would still end in a traceback. The list is now the keys the three listing
+  commands read, all written by `job create` since the first job. `pr` and `ended` may be null, as
+  `job create` writes them. Keys added later (`owners`, `prose`, `fix`, `brain`) are not checked,
+  because older job folders lack them.
+- **Types:** the text keys must be strings, `issue` and `round` whole numbers and `cost_usd` a number,
+  with `true` and `false` refused. The value of `stage` is not checked, so `store` stays free of the stage list.
+- **Id matches the folder:** a hand-copied folder with another job's `id` would make `save()` write into
+  the wrong folder, so it is refused too.
+- **Message:** 8a's shape: the file, every bad key in order, and the same "repair it or move" text.
+- **Done when** includes that every fixture job under `tests/` still loads, the guard against a key
+  list that is too strict.
+
 ## 2026-12-20: Step 3, the board model in Python (#426)
 
 A new `factory/lib/board.py` has `board(jobs_dir)`, which works out every card from the job folders the
