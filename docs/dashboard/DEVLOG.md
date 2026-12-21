@@ -345,3 +345,11 @@ draws from it on every refresh (PR #459).
   changes, the times, a held fetch from an earlier job and the banner. The three text pins on the
   moved order and tone rules are deleted, and so are the two pins on the JS round order, which
   `test_dashboard.py` read from the page source.
+- **Round-1 review.** The adversarial review showed that a first line rewritten between the
+  endpoint fetch and the text fetch left a green banner on a `VERDICT: CHANGES` file, so the drawer
+  now redraws the document when the open file's tone changes too. A job folder that disappears while
+  its drawer is open put a 404 in the status bar on every poll. The drawer now returns quietly on a
+  404, as it did when a job left the board. The mutant review asked for tests of a held file-text
+  fetch from an earlier job, a job with no card, a percent-encoded id and a round's last reviewer
+  before the next round. The UI review moved the header's number lines clear of the close button at
+  phone width.
