@@ -8,7 +8,7 @@ from tests.stage_env import (ADVERSARIAL_PASS, BRANCH, GATE, JOB, NO_OWNERS, OWN
 
 CLAIM = "## Equivalent claims\n1. Round 1, finding 1: no input tells `<` from `<=` here, in isolation.\n"
 WITH_MUTANT = {"reviewers": {**ROUTED["reviewers"], "mutant": "sonnet"}}
-MUTANT_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] [SURVIVED] `<` to `<=` survives\n\n## Where I ran\nRan: mutmut\n"
+MUTANT_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] [SURVIVED] `<` to `<=` survives\n\n## Where I ran\n- Ran: mutmut\n"
 CODE_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] fix it\n"
 TWO_SURVIVORS = MUTANT_CHANGES.replace("\n\n## Where", "\n2. [build] [SURVIVED] `+` to `-` survives\n\n## Where")
 MUTANT_REASONED = MUTANT_CHANGES.replace("[SURVIVED] `<` to `<=` survives", "[REASONED] no test pins the limit")
@@ -209,7 +209,7 @@ class BuildNextTest(NextEnv):
                                              "every VERDICT: CHANGES, push, and update build.md for round 2.")
 
     def test_build_with_no_commit_and_a_claim_when_only_another_review_asked_runs_the_builder(self):
-        self.after_mutant_review(code=CODE_CHANGES, mutant="VERDICT: PASS\n\n## Where I ran\nRan: mutmut\n")
+        self.after_mutant_review(code=CODE_CHANGES, mutant="VERDICT: PASS\n\n## Where I ran\n- Ran: mutmut\n")
         self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
         self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
                                              "every VERDICT: CHANGES, push, and update build.md for round 2.")

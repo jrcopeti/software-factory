@@ -184,9 +184,14 @@ class AgentTextTest(unittest.TestCase):
     def test_layout_says_where_it_ran(self):
         layout = self.text.split("\n## Write review-adversarial.md\n", 1)[1]
         ran = layout.split("\n## Where I ran\n", 1)[1].split("\n```\n", 1)[0]
-        self.assertIn("Ran: <command> → <result>", ran)
-        self.assertIn("No test: <file> → <why no test was practical>", ran)
-        self.assertIn("malformed when the section is missing or has neither line form", flat(self.text))
+        self.assertEqual(ran.splitlines(), ["- Worktree: .worktrees/<job-id>-adversarial",
+                                            "- Ran: <command> → <result>",
+                                            "- No test: <file> → <why no test was practical>"])
+        rules = flat(layout.split("\n```\n", 1)[1])
+        self.assertIn("has a `## Where I ran` section, written as a bullet list.", rules)
+        self.assertIn("Each line starts with exactly `- `.", rules)
+        self.assertIn("malformed when the section is missing or has neither `- Ran:` nor `- No test:` line", rules)
+        self.assertNotIn("with no bullet before it", self.text)
 
     def test_inputs_come_from_the_job_folder(self):
         text = flat(self.text)
@@ -242,14 +247,17 @@ class MutantAgentTest(unittest.TestCase):
     def test_layout_says_where_it_ran(self):
         layout = self.text.split("\n## Write review-mutant.md\n", 1)[1]
         ran = layout.split("\n## Where I ran\n", 1)[1].split("\n```\n", 1)[0]
-        self.assertTrue(ran.startswith(".worktrees/<job-id>-mutant\n"))
-        self.assertIn("Ran: <command> → <result>", ran)
-        self.assertIn("No mutant: <file> → <why you planted nothing in it>", ran)
+        self.assertEqual(ran.splitlines(), ["- Worktree: .worktrees/<job-id>-mutant",
+                                            "- Ran: <command> → <result>",
+                                            "- No mutant: <file> → <why you planted nothing in it>"])
         rules = flat(layout.split("\n```\n", 1)[1])
-        self.assertIn("Every review, PASS or CHANGES, has a `## Where I ran` section.", rules)
-        self.assertIn("a `Ran:` line for the clean run and for each mutant you ran", rules)
-        self.assertIn("a `No mutant:` line for each changed file you planted nothing in", rules)
-        self.assertIn("malformed when the section is missing or has neither line form", rules)
+        self.assertIn("Every review, PASS or CHANGES, has a `## Where I ran` section, written as a bullet list.", rules)
+        self.assertIn("a `- Ran:` line for the clean run and for each mutant you ran", rules)
+        self.assertIn("a `- No mutant:` line for each changed file you planted nothing in", rules)
+        self.assertIn("Each line starts with exactly `- `.", rules)
+        self.assertIn("malformed when the section is missing or has neither `- Ran:` nor `- No mutant:` line", rules)
+        self.assertNotIn("with no bullet before it", self.text)
+        self.assertIn("say so with a `- No mutant:` line under `## Where I ran`.", self.flat)
 
     def test_findings_are_build_tagged_survivors_or_high_rated_gaps(self):
         layout = self.text.split("\n## Write review-mutant.md\n", 1)[1]
