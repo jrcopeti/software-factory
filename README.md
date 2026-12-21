@@ -40,9 +40,7 @@ factory/bin/dashboard
 ```
 
 It prints the URL to open; each project gets its own port, so several dashboards can run at once. The installed version from `factory/installed.json` shows under the logo, and nothing shows when there is no such file. The server works out every card, and about every two seconds the page fetches one `board.json` from it and draws it. An open drawer also asks the server for the job's file list (`job/<id>.json`) on each poll, so a file's coloured dot follows its first line, and the drawer's header shows when the job started and, once it has ended, when it ended, in local time. A job folder whose `job.json` can't be read shows as a problem (a red status bar and a banner line), and the other cards still draw. The same goes for a `job.json` holding `NaN`, `Infinity` or a number beyond a float's range, and for a second job folder whose id an earlier folder already uses. A `job.json` with a UTF-8 BOM is read normally. A `job.json` whose fields the card can't use (a string `round` or a non-numeric `cost_usd`, for example), a `cost_usd` string that reads as NaN or infinity (such as `"NaN"` or `"1e999"`), or a `round` above 100 shows as a problem line with no card. Cards turn green when a PR is ready
-for you, and red when it needs your call. An Owner card reads the PR's live state: the hint shows a green `Merge`
-or a red `Conflict`, and the `approved` flag reads `MERGE IT` or `CONFLICT` to match. The drawer shows the same chip.
-The dashboard asks `gh` for that state and caches it for `dashboard.pr_state_cache_seconds`. The Build column also shows jobs in `prose`.
+for you, and red when it needs your call. Every card that has a PR and is not in the Done column shows one PR status chip, after the PR link, and the drawer shows the same chip. The words are `Draft`, `Open`, `Mergeable`, `Conflict`, `Merged` and `Closed`, and an open draft reads `Draft` even when it conflicts. When `gh` can't answer, there is no chip. The dashboard server asks `gh` in the background every `dashboard.pr_state_cache_seconds` and the board carries the last answer, so the page never waits on `gh`. The `approved` flag always reads `MERGE IT`. The Build column also shows jobs in `prose`.
 
 To tidy finished jobs, run `factory/bin/job archive <job>...`, where `<job>` is a job id, an issue number or a step name. It marks merged or rejected jobs as archived. `job archive --all` archives every finished job, and `job archive --older-than <days>` archives those that ended more than that many whole days ago (0 or more). A finished job with no ended time is left alone. A job that is not yet merged or rejected is refused: if you name one, the command exits non-zero and changes no job. A named job already archived is skipped with a line saying so, and each run ends with a count of jobs changed. `factory/bin/job unarchive <job>...` undoes it. Each change is logged in the job's `events.jsonl`. Archiving changes no stage and moves no folder.
 
@@ -70,8 +68,8 @@ Five steps, from an idea to a merged PR. Run them in Claude Code, in the target 
    in `--no-factory`, and gets no label.
 4. **Run the factory.** Run `/factory run`, or `/factory run <n>` for one issue. Each issue gets its
    own job and one PR. Watch the dashboard.
-5. **Get it merged.** By default you merge each approved PR, and the dashboard shows the PR's live state as a green
-   `Merge` or a red `Conflict`, and the card's flag reads `MERGE IT` or `CONFLICT`. If you set `auto_merge.enabled` to `true` in `factory/config.json`, the factory merges an
+5. **Get it merged.** By default you merge each approved PR, and the card shows the PR's status chip (for example
+   `Mergeable` or `Conflict`), and the approved card's flag reads `MERGE IT`. If you set `auto_merge.enabled` to `true` in `factory/config.json`, the factory merges an
    approved PR itself when its checks are green and it touches no protected or escalate path. A PR
    that does touch one always waits for you.
 
@@ -162,7 +160,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `models` | `intake`, `spec-writer` and `approver`: `opus`; `plan-epic` and `add-step`: `fable`; `builder` and `prose-writer`: `sonnet` | Model per agent, and for the two planning skills |
 | `pr_tour.when_files_over` | `5` | A PR for the owner with more files than this gets a pr-tour |
 | `pr_tour.model` | `sonnet` | Model for the pr-tour |
-| `dashboard.pr_state_cache_seconds` | `60` | How long the dashboard caches a PR's merge state, from 30 to 300 seconds |
+| `dashboard.pr_state_cache_seconds` | `60` | How often the dashboard asks `gh` for each open PR's status, from 30 to 300 seconds |
 | `pr_body.enabled` | `false` | When `true`, the PR body is rewritten with the pr skill before the owner sees the PR |
 | `pr_body.model` | `sonnet` | Model for the agent that writes the PR body |
 | `routing` | `code`, `spec` and `adversarial` reviewers on `sonnet` for low, medium and high risk, plus `mutant` on `sonnet` for medium and high | Reviewers and models per risk |
