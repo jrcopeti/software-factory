@@ -147,7 +147,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
 
 
-def bind(start, directory, prs=None):
+def bind(start, directory, prs):
     """Bind the first free port from `start`, wrapping inside the range; no probe first."""
     handler = partial(Handler, directory=str(directory))
     Handler.prs = prs

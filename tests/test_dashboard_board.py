@@ -490,6 +490,21 @@ class PrStatusTest(unittest.TestCase):
         self.assertEqual(job_files(self.jobs_dir, "001-open", answers)["card"]["pr_status"], "Conflict")
         self.assertEqual(job_files(self.jobs_dir, "002-merged", answers)["card"]["pr_status"], None)
 
+    def test_an_open_pr_with_an_odd_mergeable_is_open_and_keeps_its_card(self):
+        self.job("001-open", "review", 1)
+        for mergeable in ([], {}, None):
+            with self.subTest(mergeable=mergeable):
+                answer = {"state": "OPEN", "mergeable": mergeable, "isDraft": False}
+                self.assertEqual(pr_status(answer), "Open")
+                result = board(self.jobs_dir, {1: answer})
+                self.assertEqual(([j["pr_status"] for j in result["jobs"]], result["problems"]), (["Open"], []))
+
+    def test_a_job_whose_stage_is_a_list_or_object_leaves_the_other_prs_listed(self):
+        self.job("001-open", "review", 1)
+        self.job("002-list", ["review"], 2)
+        self.job("003-object", {"x": 1}, 3)
+        self.assertIn(1, pr_numbers(self.jobs_dir))
+
     def test_without_answers_every_card_has_no_status(self):
         self.job("001-open", "approved", 1)
         self.assertIsNone(board(self.jobs_dir)["jobs"][0]["pr_status"])

@@ -17,7 +17,8 @@ COLUMNS = [
     {"label": "Owner", "who": "you merge or give feedback", "stages": ["approved", "needs-human"], "cls": "human"},
     {"label": "Done", "who": "merged · rejected", "stages": ["merged", "rejected"], "cls": "merged-col"},
 ]
-DONE = {"merged", "rejected"}
+# A tuple, so `in` compares and a list or object stage in a bad job.json is just not done.
+DONE = ("merged", "rejected")
 LIVE = {"intake", "spec", "build", "prose", "gate", "review", "approve"}
 OWNER = {"approved", "needs-human"}
 # The stages where job.reviews holds the current round's pick.
@@ -110,7 +111,12 @@ def pr_status(answer):
         return None
     if answer.get("isDraft") is True:
         return "Draft"
-    return {"MERGEABLE": "Mergeable", "CONFLICTING": "Conflict"}.get(answer.get("mergeable"), "Open")
+    mergeable = answer.get("mergeable")
+    if mergeable == "MERGEABLE":
+        return "Mergeable"
+    if mergeable == "CONFLICTING":
+        return "Conflict"
+    return "Open"
 
 
 def open_pr(job):

@@ -209,6 +209,9 @@ class DashboardBrowserTest(Env):
         self.assertEqual(shown["chips"], [["Conflict", "chip pr-status bad"]])
         self.assertEqual(shown["flag"], '<span class="flag approved">MERGE IT</span>')
         self.assertIn("Review PR #8 on GitHub", shown["hint"])
+        mergeable = card.replace("008-approved", "009-needs-human")
+        self.assertEqual(self.wait_for(mergeable, lambda c: c["chips"], "the PR status chip on 009-needs-human")["chips"],
+                         [["Mergeable", "chip pr-status PASS"]])
 
         self.click('[data-job="008-approved"]')
         drawer = "JSON.stringify([...document.querySelectorAll('#d-links .pr-status')].map(c => c.textContent))"

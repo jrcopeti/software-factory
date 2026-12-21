@@ -57,6 +57,10 @@ class DashboardTest(unittest.TestCase):
         self.assertRegex(url, URL_RE)
         return url
 
+    def prs(self):
+        """A PR refresh that is never started, for a server whose port is all the test reads."""
+        return self.mod.PrRefresh(self.factory.parent, self.factory / "jobs", 60)
+
     def free_ports(self, n):
         """n consecutive ports that are free now, as (first, [sockets holding none])."""
         # each test process starts its scan elsewhere, so two workers don't pick the same ports at once
@@ -121,7 +125,7 @@ class DashboardTest(unittest.TestCase):
         holder = socket.socket()
         self.addCleanup(holder.close)
         holder.bind(("127.0.0.1", first))
-        server = self.mod.bind(first, self.factory)
+        server = self.mod.bind(first, self.factory, self.prs())
         self.addCleanup(server.server_close)
         self.assertEqual(server.server_address[1], first + 1)
 
@@ -136,7 +140,7 @@ class DashboardTest(unittest.TestCase):
             return real(address, handler)
 
         with mock.patch.object(self.mod, "ThreadingHTTPServer", refuse_first):
-            server = self.mod.bind(first, self.factory)
+            server = self.mod.bind(first, self.factory, self.prs())
         self.addCleanup(server.server_close)
         self.assertEqual(server.server_address[1], first + 1)
 
@@ -146,7 +150,7 @@ class DashboardTest(unittest.TestCase):
         holder = socket.socket()
         self.addCleanup(holder.close)
         holder.bind(("127.0.0.1", first + 2))
-        server = self.mod.bind(first + 2, self.factory)
+        server = self.mod.bind(first + 2, self.factory, self.prs())
         self.addCleanup(server.server_close)
         self.assertEqual(server.server_address[1], first)
         more = []
@@ -156,11 +160,11 @@ class DashboardTest(unittest.TestCase):
             self.addCleanup(s.close)
             s.bind(("127.0.0.1", p))
         with self.assertRaises(SystemExit) as cm:
-            self.mod.bind(first, self.factory)
+            self.mod.bind(first, self.factory, self.prs())
         self.assertNotEqual(cm.exception.code, 0)
 
     def test_binds_loopback_only(self):
-        server = self.mod.bind(self.mod.port_for("/x"), self.factory)
+        server = self.mod.bind(self.mod.port_for("/x"), self.factory, self.prs())
         self.addCleanup(server.server_close)
         self.assertEqual(server.server_address[0], "127.0.0.1")
 

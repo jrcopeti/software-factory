@@ -2,6 +2,7 @@
 and its tour page header."""
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -10,9 +11,13 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from unittest import mock
 
 from tests.harness import SOURCE, Env
 from tests.dashboard_page import load
+
+sys.path.insert(0, str(SOURCE / "factory"))
+from lib.board import board
 
 FIXTURES = SOURCE / "tests" / "fixtures" / "dashboard-jobs"
 URL_RE = re.compile(r"^(http://127\.0\.0\.1:\d+)/dashboard\.html$")
@@ -106,6 +111,51 @@ class PrStatusTest(Env):
         self.wait_for(lambda: self.status_of(base, "002-a") == "Conflict", "the first refresh")
         self.assertEqual(self.status_of(base, "001-merged"), None)
         self.assertEqual(self.gh_calls(), [self.VIEW_7])
+
+
+class PrRefreshTest(Env):
+    """PrRefresh itself, started with a short interval, so later passes are seen without the 30-second clamp."""
+
+    def setUp(self):
+        super().setUp()
+        self.fixtures["prs"]["7"] = {"state": "OPEN", "mergeable": "MERGEABLE", "isDraft": False}
+        self.save_fixtures()
+        self.write_job("001-a", stage="review", pr=7)
+        self.jobs_dir = self.repo / "factory" / "jobs"
+        environ = mock.patch.dict(os.environ, self.env)  # the thread's gh is the fake one
+        environ.start()
+        self.addCleanup(environ.stop)
+        self.prs = load().PrRefresh(self.repo, self.jobs_dir, 0.1)
+
+    def wait_for_status(self, status):
+        deadline = time.time() + 15
+        while (shown := board(self.jobs_dir, self.prs.snapshot())["jobs"][0]["pr_status"]) != status:
+            if time.time() > deadline:
+                self.fail(f"timed out waiting for {status}, the card shows {shown}")
+            time.sleep(0.05)
+
+    def test_a_later_pass_shows_the_new_status(self):
+        self.prs.start()
+        self.wait_for_status("Mergeable")
+        self.fixtures["prs"]["7"]["state"] = "MERGED"
+        self.save_fixtures()
+        self.wait_for_status("Merged")
+
+    def test_a_failed_gh_clears_the_last_good_status(self):
+        self.prs.start()
+        self.wait_for_status("Mergeable")
+        self.fixtures["fail"] = [["pr", "view", "7"]]
+        self.save_fixtures()
+        self.wait_for_status(None)
+
+    def test_a_pass_that_raises_leaves_the_thread_running(self):
+        self.jobs_dir.chmod(0)  # pr_numbers can't list the folder, so each pass raises
+        self.addCleanup(self.jobs_dir.chmod, 0o755)
+        self.prs.start()
+        time.sleep(0.5)
+        self.assertEqual(self.gh_calls(), [])
+        self.jobs_dir.chmod(0o755)
+        self.wait_for_status("Mergeable")
 
 
 class TourPageHeaderTest(Env):
