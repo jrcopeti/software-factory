@@ -452,3 +452,8 @@ covered. Step 5a replaces those guards with one design.
   on the `008-approved` card and in its drawer. `DashboardMergeStateTest` is gone.
 - **Fake `gh` sleep:** the fake `gh` takes a `pr_view_sleep` fixture key, so a test can hold a `pr view` call
   without a new script.
+- **Round-1 review:** a `job.json` whose stage is a list or an object no longer stops every refresh pass, and an
+  odd `mergeable` from `gh` reads `Open` instead of dropping the card. `bind` now requires the refresh object. New
+  tests start `PrRefresh` with a short interval and check that a later pass shows a new status, that a failed `gh`
+  clears the last good one, and that a pass that raises leaves the thread running. The browser test also checks
+  the green `Mergeable` chip.
