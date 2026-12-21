@@ -295,3 +295,13 @@ draws it with one request per poll (PR #455).
 - **Measurement.** On the owner's laptop, `board()` took 2.3 ms for the 11 fixture jobs and 98 ms for
   200 generated jobs, each with one round, its gate and seven review files. That is about 5% of a
   2-second poll, so no cache is needed yet.
+- **Review.** The adversarial review showed that a `job.json` holding `NaN`, `Infinity` or a number
+  beyond a float's range (`1e999`) put a bare `NaN` or `Infinity` into `board.json`, which the page's
+  `JSON.parse` rejects, so the whole board failed. `board()` now refuses those numbers as a not-valid-JSON
+  problem line. A second folder whose `id` an earlier folder already has is now a problem line too:
+  the columns carry ids, so it drew one job twice and hid the other. A `job.json` saved with a UTF-8
+  BOM is read, as the old page read it. The mutant review asked for tests that a folder with no
+  `job.json` and a plain file in `jobs/` give no problem line, and for a new browser test that checks
+  the builder and prose badge colours and the totals line. Timed again on a heavily loaded machine,
+  `board()` took the same time on this branch as on main for the 200 jobs, so the guard adds no
+  measurable cost.
