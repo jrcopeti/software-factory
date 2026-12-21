@@ -310,3 +310,6 @@ draws it with one request per poll (PR #455).
   server in the rounds loop. A failure while building one card is now a problem line for that folder
   and no card, a `round` above 100 is refused the same way, and a non-string `issue_url` no longer
   breaks the repo line. The board browser test now runs `agent-browser` with the cleaned git env.
+- **Round-4 review.** A string `cost_usd` such as `"NaN"` or `"1e999"` passed `float()` and put `NaN`
+  into `board.json` again. `card()` now refuses a cost that isn't finite, so it is a problem line, and
+  a test pins the round cap at 100.
