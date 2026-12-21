@@ -158,19 +158,35 @@ class PrRefreshTest(Env):
         self.jobs_dir.chmod(0o755)
         self.wait_for_status("Mergeable")
 
-    def test_stop_waits_for_the_pass_in_flight_and_ends_the_thread(self):
+    def start_a_slow_pass(self, seconds):
+        """Start the refresh and return once a pass is inside a gh call that sleeps `seconds`."""
         self.prs.start()
         self.wait_for_status("Mergeable")
-        self.fixtures["pr_view_sleep"] = 1
+        self.fixtures["pr_view_sleep"] = seconds
         self.save_fixtures()
         before = len(self.gh_calls())
         deadline = time.time() + 15
-        while len(self.gh_calls()) == before:  # a call logged now read the 1 s sleep, so a pass is inside gh
+        while len(self.gh_calls()) == before:  # a call logged now read the sleep, so a pass is inside gh
             if time.time() > deadline:
                 self.fail("timed out waiting for a pass to call gh")
             time.sleep(0.02)
+
+    def test_stop_waits_for_the_pass_in_flight_and_ends_the_thread(self):
+        self.start_a_slow_pass(1)
         ended = self.prs.stop(timeout=5)
         self.assertTrue(ended)
+        self.assertFalse(self.prs.thread.is_alive())
+
+    def test_stop_with_no_timeout_waits_for_the_pass_in_flight(self):
+        self.start_a_slow_pass(1)
+        self.assertTrue(self.prs.stop())  # the call the cleanup makes
+        self.assertFalse(self.prs.thread.is_alive())
+
+    def test_stop_says_false_while_the_pass_in_flight_outlasts_the_timeout(self):
+        self.start_a_slow_pass(2)
+        self.assertFalse(self.prs.stop(timeout=0.2))
+        self.assertTrue(self.prs.thread.is_alive())
+        self.assertTrue(self.prs.stop(timeout=5))  # the pass ends, and with it the thread
         self.assertFalse(self.prs.thread.is_alive())
 
     def test_stop_on_a_refresh_that_never_started_returns_true(self):
