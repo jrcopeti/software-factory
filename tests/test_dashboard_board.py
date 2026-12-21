@@ -6,13 +6,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 from tests.harness import SOURCE
 
 sys.path.insert(0, str(SOURCE / "factory"))
-from lib.board import board
+from lib.board import MAX_ROUNDS, board
 
 FIXTURES = SOURCE / "tests" / "fixtures" / "dashboard-jobs"
 COLUMN_OF = {"intake": "Intake", "needs-info": "Intake", "spec": "Spec", "build": "Build", "prose": "Build",
@@ -305,6 +306,38 @@ class TempBoardTest(unittest.TestCase):
         self.assertEqual(([j["id"] for j in result["jobs"]], result["problems"]), (["001-a", "002-b"], []))
         a = self.entry("001-a")
         self.assertEqual((a["pr"], type(a["pr"]), a["rounds"]), (-3, int, []))
+
+    def test_a_wrongly_typed_field_is_a_problem(self):
+        checked = {"round": 1, "files": {"round-1/checks.md": "GATE: PASS\n"}}
+        for fields in ({"round": "2"}, {"round": 2.5}, {"cost_usd": "abc"}, {"cost_usd": [1]}, {"stage": ["build"]},
+                       {"brain": "x"}, {"brain": {"commit": 7}}, {"intake": [1]},
+                       {"agents": {"reviewers": 3}, **checked}):
+            with self.subTest(fields=fields):
+                shutil.rmtree(self.jobs_dir)
+                self.jobs_dir.mkdir()
+                self.job("095-typed", **fields)
+                self.assertTrue(self.bad_folder_problem("095-typed").startswith(
+                    "Job 095-typed: job.json has a field the board can't use ("))
+
+    def test_a_round_above_the_cap_is_a_problem_and_returns_at_once(self):
+        start = time.monotonic()
+        self.job("095-huge", round=10 ** 15)
+        self.assertEqual(self.bad_folder_problem("095-huge"),
+                         "Job 095-huge: job.json has a field the board can't use (ValueError: round "
+                         f"{10 ** 15} is above {MAX_ROUNDS})")
+        self.assertLess(time.monotonic() - start, 5)
+
+    def test_a_round_at_the_cap_draws_every_round(self):
+        self.job("001-a", round=MAX_ROUNDS)
+        result = board(self.jobs_dir)
+        self.assertEqual(result["problems"], [])
+        self.assertEqual([r["n"] for r in self.entry("001-a")["rounds"]], list(range(1, MAX_ROUNDS + 1)))
+
+    def test_repo_skips_an_issue_url_that_is_not_a_string(self):
+        self.job("001-a", issue_url=5)
+        self.job("002-b", issue_url="https://example.invalid/own/name/issues/2")
+        result = board(self.jobs_dir)
+        self.assertEqual((result["repo"], result["problems"]), ("own/name", []))
 
     def test_job_json_with_a_utf8_bom_is_read(self):
         (self.jobs_dir / "001-bom").mkdir()

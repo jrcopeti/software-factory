@@ -143,6 +143,17 @@ class BoardJsonTest(Env):
         self.assertEqual(len(body["problems"]), 1)
         self.assertIn("002-big", body["problems"][0])
 
+    def test_a_job_json_with_a_wrongly_typed_field_is_one_problem_beside_the_good_job(self):
+        self.write_job("001-good")
+        for name, fields in (("098-text-round", '"round": "2"'), ("099-huge-round", '"round": 1000000000000000')):
+            folder = self.job_dir(name)
+            folder.mkdir(parents=True)
+            (folder / "job.json").write_text(f'{{"id": "{name}", "title": "t", "stage": "build", {fields}}}')
+        status, _, body = self.get(self.serve(), "/board.json")
+        self.assertEqual(status, 200)
+        self.assertEqual([j["id"] for j in body["jobs"]], ["001-good"])
+        self.assertEqual([p.split(":")[0] for p in body["problems"]], ["Job 098-text-round", "Job 099-huge-round"])
+
     def test_answers_with_a_config_that_is_not_json(self):
         (self.repo / "factory" / "config.json").write_text("{not json")
         status, _, body = self.get(self.serve(), "/board.json")
