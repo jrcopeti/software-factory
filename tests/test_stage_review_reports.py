@@ -226,6 +226,19 @@ class TaggedFindingsTest(Env):
             f"VERDICT: PASS\n\n## Where I ran\n- Worktree: .worktrees/{JOB}-adversarial\n"
             "- No test: app.py → only a comment changed\n- No test: README.md → prose\n")
 
+    def test_where_i_ran_with_a_ran_line_indented_one_space_is_accepted(self):
+        self.assert_adversarial_accepted(f"VERDICT: PASS\n\n## Where I ran\n- Worktree: .worktrees/{JOB}-adversarial\n"
+                                         " - Ran: python3 t.py → OK\n")
+
+    def test_where_i_ran_with_a_ran_line_indented_three_spaces_is_accepted(self):
+        self.assert_adversarial_accepted(f"VERDICT: PASS\n\n## Where I ran\n- Worktree: .worktrees/{JOB}-adversarial\n"
+                                         "   - Ran: python3 t.py → OK\n")
+
+    def test_where_i_ran_with_no_colon_after_the_label_is_malformed(self):
+        self.assert_adversarial_malformed(
+            "VERDICT: PASS\n\n## Where I ran\n- Ran the tests, all green\n- No test README.md\n",
+            "no `- Ran:` or `- No test:` line under `## Where I ran`")
+
     def assert_mutant(self, review, reason=None):
         self.write_job(stage="review", round=1, pr=5, owners=OWNERS, branch="test/issue-1-x",
                        agents={"reviewers": {"code": "sonnet", "mutant": "sonnet"}})
@@ -279,6 +292,18 @@ class TaggedFindingsTest(Env):
     def test_mutant_where_i_ran_with_only_no_mutant_lines_is_accepted(self):
         self.assert_mutant(f"VERDICT: PASS\n\n## Where I ran\n- Worktree: .worktrees/{JOB}-mutant\n"
                            "- No mutant: README.md → Markdown gets only the static pass\n")
+
+    def test_mutant_where_i_ran_with_a_ran_line_indented_one_space_is_accepted(self):
+        self.assert_mutant(f"VERDICT: PASS\n\n## Where I ran\n- Worktree: .worktrees/{JOB}-mutant\n"
+                           " - Ran: python3 t.py → OK\n")
+
+    def test_mutant_where_i_ran_with_a_no_mutant_line_indented_three_spaces_is_accepted(self):
+        self.assert_mutant(f"VERDICT: PASS\n\n## Where I ran\n- Worktree: .worktrees/{JOB}-mutant\n"
+                           "   - No mutant: README.md → Markdown\n")
+
+    def test_mutant_where_i_ran_with_no_colon_after_the_label_is_malformed(self):
+        self.assert_mutant("VERDICT: PASS\n\n## Where I ran\n- Ran the tests, all green\n- No mutant README.md\n",
+                           "no `- Ran:` or `- No mutant:` line under `## Where I ran`")
 
     def test_prose_reason_lists_the_prose_files(self):
         self.setup_round(owners={"prose": ["README.md", "docs/agents.md"], "build": ["app.py"]},
