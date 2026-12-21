@@ -81,4 +81,4 @@ class DashboardBoardBrowserTest(Env):
         self.assertEqual(running, 7)  # the six live fixture jobs and 096-blocked
         expected = f"{running} running · ${sum(j['cost'] for j in jobs):.2f} API-equivalent"
         self.open_board()
-        self.assertEqual(self.wait_for(TOTALS, lambda t: t.startswith("7 "), "the totals line"), expected)
+        self.wait_for(TOTALS, lambda t: t == expected, f"the totals line {expected!r}")

@@ -298,6 +298,14 @@ class TempBoardTest(unittest.TestCase):
                          'Job 002-copy: id "001-good" is already used by another job folder')
         self.assertEqual(self.entry("001-good")["title"], "Job 001-good")
 
+    def test_negative_integers_stay_integers_and_the_board_draws(self):
+        self.job("001-a", round=-1, pr=-3)
+        self.job("002-b")
+        result = board(self.jobs_dir)
+        self.assertEqual(([j["id"] for j in result["jobs"]], result["problems"]), (["001-a", "002-b"], []))
+        a = self.entry("001-a")
+        self.assertEqual((a["pr"], type(a["pr"]), a["rounds"]), (-3, int, []))
+
     def test_job_json_with_a_utf8_bom_is_read(self):
         (self.jobs_dir / "001-bom").mkdir()
         (self.jobs_dir / "001-bom" / "job.json").write_bytes(b'\xef\xbb\xbf{"id": "001-bom", "stage": "build"}')
