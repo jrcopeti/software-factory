@@ -305,3 +305,7 @@ was placed after step 8 by hand.
 Checks: `python3 tests/run.py` with `GIT_DIR` set to a temp repo ran 1155 of 1155 tests and left that repo
 unchanged. `tests/same_tests.py origin/main` reports the three caller tests whose bodies changed, and the
 sentinel as missing under its old name and new under its new one.
+
+Review: the mutant reviewer found that `clean_env()` could stop dropping the variables without any test failing,
+since `tests/__init__.py` has already cleared them. A new test in `tests/test_repo_git_env.py` sets `GIT_DIR` and
+`GIT_COMMON_DIR` after import and checks that `clean_env(FOO="1")` drops both and leaves `os.environ` alone.
