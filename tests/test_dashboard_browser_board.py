@@ -1,12 +1,12 @@
 """Open the real dashboard over the fixture jobs and check what it draws from board.json: badge colours and totals."""
 
 import json
-import os
 import shutil
 import subprocess
 import sys
 import time
 
+from tests.git_env import clean_env
 from tests.harness import SOURCE, Env
 
 sys.path.insert(0, str(SOURCE / "factory"))
@@ -39,7 +39,7 @@ class DashboardBoardBrowserTest(Env):
 
     def browse(self, *args):
         res = subprocess.run(["agent-browser", "--session", self.session, *args],
-                             env=os.environ, capture_output=True, text=True, timeout=60)
+                             env=clean_env(), capture_output=True, text=True, timeout=60)
         self.assertEqual(res.returncode, 0, f"agent-browser {' '.join(args)} failed: {res.stdout}{res.stderr}")
         return res.stdout
 
