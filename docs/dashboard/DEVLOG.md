@@ -457,3 +457,6 @@ covered. Step 5a replaces those guards with one design.
   tests start `PrRefresh` with a short interval and check that a later pass shows a new status, that a failed `gh`
   clears the last good one, and that a pass that raises leaves the thread running. The browser test also checks
   the green `Mergeable` chip.
+- **Round-2 review:** `PrRefresh` gets `stop()`, which ends the thread after its pass, and `PrRefreshTest` stops
+  each thread before it restores the environment, so a test thread never runs the real `gh`. `DONE` now comes from
+  the Done column, and `board` and `pr_numbers` share `job_folders`.
