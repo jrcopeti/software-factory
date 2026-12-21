@@ -225,3 +225,39 @@ class DashboardDrawerBrowserTest(Env):
         self.assertEqual(shown["on"], ["spec.md"])
         self.wait_for(DRAWER, lambda d: "094-broken: job.json is not valid JSON" in d["statusText"],
                       "the board's problem line in the status bar")
+
+    def test_the_document_redraws_only_when_the_open_file_changes(self):
+        self.write_job("093-same", stage="build")
+        (self.job_dir("093-same") / "issue.md").write_text("STATUS: READY\n\nThe issue text.\n")
+        spec = self.job_dir("093-same") / "spec.md"
+        spec.write_text("STATUS: READY\n\nThe spec text.\n")
+        self.open_board()
+        self.open_drawer("093-same", lambda d: "The issue text." in d["doc"])
+        self.page("JSON.stringify((window.kept = document.getElementById('d-doc').firstElementChild).tagName)")
+        time.sleep(4.5)  # two more polls with no file change
+        self.assertTrue(self.page("JSON.stringify(window.kept.isConnected)"), "an unchanged file was redrawn")
+        # Both files have the same tone, so only their text tells them apart.
+        self.click('[data-file="spec.md"]')
+        shown = self.wait_for(DRAWER, lambda d: "The spec text." in d["doc"], "the spec's text")
+        self.assertNotIn("The issue text.", shown["doc"])
+        spec.write_text("STATUS: READY\n\nThe spec text.\n\nA line added later.\n")
+        self.wait_for(DRAWER, lambda d: "A line added later." in d["doc"], "the spec's new line")
+
+    def test_opening_a_card_with_no_job_folder_shows_that_card_and_the_error(self):
+        self.write_job("093-first", stage="build")
+        (self.job_dir("093-first") / "spec.md").write_text("STATUS: READY\n\nThe spec of 093-first.\n")
+        # board() takes the card id from job.json, and the endpoint matches folder names.
+        self.write_job("092-other", stage="build", title="The other job")
+        (self.job_dir("092-other") / "spec.md").write_text("STATUS: READY\n\nThe spec of 092-other.\n")
+        self.job_dir("092-other").rename(self.job_dir("092-folder"))
+        self.open_board()
+        self.wait_for(CARDS, lambda cards: "092-other" in cards, "the card whose id is not its folder")
+        self.open_drawer("093-first", lambda d: "The spec of 093-first." in d["doc"])
+        self.browse("press", "Escape")
+        self.click('[data-job="092-other"]')
+        shown = self.wait_for(DRAWER, lambda d: "HTTP 404" in d["doc"], "the 404 note")
+        self.assertTrue(shown["num"].startswith("092-other"), shown["num"])
+        self.assertEqual(self.page("JSON.stringify(document.getElementById('d-title').textContent)"),
+                         "The other job")
+        self.assertEqual(shown["files"], [])
+        self.assertNotIn("093-first", shown["doc"])

@@ -198,6 +198,7 @@ class JobJsonTest(Env):
         base = self.serve()
         for name, path in (("001-a b", "/job/001-a%20b.json"), ("002-café", "/job/002-caf%C3%A9.json")):
             status, _, body = self.get(base, path)
+            self.assertEqual(status, 200, path)
             self.assertEqual((status, body["card"]["id"], body["files"]),
                              (200, name, [{"path": "spec.md", "group": "Job", "tone": "good"}]), path)
 
