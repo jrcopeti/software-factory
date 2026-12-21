@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.git_env import clean_env
+
 REAL = Path(__file__).resolve().parents[1]
 REPO_URL = "https://github.com/jrcopeti/software-factory"
 FAKE_GIT = """#!/bin/bash
@@ -51,8 +53,8 @@ class InstallerTest(unittest.TestCase):
         (tmp / "gitconfig").write_text("")
         (tmp / "xdg").mkdir()
         # keeps the developer's own git config and global ignore file out of every run
-        self.env = {**os.environ, "GIT_CONFIG_GLOBAL": str(tmp / "gitconfig"), "GIT_CONFIG_NOSYSTEM": "1",
-                    "XDG_CONFIG_HOME": str(tmp / "xdg")}
+        self.env = clean_env(GIT_CONFIG_GLOBAL=str(tmp / "gitconfig"), GIT_CONFIG_NOSYSTEM="1",
+                             XDG_CONFIG_HOME=str(tmp / "xdg"))
         subprocess.run(["git", "init", "-q", str(self.target)], check=True, env=self.env)
 
     def set_manifest(self, files):
@@ -424,7 +426,7 @@ class InstallerTest(unittest.TestCase):
         for rel in ("factory/jobs/a/x.txt", ".worktrees/w/y.txt"):
             (self.target / rel).parent.mkdir(parents=True)
             (self.target / rel).write_text("x\n")
-            subprocess.run(["git", "-C", str(self.target), "add", "-f", rel], check=True)
+            subprocess.run(["git", "-C", str(self.target), "add", "-f", rel], check=True, env=self.env)
         before = tree(self.target)
         res = self.run_sf("doctor", self.target)
         self.assertEqual(res.returncode, 1)

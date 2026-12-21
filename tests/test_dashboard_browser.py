@@ -5,7 +5,6 @@ checks those too, not only the uncaught page errors.
 """
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -13,6 +12,7 @@ import sys
 import time
 from pathlib import Path
 
+from tests.git_env import clean_env
 from tests.harness import SOURCE, Env
 
 FIXTURES = SOURCE / "tests" / "fixtures" / "dashboard-jobs"
@@ -75,7 +75,7 @@ class DashboardBrowserTest(Env):
     def browse(self, *args):
         """Run one agent-browser command in this run's session and return its stdout."""
         res = subprocess.run(["agent-browser", "--session", self.session, *args],
-                             env=os.environ, capture_output=True, text=True, timeout=60)
+                             env=clean_env(), capture_output=True, text=True, timeout=60)
         self.assertEqual(res.returncode, 0, f"agent-browser {' '.join(args)} failed: {res.stdout}{res.stderr}")
         return res.stdout
 
@@ -84,7 +84,7 @@ class DashboardBrowserTest(Env):
         deadline = time.time() + 20
         while True:
             res = subprocess.run(["agent-browser", "--session", self.session, "click", selector],
-                                 env=os.environ, capture_output=True, text=True, timeout=60)
+                                 env=clean_env(), capture_output=True, text=True, timeout=60)
             if res.returncode == 0:
                 return
             out = res.stdout + res.stderr  # "is not visible" while the drawer slides, "is covered by" while it is open
