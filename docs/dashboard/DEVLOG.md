@@ -259,3 +259,39 @@ Step 4 serves it.
   Before, one bad byte made the whole file read as empty. A review file like that still reads as
   `invalid`, because the factory's own verdict reader can't read it. New tests put a folder where a
   `checks.md`, badge or resolver file belongs.
+
+## 2026-12-21: Step 4, the board comes from the server (#427)
+
+The dashboard server answers `GET /board.json` with `board()` for its `jobs/` folder, and the page
+draws it with one request per poll (PR #455).
+
+- **The route.** `factory/lib/dashboard_server.py` imports `board` and answers `GET /board.json` the
+  way it answers `/pr-state/<n>`: 200, `application/json` and a `Content-Length`. `HEAD /board.json`
+  gets the same headers with no body. It reads no config key, so the server still answers with a
+  missing or broken `config.json`.
+- **Bad job folders.** `board()` used to raise on one bad `job.json`. Now it lists every job folder
+  and reads `job.json` inside a guard. A folder with no `job.json` is still skipped. A file that can't
+  be read (a folder with mode `000`, say), isn't valid JSON or UTF-8 (deep nesting too), or whose top
+  level isn't an object gives one `problems` line that names the folder and the reason, and no entry.
+  The other jobs are still returned.
+- **The page.** `main.js` fetches `board.json` and keeps the board's `jobs` for the drawer. It sets
+  the repo line from the board's `repo`. `board.js` draws columns, cards, round rows, badges,
+  resolver rows, the brain line, the banner and the totals from the board alone. The loader, the
+  round verdicts and their cache, the resolver lines, the column table, the live stages and the
+  verdict rules are gone from `load.js` and `board.js`. PR state still comes from `/pr-state/<n>`,
+  and the drawer still lists files from the directory listing. Its header now reads `cost` and the
+  length of `rounds`. On the fixture jobs, the board's HTML is the same as before.
+- **Problems turn the bar red.** With a broken `job.json` the poll no longer fails, so a non-empty
+  `problems` now puts the status bar in its error state with the problem lines. The banner still
+  lists them, and every good card still draws. This also applies to a job with an unknown stage.
+- **Polling.** `setInterval` is gone. Each poll schedules the next one 2000 ms after it ends, success
+  or failure, so two polls never overlap.
+- **Tests.** `tests/test_dashboard.py` lost the pins on rules that moved to Python: the brain line,
+  the build column and live stages, the builder, prose and resolver badge rules and the fetches of
+  their files. It gained a check that `main.js` has no `setInterval`. New server tests cover the
+  fixture jobs, a broken `job.json` beside a good job, a `config.json` that isn't JSON and `HEAD`. New
+  board tests cover invalid JSON, a JSON array and a mode-`000` folder. The browser test is
+  unchanged and passes.
+- **Measurement.** On the owner's laptop, `board()` took 2.3 ms for the 11 fixture jobs and 98 ms for
+  200 generated jobs, each with one round, its gate and seven review files. That is about 5% of a
+  2-second poll, so no cache is needed yet.
