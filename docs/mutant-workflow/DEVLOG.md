@@ -448,3 +448,22 @@ What the tests prove: for both reviewers, `job next` moves a review with only bu
 a rewrite prompt naming the bulleted forms to a review whose only lines are bare, a `*` bullet, or a fenced `- Ran:`
 line. A `+` bullet, a numbered line and `-Ran:` with no space are refused too. The agent tests pin each brief's three
 layout lines and the rule wording. With the old regex put back, five of the new stage tests fail.
+
+## 2026-12-21: step 7b planned, helper files stay in the scratch worktree
+
+Added step 7b. In one factory session, two mutant reviewers ran at once for different jobs (DSB-4 and TST-8a). Each
+had its own scratch worktree, but both saved a helper script in the session's shared scratch folder, which neither
+brief mentions, and one overwrote the other's. That time the first reviewer's results were already recorded, so
+nothing was lost, but a helper overwritten mid-run could give a wrong verdict with no sign of it.
+
+Decisions from the add-step round: the fix is one rule in the mutant and adversarial briefs only, since they are the
+agents that write helper files and run in parallel across jobs. Helper files go in the scratch worktree's own git folder
+(`rev-parse --absolute-git-dir`, then `scratch/`): it is per job and lens, `git status` doesn't list it, so the mutant
+brief's clean-tree check still holds, no project's test runner collects from it, and `git worktree remove --force`
+deletes it. The review file stays in the job folder. The rule names a temp or scratchpad folder outside the worktree as forbidden, because the
+agents picked that folder themselves. It is a follow-up to 7a and runs after it, since both edit the same paragraph
+of both briefs. `.claude/*` escalates, so the owner merges it.
+
+The plan review moved the folder: the round chose the worktree root, but an untracked helper there would make the
+mutant brief's `git status` clean check fail, a pytest or jest project could collect a helper named like a test, and
+"every output file" could send the review file into the worktree. The git folder avoids all three.
