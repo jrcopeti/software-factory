@@ -39,7 +39,7 @@ The factory builds every open issue with the queue label, as many at once as `co
 factory/bin/dashboard
 ```
 
-It prints the URL to open; each project gets its own port, so several dashboards can run at once. The installed version from `factory/installed.json` shows under the logo, and nothing shows when there is no such file. Cards turn green when a PR is ready
+It prints the URL to open; each project gets its own port, so several dashboards can run at once. The installed version from `factory/installed.json` shows under the logo, and nothing shows when there is no such file. The server works out every card, and about every two seconds the page fetches one `board.json` from it and draws it. A job folder whose `job.json` can't be read shows as a problem (a red status bar and a banner line), and the other cards still draw. Cards turn green when a PR is ready
 for you, and red when it needs your call. An Owner card reads the PR's live state: the hint shows a green `Merge`
 or a red `Conflict`, and the `approved` flag reads `MERGE IT` or `CONFLICT` to match. The drawer shows the same chip.
 The dashboard asks `gh` for that state and caches it for `dashboard.pr_state_cache_seconds`. The Build column also shows jobs in `prose`.
