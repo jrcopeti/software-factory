@@ -72,6 +72,9 @@ under Upgrading. Each entry links to the pull request that made it.
   `docs/*/PLAN.md`, then write a Summary in every row, because `sync-issues.py` refuses a plan until each row has one. A
   Summary is one plain paragraph of 15 to 30 words, counted by splitting on whitespace
   ([#411](https://github.com/jrcopeti/software-factory/pull/411)).
+- After updating, an adversarial or mutant review whose `## Where I ran` has only bare lines, from any round, counts
+  as malformed. In `review` that reviewer gets a rewrite prompt, and in a later round it runs again, so finish or
+  reject jobs in flight before you update ([#454](https://github.com/jrcopeti/software-factory/pull/454)).
 
 ### Added
 
@@ -115,6 +118,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The adversarial and mutant reviews list where they ran as bullets, `- Worktree:` first, then `- Ran:` and
+  `- No test:` or `- No mutant:` lines. `job` refuses a bare line
+  ([#454](https://github.com/jrcopeti/software-factory/pull/454)).
 - The dashboard is now `factory/dashboard.html` plus a CSS file and ES modules in `factory/dashboard/`, and
   `software-factory update` installs them ([#440](https://github.com/jrcopeti/software-factory/pull/440)).
 - This repo's `factory/config.json` routes `mutant` under every risk, on the model of the other reviewers of each,
