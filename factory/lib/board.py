@@ -17,6 +17,7 @@ COLUMNS = [
     {"label": "Owner", "who": "you merge or give feedback", "stages": ["approved", "needs-human"], "cls": "human"},
     {"label": "Done", "who": "merged · rejected", "stages": ["merged", "rejected"], "cls": "merged-col"},
 ]
+DONE = {"merged", "rejected"}
 LIVE = {"intake", "spec", "build", "prose", "gate", "review", "approve"}
 OWNER = {"approved", "needs-human"}
 # The stages where job.reviews holds the current round's pick.
@@ -31,10 +32,11 @@ ROUND_ORDER = ["checks", "review-code", "review-spec", "review-adversarial", "re
                "review-ux", "review-ui"]
 
 
-def board(jobs_dir):
+def board(jobs_dir, answers=None):
     """The repo line, the problems, the seven columns with their job ids newest first, and one entry per job.
     A folder whose job.json can't be read, parsed or isn't an object, whose id an earlier folder has, or whose
-    fields the card can't use, is one problem line and no entry."""
+    fields the card can't use, is one problem line and no entry. `answers` maps a PR number to its last
+    `gh pr view` answer."""
     folders = sorted(d for d in jobs_dir.iterdir() if d.is_dir()) if jobs_dir.is_dir() else []
     columns = [{**c, "stages": list(c["stages"]), "jobs": []} for c in COLUMNS]
     problems, jobs = [], []
@@ -48,7 +50,7 @@ def board(jobs_dir):
             problems.append(f'Job {folder.name}: id "{job.get("id")}" is already used by another job folder')
             continue
         try:
-            entry = card(folder, job)
+            entry = card(folder, job, answers)
         except Exception as err:
             problems.append(f"Job {folder.name}: job.json has a field the board can't use "
                             f"({type(err).__name__}: {err})")
@@ -78,21 +80,52 @@ def read_job(folder):
     return job, None
 
 
-def job_files(jobs_dir, job_id):
+def job_files(jobs_dir, job_id, answers=None):
     """The drawer's data for one job: its card, None when the board can't draw one, and its .md files in the
-    drawer's order. None when job_id is not the name of a folder in jobs_dir."""
+    drawer's order. None when job_id is not the name of a folder in jobs_dir. `answers` is as for board()."""
     folders = jobs_dir.iterdir() if jobs_dir.is_dir() else []
     folder = next((d for d in folders if d.name == job_id and d.is_dir()), None)
     if folder is None:
         return None
     job, _ = read_job(folder)
     try:
-        entry = card(folder, job) if job is not None else None
+        entry = card(folder, job, answers) if job is not None else None
     except Exception:
         entry = None
     files = [{"path": p, "group": file_group(p), "tone": tone(line_of(folder / p))}
              for p in sorted(md_files(folder), key=file_rank)]
     return {"card": entry, "files": files}
+
+
+def pr_status(answer):
+    """A `gh pr view --json state,mergeable,isDraft` answer as one word, or None for no answer or an unknown state."""
+    if not isinstance(answer, dict):
+        return None
+    state = answer.get("state")
+    if state == "MERGED":
+        return "Merged"
+    if state == "CLOSED":
+        return "Closed"
+    if state != "OPEN":
+        return None
+    if answer.get("isDraft") is True:
+        return "Draft"
+    return {"MERGEABLE": "Mergeable", "CONFLICTING": "Conflict"}.get(answer.get("mergeable"), "Open")
+
+
+def open_pr(job):
+    """The job's PR number when it is a positive int and the job is not in Done, else None."""
+    pr = job.get("pr")
+    if type(pr) is int and pr > 0 and job.get("stage") not in DONE:
+        return pr
+    return None
+
+
+def pr_numbers(jobs_dir):
+    """The PR numbers of the jobs outside Done whose job.json reads as an object and whose pr is a positive int."""
+    folders = sorted(d for d in jobs_dir.iterdir() if d.is_dir()) if jobs_dir.is_dir() else []
+    jobs = (read_job(folder)[0] for folder in folders)
+    return [pr for job in jobs if job is not None and (pr := open_pr(job)) is not None]
 
 
 def md_files(folder):
@@ -145,8 +178,9 @@ def no_constant(name):
     raise ValueError(f"{name} is not a JSON number")
 
 
-def card(folder, job):
+def card(folder, job, answers=None):
     stage = job.get("stage")
+    pr = open_pr(job)
     brain = job.get("brain") or {}
     last = job.get("round") or 0
     if last > MAX_ROUNDS:
@@ -167,6 +201,7 @@ def card(folder, job):
         "prose": stage_badge(folder, stage, "prose", "prose"),
         "rounds": [round_entry(folder, job, n) for n in range(1, last + 1)],
         "resolvers": resolver_entries(folder, job),
+        "pr_status": pr_status((answers or {}).get(pr)) if pr is not None else None,
     }
 
 

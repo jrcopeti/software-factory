@@ -6,7 +6,8 @@ Usage: dashboard [<project-path>]
 Serves `factory/` with `http.server` on 127.0.0.1 only. `GET /board.json` answers with the board,
 every card worked out from `jobs/`. `GET /job/<id>.json` answers with one job's card and its `.md`
 files in the drawer's order, each with its group and tone; an id that is not a folder name in `jobs/` gets 404.
-`GET /pr-state/<n>` answers with a PR's `state` and `mergeable` from `gh pr view`, cached per PR. Tour pages, `jobs/<id>/pr-tour/<name>.html`,
+The board carries each open PR's status, refreshed from `gh pr view` in the background every
+`dashboard.pr_state_cache_seconds`, so no request waits on `gh`. Tour pages, `jobs/<id>/pr-tour/<name>.html`,
 are served with `Content-Security-Policy: sandbox allow-scripts`: their content comes from the PR's
 diff, so their scripts must not run on the dashboard's origin. The port is 8000 + (sha256 of the main worktree's path) % 1000, so a
 job worktree gets the same port as the main checkout. A taken port moves to the next one,
@@ -18,14 +19,16 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # factory/, for the lib package
-from lib.dashboard_server import FACTORY, HOST, PrStates, bind, die, main_worktree, port_for, read_cache_seconds
+from lib.dashboard_server import FACTORY, HOST, PrRefresh, bind, die, main_worktree, port_for, read_cache_seconds
 
 
 def main(argv):
     if len(argv) > 1:
         die("usage: dashboard [<project-path>]")
     project = main_worktree(argv[0] if argv else FACTORY)
-    server = bind(port_for(project), FACTORY, PrStates(project, read_cache_seconds()))
+    prs = PrRefresh(project, FACTORY / "jobs", read_cache_seconds())
+    prs.start()
+    server = bind(port_for(project), FACTORY, prs)
     print(f"http://{HOST}:{server.server_address[1]}/dashboard.html", flush=True)
     try:
         server.serve_forever()

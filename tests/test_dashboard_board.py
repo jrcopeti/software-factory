@@ -14,7 +14,7 @@ from tests.harness import SOURCE
 
 sys.path.insert(0, str(SOURCE / "factory"))
 from lib.board import MAX_ROUNDS, board
-from lib.board import job_files
+from lib.board import job_files, pr_numbers, pr_status
 
 FIXTURES = SOURCE / "tests" / "fixtures" / "dashboard-jobs"
 COLUMN_OF = {"intake": "Intake", "needs-info": "Intake", "spec": "Spec", "build": "Build", "prose": "Build",
@@ -429,6 +429,72 @@ class TempBoardTest(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertFalse((self.factory / "config.json").exists())
         self.assertEqual([j["column"] for j in json.loads(out.stdout)["jobs"]], ["Review"])
+
+
+class PrStatusTest(unittest.TestCase):
+    """pr_status() and pr_numbers(), and the pr_status board() puts on each card."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.jobs_dir = Path(tmp.name) / "jobs"
+
+    def job(self, id, stage, pr):
+        (self.jobs_dir / id).mkdir(parents=True)
+        (self.jobs_dir / id / "job.json").write_text(json.dumps({"id": id, "title": id, "stage": stage, "pr": pr}))
+
+    def test_each_gh_answer_gives_its_word(self):
+        for answer, word in [
+            ({"state": "OPEN", "mergeable": "MERGEABLE", "isDraft": True}, "Draft"),
+            ({"state": "OPEN", "mergeable": "UNKNOWN", "isDraft": False}, "Open"),
+            ({"state": "OPEN", "mergeable": "MERGEABLE", "isDraft": False}, "Mergeable"),
+            ({"state": "OPEN", "mergeable": "CONFLICTING", "isDraft": False}, "Conflict"),
+            ({"state": "MERGED", "mergeable": "UNKNOWN", "isDraft": False}, "Merged"),
+            ({"state": "CLOSED", "mergeable": "UNKNOWN", "isDraft": False}, "Closed"),
+            (None, None),
+        ]:
+            with self.subTest(answer=answer):
+                self.assertEqual(pr_status(answer), word)
+
+    def test_an_open_draft_that_conflicts_is_a_draft(self):
+        self.assertEqual(pr_status({"state": "OPEN", "mergeable": "CONFLICTING", "isDraft": True}), "Draft")
+
+    def test_an_answer_with_no_known_state_gives_none(self):
+        for answer in ([], "OPEN", {}, {"state": "DRAFT", "mergeable": "MERGEABLE", "isDraft": False}):
+            with self.subTest(answer=answer):
+                self.assertIsNone(pr_status(answer))
+
+    def test_pr_numbers_skips_done_jobs_and_a_pr_that_is_not_a_positive_int(self):
+        self.job("001-open", "review", 1)
+        self.job("002-approved", "approved", 2)
+        self.job("003-merged", "merged", 3)
+        self.job("004-rejected", "rejected", 4)
+        self.job("005-string", "review", "5")
+        self.job("006-bool", "review", True)
+        self.job("007-zero", "review", 0)
+        self.job("008-negative", "review", -8)
+        self.job("009-float", "review", 9.0)
+        self.job("010-none", "build", None)
+        (self.jobs_dir / "011-list").mkdir()
+        (self.jobs_dir / "011-list" / "job.json").write_text("[11]")
+        self.assertEqual(sorted(pr_numbers(self.jobs_dir)), [1, 2])
+        self.assertEqual(pr_numbers(self.jobs_dir / "missing"), [])
+
+    def test_board_puts_the_status_on_an_open_job_and_none_on_a_merged_one(self):
+        self.job("001-open", "approved", 1)
+        self.job("002-merged", "merged", 2)
+        conflict = {"state": "OPEN", "mergeable": "CONFLICTING", "isDraft": False}
+        answers = {1: conflict, 2: conflict}
+        cards = {j["id"]: j for j in board(self.jobs_dir, answers)["jobs"]}
+        self.assertEqual((cards["001-open"]["pr_status"], cards["002-merged"]["pr_status"]), ("Conflict", None))
+        self.assertEqual(job_files(self.jobs_dir, "001-open", answers)["card"]["pr_status"], "Conflict")
+        self.assertEqual(job_files(self.jobs_dir, "002-merged", answers)["card"]["pr_status"], None)
+
+    def test_without_answers_every_card_has_no_status(self):
+        self.job("001-open", "approved", 1)
+        self.assertIsNone(board(self.jobs_dir)["jobs"][0]["pr_status"])
+        self.assertIsNone(job_files(self.jobs_dir, "001-open")["card"]["pr_status"])
+        self.assertIsNone(board(self.jobs_dir, {})["jobs"][0]["pr_status"])
 
 
 class JobFilesTest(unittest.TestCase):

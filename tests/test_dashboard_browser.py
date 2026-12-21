@@ -195,6 +195,26 @@ class DashboardBrowserTest(Env):
         self.assertEqual(shown["note"], "")
         self.assertNotIn("error", shown["status"].split())
 
+    def test_the_card_and_the_drawer_show_the_same_pr_status_chip(self):
+        if not shutil.which("agent-browser"):
+            self.fail(MISSING)
+        self.fixtures["prs"]["8"] = {"state": "OPEN", "mergeable": "CONFLICTING", "isDraft": False}
+        self.save_fixtures()
+        self.browse("open", self.serve())
+        card = ("JSON.stringify({chips: [...document.querySelectorAll('[data-job=\"008-approved\"] .links .pr-status')]"
+                ".map(c => [c.textContent, c.className]),"
+                " flag: document.querySelector('[data-job=\"008-approved\"] .card-top .flag').outerHTML,"
+                " hint: document.querySelector('[data-job=\"008-approved\"] .hint').textContent})")
+        shown = self.wait_for(card, lambda c: c["chips"], "the PR status chip on 008-approved")
+        self.assertEqual(shown["chips"], [["Conflict", "chip pr-status bad"]])
+        self.assertEqual(shown["flag"], '<span class="flag approved">MERGE IT</span>')
+        self.assertIn("Review PR #8 on GitHub", shown["hint"])
+
+        self.click('[data-job="008-approved"]')
+        drawer = "JSON.stringify([...document.querySelectorAll('#d-links .pr-status')].map(c => c.textContent))"
+        self.wait_for(DRAWER, lambda d: d["num"].startswith("008-approved"), "the drawer of 008-approved")
+        self.assertEqual(self.wait_for(drawer, lambda chips: chips, "the PR status chip in the drawer"), ["Conflict"])
+
     def test_a_capitalised_id_shows_a_card_and_opens_its_drawer(self):
         if not shutil.which("agent-browser"):
             self.fail(MISSING)
