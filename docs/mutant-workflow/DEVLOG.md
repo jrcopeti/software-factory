@@ -436,3 +436,15 @@ The plan review found two gaps, both fixed in the row. `review_problem` also jud
 round picks its reviewers, so a bare-line review from round 1 reruns its reviewer in round 2: the Upgrading line and
 the owner note now say "any round", not only jobs in `review`. And the clean-run rule in `reviewer-mutant.md` asks
 for a bare `No mutant:` line outside the layout block, so the briefs task and a grep check now cover it.
+
+## 2026-12-21: step 9, Where I ran as bullets (#454)
+
+Built: both briefs' layout blocks write `## Where I ran` as `- Worktree:`, `- Ran:` and `- No test:` or
+`- No mutant:` lines, and the rules say each line starts with exactly `- `. The mutant clean-run rule asks for a
+`- No mutant:` line. `review_problem` now matches `- Ran:` or the reviewer's other bullet form after up to three
+spaces, and its message names the bulleted forms. The shared test review strings use bullets.
+
+What the tests prove: for both reviewers, `job next` moves a review with only bulleted lines on to approve, and gives
+a rewrite prompt naming the bulleted forms to a review whose only lines are bare, a `*` bullet, or a fenced `- Ran:`
+line. A `+` bullet, a numbered line and `-Ran:` with no space are refused too. The agent tests pin each brief's three
+layout lines and the rule wording. With the old regex put back, five of the new stage tests fail.

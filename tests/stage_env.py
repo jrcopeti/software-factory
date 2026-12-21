@@ -14,7 +14,7 @@ NO_OWNERS = f"{JOB} has no owners in job.json: it was specced before step 34, so
 PROSE_OWNERS = {"prose": ["README.md"], "build": ["app.py"]}
 PROSE_ONLY = {"prose": ["README.md"], "build": []}
 GATE = f"factory/bin/gate {JOB}"
-WHERE_I_RAN = f"\n## Where I ran\n.worktrees/{JOB}-adversarial\nRan: python3 -m unittest → OK\n"
+WHERE_I_RAN = f"\n## Where I ran\n- Worktree: .worktrees/{JOB}-adversarial\n- Ran: python3 -m unittest → OK\n"
 ADVERSARIAL_PASS = "VERDICT: PASS\n" + WHERE_I_RAN
 
 

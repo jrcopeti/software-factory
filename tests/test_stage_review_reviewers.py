@@ -13,7 +13,7 @@ CODE_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n"
 MUTANT_ROUTED = {"reviewers": {"code": "sonnet", "spec": "sonnet", "mutant": "sonnet"}}
 EVERY_WITH_MUTANT = "reviewer-code, reviewer-spec, reviewer-mutant"
 TESTED_OWNERS = {"prose": ["README.md"], "build": ["app.py", "tests/test_app.py"]}
-MUTANT_RAN = f"\n## Where I ran\n.worktrees/{JOB}-mutant\nRan: python3 -m unittest → OK\n"
+MUTANT_RAN = f"\n## Where I ran\n- Worktree: .worktrees/{JOB}-mutant\n- Ran: python3 -m unittest → OK\n"
 MUTANT_PASS = "VERDICT: PASS\n" + MUTANT_RAN
 MUTANT_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] [SURVIVED] app.py:1 x = 1 → x = 0\n" + MUTANT_RAN
 
