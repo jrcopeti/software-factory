@@ -305,3 +305,8 @@ draws it with one request per poll (PR #455).
   the builder and prose badge colours and the totals line. Timed again on a heavily loaded machine,
   `board()` took the same time on this branch as on main for the 200 jobs, so the guard adds no
   measurable cost.
+- **Owner feedback.** A `job.json` that parsed but had a wrongly typed field (a string `round`, a
+  non-numeric `cost_usd`) still made the request fail with no answer, and a huge `round` hung the
+  server in the rounds loop. A failure while building one card is now a problem line for that folder
+  and no card, a `round` above 100 is refused the same way, and a non-string `issue_url` no longer
+  breaks the repo line. The board browser test now runs `agent-browser` with the cleaned git env.
