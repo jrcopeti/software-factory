@@ -2,7 +2,9 @@
 
 import json
 import math
+import os
 import re
+from pathlib import Path
 
 from lib.reports import first_line, reviewers, round_reviewers, verdict
 
@@ -24,6 +26,9 @@ FIELDS = ("id", "title", "stage", "issue", "issue_url", "pr", "pr_url", "started
 ISSUE_URL = re.compile(r"^https://[^/]+/([^/]+/[^/]+)/issues/")
 # The most rounds one card reads; a job.json with a higher round is a problem line, so a huge one can't hang a poll.
 MAX_ROUNDS = 100
+ORDER = ["issue.md", "intake.md", "spec.md", "build.md", "prose.md", "decision.md", "rejection.md"]
+ROUND_ORDER = ["checks", "review-code", "review-spec", "review-adversarial", "review-mutant", "review-security",
+               "review-ux", "review-ui"]
 
 
 def board(jobs_dir):
@@ -34,19 +39,10 @@ def board(jobs_dir):
     columns = [{**c, "stages": list(c["stages"]), "jobs": []} for c in COLUMNS]
     problems, jobs = [], []
     for folder in folders:
-        try:
-            job = json.loads((folder / "job.json").read_text(encoding="utf-8-sig"),
-                             parse_int=number, parse_float=number, parse_constant=no_constant)
-        except FileNotFoundError:
-            continue
-        except OSError as err:
-            problems.append(f"Job {folder.name}: job.json can't be read ({err.strerror or err})")
-            continue
-        except (ValueError, RecursionError) as err:
-            problems.append(f"Job {folder.name}: job.json is not valid JSON ({err})")
-            continue
-        if not isinstance(job, dict):
-            problems.append(f"Job {folder.name}: job.json is not a JSON object")
+        job, problem = read_job(folder)
+        if problem:
+            problems.append(problem)
+        if job is None:
             continue
         if job.get("id") in [j["id"] for j in jobs]:
             problems.append(f'Job {folder.name}: id "{job.get("id")}" is already used by another job folder')
@@ -64,6 +60,78 @@ def board(jobs_dir):
             problems.append(f'Job {entry["id"]} has unknown stage "{entry["stage"]}"')
         jobs.append(entry)
     return {"repo": repo(jobs_dir, jobs), "problems": problems, "columns": columns, "jobs": jobs}
+
+
+def read_job(folder):
+    """A folder's job.json as (job, None), or (None, its problem line); (None, None) when it has no job.json."""
+    try:
+        job = json.loads((folder / "job.json").read_text(encoding="utf-8-sig"),
+                         parse_int=number, parse_float=number, parse_constant=no_constant)
+    except FileNotFoundError:
+        return None, None
+    except OSError as err:
+        return None, f"Job {folder.name}: job.json can't be read ({err.strerror or err})"
+    except (ValueError, RecursionError) as err:
+        return None, f"Job {folder.name}: job.json is not valid JSON ({err})"
+    if not isinstance(job, dict):
+        return None, f"Job {folder.name}: job.json is not a JSON object"
+    return job, None
+
+
+def job_files(jobs_dir, job_id):
+    """The drawer's data for one job: its card, None when the board can't draw one, and its .md files in the
+    drawer's order. None when job_id is not the name of a folder in jobs_dir."""
+    folders = jobs_dir.iterdir() if jobs_dir.is_dir() else []
+    folder = next((d for d in folders if d.name == job_id and d.is_dir()), None)
+    if folder is None:
+        return None
+    job, _ = read_job(folder)
+    try:
+        entry = card(folder, job) if job is not None else None
+    except Exception:
+        entry = None
+    files = [{"path": p, "group": file_group(p), "tone": tone(line_of(folder / p))}
+             for p in sorted(md_files(folder), key=file_rank)]
+    return {"card": entry, "files": files}
+
+
+def md_files(folder):
+    """Every .md file under the folder, as a path relative to it with / separators; symlinked folders not followed."""
+    return [Path(root, name).relative_to(folder).as_posix()
+            for root, _, names in os.walk(folder) for name in names if name.endswith(".md")]
+
+
+def file_rank(path):
+    """Stage files in ORDER, each decision-<r>.md just before decision.md, then the other top-level files, then the
+    round files by round and ROUND_ORDER, ties by path."""
+    if path in ORDER:
+        return 0, ORDER.index(path), path
+    m = re.fullmatch(r"decision-([0-9]+)\.md", path)
+    if m:
+        return 0, ORDER.index("decision.md") - 1 / (int(m.group(1)) + 1), path
+    m = re.fullmatch(r"round-([0-9]+)/(.+)\.md", path)
+    if m:
+        name = m.group(2)
+        return 2, int(m.group(1)) * 10 + (ROUND_ORDER.index(name) if name in ROUND_ORDER else -1), path
+    return 1, 0, path  # intake-<k>.md, feedback-<k>.md, resolver-<k>.md
+
+
+def file_group(path):
+    """Job for a top-level file, else its first folder, with round-<n> read as Round <n>."""
+    return re.sub(r"^round-", "Round ", path.split("/")[0]) if "/" in path else "Job"
+
+
+def tone(line):
+    """The colour of a file's first line: good, warn, stop or None."""
+    line = line or ""
+    if re.fullmatch(r"VERDICT:\s*PASS|GATE:\s*PASS|APPROVE|STATUS:\s*READY|DECISION:\s*ACCEPT|RESOLVED \S+", line):
+        return "good"
+    if re.fullmatch(r"VERDICT:\s*CHANGES|DECISION:\s*NEEDS-INFO", line):
+        return "warn"
+    if line.startswith("BLOCKED:") or re.fullmatch(
+            r"ESCALATE|REJECTED|STATUS:\s*BLOCKED|GATE:\s*FAIL|DECISION:\s*REJECT", line):
+        return "stop"
+    return None
 
 
 def number(text):

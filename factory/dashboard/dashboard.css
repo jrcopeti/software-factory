@@ -179,7 +179,7 @@
   .open .scrim { opacity: 1; pointer-events: auto; }
   .open .drawer { transform: none; }
   .d-head { padding: 20px 24px 16px; border-bottom: 1px solid var(--line); position: relative; }
-  .d-head .num { font-size: 12px; }
+  .d-head .num { font-size: 12px; margin-right: 40px; }
   .d-head h3 { margin: 4px 40px 6px 0; font-size: 16px; font-weight: 600; line-height: 1.35; }
   .close {
     position: absolute; top: 16px; right: 16px; width: 32px; height: 32px;

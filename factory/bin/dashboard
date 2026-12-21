@@ -4,7 +4,8 @@
 Usage: dashboard [<project-path>]
 
 Serves `factory/` with `http.server` on 127.0.0.1 only. `GET /board.json` answers with the board,
-every card worked out from `jobs/`, and the drawer still reads the `jobs/` directory listing.
+every card worked out from `jobs/`. `GET /job/<id>.json` answers with one job's card and its `.md`
+files in the drawer's order, each with its group and tone; an id that is not a folder name in `jobs/` gets 404.
 `GET /pr-state/<n>` answers with a PR's `state` and `mergeable` from `gh pr view`, cached per PR. Tour pages, `jobs/<id>/pr-tour/<name>.html`,
 are served with `Content-Security-Policy: sandbox allow-scripts`: their content comes from the PR's
 diff, so their scripts must not run on the dashboard's origin. The port is 8000 + (sha256 of the main worktree's path) % 1000, so a

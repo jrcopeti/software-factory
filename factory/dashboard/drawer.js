@@ -1,33 +1,14 @@
-import { fetchText, prState, listFiles, tours, findTour } from './load.js'
+import { fetchText, prState, tours, findTour } from './load.js'
 import { $, esc, elapsed, link, links, mergeTone } from './board.js'
-import { markdown, tone } from './markdown.js'
+import { markdown } from './markdown.js'
 import { jobs } from './main.js'
 
 export let openJobId = null
 let openPath = null
 let openText = null
-
-const ORDER = ['issue.md', 'intake.md', 'spec.md', 'build.md', 'prose.md', 'decision.md', 'rejection.md']
-const ROUND_ORDER = ['checks', 'review-code', 'review-spec', 'review-adversarial', 'review-mutant', 'review-security', 'review-ux', 'review-ui']
-
-function fileRank(path) {
-  if (ORDER.includes(path)) return [0, ORDER.indexOf(path), path]
-  const decision = path.match(/^decision-(\d+)\.md$/)
-  // decision-<r>.md: in decision.md's slot, lowest round first, and before an older job's decision.md
-  if (decision) return [0, ORDER.indexOf('decision.md') - 1 / (Number(decision[1]) + 1), path]
-  const round = path.match(/^round-(\d+)\/(.+)\.md$/)
-  if (round) return [2, Number(round[1]) * 10 + ROUND_ORDER.indexOf(round[2]), path]
-  return [1, 0, path] // intake-<k>.md, feedback-<k>.md, resolver-<k>.md
-}
-
-function sortFiles(files) {
-  return files.sort((a, b) => {
-    const [x, y] = [fileRank(a), fileRank(b)]
-    return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2])
-  })
-}
-
-const firstLines = new Map()
+let openTone = null
+// The job whose files the drawer shows, so a 404 can tell a job that went away from one never drawn.
+let drawnJobId = null
 
 // The last merge chip per job, so a poll tick redraws it instead of blinking it away.
 const drawerChips = new Map()
@@ -37,13 +18,23 @@ function drawerLinks(job) {
   return links(job) + (tour ? link(tour, 'PR tour') : '') + (drawerChips.get(job.id) || '')
 }
 
+function drawHeader(card) {
+  $('d-num').textContent = `${card.id} · ${card.stage}${card.rounds.length ? ` · round ${card.rounds.length}` : ''} · $${Number(card.cost).toFixed(2)} · ${elapsed(card)}`
+  $('d-times').textContent = `Started ${new Date(card.started).toLocaleString()}${card.ended ? ` · Ended ${new Date(card.ended).toLocaleString()}` : ''}`
+  $('d-title').textContent = card.title
+  $('d-links').innerHTML = drawerLinks(card)
+}
+
 export async function refreshDrawer() {
-  const job = jobs.find((j) => j.id === openJobId)
-  if (!job) return
-  $('d-num').textContent = `${job.id} · ${job.stage}${job.rounds.length ? ` · round ${job.rounds.length}` : ''} · $${Number(job.cost).toFixed(2)} · ${elapsed(job)}`
-  $('d-title').textContent = job.title
-  $('d-links').innerHTML = drawerLinks(job)
-  findTour(job).then(() => {
+  const id = openJobId
+  const asked = openPath
+  // Another job or file was opened during an await: that call draws the drawer, not this one.
+  const stale = () => openJobId !== id || openPath !== asked
+  // A fetch that fails once the drawer has moved on is the earlier job's, so it is dropped, not shown.
+  const late = (err) => { if (!stale()) throw err }
+  // The board's entry names the PR, so its state is asked for before the file list is awaited.
+  const job = jobs.find((j) => j.id === id) || {}
+  if (job.id) findTour(job).then(() => {
     if (openJobId === job.id) $('d-links').innerHTML = drawerLinks(job)
   })
   if (job.pr) prState(job.pr).then((state) => {
@@ -53,36 +44,39 @@ export async function refreshDrawer() {
     if (openJobId === job.id) $('d-links').innerHTML = drawerLinks(job)
   })
 
-  const base = `jobs/${job.id}/`
-  const files = sortFiles(await listFiles(base))
-  if (!openPath || !files.includes(openPath)) openPath = files[0] || null
+  const res = await fetch(`job/${encodeURIComponent(id)}.json`, { cache: 'no-store' }).catch(late)
+  if (stale()) return
+  // A drawn job whose folder is gone stays as it was, as when a job leaves the board.
+  if (res.status === 404 && drawnJobId === id) return
+  if (!res.ok) throw new Error(`job/${id}.json: HTTP ${res.status}`)
+  const { card, files } = await res.json()
+  if (stale()) return
+  const base = `jobs/${id}/`
+  const open = files.find((f) => f.path === asked) || files[0] || null
+  const text = open ? await fetchText(base + open.path).catch(late) : null
+  if (stale()) return
+  openPath = open?.path ?? null
 
-  let text = null
-  if (openPath) {
-    text = await fetchText(base + openPath)
-    firstLines.set(base + openPath, text.split('\n')[0].trim())
-  }
-  await Promise.all(files.filter((f) => !firstLines.has(base + f)).map(async (f) => {
-    firstLines.set(base + f, (await fetchText(base + f)).split('\n')[0].trim())
-  }))
+  if (card) drawHeader(card)
 
+  drawnJobId = id
   let group = null
   $('d-files').innerHTML = files.map((f) => {
-    const g = f.includes('/') ? f.split('/')[0].replace('round-', 'Round ') : 'Job'
-    const head = g !== group ? `<div class="group">${esc(g)}</div>` : ''
-    group = g
-    const round = f.match(/^round-(\d+)\//)
+    const head = f.group !== group ? `<div class="group">${esc(f.group)}</div>` : ''
+    group = f.group
+    const round = f.path.match(/^round-(\d+)\//)
     const name = round
-      ? `<span class="rn">R${round[1]} </span>${esc(f.split('/')[1].replace(/^review-|\.md$/g, ''))}`
-      : esc(f)
-    const t = tone(firstLines.get(base + f) || '')
-    return `${head}<button class="file ${f === openPath ? 'on' : ''}" data-file="${esc(f)}">
-      <span class="v ${t || ''}"></span>${name}</button>`
+      ? `<span class="rn">R${round[1]} </span>${esc(f.path.split('/')[1].replace(/^review-|\.md$/g, ''))}`
+      : esc(f.path)
+    return `${head}<button class="file ${f === open ? 'on' : ''}" data-file="${esc(f.path)}">
+      <span class="v ${f.tone || ''}"></span>${name}</button>`
   }).join('') || '<div class="empty">No files yet.</div>'
 
-  if (text !== openText) {
+  // The tone comes from the endpoint's read, so a first line rewritten between the two fetches redraws on the next poll.
+  if (text !== openText || open?.tone !== openTone) {
     openText = text
-    $('d-doc').innerHTML = text === null ? '<p class="note">Intake hasn’t written anything yet.</p>' : markdown(text)
+    openTone = open?.tone
+    $('d-doc').innerHTML = text === null ? '<p class="note">Intake hasn’t written anything yet.</p>' : markdown(text, open.tone)
   }
 }
 
@@ -90,6 +84,12 @@ async function openDrawer(id) {
   openJobId = id
   openPath = null
   openText = undefined
+  // The board's card until the endpoint answers, so another job's files and text never show under this one.
+  drawnJobId = null
+  const job = jobs.find((j) => j.id === id)
+  if (job) drawHeader(job)
+  $('d-files').innerHTML = ''
+  $('d-doc').innerHTML = ''
   document.body.classList.add('open')
   try {
     await refreshDrawer()

@@ -14,13 +14,15 @@ import time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 
-from lib.board import board
+from lib.board import board, job_files
 
 FACTORY = Path(__file__).resolve().parents[1]
 HOST = "127.0.0.1"
 LOW, HIGH = 8000, 8999
 PR_STATE_PATH = re.compile(r"/pr-state/([0-9]+)")
+JOB_PATH = re.compile(r"/job/(.+)\.json")
 TOUR_PAGE = re.compile(r"jobs/[^/]+/pr-tour/[^/]+\.html", re.IGNORECASE)
 GH_TIMEOUT = 10
 NO_STATE = {"state": None, "mergeable": None}
@@ -100,7 +102,7 @@ class PrStates:
 
 
 class Handler(SimpleHTTPRequestHandler):
-    """Static files, plus the read-only GET /board.json and GET /pr-state/<n>."""
+    """Static files, plus the read-only GET /board.json, GET /job/<id>.json and GET /pr-state/<n>."""
 
     states = None
 
@@ -121,6 +123,10 @@ class Handler(SimpleHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path == "/board.json":
             return self.send_json(board(Path(self.directory) / "jobs"))
+        if path.startswith("/job/"):
+            m = JOB_PATH.fullmatch(path)
+            files = m and job_files(Path(self.directory) / "jobs", unquote(m.group(1)))
+            return self.send_json(files) if files else self.send_error(404)
         if not path.startswith("/pr-state"):
             return super().do_GET()
         m = PR_STATE_PATH.fullmatch(path)

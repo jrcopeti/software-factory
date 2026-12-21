@@ -313,3 +313,61 @@ draws it with one request per poll (PR #455).
 - **Round-4 review.** A string `cost_usd` such as `"NaN"` or `"1e999"` passed `float()` and put `NaN`
   into `board.json` again. `card()` now refuses a cost that isn't finite, so it is a problem line, and
   a test pins the round cap at 100.
+
+## 2026-12-21: Step 5, the drawer comes from the server (#428)
+
+The dashboard server answers `GET /job/<id>.json` with a job's card and file list, and the drawer
+draws from it on every refresh (PR #459).
+
+- **The model.** `factory/lib/board.py` gets `job_files(jobs_dir, job_id)`. It lists every `.md` file
+  under the job folder, without following symlinked folders, each with its path, its group and the
+  tone of its first line. The file order (`fileRank` in `drawer.js`) and the tone rules (`tone()` in
+  `markdown.js`) moved here unchanged. The card is the one `board()` builds, or `null` when the
+  folder's `job.json` is missing or the board can't use it. The guarded `job.json` read is now one
+  helper, `read_job`, that `board()` and `job_files()` both call, and `board()`'s output is unchanged.
+- **The route.** `factory/lib/dashboard_server.py` answers `GET /job/<id>.json` with `job_files()`. It
+  percent-decodes the id and compares it with the names of the folders in `jobs/`, so it never builds
+  a path from it. An id that is no folder name, such as `..%2f..%2fconfig.json`, an unknown id or a
+  plain file, gets 404, and so does any other path under `/job/`. The route reads no config key.
+- **The page.** The drawer fetches `job/<id>.json` on every poll, on open and on a file click, so a
+  closed file's dot follows its first line. The directory-listing reader (`listFiles` and its
+  `DOMParser`), the first-line cache, `fileRank`, `sortFiles` and the JS `tone()` are gone. `load.js`
+  stays for `fetchText`, `prState` and the tour readers. The header comes from the endpoint's card.
+- **Times.** A new `d-times` line under the job number shows `Started <local time>`, and
+  ` · Ended <local time>` once the job has ended.
+- **Race.** `refreshDrawer` notes the open job and file when it starts and returns after any await
+  once either changed, before it sets `openPath` or `openText` or draws anything.
+- **Banner.** `markdown(src, tone)` draws the verdict banner from the tone the server gave the open
+  file. Its Summary box and blockquotes pass no tone.
+- **Tests.** New `job_files` unit tests cover the order, the groups, every tone, symlinks, the ids
+  that get `None` and a broken `job.json`. New server tests cover the route's 200, its 404s and a
+  `config.json` that isn't JSON. The new `tests/test_dashboard_browser_drawer.py` checks a dot that
+  changes, the times, a held fetch from an earlier job and the banner. The three text pins on the
+  moved order and tone rules are deleted, and so are the two pins on the JS round order, which
+  `test_dashboard.py` read from the page source.
+- **Round-1 review.** The adversarial review showed that a first line rewritten between the
+  endpoint fetch and the text fetch left a green banner on a `VERDICT: CHANGES` file, so the drawer
+  now redraws the document when the open file's tone changes too. A job folder that disappears while
+  its drawer is open put a 404 in the status bar on every poll. The drawer now returns quietly on a
+  404, as it did when a job left the board. The mutant review asked for tests of a held file-text
+  fetch from an earlier job, a job with no card, a percent-encoded id and a round's last reviewer
+  before the next round. The UI review moved the header's number lines clear of the close button at
+  phone width.
+- **Round-2 review.** The quiet 404 also fired when a card was first opened, so a card with no
+  matching job folder showed the previous job's files and text under it. Opening a card now draws
+  that card's header from the board and clears the files and the document. A 404 is quiet only for
+  a job the drawer has already drawn, and otherwise shows its error. The mutant review asked for a
+  test that a second file with the same tone, or a longer body, redraws the document, and that an
+  unchanged file is not redrawn on every poll.
+- **Round-3 review.** The mutant review showed that no test sent a late 404 from an earlier job,
+  so the guard after the endpoint fetch could go without a failing test. A new browser test holds
+  that 404 while another job opens and checks the drawer and the status bar stay clean. The
+  `factory/bin/dashboard` docstring now describes `GET /job/<id>.json`, not the directory listing.
+- **Round-4 review.** The adversarial review showed that a 404 on an earlier job's file text, let
+  through after another job opened, put that error under the open job and left it there. A fetch
+  that fails once the drawer has moved on is now dropped, for the job endpoint and the file text.
+  New browser tests cover a late 404 on the file text, a failed endpoint fetch from an earlier job,
+  and the open job's own failed file text, which still shows its error.
+- **Round-5 review.** The mutant review asked for two more tests, and the code is unchanged: the
+  open job's own failed endpoint fetch shows the request's error, and a late failure on the file
+  the reader left, in the same job, keeps the status bar clean.

@@ -14,6 +14,7 @@ from tests.harness import SOURCE
 
 sys.path.insert(0, str(SOURCE / "factory"))
 from lib.board import MAX_ROUNDS, board
+from lib.board import job_files
 
 FIXTURES = SOURCE / "tests" / "fixtures" / "dashboard-jobs"
 COLUMN_OF = {"intake": "Intake", "needs-info": "Intake", "spec": "Spec", "build": "Build", "prose": "Build",
@@ -428,6 +429,105 @@ class TempBoardTest(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertFalse((self.factory / "config.json").exists())
         self.assertEqual([j["column"] for j in json.loads(out.stdout)["jobs"]], ["Review"])
+
+
+class JobFilesTest(unittest.TestCase):
+    """job_files(): the drawer's card and file list for one job folder."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.jobs_dir = Path(tmp.name) / "jobs"
+        self.folder = self.jobs_dir / "001-a"
+        self.folder.mkdir(parents=True)
+        (self.folder / "job.json").write_text(json.dumps({"id": "001-a", "title": "t", "stage": "build"}))
+
+    def write(self, files):
+        for name, text in files.items():
+            (self.folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.folder / name).write_text(text)
+
+    def paths(self):
+        return [f["path"] for f in job_files(self.jobs_dir, "001-a")["files"]]
+
+    def test_fixture_job_lists_its_files_in_order_with_groups(self):
+        result = job_files(FIXTURES, "008-approved")
+        self.assertEqual(result["card"], next(j for j in board(FIXTURES)["jobs"] if j["id"] == "008-approved"))
+        self.assertEqual([(f["path"], f["group"]) for f in result["files"]],
+                         [("decision-1.md", "Job"), ("resolver-1.md", "Job"), ("resolver-2.md", "Job"),
+                          ("round-1/checks.md", "Round 1"), ("round-1/review-code.md", "Round 1"),
+                          ("round-1/review-spec.md", "Round 1")])
+
+    def test_order_of_stage_decision_extra_and_round_files(self):
+        order = ["issue.md", "intake.md", "spec.md", "build.md", "prose.md", "decision-1.md", "decision-2.md",
+                 "decision.md", "rejection.md", "feedback-1.md", "intake-1.md", "resolver-1.md",
+                 "round-2/checks.md", "round-2/review-code.md", "round-2/review-spec.md",
+                 "round-2/review-adversarial.md", "round-2/review-mutant.md", "round-2/review-security.md",
+                 "round-2/review-ux.md", "round-2/review-ui.md", "round-10/checks.md"]
+        self.write({name: "x\n" for name in reversed(order)})
+        self.assertEqual(self.paths(), order)
+
+    def test_every_file_of_a_round_comes_before_the_next_round(self):
+        self.write({"round-2/checks.md": "", "round-1/review-ui.md": "", "round-1/checks.md": "",
+                    "round-2/review-ui.md": ""})
+        files = job_files(self.jobs_dir, "001-a")["files"]
+        self.assertEqual([(f["path"], f["group"]) for f in files],
+                         [("round-1/checks.md", "Round 1"), ("round-1/review-ui.md", "Round 1"),
+                          ("round-2/checks.md", "Round 2"), ("round-2/review-ui.md", "Round 2")])
+
+    def test_an_unknown_round_file_comes_first_in_its_round(self):
+        self.write({"round-1/checks.md": "", "round-1/notes.md": "", "round-1/sub/deep.md": ""})
+        self.assertEqual(self.paths(), ["round-1/notes.md", "round-1/sub/deep.md", "round-1/checks.md"])
+
+    def test_nested_file_is_listed_with_its_group_and_other_files_are_not(self):
+        self.write({"notes/a/b.md": "x", "round-3/x/y.md": "x", "spec.md": "x", "notes.txt": "x", "job.md/c.md": "x"})
+        files = job_files(self.jobs_dir, "001-a")["files"]
+        self.assertEqual([(f["path"], f["group"]) for f in files],
+                         [("spec.md", "Job"), ("job.md/c.md", "job.md"), ("notes/a/b.md", "notes"),
+                          ("round-3/x/y.md", "Round 3")])
+
+    def test_symlinked_folders_are_not_followed(self):
+        other = self.jobs_dir.parent / "other"
+        other.mkdir()
+        (other / "x.md").write_text("x")
+        os.symlink(other, self.folder / "link")
+        os.symlink(self.folder, self.folder / "loop")
+        self.write({"spec.md": "x"})
+        self.assertEqual(self.paths(), ["spec.md"])
+
+    def test_tone_of_each_first_line(self):
+        lines = {
+            "good": ["VERDICT: PASS", "VERDICT:PASS", "VERDICT:   PASS", "GATE: PASS", "GATE:PASS", "APPROVE",
+                     "STATUS: READY", "STATUS:READY", "DECISION: ACCEPT", "DECISION:ACCEPT", "RESOLVED 1a2b3c4",
+                     "  APPROVE  "],
+            "warn": ["VERDICT: CHANGES", "VERDICT:CHANGES", "DECISION: NEEDS-INFO", "DECISION:NEEDS-INFO"],
+            "stop": ["BLOCKED: no way", "BLOCKED:", "ESCALATE", "REJECTED", "STATUS: BLOCKED", "STATUS:BLOCKED",
+                     "GATE: FAIL", "GATE:FAIL", "DECISION: REJECT", "DECISION:REJECT"],
+            None: ["APPROVED", "VERDICT: PASSED", "RESOLVED", "RESOLVED a b", "XBLOCKED: no", "ESCALATE now",
+                   "verdict: pass", "# Build", ""],
+        }
+        for want, texts in lines.items():
+            for text in texts:
+                with self.subTest(line=text):
+                    (self.folder / "f.md").write_text(text + "\nVERDICT: PASS\n")
+                    self.assertEqual(job_files(self.jobs_dir, "001-a")["files"][0]["tone"], want)
+
+    def test_none_for_an_id_that_is_not_a_folder_name(self):
+        (self.jobs_dir / "plain.md").write_text("x")
+        for job_id in ("nope", "..", "../jobs", ".", "", "001-a/", "plain.md", "001-a/../001-a"):
+            with self.subTest(job_id=job_id):
+                self.assertIsNone(job_files(self.jobs_dir, job_id))
+        self.assertIsNone(job_files(self.jobs_dir / "missing", "001-a"))
+
+    def test_card_is_none_for_a_broken_or_missing_job_json(self):
+        self.write({"spec.md": "STATUS: READY"})
+        for text in ("{", "[1]", '{"id": "001-a", "round": "2"}', '{"id": "001-a", "cost_usd": "NaN"}'):
+            with self.subTest(text=text):
+                (self.folder / "job.json").write_text(text)
+                self.assertEqual(job_files(self.jobs_dir, "001-a"),
+                                 {"card": None, "files": [{"path": "spec.md", "group": "Job", "tone": "good"}]})
+        (self.folder / "job.json").unlink()
+        self.assertIsNone(job_files(self.jobs_dir, "001-a")["card"])
 
 
 if __name__ == "__main__":
