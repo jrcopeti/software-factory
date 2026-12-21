@@ -75,10 +75,12 @@ class PrRefresh:
     def start(self):
         self.thread.start()
 
-    def stop(self):
-        """End the thread after its current pass; the dashboard never calls it, a test does."""
+    def stop(self, timeout=GH_TIMEOUT + 1):
+        """End the thread after its current pass, waiting up to `timeout`; True when it ended. Only tests call it."""
         self.stopped.set()
-        self.thread.join()
+        if self.thread.ident is not None:
+            self.thread.join(timeout)
+        return not self.thread.is_alive()
 
     def snapshot(self):
         with self.lock:

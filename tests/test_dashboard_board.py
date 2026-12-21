@@ -503,7 +503,7 @@ class PrStatusTest(unittest.TestCase):
         self.job("001-open", "review", 1)
         self.job("002-list", ["review"], 2)
         self.job("003-object", {"x": 1}, 3)
-        self.assertIn(1, pr_numbers(self.jobs_dir))
+        self.assertEqual(pr_numbers(self.jobs_dir), [1, 2, 3])
 
     def test_without_answers_every_card_has_no_status(self):
         self.job("001-open", "approved", 1)

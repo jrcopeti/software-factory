@@ -158,6 +158,24 @@ class PrRefreshTest(Env):
         self.jobs_dir.chmod(0o755)
         self.wait_for_status("Mergeable")
 
+    def test_stop_waits_for_the_pass_in_flight_and_ends_the_thread(self):
+        self.prs.start()
+        self.wait_for_status("Mergeable")
+        self.fixtures["pr_view_sleep"] = 1
+        self.save_fixtures()
+        before = len(self.gh_calls())
+        deadline = time.time() + 15
+        while len(self.gh_calls()) == before:  # a call logged now read the 1 s sleep, so a pass is inside gh
+            if time.time() > deadline:
+                self.fail("timed out waiting for a pass to call gh")
+            time.sleep(0.02)
+        ended = self.prs.stop(timeout=5)
+        self.assertTrue(ended)
+        self.assertFalse(self.prs.thread.is_alive())
+
+    def test_stop_on_a_refresh_that_never_started_returns_true(self):
+        self.assertTrue(self.prs.stop())
+
 
 class TourPageHeaderTest(Env):
     def csp(self, base, path):
