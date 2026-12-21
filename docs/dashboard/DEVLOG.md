@@ -368,3 +368,6 @@ draws from it on every refresh (PR #459).
   that fails once the drawer has moved on is now dropped, for the job endpoint and the file text.
   New browser tests cover a late 404 on the file text, a failed endpoint fetch from an earlier job,
   and the open job's own failed file text, which still shows its error.
+- **Round-5 review.** The mutant review asked for two more tests, and the code is unchanged: the
+  open job's own failed endpoint fetch shows the request's error, and a late failure on the file
+  the reader left, in the same job, keeps the status bar clean.
