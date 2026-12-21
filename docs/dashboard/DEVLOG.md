@@ -313,3 +313,35 @@ draws it with one request per poll (PR #455).
 - **Round-4 review.** A string `cost_usd` such as `"NaN"` or `"1e999"` passed `float()` and put `NaN`
   into `board.json` again. `card()` now refuses a cost that isn't finite, so it is a problem line, and
   a test pins the round cap at 100.
+
+## 2026-12-21: Step 5, the drawer comes from the server (#428)
+
+The dashboard server answers `GET /job/<id>.json` with a job's card and file list, and the drawer
+draws from it on every refresh (PR #459).
+
+- **The model.** `factory/lib/board.py` gets `job_files(jobs_dir, job_id)`. It lists every `.md` file
+  under the job folder, without following symlinked folders, each with its path, its group and the
+  tone of its first line. The file order (`fileRank` in `drawer.js`) and the tone rules (`tone()` in
+  `markdown.js`) moved here unchanged. The card is the one `board()` builds, or `null` when the
+  folder's `job.json` is missing or the board can't use it. The guarded `job.json` read is now one
+  helper, `read_job`, that `board()` and `job_files()` both call, and `board()`'s output is unchanged.
+- **The route.** `factory/lib/dashboard_server.py` answers `GET /job/<id>.json` with `job_files()`. It
+  percent-decodes the id and compares it with the names of the folders in `jobs/`, so it never builds
+  a path from it. An id that is no folder name, such as `..%2f..%2fconfig.json`, an unknown id or a
+  plain file, gets 404, and so does any other path under `/job/`. The route reads no config key.
+- **The page.** The drawer fetches `job/<id>.json` on every poll, on open and on a file click, so a
+  closed file's dot follows its first line. The directory-listing reader (`listFiles` and its
+  `DOMParser`), the first-line cache, `fileRank`, `sortFiles` and the JS `tone()` are gone. `load.js`
+  stays for `fetchText`, `prState` and the tour readers. The header comes from the endpoint's card.
+- **Times.** A new `d-times` line under the job number shows `Started <local time>`, and
+  ` · Ended <local time>` once the job has ended.
+- **Race.** `refreshDrawer` notes the open job and file when it starts and returns after any await
+  once either changed, before it sets `openPath` or `openText` or draws anything.
+- **Banner.** `markdown(src, tone)` draws the verdict banner from the tone the server gave the open
+  file. Its Summary box and blockquotes pass no tone.
+- **Tests.** New `job_files` unit tests cover the order, the groups, every tone, symlinks, the ids
+  that get `None` and a broken `job.json`. New server tests cover the route's 200, its 404s and a
+  `config.json` that isn't JSON. The new `tests/test_dashboard_browser_drawer.py` checks a dot that
+  changes, the times, a held fetch from an earlier job and the banner. The three text pins on the
+  moved order and tone rules are deleted, and so are the two pins on the JS round order, which
+  `test_dashboard.py` read from the page source.
