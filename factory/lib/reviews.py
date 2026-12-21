@@ -199,13 +199,13 @@ def start_rerun(job, stage):
             old.replace(round_dir(job) / f"checks-rerun.{ext}")
 
 
-# The reviewers whose review needs a `## Where I ran` section, each with its other line form beside `Ran:`.
+# The reviewers whose review needs a `## Where I ran` section, each with its other bullet form beside `- Ran:`.
 WHERE_I_RAN = {"adversarial": "No test", "mutant": "No mutant"}
 
 
 def review_problem(job, r, path):
     """Why review-<r>.md is malformed, or None: no verdict on the first line, an adversarial review with no
-    `Ran:` or `No test:` line under `## Where I ran`, a mutant review with no `Ran:` or `No mutant:` line there,
+    `- Ran:` or `- No test:` line under `## Where I ran`, a mutant review with no `- Ran:` or `- No mutant:` line there,
     or a CHANGES review whose findings aren't each tagged [build] or [prose]."""
     v = verdict(path)
     if not v:
@@ -215,8 +215,8 @@ def review_problem(job, r, path):
         if ran is None:
             return "no `## Where I ran` section"
         # Up to three spaces of indent, as in Markdown: unfenced() indents fenced lines by four.
-        if not re.search(rf"^ {{0,3}}(Ran|{WHERE_I_RAN[r]}):", ran, re.M):
-            return f"no `Ran:` or `{WHERE_I_RAN[r]}:` line under `## Where I ran`"
+        if not re.search(rf"^ {{0,3}}- (Ran|{WHERE_I_RAN[r]}):", ran, re.M):
+            return f"no `- Ran:` or `- {WHERE_I_RAN[r]}:` line under `## Where I ran`"
     if v == "PASS":
         return None
     findings = review_findings(r, path)
