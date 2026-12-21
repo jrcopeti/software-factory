@@ -108,7 +108,9 @@ class TempBoardTest(unittest.TestCase):
         (self.jobs_dir / "000-empty").mkdir()
         (self.jobs_dir / "notes.txt").write_text("x")
         self.job("001-a")
-        self.assertEqual([j["id"] for j in board(self.jobs_dir)["jobs"]], ["001-a"])
+        result = board(self.jobs_dir)
+        self.assertEqual([j["id"] for j in result["jobs"]], ["001-a"])
+        self.assertEqual(result["problems"], [])
 
     def test_job_fields(self):
         self.job("001-a", stage="review", issue_url="https://example.invalid/o/r/issues/1", pr=3,
@@ -280,13 +282,27 @@ class TempBoardTest(unittest.TestCase):
         return result["problems"][0]
 
     def test_job_json_that_is_not_valid_json_is_a_problem(self):
-        for text in (b"{", b'{"id": "\xff"}', b"[" * 200000):
+        for text in (b"{", b'{"id": "\xff"}', b"[" * 200000, b'{"cost_usd": NaN}', b'{"cost_usd": -Infinity}',
+                     b'{"cost_usd": 1e999}', b'{"pr": ' + b"9" * 400 + b"}"):
             with self.subTest(text=text[:10]):
                 shutil.rmtree(self.jobs_dir)
                 (self.jobs_dir / "095-broken").mkdir(parents=True)
                 (self.jobs_dir / "095-broken" / "job.json").write_bytes(text)
                 self.assertTrue(self.bad_folder_problem("095-broken").startswith(
                     "Job 095-broken: job.json is not valid JSON ("))
+
+    def test_a_second_folder_with_an_id_already_used_is_a_problem(self):
+        (self.jobs_dir / "002-copy").mkdir()
+        (self.jobs_dir / "002-copy" / "job.json").write_text(json.dumps({"id": "001-good", "stage": "build"}))
+        self.assertEqual(self.bad_folder_problem("002-copy"),
+                         'Job 002-copy: id "001-good" is already used by another job folder')
+        self.assertEqual(self.entry("001-good")["title"], "Job 001-good")
+
+    def test_job_json_with_a_utf8_bom_is_read(self):
+        (self.jobs_dir / "001-bom").mkdir()
+        (self.jobs_dir / "001-bom" / "job.json").write_bytes(b'\xef\xbb\xbf{"id": "001-bom", "stage": "build"}')
+        result = board(self.jobs_dir)
+        self.assertEqual(([j["id"] for j in result["jobs"]], result["problems"]), (["001-bom"], []))
 
     def test_job_json_that_is_a_json_array_is_a_problem(self):
         (self.jobs_dir / "095-list").mkdir()

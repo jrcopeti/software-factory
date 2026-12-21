@@ -1,6 +1,7 @@
 """The dashboard's board: every card worked out from the job folders, read-only, with no config."""
 
 import json
+import math
 import re
 
 from lib.reports import first_line, reviewers, round_reviewers, verdict
@@ -25,13 +26,15 @@ ISSUE_URL = re.compile(r"^https://[^/]+/([^/]+/[^/]+)/issues/")
 
 def board(jobs_dir):
     """The repo line, the problems, the seven columns with their job ids newest first, and one entry per job.
-    A folder whose job.json can't be read, parsed or isn't an object is one problem line and no entry."""
+    A folder whose job.json can't be read, parsed or isn't an object, or whose id an earlier folder has, is one
+    problem line and no entry."""
     folders = sorted(d for d in jobs_dir.iterdir() if d.is_dir()) if jobs_dir.is_dir() else []
     columns = [{**c, "stages": list(c["stages"]), "jobs": []} for c in COLUMNS]
     problems, jobs = [], []
     for folder in folders:
         try:
-            job = json.loads((folder / "job.json").read_text(encoding="utf-8"))
+            job = json.loads((folder / "job.json").read_text(encoding="utf-8-sig"),
+                             parse_int=number, parse_float=number, parse_constant=no_constant)
         except FileNotFoundError:
             continue
         except OSError as err:
@@ -43,6 +46,9 @@ def board(jobs_dir):
         if not isinstance(job, dict):
             problems.append(f"Job {folder.name}: job.json is not a JSON object")
             continue
+        if job.get("id") in [j["id"] for j in jobs]:
+            problems.append(f'Job {folder.name}: id "{job.get("id")}" is already used by another job folder')
+            continue
         entry = card(folder, job)
         column = next((c for c in columns if c["label"] == entry["column"]), None)
         if column:
@@ -51,6 +57,17 @@ def board(jobs_dir):
             problems.append(f'Job {entry["id"]} has unknown stage "{entry["stage"]}"')
         jobs.append(entry)
     return {"repo": repo(jobs_dir, jobs), "problems": problems, "columns": columns, "jobs": jobs}
+
+
+def number(text):
+    """A job.json number, refused beyond a float's range, which board.json can't carry."""
+    if not math.isfinite(float(text)):
+        raise ValueError(f"number {text[:20]} is out of range")
+    return int(text) if text.lstrip("-").isdigit() else float(text)
+
+
+def no_constant(name):
+    raise ValueError(f"{name} is not a JSON number")
 
 
 def card(folder, job):

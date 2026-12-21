@@ -132,6 +132,17 @@ class BoardJsonTest(Env):
         self.assertIn("099-broken", body["problems"][0])
         self.assertIn("JSON", body["problems"][0])
 
+    def test_a_job_json_with_an_out_of_range_number_leaves_the_body_strict_json(self):
+        self.write_job("001-good")
+        big = self.job_dir("002-big")
+        big.mkdir(parents=True)
+        (big / "job.json").write_text('{"id": "002-big", "title": "t", "stage": "build", "cost_usd": 1e999}')
+        with urllib.request.urlopen(self.serve() + "/board.json") as r:
+            body = json.loads(r.read(), parse_constant=lambda c: self.fail(f"board.json holds {c}"))
+        self.assertEqual([j["id"] for j in body["jobs"]], ["001-good"])
+        self.assertEqual(len(body["problems"]), 1)
+        self.assertIn("002-big", body["problems"][0])
+
     def test_answers_with_a_config_that_is_not_json(self):
         (self.repo / "factory" / "config.json").write_text("{not json")
         status, _, body = self.get(self.serve(), "/board.json")
