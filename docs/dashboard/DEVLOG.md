@@ -225,3 +225,37 @@ files that aren't a JSON object. Step 8b follows on from 8a in the same function
 - **Message:** 8a's shape: the file, every bad key in order, and the same "repair it or move" text.
 - **Done when** includes that every fixture job under `tests/` still loads, the guard against a key
   list that is too strict.
+
+## 2026-12-20: Step 3, the board model in Python (#426)
+
+A new `factory/lib/board.py` has `board(jobs_dir)`, which works out every card from the job folders the
+way `board.js`, `load.js` and `main.js` do today. Nothing calls it yet, and the page doesn't change.
+Step 4 serves it.
+
+- **The shape.** The result has `repo`, `problems`, `columns` and `jobs`. Each of the seven columns has
+  its label, who, cls, stages and its job ids newest first. Each job has its `job.json` fields, its
+  column, `live`, `owner`, `flag`, `risk`, `cost`, the brain line and paths, the builder and prose
+  badges, one entry per round with the gate and each drawn reviewer's verdict, and one entry per
+  resolver attempt. A job with an unknown stage adds a `problems` line and keeps its entry with no
+  column, so totals still count it. A missing `cost_usd` is 0.0.
+- **Reuse and no config.** `board.py` imports only `reports` from `lib`. `reviewers` and
+  `round_reviewers` moved there from `reviews.py` unchanged, and `reviews.py` imports them. `board.py`
+  reads each `job.json` itself, read-only, and the `name` of `config.json` with a silent fallback to
+  the first `issue_url`.
+- **One difference from the page.** Review verdicts are read with `reports.verdict`, as the review
+  stage reads them, so a review file that says `VERDICT: FAIL` or `GATE: PASS` is `invalid` here,
+  where the page shows it as a verdict. The gate line keeps the page's rule.
+- **Layers and tests.** `board` is in `ORDER` right after `reports`, and the file is in
+  `manifest.json`. New `tests/test_dashboard_board.py` runs `board()` on the fixture jobs and on small
+  jobs in a temp folder, and imports it in a subprocess from a copy of `factory/lib/` with no config.
+- **Review.** The adversarial review showed that one agent file that isn't valid UTF-8 made the whole
+  `board()` call raise, and so did a deeply nested `config.json`. Now an unreadable review or
+  `checks.md` reads as `invalid`, an unreadable badge or resolver file as an empty line, and the
+  config read also catches `RecursionError`. The mutant review found six untested rules, and each now
+  has a test: earlier rounds in a picked stage, the Owner and Done stages, the live stages, only the
+  last resolver running, a `name` that isn't a string, and a brain with no files.
+- **Second review round.** A badge, resolver or gate file whose first line is fine and whose bad
+  bytes come later now reads its first line, with the bad bytes replaced as the page's decoder does.
+  Before, one bad byte made the whole file read as empty. A review file like that still reads as
+  `invalid`, because the factory's own verdict reader can't read it. New tests put a folder where a
+  `checks.md`, badge or resolver file belongs.

@@ -34,6 +34,7 @@
     "factory/dashboard/main.js",
     "factory/dashboard/markdown.js",
     "factory/lib/__init__.py",
+    "factory/lib/board.py",
     "factory/lib/brain.py",
     "factory/lib/checkskey.py",
     "factory/lib/commands.py",

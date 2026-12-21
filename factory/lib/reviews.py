@@ -5,19 +5,9 @@ import re
 from lib import checkskey
 from lib.config import CONFIG, FACTORY
 from lib.paths import changed_paths, matching, not_from_base, round_base
-from lib.reports import header, section_in, unfenced, verdict
+from lib.reports import header, reviewers, round_reviewers, section_in, unfenced, verdict
 from lib.store import read_events, round_dir
 from lib.tools import BASE, git, require
-
-
-def reviewers(job):
-    return list(job["agents"]["reviewers"])
-
-
-def round_reviewers(job):
-    """The current round's reviewers: the routed ones that are keys of job.reviews, in routing order, or every
-    routed one when that leaves none."""
-    return [r for r in reviewers(job) if r in (job.get("reviews") or {})] or reviewers(job)
 
 
 def has_tests(job):
