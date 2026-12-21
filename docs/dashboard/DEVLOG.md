@@ -428,3 +428,6 @@ covered. Step 5a replaces those guards with one design.
   sits under the file that failed, not the one shown before. New tests close the drawer while its
   job fetch is held and check that the late answer or failure draws nothing. The plan row cites the
   PR, #463.
+- **Round-2 review:** marking the clicked file at once moved the highlight off the shown text when a
+  drawn job's folder had gone, because that refresh returns quietly. The handler now moves the
+  highlight to the open file only when it writes a note, and a test pins the removed-folder click.
