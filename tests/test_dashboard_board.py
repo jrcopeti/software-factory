@@ -467,6 +467,14 @@ class JobFilesTest(unittest.TestCase):
         self.write({name: "x\n" for name in reversed(order)})
         self.assertEqual(self.paths(), order)
 
+    def test_every_file_of_a_round_comes_before_the_next_round(self):
+        self.write({"round-2/checks.md": "", "round-1/review-ui.md": "", "round-1/checks.md": "",
+                    "round-2/review-ui.md": ""})
+        files = job_files(self.jobs_dir, "001-a")["files"]
+        self.assertEqual([(f["path"], f["group"]) for f in files],
+                         [("round-1/checks.md", "Round 1"), ("round-1/review-ui.md", "Round 1"),
+                          ("round-2/checks.md", "Round 2"), ("round-2/review-ui.md", "Round 2")])
+
     def test_an_unknown_round_file_comes_first_in_its_round(self):
         self.write({"round-1/checks.md": "", "round-1/notes.md": "", "round-1/sub/deep.md": ""})
         self.assertEqual(self.paths(), ["round-1/notes.md", "round-1/sub/deep.md", "round-1/checks.md"])
@@ -513,7 +521,7 @@ class JobFilesTest(unittest.TestCase):
 
     def test_card_is_none_for_a_broken_or_missing_job_json(self):
         self.write({"spec.md": "STATUS: READY"})
-        for text in ("{", "[1]", '{"id": "001-a", "round": "2"}'):
+        for text in ("{", "[1]", '{"id": "001-a", "round": "2"}', '{"id": "001-a", "cost_usd": "NaN"}'):
             with self.subTest(text=text):
                 (self.folder / "job.json").write_text(text)
                 self.assertEqual(job_files(self.jobs_dir, "001-a"),

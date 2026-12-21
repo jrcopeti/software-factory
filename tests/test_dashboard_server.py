@@ -191,6 +191,16 @@ class JobJsonTest(Env):
                      "/job/x.json", "/job/008-approved.json/", "/job/008-approved", "/job/"):
             self.assertEqual(self.get(base, path)[0], 404, path)
 
+    def test_a_percent_encoded_id_is_decoded(self):
+        for name in ("001-a b", "002-café"):
+            self.write_job(name)
+            (self.job_dir(name) / "spec.md").write_text("STATUS: READY\n")
+        base = self.serve()
+        for name, path in (("001-a b", "/job/001-a%20b.json"), ("002-café", "/job/002-caf%C3%A9.json")):
+            status, _, body = self.get(base, path)
+            self.assertEqual((status, body["card"]["id"], body["files"]),
+                             (200, name, [{"path": "spec.md", "group": "Job", "tone": "good"}]), path)
+
     def test_answers_with_a_config_that_is_not_json(self):
         self.write_job("001-good")
         (self.repo / "factory" / "config.json").write_text("{not json")
