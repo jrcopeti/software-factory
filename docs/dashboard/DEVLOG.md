@@ -313,3 +313,31 @@ draws it with one request per poll (PR #455).
 - **Round-4 review.** A string `cost_usd` such as `"NaN"` or `"1e999"` passed `float()` and put `NaN`
   into `board.json` again. `card()` now refuses a cost that isn't finite, so it is a problem line, and
   a test pins the round cap at 100.
+
+## 2026-12-21: Step 5a added, the drawer drops stale answers in one place
+
+Step 5 (#428, PR #459) took six review rounds. From round 2 on, every finding was the same race in
+`refreshDrawer`: a late answer from the `job/<id>.json` fetch or the file-text fetch landing after the
+reader had switched job or file. Each round guarded one more await, and the next review found the next
+path: a stale tone that kept a green banner on a CHANGES review, a first-open 404 that kept the earlier
+job on screen, a late file-text error that overwrote the open job's document, and guards no test
+covered. Step 5a replaces those guards with one design.
+
+- **Generation number, not AbortController:** each refresh takes `++generation`, and one check drops
+  anything older. That is one integer and one check, with no `AbortError` to keep out of the status bar.
+  The fetches are cheap localhost calls, so cancelling them gains nothing.
+- **One error path:** card open, file click and poll send their errors to one handler. The file click
+  had no catch, so a failed click left the old file shown with no note; it now shows the note as a
+  failed card open does.
+- **Behaviour kept:** the step changes no behaviour the step 5 reviews settled, and those tests stay.
+- **Tests:** one table-driven browser test of 9 rows replaces the per-case late-fetch tests it
+  overlaps, and every row must fail when the generation check is removed. A file switch in the same
+  job is tested on the file-text fetch only. Both refreshes fetch the same `job/<id>.json`, so the
+  HOLD and FAIL helpers would catch the current fetch too, and a late 404 there is already dropped by
+  the already-drawn 404 rule, so removing the check would not fail it.
+- **Out:** `findTour` and `prState` (step 6 removes `prState`), the 404 a card with no job folder shows
+  on every poll (main does the same), and the note's wording.
+- **Order:** 5a starts only once step 5 (#459) is merged, since the code it reworks exists only on
+  that branch, and its issue is filed after that merge. It is built before step 6, because both edit
+  `drawer.js`. `drawer.js` and the tests are not
+  escalate paths, so the step needs nothing from the owner.
