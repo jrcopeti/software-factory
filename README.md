@@ -39,7 +39,7 @@ The factory builds every open issue with the queue label, as many at once as `co
 factory/bin/dashboard
 ```
 
-It prints the URL to open; each project gets its own port, so several dashboards can run at once. The installed version from `factory/installed.json` shows under the logo, and nothing shows when there is no such file. Cards turn green when a PR is ready
+It prints the URL to open; each project gets its own port, so several dashboards can run at once. The installed version from `factory/installed.json` shows under the logo, and nothing shows when there is no such file. The server works out every card, and about every two seconds the page fetches one `board.json` from it and draws it. A job folder whose `job.json` can't be read shows as a problem (a red status bar and a banner line), and the other cards still draw. The same goes for a `job.json` holding `NaN`, `Infinity` or a number beyond a float's range, and for a second job folder whose id an earlier folder already uses. A `job.json` with a UTF-8 BOM is read normally. A `job.json` whose fields the card can't use (a string `round` or a non-numeric `cost_usd`, for example), a `cost_usd` string that reads as NaN or infinity (such as `"NaN"` or `"1e999"`), or a `round` above 100 shows as a problem line with no card. Cards turn green when a PR is ready
 for you, and red when it needs your call. An Owner card reads the PR's live state: the hint shows a green `Merge`
 or a red `Conflict`, and the `approved` flag reads `MERGE IT` or `CONFLICT` to match. The drawer shows the same chip.
 The dashboard asks `gh` for that state and caches it for `dashboard.pr_state_cache_seconds`. The Build column also shows jobs in `prose`.

@@ -40,7 +40,7 @@ function drawerLinks(job) {
 export async function refreshDrawer() {
   const job = jobs.find((j) => j.id === openJobId)
   if (!job) return
-  $('d-num').textContent = `${job.id} · ${job.stage}${job.round ? ` · round ${job.round}` : ''} · $${Number(job.cost_usd).toFixed(2)} · ${elapsed(job)}`
+  $('d-num').textContent = `${job.id} · ${job.stage}${job.rounds.length ? ` · round ${job.rounds.length}` : ''} · $${Number(job.cost).toFixed(2)} · ${elapsed(job)}`
   $('d-title').textContent = job.title
   $('d-links').innerHTML = drawerLinks(job)
   findTour(job).then(() => {

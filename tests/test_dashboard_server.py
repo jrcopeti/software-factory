@@ -1,7 +1,8 @@
-"""factory/bin/dashboard's GET /pr-state/<n>, on the harness's fake gh, and its tour page header."""
+"""factory/bin/dashboard's GET /board.json, its GET /pr-state/<n> on the harness's fake gh, and its tour page header."""
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 import unittest
@@ -11,6 +12,7 @@ import urllib.request
 from tests.harness import SOURCE, Env
 from tests.dashboard_page import load
 
+FIXTURES = SOURCE / "tests" / "fixtures" / "dashboard-jobs"
 URL_RE = re.compile(r"^(http://127\.0\.0\.1:\d+)/dashboard\.html$")
 
 
@@ -21,7 +23,8 @@ class PrStateTest(Env):
         self.save_fixtures()
 
     def serve(self, **config):
-        self.set_config(**config)
+        if config:
+            self.set_config(**config)
         proc = subprocess.Popen([sys.executable, str(self.repo / "factory" / "bin" / "dashboard"), str(self.repo)],
                                 env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
@@ -97,6 +100,75 @@ class TourPageHeaderTest(Env):
             self.assertEqual(self.csp(base, path), "sandbox allow-scripts", path)
         for path in ("/dashboard.html", "/jobs/001-x/pr-tour/", "/pr-state/7"):
             self.assertIsNone(self.csp(base, path), path)
+
+
+class BoardJsonTest(Env):
+    serve = PrStateTest.serve
+    get = PrStateTest.get
+
+    def test_fixture_jobs_each_get_an_entry(self):
+        shutil.copytree(FIXTURES, self.repo / "factory" / "jobs", dirs_exist_ok=True)
+        status, ctype, body = self.get(self.serve(), "/board.json?t=1")
+        self.assertEqual((status, ctype), (200, "application/json"))
+        self.assertEqual([j["id"] for j in body["jobs"]], sorted(p.name for p in FIXTURES.iterdir() if p.is_dir()))
+        self.assertEqual(len(body["jobs"]), 11)
+        self.assertEqual(body["problems"], [])
+
+    def test_head_gets_the_json_headers_and_no_body(self):
+        req = urllib.request.Request(self.serve() + "/board.json", method="HEAD")
+        with urllib.request.urlopen(req) as r:
+            self.assertEqual((r.status, r.headers["Content-Type"], r.read()), (200, "application/json", b""))
+            self.assertGreater(int(r.headers["Content-Length"]), 0)
+
+    def test_a_broken_job_json_is_one_problem_beside_the_good_job(self):
+        self.write_job("001-good")
+        broken = self.job_dir("099-broken")
+        broken.mkdir(parents=True)
+        (broken / "job.json").write_text("{")
+        status, _, body = self.get(self.serve(), "/board.json")
+        self.assertEqual(status, 200)
+        self.assertEqual([j["id"] for j in body["jobs"]], ["001-good"])
+        self.assertEqual(len(body["problems"]), 1)
+        self.assertIn("099-broken", body["problems"][0])
+        self.assertIn("JSON", body["problems"][0])
+
+    def test_a_job_json_with_an_out_of_range_number_leaves_the_body_strict_json(self):
+        self.write_job("001-good")
+        big = self.job_dir("002-big")
+        big.mkdir(parents=True)
+        (big / "job.json").write_text('{"id": "002-big", "title": "t", "stage": "build", "cost_usd": 1e999}')
+        with urllib.request.urlopen(self.serve() + "/board.json") as r:
+            body = json.loads(r.read(), parse_constant=lambda c: self.fail(f"board.json holds {c}"))
+        self.assertEqual([j["id"] for j in body["jobs"]], ["001-good"])
+        self.assertEqual(len(body["problems"]), 1)
+        self.assertIn("002-big", body["problems"][0])
+
+    def test_a_job_json_with_a_wrongly_typed_field_is_one_problem_beside_the_good_job(self):
+        self.write_job("001-good")
+        for name, fields in (("098-text-round", '"round": "2"'), ("099-huge-round", '"round": 1000000000000000')):
+            folder = self.job_dir(name)
+            folder.mkdir(parents=True)
+            (folder / "job.json").write_text(f'{{"id": "{name}", "title": "t", "stage": "build", {fields}}}')
+        status, _, body = self.get(self.serve(), "/board.json")
+        self.assertEqual(status, 200)
+        self.assertEqual([j["id"] for j in body["jobs"]], ["001-good"])
+        self.assertEqual([p.split(":")[0] for p in body["problems"]], ["Job 098-text-round", "Job 099-huge-round"])
+
+    def test_a_string_nan_cost_leaves_the_body_strict_json(self):
+        self.write_job("001-good")
+        folder = self.job_dir("002-nan")
+        folder.mkdir(parents=True)
+        (folder / "job.json").write_text('{"id": "002-nan", "title": "t", "stage": "build", "cost_usd": "NaN"}')
+        with urllib.request.urlopen(self.serve() + "/board.json") as r:
+            body = json.loads(r.read(), parse_constant=lambda c: self.fail(f"board.json holds {c}"))
+        self.assertEqual([j["id"] for j in body["jobs"]], ["001-good"])
+        self.assertEqual(len(body["problems"]), 1)
+        self.assertIn("002-nan", body["problems"][0])
+
+    def test_answers_with_a_config_that_is_not_json(self):
+        (self.repo / "factory" / "config.json").write_text("{not json")
+        status, _, body = self.get(self.serve(), "/board.json")
+        self.assertEqual((status, body["jobs"], body["problems"]), (200, [], []))
 
 
 class CacheSecondsTest(unittest.TestCase):

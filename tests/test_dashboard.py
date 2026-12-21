@@ -205,27 +205,6 @@ def js_function(src, name):
     return m.group(0)
 
 
-class DashboardBrainLineTest(unittest.TestCase):
-    def setUp(self):
-        self.src = source()
-
-    def test_card_shows_the_short_commit_and_count_with_paths_only_in_the_title(self):
-        line = js_function(self.src, "brainLine")
-        self.assertIn("brain @ ${esc(brain.commit.slice(0, 7))}", line)
-        self.assertIn("files used", line)
-        self.assertIn("title=\"${esc(paths.join(", line)
-        self.assertNotIn("<a ", line)
-        self.assertIn("job.brain?.commit ? brainLine(job.brain) : ''", js_function(self.src, "card"))
-
-
-class DashboardProseTest(unittest.TestCase):
-    def test_the_build_column_lists_prose(self):
-        src = source()
-        self.assertIn("stages: ['build', 'prose', 'gate']", src)
-        self.assertIn("'prose'", re.search(r"const LIVE = .*", src).group(0))
-        self.assertIn("'build.md', 'prose.md'", src)
-
-
 class DashboardVersionTest(unittest.TestCase):
     def setUp(self):
         self.src = source()
@@ -254,48 +233,16 @@ class DashboardVersionTest(unittest.TestCase):
         self.assertNotIn("trim", guard)
 
 
-class DashboardResolverBadgeTest(unittest.TestCase):
-    """The resolver badge comes from dashboard.html's text; the repo has no JS runner."""
+class DashboardResolverRowTest(unittest.TestCase):
+    """The resolver row's styles and the drawer's place for its report; text pins, as the repo has no JS runner."""
 
     def setUp(self):
         self.src = source()
-        self.badge = js_function(self.src, "resolverBadge")
-
-    def test_no_badge_without_resolver_bases(self):
-        self.assertIn("job.resolver_bases", self.badge)
-        self.assertIn("(job.resolver_bases || []).forEach", self.badge)
-
-    def test_flashes_while_small_conflict_is_set_and_the_report_is_missing(self):
-        self.assertIn("job.small_conflict && i === lines.length - 1 && lines[i] === null", self.badge)
-        self.assertIn(">resolver</span>", self.badge)
-        self.assertRegex(self.src, r"\.chip\.resolver-run \{ animation: pulse ")
-
-    def test_report_first_line_is_green_for_resolved_and_red_otherwise(self):
-        self.assertIn("startsWith('RESOLVED ') ? 'PASS' : 'bad'", self.badge)
-        self.assertIn('title="${esc(line)}"', self.badge)
-
-    def test_report_text_is_escaped_in_label_and_title(self):
-        self.assertIn(">${esc(label)}</span>", self.badge)
-        self.assertEqual(1, self.badge.count("esc(line)"))
-
-    def test_no_report_and_no_small_conflict_means_no_badge(self):
-        self.assertIn("} else return", self.badge)
-
-    def test_empty_first_line_gets_a_label_instead_of_a_blank_chip(self):
-        self.assertIn("lines[i].trim() || 'resolver report empty'", self.badge)
 
     def test_chips_stay_on_one_line_and_the_label_column_fits_res_10(self):
         chip = re.search(r"\n  \.chip \{(.*?)\}", self.src, re.S).group(1)
         self.assertIn("white-space: nowrap", chip)
         self.assertRegex(self.src, r"\.round \.r \{[^}]*width: 38px; flex: none;")
-
-    def test_each_attempt_gets_its_own_res_row(self):
-        self.assertIn('<span class="r">Res ${i + 1}</span>', self.badge)
-
-    def test_card_uses_the_badge_and_fetches_reports_with_fetch_first(self):
-        self.assertIn("resolverBadge(job, await resolverLines(job))", js_function(self.src, "render"))
-        self.assertIn("${resolver}", js_function(self.src, "card"))
-        self.assertIn("fetchFirst(`jobs/${job.id}/resolver-${n}.md`)", js_function(self.src, "resolverLines"))
 
     def test_reduced_motion_stops_the_flash(self):
         rule = re.search(r"@media \(prefers-reduced-motion: reduce\) \{(.*?)\}", self.src).group(1)
@@ -371,8 +318,8 @@ class DashboardColumnWidthTest(unittest.TestCase):
         self.assertIn("flex-wrap: wrap", self.rule(".round"))
 
     def test_only_the_resolver_chip_shrinks_and_clips_its_report_line(self):
-        self.assertIn('<div class="round res"><span class="r">Res ${i + 1}</span>${chip}</div>',
-                      js_function(self.src, "resolverBadge"))
+        self.assertIn('<div class="round res"><span class="r">Res ${esc(res.n)}</span><span class="chip ${cls}"',
+                      js_function(self.src, "resolverRow"))
         res = self.rule(".round.res .chip")
         for rule in ("flex: 1 1 0", "min-width: 0", "overflow: hidden", "text-overflow: ellipsis"):
             self.assertIn(rule, res)
@@ -383,44 +330,17 @@ class DashboardColumnWidthTest(unittest.TestCase):
 
 
 class DashboardStatusBadgesTest(unittest.TestCase):
-    """Builder and prose badges, card order, resolver tags; text pins, as the repo has no JS runner."""
+    """Card order, resolver tags and pulsing chips; text pins, as the repo has no JS runner."""
 
     def setUp(self):
         self.src = source()
-        self.stage = js_function(self.src, "stageBadge")
         self.card = js_function(self.src, "card")
 
-    def test_pulses_on_its_own_stage_whatever_the_file_says(self):
-        self.assertIn("job.stage === stage", self.stage)
-        self.assertLess(self.stage.index("job.stage === stage"), self.stage.index("line === null"))
-        self.assertIn('class="chip stage-run"', self.stage)
-        self.assertRegex(self.src, r"\.chip\.stage-run \{ animation: pulse 1\.6s ease-in-out infinite; \}")
-
-    def test_green_on_exactly_status_ready_else_red_with_the_full_line_in_title(self):
-        self.assertIn("text === 'STATUS: READY' ? 'PASS' : 'bad'", self.stage)
-        self.assertIn('title="${esc(text)}">${label}</span>', self.stage)
-        self.assertIn("`${stage}.md empty`", self.stage)
-
-    def test_no_file_and_idle_stage_means_no_badge(self):
-        self.assertIn("if (line === null) return ''", self.stage)
-
-    def test_render_fetches_both_files_and_keeps_the_resolver_call(self):
-        render = js_function(self.src, "render")
-        self.assertIn("stageBadge(job, 'build', 'builder', await fetchFirst(`jobs/${job.id}/build.md`))", render)
-        self.assertIn("stageBadge(job, 'prose', 'prose', await fetchFirst(`jobs/${job.id}/prose.md`))", render)
-        self.assertIn("resolverBadge(job, await resolverLines(job))", render)
-
     def test_card_rows_are_builder_then_rounds_then_resolver_rows_in_one_block(self):
-        order = ['class="links"', 'class="rounds"', '<span class="r">B</span>${stages}', "${rounds.join('')}", "${resolver}", 'class="meta"', "${brain}"]
+        order = ['class="links"', 'class="rounds"', '<span class="r">B</span>${stages}', "${rounds}${resolver}", 'class="meta"', "${brain}"]
         at = [self.card.index(x) for x in order]
         self.assertEqual(at, sorted(at))
         self.assertNotIn("badges", self.card)
-
-    def test_blocked_resolver_reads_resolve_blocked_with_the_line_in_title(self):
-        badge = js_function(self.src, "resolverBadge")
-        self.assertIn("line.startsWith('BLOCKED') ? 'RESOLVE: BLOCKED' : line", badge)
-        self.assertIn('title="${esc(line)}">${esc(label)}</span>', badge)
-        self.assertNotIn("resolver-badge", badge)
 
     def test_drawer_tags_blocked_and_keeps_the_why_as_first_paragraph(self):
         md = js_function(self.src, "markdown")
@@ -464,7 +384,7 @@ class DashboardMergeStateTest(unittest.TestCase):
     def test_hint_is_a_green_merge_a_red_conflict_or_an_uncoloured_merge(self):
         word = js_function(self.src, "mergeWord")
         self.assertIn("""<span class="${tone ? `merge-${tone}` : ''}">${tone === 'bad' ? 'Conflict' : 'Merge'}</span>""", word)
-        self.assertIn("${mergeWord(tone)} PR #${job.pr} on GitHub<br>", self.card)
+        self.assertIn("${mergeWord(tone)} PR #${esc(job.pr)} on GitHub<br>", self.card)
         self.assertIn("or give feedback: /factory &lt;anything&gt;", self.card)
         self.assertIn(".merge-good { color: var(--pass); }", self.src)
         self.assertIn(".merge-bad { color: var(--human); }", self.src)
@@ -474,8 +394,7 @@ class DashboardMergeStateTest(unittest.TestCase):
         self.assertIn("""tone === 'good' ? '<span class="flag approved">MERGE IT</span>'""", flag)
         self.assertIn("""tone === 'bad' ? '<span class="flag">CONFLICT</span>'""", flag)
         self.assertIn("""'<span class="flag neutral">MERGE IT</span>'""", flag)
-        self.assertIn("job.stage === 'approved'\n      ? approvedFlag(tone)", self.card)
-        self.assertIn("""'<span class="flag">your call</span>'""", self.card)
+        self.assertIn("job.stage === 'approved' ? approvedFlag(tone)", self.card)
         self.assertIn(".flag.neutral { color: var(--muted); }", self.src)
 
     def test_cards_draw_before_any_pr_state_and_are_filled_in_when_each_fetch_resolves(self):
@@ -509,9 +428,14 @@ class DashboardMergeStateTest(unittest.TestCase):
 
     def test_state_is_fetched_only_for_owner_cards_with_a_pr_and_for_the_drawer(self):
         self.assertEqual(self.src.count("prState("), 3)  # the definition and the two sites
-        self.assertIn("if (!job.pr || (job.stage !== 'approved' && job.stage !== 'needs-human')) continue",
+        self.assertIn("if (!job.pr || !job.owner) continue",
                       js_function(self.src, "fillMergeStates"))
         self.assertIn("prState(job.pr)", js_function(self.src, "refreshDrawer"))
+
+
+class DashboardPollTest(unittest.TestCase):
+    def test_polls_never_overlap(self):
+        self.assertNotIn("setInterval", (SOURCE / "factory" / "dashboard" / "main.js").read_text())
 
 
 class DashboardModulesTest(unittest.TestCase):

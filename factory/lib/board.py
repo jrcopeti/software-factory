@@ -1,6 +1,7 @@
 """The dashboard's board: every card worked out from the job folders, read-only, with no config."""
 
 import json
+import math
 import re
 
 from lib.reports import first_line, reviewers, round_reviewers, verdict
@@ -21,15 +22,41 @@ PICKED = {"review", "approve", "approved", "needs-human", "merged"}
 FLAGS = {"approved": "MERGE IT", "needs-human": "your call", "needs-info": "asked author", "rejected": "rejected"}
 FIELDS = ("id", "title", "stage", "issue", "issue_url", "pr", "pr_url", "started", "ended")
 ISSUE_URL = re.compile(r"^https://[^/]+/([^/]+/[^/]+)/issues/")
+# The most rounds one card reads; a job.json with a higher round is a problem line, so a huge one can't hang a poll.
+MAX_ROUNDS = 100
 
 
 def board(jobs_dir):
-    """The repo line, the problems, the seven columns with their job ids newest first, and one entry per job."""
-    folders = sorted(d for d in jobs_dir.iterdir() if (d / "job.json").is_file()) if jobs_dir.is_dir() else []
+    """The repo line, the problems, the seven columns with their job ids newest first, and one entry per job.
+    A folder whose job.json can't be read, parsed or isn't an object, whose id an earlier folder has, or whose
+    fields the card can't use, is one problem line and no entry."""
+    folders = sorted(d for d in jobs_dir.iterdir() if d.is_dir()) if jobs_dir.is_dir() else []
     columns = [{**c, "stages": list(c["stages"]), "jobs": []} for c in COLUMNS]
     problems, jobs = [], []
     for folder in folders:
-        entry = card(folder, json.loads((folder / "job.json").read_text()))
+        try:
+            job = json.loads((folder / "job.json").read_text(encoding="utf-8-sig"),
+                             parse_int=number, parse_float=number, parse_constant=no_constant)
+        except FileNotFoundError:
+            continue
+        except OSError as err:
+            problems.append(f"Job {folder.name}: job.json can't be read ({err.strerror or err})")
+            continue
+        except (ValueError, RecursionError) as err:
+            problems.append(f"Job {folder.name}: job.json is not valid JSON ({err})")
+            continue
+        if not isinstance(job, dict):
+            problems.append(f"Job {folder.name}: job.json is not a JSON object")
+            continue
+        if job.get("id") in [j["id"] for j in jobs]:
+            problems.append(f'Job {folder.name}: id "{job.get("id")}" is already used by another job folder')
+            continue
+        try:
+            entry = card(folder, job)
+        except Exception as err:
+            problems.append(f"Job {folder.name}: job.json has a field the board can't use "
+                            f"({type(err).__name__}: {err})")
+            continue
         column = next((c for c in columns if c["label"] == entry["column"]), None)
         if column:
             column["jobs"].insert(0, entry["id"])
@@ -39,9 +66,26 @@ def board(jobs_dir):
     return {"repo": repo(jobs_dir, jobs), "problems": problems, "columns": columns, "jobs": jobs}
 
 
+def number(text):
+    """A job.json number, refused beyond a float's range, which board.json can't carry."""
+    if not math.isfinite(float(text)):
+        raise ValueError(f"number {text[:20]} is out of range")
+    return int(text) if text.lstrip("-").isdigit() else float(text)
+
+
+def no_constant(name):
+    raise ValueError(f"{name} is not a JSON number")
+
+
 def card(folder, job):
     stage = job.get("stage")
     brain = job.get("brain") or {}
+    last = job.get("round") or 0
+    if last > MAX_ROUNDS:
+        raise ValueError(f"round {last} is above {MAX_ROUNDS}")
+    cost = float(job.get("cost_usd") or 0)
+    if not math.isfinite(cost):
+        raise ValueError("cost_usd is not a finite number")
     return {
         **{key: job.get(key) for key in FIELDS},
         "column": next((c["label"] for c in COLUMNS if stage in c["stages"]), None),
@@ -49,11 +93,11 @@ def card(folder, job):
         "owner": stage in OWNER,
         "flag": FLAGS.get(stage),
         "risk": (job.get("intake") or {}).get("risk"),
-        "cost": float(job.get("cost_usd") or 0),
+        "cost": cost,
         "brain": brain_line(brain) if brain.get("commit") else None,
         "builder": stage_badge(folder, stage, "build", "builder"),
         "prose": stage_badge(folder, stage, "prose", "prose"),
-        "rounds": [round_entry(folder, job, n) for n in range(1, (job.get("round") or 0) + 1)],
+        "rounds": [round_entry(folder, job, n) for n in range(1, last + 1)],
         "resolvers": resolver_entries(folder, job),
     }
 
@@ -144,5 +188,5 @@ def repo(jobs_dir, jobs):
         name = None
     if isinstance(name, str) and name.strip():
         return name.strip()
-    m = next((m for j in jobs if (m := ISSUE_URL.match(j["issue_url"] or ""))), None)
+    m = next((m for j in jobs if isinstance(j["issue_url"], str) and (m := ISSUE_URL.match(j["issue_url"]))), None)
     return m.group(1) if m else ""

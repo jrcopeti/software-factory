@@ -3,9 +3,9 @@
 
 Usage: dashboard [<project-path>]
 
-Serves `factory/` with `http.server` on 127.0.0.1 only, so `dashboard.html` can read the
-`jobs/` directory listing. One read-only endpoint, `GET /pr-state/<n>`, answers with a PR's
-`state` and `mergeable` from `gh pr view`, cached per PR. Tour pages, `jobs/<id>/pr-tour/<name>.html`,
+Serves `factory/` with `http.server` on 127.0.0.1 only. `GET /board.json` answers with the board,
+every card worked out from `jobs/`, and the drawer still reads the `jobs/` directory listing.
+`GET /pr-state/<n>` answers with a PR's `state` and `mergeable` from `gh pr view`, cached per PR. Tour pages, `jobs/<id>/pr-tour/<name>.html`,
 are served with `Content-Security-Policy: sandbox allow-scripts`: their content comes from the PR's
 diff, so their scripts must not run on the dashboard's origin. The port is 8000 + (sha256 of the main worktree's path) % 1000, so a
 job worktree gets the same port as the main checkout. A taken port moves to the next one,

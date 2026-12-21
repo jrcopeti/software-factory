@@ -15,6 +15,8 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from lib.board import board
+
 FACTORY = Path(__file__).resolve().parents[1]
 HOST = "127.0.0.1"
 LOW, HIGH = 8000, 8999
@@ -98,7 +100,7 @@ class PrStates:
 
 
 class Handler(SimpleHTTPRequestHandler):
-    """Static files, plus the read-only GET /pr-state/<n>."""
+    """Static files, plus the read-only GET /board.json and GET /pr-state/<n>."""
 
     states = None
 
@@ -117,17 +119,29 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
+        if path == "/board.json":
+            return self.send_json(board(Path(self.directory) / "jobs"))
         if not path.startswith("/pr-state"):
             return super().do_GET()
         m = PR_STATE_PATH.fullmatch(path)
         if not m:
             return self.send_error(404)
-        body = json.dumps(self.states.get(m.group(1))).encode()
+        self.send_json(self.states.get(m.group(1)))
+
+    def do_HEAD(self):
+        """HEAD /board.json gets GET's headers and no body; any other path is answered as before."""
+        if self.path.split("?", 1)[0] == "/board.json":
+            return self.do_GET()
+        super().do_HEAD()
+
+    def send_json(self, data):
+        body = json.dumps(data).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
 
 def bind(start, directory, states=None):

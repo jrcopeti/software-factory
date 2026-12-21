@@ -11,6 +11,8 @@ FILES = ["dashboard.css", "load.js", "board.js", "drawer.js", "markdown.js", "ma
 
 def load(path=MODULE):
     sys.dont_write_bytecode = True
+    if str(MODULE.parents[1]) not in sys.path:  # factory/, for its `from lib.board import board`
+        sys.path.insert(0, str(MODULE.parents[1]))
     loader = importlib.machinery.SourceFileLoader("dashboard_server", str(path))
     spec = importlib.util.spec_from_loader("dashboard_server", loader)
     mod = importlib.util.module_from_spec(spec)

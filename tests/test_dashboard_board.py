@@ -1,17 +1,19 @@
 """factory/lib/board.py's board(), on the dashboard fixture jobs and on small jobs in a temp folder."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 from tests.harness import SOURCE
 
 sys.path.insert(0, str(SOURCE / "factory"))
-from lib.board import board
+from lib.board import MAX_ROUNDS, board
 
 FIXTURES = SOURCE / "tests" / "fixtures" / "dashboard-jobs"
 COLUMN_OF = {"intake": "Intake", "needs-info": "Intake", "spec": "Spec", "build": "Build", "prose": "Build",
@@ -107,7 +109,9 @@ class TempBoardTest(unittest.TestCase):
         (self.jobs_dir / "000-empty").mkdir()
         (self.jobs_dir / "notes.txt").write_text("x")
         self.job("001-a")
-        self.assertEqual([j["id"] for j in board(self.jobs_dir)["jobs"]], ["001-a"])
+        result = board(self.jobs_dir)
+        self.assertEqual([j["id"] for j in result["jobs"]], ["001-a"])
+        self.assertEqual(result["problems"], [])
 
     def test_job_fields(self):
         self.job("001-a", stage="review", issue_url="https://example.invalid/o/r/issues/1", pr=3,
@@ -267,6 +271,115 @@ class TempBoardTest(unittest.TestCase):
         self.assertEqual(result["problems"], ['Job 001-a has unknown stage "limbo"'])
         self.assertEqual([c["jobs"] for c in result["columns"]], [[]] * 7)
         self.assertEqual([(j["id"], j["column"]) for j in result["jobs"]], [("001-a", None)])
+
+    def bad_folder_problem(self, name):
+        """The one problem line from board() with job folder `name` beside a good job, which is still drawn."""
+        self.job("001-good")
+        result = board(self.jobs_dir)
+        self.assertEqual([j["id"] for j in result["jobs"]], ["001-good"])
+        self.assertEqual([c["jobs"] for c in result["columns"] if c["jobs"]], [["001-good"]])
+        self.assertEqual(len(result["problems"]), 1, result["problems"])
+        self.assertIn(name, result["problems"][0])
+        return result["problems"][0]
+
+    def test_job_json_that_is_not_valid_json_is_a_problem(self):
+        for text in (b"{", b'{"id": "\xff"}', b"[" * 200000, b'{"cost_usd": NaN}', b'{"cost_usd": -Infinity}',
+                     b'{"cost_usd": 1e999}', b'{"pr": ' + b"9" * 400 + b"}"):
+            with self.subTest(text=text[:10]):
+                shutil.rmtree(self.jobs_dir)
+                (self.jobs_dir / "095-broken").mkdir(parents=True)
+                (self.jobs_dir / "095-broken" / "job.json").write_bytes(text)
+                self.assertTrue(self.bad_folder_problem("095-broken").startswith(
+                    "Job 095-broken: job.json is not valid JSON ("))
+
+    def test_a_second_folder_with_an_id_already_used_is_a_problem(self):
+        (self.jobs_dir / "002-copy").mkdir()
+        (self.jobs_dir / "002-copy" / "job.json").write_text(json.dumps({"id": "001-good", "stage": "build"}))
+        self.assertEqual(self.bad_folder_problem("002-copy"),
+                         'Job 002-copy: id "001-good" is already used by another job folder')
+        self.assertEqual(self.entry("001-good")["title"], "Job 001-good")
+
+    def test_negative_integers_stay_integers_and_the_board_draws(self):
+        self.job("001-a", round=-1, pr=-3)
+        self.job("002-b")
+        result = board(self.jobs_dir)
+        self.assertEqual(([j["id"] for j in result["jobs"]], result["problems"]), (["001-a", "002-b"], []))
+        a = self.entry("001-a")
+        self.assertEqual((a["pr"], type(a["pr"]), a["rounds"]), (-3, int, []))
+
+    def test_a_wrongly_typed_field_is_a_problem(self):
+        checked = {"round": 1, "files": {"round-1/checks.md": "GATE: PASS\n"}}
+        for fields in ({"round": "2"}, {"round": 2.5}, {"cost_usd": "abc"}, {"cost_usd": [1]}, {"stage": ["build"]},
+                       {"brain": "x"}, {"brain": {"commit": 7}}, {"intake": [1]},
+                       {"agents": {"reviewers": 3}, **checked}):
+            with self.subTest(fields=fields):
+                shutil.rmtree(self.jobs_dir)
+                self.jobs_dir.mkdir()
+                self.job("095-typed", **fields)
+                self.assertTrue(self.bad_folder_problem("095-typed").startswith(
+                    "Job 095-typed: job.json has a field the board can't use ("))
+
+    def test_a_round_above_the_cap_is_a_problem_and_returns_at_once(self):
+        start = time.monotonic()
+        self.job("095-huge", round=10 ** 15)
+        self.assertEqual(self.bad_folder_problem("095-huge"),
+                         "Job 095-huge: job.json has a field the board can't use (ValueError: round "
+                         f"{10 ** 15} is above {MAX_ROUNDS})")
+        self.assertLess(time.monotonic() - start, 5)
+
+    def test_the_round_cap_is_100(self):
+        self.job("095-over", round=101)
+        self.assertTrue(self.bad_folder_problem("095-over").endswith("round 101 is above 100)"))
+        shutil.rmtree(self.jobs_dir)
+        self.jobs_dir.mkdir()
+        self.job("001-a", round=100)
+        self.assertEqual((len(self.entry("001-a")["rounds"]), board(self.jobs_dir)["problems"]), (100, []))
+
+    def test_a_finite_negative_cost_keeps_its_card_and_its_sign(self):
+        self.job("001-a", cost_usd=-1.5)
+        result = board(self.jobs_dir)
+        self.assertEqual(([j["cost"] for j in result["jobs"]], result["problems"]), ([-1.5], []))
+
+    def test_a_string_cost_that_is_not_finite_is_a_problem_and_board_json_stays_strict(self):
+        for cost in ("NaN", "nan", "inf", "-Infinity", "1e999", "9" * 400):
+            with self.subTest(cost=cost[:10]):
+                shutil.rmtree(self.jobs_dir)
+                self.jobs_dir.mkdir()
+                self.job("095-cost", cost_usd=cost)
+                self.assertTrue(self.bad_folder_problem("095-cost").startswith(
+                    "Job 095-cost: job.json has a field the board can't use (ValueError: cost_usd "))
+                json.dumps(board(self.jobs_dir), allow_nan=False)
+
+    def test_a_round_at_the_cap_draws_every_round(self):
+        self.job("001-a", round=MAX_ROUNDS)
+        result = board(self.jobs_dir)
+        self.assertEqual(result["problems"], [])
+        self.assertEqual([r["n"] for r in self.entry("001-a")["rounds"]], list(range(1, MAX_ROUNDS + 1)))
+
+    def test_repo_skips_an_issue_url_that_is_not_a_string(self):
+        self.job("001-a", issue_url=5)
+        self.job("002-b", issue_url="https://example.invalid/own/name/issues/2")
+        result = board(self.jobs_dir)
+        self.assertEqual((result["repo"], result["problems"]), ("own/name", []))
+
+    def test_job_json_with_a_utf8_bom_is_read(self):
+        (self.jobs_dir / "001-bom").mkdir()
+        (self.jobs_dir / "001-bom" / "job.json").write_bytes(b'\xef\xbb\xbf{"id": "001-bom", "stage": "build"}')
+        result = board(self.jobs_dir)
+        self.assertEqual(([j["id"] for j in result["jobs"]], result["problems"]), (["001-bom"], []))
+
+    def test_job_json_that_is_a_json_array_is_a_problem(self):
+        (self.jobs_dir / "095-list").mkdir()
+        (self.jobs_dir / "095-list" / "job.json").write_text('[{"id": "095-list", "stage": "build"}]')
+        self.assertEqual(self.bad_folder_problem("095-list"), "Job 095-list: job.json is not a JSON object")
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads a mode-000 folder")
+    def test_job_folder_python_cannot_search_is_a_problem(self):
+        self.job("095-locked")
+        folder = self.jobs_dir / "095-locked"
+        folder.chmod(0)
+        self.addCleanup(folder.chmod, 0o755)
+        self.assertTrue(self.bad_folder_problem("095-locked").startswith("Job 095-locked: job.json can't be read ("))
 
     def test_repo_from_config_name(self):
         (self.factory / "config.json").write_text(json.dumps({"name": "  my-repo \n"}))
