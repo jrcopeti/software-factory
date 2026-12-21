@@ -10,7 +10,6 @@ import re
 import subprocess
 import sys
 import threading
-import time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -70,21 +69,28 @@ class PrRefresh:
         self.project, self.jobs_dir, self.seconds = project, jobs_dir, seconds
         self.answers = {}  # n -> answer or None
         self.lock = threading.Lock()
+        self.stopped = threading.Event()
+        self.thread = threading.Thread(target=self.run, daemon=True)
 
     def start(self):
-        threading.Thread(target=self.run, daemon=True).start()
+        self.thread.start()
+
+    def stop(self):
+        """End the thread after its current pass; the dashboard never calls it, a test does."""
+        self.stopped.set()
+        self.thread.join()
 
     def snapshot(self):
         with self.lock:
             return dict(self.answers)
 
     def run(self):
-        while True:
+        while not self.stopped.is_set():
             try:
                 self.refresh()
             except Exception:  # one bad pass must not end the thread
                 pass
-            time.sleep(self.seconds)
+            self.stopped.wait(self.seconds)
 
     def refresh(self):
         for n in pr_numbers(self.jobs_dir):

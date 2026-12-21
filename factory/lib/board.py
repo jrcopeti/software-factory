@@ -18,7 +18,7 @@ COLUMNS = [
     {"label": "Done", "who": "merged · rejected", "stages": ["merged", "rejected"], "cls": "merged-col"},
 ]
 # A tuple, so `in` compares and a list or object stage in a bad job.json is just not done.
-DONE = ("merged", "rejected")
+DONE = tuple(COLUMNS[-1]["stages"])
 LIVE = {"intake", "spec", "build", "prose", "gate", "review", "approve"}
 OWNER = {"approved", "needs-human"}
 # The stages where job.reviews holds the current round's pick.
@@ -38,7 +38,7 @@ def board(jobs_dir, answers=None):
     A folder whose job.json can't be read, parsed or isn't an object, whose id an earlier folder has, or whose
     fields the card can't use, is one problem line and no entry. `answers` maps a PR number to its last
     `gh pr view` answer."""
-    folders = sorted(d for d in jobs_dir.iterdir() if d.is_dir()) if jobs_dir.is_dir() else []
+    folders = job_folders(jobs_dir)
     columns = [{**c, "stages": list(c["stages"]), "jobs": []} for c in COLUMNS]
     problems, jobs = [], []
     for folder in folders:
@@ -63,6 +63,11 @@ def board(jobs_dir, answers=None):
             problems.append(f'Job {entry["id"]} has unknown stage "{entry["stage"]}"')
         jobs.append(entry)
     return {"repo": repo(jobs_dir, jobs), "problems": problems, "columns": columns, "jobs": jobs}
+
+
+def job_folders(jobs_dir):
+    """The folders in jobs_dir, sorted by name; none when it is not a folder."""
+    return sorted(d for d in jobs_dir.iterdir() if d.is_dir()) if jobs_dir.is_dir() else []
 
 
 def read_job(folder):
@@ -129,8 +134,7 @@ def open_pr(job):
 
 def pr_numbers(jobs_dir):
     """The PR numbers of the jobs outside Done whose job.json reads as an object and whose pr is a positive int."""
-    folders = sorted(d for d in jobs_dir.iterdir() if d.is_dir()) if jobs_dir.is_dir() else []
-    jobs = (read_job(folder)[0] for folder in folders)
+    jobs = (read_job(folder)[0] for folder in job_folders(jobs_dir))
     return [pr for job in jobs if job is not None and (pr := open_pr(job)) is not None]
 
 

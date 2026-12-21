@@ -126,6 +126,7 @@ class PrRefreshTest(Env):
         environ.start()
         self.addCleanup(environ.stop)
         self.prs = load().PrRefresh(self.repo, self.jobs_dir, 0.1)
+        self.addCleanup(self.prs.stop)  # runs before the environment is restored, so only the fake gh is ever run
 
     def wait_for_status(self, status):
         deadline = time.time() + 15
