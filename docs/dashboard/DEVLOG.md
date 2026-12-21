@@ -424,3 +424,7 @@ covered. Step 5a replaces those guards with one design.
   poll redraws the open file after its fetch failed.
 - **Hand check:** with `current()` forced to `true`, all 9 rows failed: the late 200s drew the earlier
   job's header or file, and the late 404s and failures drew their note over the current file.
+- **Round-1 review:** a file click now marks the clicked file `on` at once, so a failed click's note
+  sits under the file that failed, not the one shown before. New tests close the drawer while its
+  job fetch is held and check that the late answer or failure draws nothing. The plan row cites the
+  PR, #463.
