@@ -399,3 +399,35 @@ covered. Step 5a replaces those guards with one design.
   that branch, and its issue is filed after that merge. It is built before step 6, because both edit
   `drawer.js`. `drawer.js` and the tests are not
   escalate paths, so the step needs nothing from the owner.
+
+## 2026-12-21: Step 5a, the drawer drops stale answers in one place (#462)
+
+- **Generation:** `drawer.js` has one module-level `generation`. Each `refreshDrawer` takes
+  `++generation`, and one `current()` check after each of its three awaits returns before the refresh
+  touches any drawer state or the page. The `stale()` returns and the `.catch(late)` guards are gone.
+- **One error handler:** a `try`/`catch` in `refreshDrawer` takes every error of the current refresh,
+  from a card open, a file click or a poll, and drops an older refresh's. It writes the note to the
+  document and resets `openText`, so the next good answer redraws the file even when its text has not
+  changed. `openDrawer` lost its `try`, and `refreshDrawer` no longer rejects.
+- **Close:** `closeDrawer` bumps the generation too, so a refresh still running when the drawer closes
+  draws nothing, as `stale()` did.
+- **File click:** a failed file click now shows its note in the document, where before it left the
+  old file on screen with no note.
+- **Status bar:** drawer errors no longer reach the status bar. An open job's own failed poll shows in
+  the document only.
+- **Tests:** one table of 9 rows, {late 200, late 404, late failure} × {switch job on the endpoint
+  fetch, switch job on the file-text fetch, switch file in the same job}, generated as one test per
+  row. It replaces `late_fetch` and its two tests, the two late-404 tests, the failed earlier-job
+  fetch test and the late same-job failure test. Each row records every state the drawer shows after
+  the release, so a late draw that the next poll redraws still fails it. Two new tests cover the
+  error path: a failed file click shows its note and keeps the status bar clean, and the next good
+  poll redraws the open file after its fetch failed.
+- **Hand check:** with `current()` forced to `true`, all 9 rows failed: the late 200s drew the earlier
+  job's header or file, and the late 404s and failures drew their note over the current file.
+- **Round-1 review:** a file click now marks the clicked file `on` at once, so a failed click's note
+  sits under the file that failed, not the one shown before. New tests close the drawer while its
+  job fetch is held and check that the late answer or failure draws nothing. The plan row cites the
+  PR, #463.
+- **Round-2 review:** marking the clicked file at once moved the highlight off the shown text when a
+  drawn job's folder had gone, because that refresh returns quietly. The handler now moves the
+  highlight to the open file only when it writes a note, and a test pins the removed-folder click.

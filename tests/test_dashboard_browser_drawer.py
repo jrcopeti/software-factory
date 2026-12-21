@@ -1,5 +1,5 @@
 """Open the real dashboard over the fixture jobs and check what the drawer draws from GET /job/<id>.json:
-the file dots, the start and end times, a late fetch from an earlier job, and the verdict banner."""
+the file dots, the start and end times, late answers from an earlier job or file, errors, and the verdict banner."""
 
 import json
 import shutil
@@ -46,6 +46,26 @@ WATCH = ("(() => { const bar = document.getElementById('status'); window.sawErro
          ".observe(bar, {attributes: true, childList: true, subtree: true, characterData: true});"
          " return JSON.stringify('watching') })()")
 SETTLED = "JSON.stringify(document.querySelector('.drawer').getAnimations().length > 0)"
+# Notes each state of the drawer's header, file list and document from now on, so a late draw a poll redraws is still seen.
+SEEN = ("(() => { window.seen = []; const look = () => window.seen.push({"
+        "num: document.getElementById('d-num').textContent,"
+        " on: [...document.querySelectorAll('#d-files button.file.on')].map(b => b.dataset.file),"
+        " doc: document.getElementById('d-doc').textContent});"
+        " const watch = new MutationObserver(look);"
+        " ['d-num', 'd-files', 'd-doc'].forEach((id) => watch.observe(document.getElementById(id),"
+        " {childList: true, subtree: true, characterData: true}));"
+        " return JSON.stringify('recording') })()")
+# The late answers the table crosses with its scenarios: the held fetch answers, finds its file gone, or fails.
+LATE_ANSWERS = {"200": HOLD, "404": HOLD, "failure": FAIL}  # a 404 row also removes the held file or folder
+# Each scenario holds one fetch, then moves the drawer on: to another job, or to another file of the same job.
+LATE_SCENARIOS = {
+    "switch_job_endpoint": {"held": "job/098-slow.json", "gone": "098-slow", "job": "099-fast",
+                            "file": "spec.md", "earlier": "098-slow"},
+    "switch_job_file_text": {"held": "jobs/098-slow/", "gone": "098-slow/spec.md", "job": "099-fast",
+                             "file": "spec.md", "earlier": "098-slow"},
+    "same_job_switch_file": {"held": "jobs/097-own/spec.md", "gone": "097-own/spec.md", "job": "097-own",
+                             "file": "build.md", "earlier": "The spec of 097-own."},
+}
 
 
 class DashboardDrawerBrowserTest(Env):
@@ -144,41 +164,6 @@ class DashboardDrawerBrowserTest(Env):
         self.assertEqual(shown["times"], f"Started {self.local_time(live['started'])}")
         self.assertNotIn("Ended", shown["times"])
 
-    def test_a_late_fetch_from_an_earlier_job_leaves_the_drawer_alone(self):
-        self.late_fetch("098-slow")
-
-    def test_a_late_file_text_from_an_earlier_job_leaves_the_drawer_alone(self):
-        self.late_fetch("jobs/098-slow/")  # job/098-slow.json answers, the open file's text is held
-
-    def late_fetch(self, held_url):
-        """Hold the fetches of job 098-slow whose URL holds held_url, open 099-fast and click a file, then release."""
-        for job_id in ("098-slow", "099-fast"):
-            self.write_job(job_id, stage="build")
-            (self.job_dir(job_id) / "spec.md").write_text(f"STATUS: READY\n\nThe spec of {job_id}.\n")
-            (self.job_dir(job_id) / "build.md").write_text(f"# Build\n\nThe build of {job_id}.\n")
-        (self.job_dir("098-slow") / "issue.md").write_text("# Issue\n\nThe issue of 098-slow.\n")
-        self.open_board()
-        self.wait_for(CARDS, lambda cards: "099-fast" in cards, "the cards of the two jobs")
-        self.page(HOLD % held_url)
-        self.click('[data-job="098-slow"]')
-        self.wait_for(HELD, lambda h: h["held"] > 0, f"a held fetch of {held_url}")
-        # Open the second job while the first one's drawer is still waiting, the way a card click does.
-        self.page("JSON.stringify(document.querySelector('[data-job=\"099-fast\"]').click() ?? 'clicked')")
-        self.wait_for(DRAWER, lambda d: d["num"].startswith("099-fast") and d["files"], "the drawer of 099-fast")
-        self.wait_for(SETTLED, lambda moving: not moving, "the drawer to stop sliding")
-        self.click('[data-file="build.md"]')
-        self.wait_for(DRAWER, lambda d: "The build of 099-fast." in d["doc"], "the build file of 099-fast")
-        held = self.page(HELD)["held"]
-        self.page("JSON.stringify(window.releaseHeld())")
-        self.wait_for(HELD, lambda h: h["settled"] >= held, "the held fetches to settle")
-        time.sleep(1.5)  # the late calls finish after their fetch settles; give them time to draw if they would
-        shown = self.page(DRAWER)
-        self.assertEqual(shown["files"], ["spec.md", "build.md"])
-        self.assertEqual(shown["on"], ["build.md"])
-        self.assertIn("The build of 099-fast.", shown["doc"])
-        self.assertNotIn("098-slow", shown["doc"])
-        self.assertTrue(shown["num"].startswith("099-fast"), shown["num"])
-
     def test_the_banner_takes_its_tone_from_the_server(self):
         self.open_board()
         self.open_drawer("008-approved")
@@ -218,6 +203,21 @@ class DashboardDrawerBrowserTest(Env):
         self.assertNotIn("error", shown["status"].split(), shown["statusText"])
         self.assertEqual(shown["files"], ["spec.md"])
         self.assertIn("The spec of 095-gone.", shown["doc"])
+
+    def test_a_file_click_in_a_removed_job_folder_keeps_the_highlight_on_the_shown_file(self):
+        self.write_job("095-gone", stage="build")
+        (self.job_dir("095-gone") / "spec.md").write_text("STATUS: READY\n\nThe spec of 095-gone.\n")
+        (self.job_dir("095-gone") / "build.md").write_text("# Build\n\nThe build of 095-gone.\n")
+        self.open_board()
+        self.open_drawer("095-gone", lambda d: "The spec of 095-gone." in d["doc"])
+        shutil.rmtree(self.job_dir("095-gone"))
+        self.wait_for(CARDS, lambda cards: "095-gone" not in cards, "the card of 095-gone to leave the board")
+        self.click('[data-file="build.md"]')
+        time.sleep(4.5)  # the click's refresh and two polls, all quiet 404s
+        shown = self.page(DRAWER)
+        self.assertNotIn("error", shown["status"].split(), shown["statusText"])
+        self.assertIn("The spec of 095-gone.", shown["doc"])
+        self.assertEqual(shown["on"], ["spec.md"])
 
     def test_a_job_with_no_card_keeps_its_header_and_still_draws_its_files(self):
         self.write_job("094-broken", stage="review", round=1)
@@ -274,73 +274,6 @@ class DashboardDrawerBrowserTest(Env):
         self.assertEqual(shown["files"], [])
         self.assertNotIn("093-first", shown["doc"])
 
-    def test_a_late_404_from_an_earlier_job_leaves_the_drawer_and_the_status_bar_alone(self):
-        self.write_job("099-fast", stage="build")
-        (self.job_dir("099-fast") / "spec.md").write_text("STATUS: READY\n\nThe spec of 099-fast.\n")
-        # board() takes the card id from job.json, and the endpoint matches folder names, so 092-other answers 404.
-        self.write_job("092-other", stage="build")
-        self.job_dir("092-other").rename(self.job_dir("092-folder"))
-        self.open_board()
-        self.wait_for(CARDS, lambda cards: "092-other" in cards and "099-fast" in cards, "the cards of the two jobs")
-        self.page(HOLD % "092-other")
-        self.click('[data-job="092-other"]')
-        self.wait_for(HELD, lambda h: h["held"] > 0, "a held fetch of job/092-other.json")
-        self.page("JSON.stringify(document.querySelector('[data-job=\"099-fast\"]').click() ?? 'clicked')")
-        self.wait_for(DRAWER, lambda d: "The spec of 099-fast." in d["doc"], "the drawer of 099-fast")
-        held = self.page(HELD)["held"]
-        self.page("JSON.stringify(window.releaseHeld())")
-        self.wait_for(HELD, lambda h: h["settled"] >= held, "the held 404s to settle")
-        time.sleep(1.5)  # the late calls finish after their fetch settles; give them time to draw if they would
-        shown = self.page(DRAWER)
-        self.assertTrue(shown["num"].startswith("099-fast"), shown["num"])
-        self.assertIn("The spec of 099-fast.", shown["doc"])
-        self.assertNotIn("HTTP 404", shown["doc"])
-        self.assertNotIn("error", shown["status"].split(), shown["statusText"])
-
-    def test_a_late_404_on_an_earlier_jobs_file_text_leaves_the_drawer_alone(self):
-        for job_id in ("098-slow", "099-fast"):
-            self.write_job(job_id, stage="build")
-            (self.job_dir(job_id) / "spec.md").write_text(f"STATUS: READY\n\nThe spec of {job_id}.\n")
-        self.open_board()
-        self.wait_for(CARDS, lambda cards: "099-fast" in cards, "the cards of the two jobs")
-        self.page(HOLD % "jobs/098-slow/")
-        self.click('[data-job="098-slow"]')
-        self.wait_for(HELD, lambda h: h["held"] > 0, "a held text fetch of 098-slow")
-        # The held file goes away before its fetch is let through, so the late answer is a 404.
-        (self.job_dir("098-slow") / "spec.md").unlink()
-        self.page("JSON.stringify(document.querySelector('[data-job=\"099-fast\"]').click() ?? 'clicked')")
-        self.wait_for(DRAWER, lambda d: "The spec of 099-fast." in d["doc"], "the drawer of 099-fast")
-        held = self.page(HELD)["held"]
-        self.page("JSON.stringify(window.releaseHeld())")
-        self.wait_for(HELD, lambda h: h["settled"] >= held, "the held fetches to settle")
-        time.sleep(1.5)  # the late calls finish after their fetch settles; give them time to draw if they would
-        shown = self.page(DRAWER)
-        self.assertTrue(shown["num"].startswith("099-fast"), shown["num"])
-        self.assertIn("The spec of 099-fast.", shown["doc"])
-        self.assertNotIn("HTTP 404", shown["doc"])
-        self.assertNotIn("error", shown["status"].split(), shown["statusText"])
-
-    def test_a_failed_fetch_from_an_earlier_job_leaves_the_drawer_and_the_status_bar_alone(self):
-        for job_id in ("098-slow", "099-fast"):
-            self.write_job(job_id, stage="build")
-            (self.job_dir(job_id) / "spec.md").write_text(f"STATUS: READY\n\nThe spec of {job_id}.\n")
-        self.open_board()
-        self.wait_for(CARDS, lambda cards: "099-fast" in cards, "the cards of the two jobs")
-        self.page(FAIL % "job/098-slow.json")
-        self.click('[data-job="098-slow"]')
-        self.wait_for(HELD, lambda h: h["held"] > 0, "a held fetch of job/098-slow.json")
-        self.page("JSON.stringify(document.querySelector('[data-job=\"099-fast\"]').click() ?? 'clicked')")
-        self.wait_for(DRAWER, lambda d: "The spec of 099-fast." in d["doc"], "the drawer of 099-fast")
-        held = self.page(HELD)["held"]
-        self.page("JSON.stringify(window.releaseHeld())")
-        self.wait_for(HELD, lambda h: h["settled"] >= held, "the held fetches to fail")
-        time.sleep(1.5)  # the late calls finish after their fetch settles; give them time to draw if they would
-        shown = self.page(DRAWER)
-        self.assertTrue(shown["num"].startswith("099-fast"), shown["num"])
-        self.assertIn("The spec of 099-fast.", shown["doc"])
-        self.assertNotIn("Failed to fetch", shown["doc"])
-        self.assertNotIn("error", shown["status"].split(), shown["statusText"])
-
     def test_the_open_jobs_own_failed_file_text_shows_its_error(self):
         self.write_job("097-own", stage="build")
         (self.job_dir("097-own") / "spec.md").write_text("STATUS: READY\n\nThe spec of 097-own.\n")
@@ -366,25 +299,108 @@ class DashboardDrawerBrowserTest(Env):
         self.assertEqual(shown["doc"], "Failed to fetch")
         self.assertTrue(shown["num"].startswith("097-own"), shown["num"])
 
-    def test_a_late_failure_on_the_previous_file_of_the_same_job_leaves_the_status_bar_alone(self):
+    def test_a_failed_file_click_shows_its_error_in_the_document(self):
         self.write_job("097-own", stage="build")
-        spec = self.job_dir("097-own") / "spec.md"
-        spec.write_text("STATUS: READY\n\nThe spec of 097-own.\n")
+        (self.job_dir("097-own") / "spec.md").write_text("STATUS: READY\n\nThe spec of 097-own.\n")
         (self.job_dir("097-own") / "build.md").write_text("# Build\n\nThe build of 097-own.\n")
         self.open_board()
         self.open_drawer("097-own", lambda d: "The spec of 097-own." in d["doc"])
         self.page(WATCH)
-        self.page(HOLD % "jobs/097-own/spec.md")
-        self.wait_for(HELD, lambda h: h["held"] > 0, "a poll's held text fetch of spec.md")
-        # The held file goes away before its fetch is let through, so the late answer is a 404.
-        spec.unlink()
+        self.page(REJECT % "jobs/097-own/build.md")
         self.click('[data-file="build.md"]')
-        self.wait_for(DRAWER, lambda d: "The build of 097-own." in d["doc"], "the build file of 097-own")
+        shown = self.wait_for(DRAWER, lambda d: "Failed to fetch" in d["doc"], "the failed click's note")
+        self.assertEqual(shown["doc"], "Failed to fetch")
+        time.sleep(2.5)  # a poll fails the same way; it must not reach the status bar either
+        self.assertEqual(self.page(DRAWER)["on"], ["build.md"])
+        self.assertEqual(self.page("JSON.stringify(window.sawError)"), "")
+
+    def test_a_refresh_still_waiting_when_the_drawer_closes_draws_nothing(self):
+        self.closed_while_waiting(HOLD)
+
+    def test_a_failure_still_waiting_when_the_drawer_closes_draws_nothing(self):
+        self.closed_while_waiting(FAIL)
+
+    def closed_while_waiting(self, script):
+        """Open 098-slow with its job fetch held, close the drawer, then let the held fetch answer."""
+        self.write_job("098-slow", stage="build")
+        (self.job_dir("098-slow") / "spec.md").write_text("STATUS: READY\n\nThe spec of 098-slow.\n")
+        self.open_board()
+        self.wait_for(CARDS, lambda cards: "098-slow" in cards, "the card of 098-slow")
+        self.page(WATCH)
+        self.page(script % "job/098-slow.json")
+        self.click('[data-job="098-slow"]')
+        self.wait_for(HELD, lambda h: h["held"] > 0, "a held fetch of job/098-slow.json")
+        self.browse("press", "Escape")
+        closed = self.page(DRAWER)
+        self.page(SEEN)
         held = self.page(HELD)["held"]
         self.page("JSON.stringify(window.releaseHeld())")
         self.wait_for(HELD, lambda h: h["settled"] >= held, "the held fetches to settle")
-        time.sleep(1.5)  # the late calls finish after their fetch settles; give them time to report if they would
+        time.sleep(1.5)  # the late calls finish after their fetch settles; give them time to draw if they would
+        self.assertEqual(self.page("JSON.stringify(window.seen)"), [])
         shown = self.page(DRAWER)
-        self.assertEqual(shown["on"], ["build.md"])
-        self.assertIn("The build of 097-own.", shown["doc"])
+        self.assertEqual((shown["num"], shown["files"], shown["doc"]), (closed["num"], closed["files"], closed["doc"]))
         self.assertEqual(self.page("JSON.stringify(window.sawError)"), "")
+
+    def test_the_next_good_poll_redraws_the_open_file_after_its_fetch_failed(self):
+        self.write_job("097-own", stage="build")
+        (self.job_dir("097-own") / "spec.md").write_text("STATUS: READY\n\nThe spec of 097-own.\n")
+        self.open_board()
+        self.open_drawer("097-own", lambda d: "The spec of 097-own." in d["doc"])
+        self.page(FAIL % "jobs/097-own/spec.md")
+        self.wait_for(HELD, lambda h: h["held"] > 0, "a poll's held text fetch of spec.md")
+        self.page("JSON.stringify(window.releaseHeld())")
+        self.wait_for(DRAWER, lambda d: "Failed to fetch" in d["doc"], "the failed poll's note")
+        shown = self.wait_for(DRAWER, lambda d: "The spec of 097-own." in d["doc"], "the spec's text again")
+        self.assertNotIn("Failed to fetch", shown["doc"])
+
+    def late_answer(self, answer, scenario):
+        """Hold one fetch, move the drawer on to the scenario's job and file, then let the held fetch answer late."""
+        row = LATE_SCENARIOS[scenario]
+        for job_id in ("097-own",) if row["job"] == "097-own" else ("098-slow", "099-fast"):
+            self.write_job(job_id, stage="build")
+            (self.job_dir(job_id) / "spec.md").write_text(f"STATUS: READY\n\nThe spec of {job_id}.\n")
+            (self.job_dir(job_id) / "build.md").write_text(f"# Build\n\nThe build of {job_id}.\n")
+        current = f"The {row['file'].removesuffix('.md')} of {row['job']}."
+        self.open_board()
+        if row["job"] == "097-own":
+            self.open_drawer("097-own", lambda d: "The spec of 097-own." in d["doc"])
+            self.page(WATCH)
+            self.page(LATE_ANSWERS[answer] % row["held"])
+            self.wait_for(HELD, lambda h: h["held"] > 0, f"a poll's held fetch of {row['held']}")
+            self.click(f'[data-file="{row["file"]}"]')
+        else:
+            self.wait_for(CARDS, lambda cards: "099-fast" in cards, "the cards of the two jobs")
+            self.page(WATCH)
+            self.page(LATE_ANSWERS[answer] % row["held"])
+            self.click('[data-job="098-slow"]')
+            self.wait_for(HELD, lambda h: h["held"] > 0, f"a held fetch of {row['held']}")
+            # Open the second job while the first one's drawer is still waiting, the way a card click does.
+            self.page("JSON.stringify(document.querySelector('[data-job=\"099-fast\"]').click() ?? 'clicked')")
+        self.wait_for(DRAWER, lambda d: current in d["doc"], f"{row['file']} of {row['job']}")
+        if answer == "404":  # the held file or folder goes away before its fetch is let through
+            gone = self.job_dir(row["gone"])
+            if gone.is_dir():
+                shutil.rmtree(gone)
+            else:
+                gone.unlink()
+        self.page(SEEN)
+        held = self.page(HELD)["held"]
+        self.page("JSON.stringify(window.releaseHeld())")
+        self.wait_for(HELD, lambda h: h["settled"] >= held, "the held fetches to settle")
+        time.sleep(1.5)  # the late calls finish after their fetch settles; give them time to draw if they would
+        for shown in [*self.page("JSON.stringify(window.seen)"), self.page(DRAWER)]:
+            self.assertTrue(shown["num"].startswith(row["job"]), shown["num"])
+            self.assertEqual(shown["on"], [row["file"]])
+            self.assertIn(current, shown["doc"])
+            self.assertNotIn(row["earlier"], shown["doc"])
+            self.assertNotIn("HTTP 404", shown["doc"])
+            self.assertNotIn("Failed to fetch", shown["doc"])
+        self.assertEqual(self.page("JSON.stringify(window.sawError)"), "")
+
+
+# One test per row of {late answer} x {scenario}, so a failure names its row and each row starts from a clean page.
+for _answer in LATE_ANSWERS:
+    for _scenario in LATE_SCENARIOS:
+        setattr(DashboardDrawerBrowserTest, f"test_a_late_{_answer}_on_{_scenario}_leaves_the_drawer_alone",
+                lambda self, answer=_answer, scenario=_scenario: self.late_answer(answer, scenario))
