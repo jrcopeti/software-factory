@@ -154,6 +154,17 @@ class BoardJsonTest(Env):
         self.assertEqual([j["id"] for j in body["jobs"]], ["001-good"])
         self.assertEqual([p.split(":")[0] for p in body["problems"]], ["Job 098-text-round", "Job 099-huge-round"])
 
+    def test_a_string_nan_cost_leaves_the_body_strict_json(self):
+        self.write_job("001-good")
+        folder = self.job_dir("002-nan")
+        folder.mkdir(parents=True)
+        (folder / "job.json").write_text('{"id": "002-nan", "title": "t", "stage": "build", "cost_usd": "NaN"}')
+        with urllib.request.urlopen(self.serve() + "/board.json") as r:
+            body = json.loads(r.read(), parse_constant=lambda c: self.fail(f"board.json holds {c}"))
+        self.assertEqual([j["id"] for j in body["jobs"]], ["001-good"])
+        self.assertEqual(len(body["problems"]), 1)
+        self.assertIn("002-nan", body["problems"][0])
+
     def test_answers_with_a_config_that_is_not_json(self):
         (self.repo / "factory" / "config.json").write_text("{not json")
         status, _, body = self.get(self.serve(), "/board.json")

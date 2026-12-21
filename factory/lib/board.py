@@ -83,6 +83,9 @@ def card(folder, job):
     last = job.get("round") or 0
     if last > MAX_ROUNDS:
         raise ValueError(f"round {last} is above {MAX_ROUNDS}")
+    cost = float(job.get("cost_usd") or 0)
+    if not math.isfinite(cost):
+        raise ValueError("cost_usd is not a finite number")
     return {
         **{key: job.get(key) for key in FIELDS},
         "column": next((c["label"] for c in COLUMNS if stage in c["stages"]), None),
@@ -90,7 +93,7 @@ def card(folder, job):
         "owner": stage in OWNER,
         "flag": FLAGS.get(stage),
         "risk": (job.get("intake") or {}).get("risk"),
-        "cost": float(job.get("cost_usd") or 0),
+        "cost": cost,
         "brain": brain_line(brain) if brain.get("commit") else None,
         "builder": stage_badge(folder, stage, "build", "builder"),
         "prose": stage_badge(folder, stage, "prose", "prose"),

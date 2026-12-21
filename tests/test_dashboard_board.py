@@ -327,6 +327,24 @@ class TempBoardTest(unittest.TestCase):
                          f"{10 ** 15} is above {MAX_ROUNDS})")
         self.assertLess(time.monotonic() - start, 5)
 
+    def test_the_round_cap_is_100(self):
+        self.job("095-over", round=101)
+        self.assertTrue(self.bad_folder_problem("095-over").endswith("round 101 is above 100)"))
+        shutil.rmtree(self.jobs_dir)
+        self.jobs_dir.mkdir()
+        self.job("001-a", round=100)
+        self.assertEqual((len(self.entry("001-a")["rounds"]), board(self.jobs_dir)["problems"]), (100, []))
+
+    def test_a_string_cost_that_is_not_finite_is_a_problem_and_board_json_stays_strict(self):
+        for cost in ("NaN", "nan", "inf", "-Infinity", "1e999", "9" * 400):
+            with self.subTest(cost=cost[:10]):
+                shutil.rmtree(self.jobs_dir)
+                self.jobs_dir.mkdir()
+                self.job("095-cost", cost_usd=cost)
+                self.assertTrue(self.bad_folder_problem("095-cost").startswith(
+                    "Job 095-cost: job.json has a field the board can't use (ValueError: cost_usd "))
+                json.dumps(board(self.jobs_dir), allow_nan=False)
+
     def test_a_round_at_the_cap_draws_every_round(self):
         self.job("001-a", round=MAX_ROUNDS)
         result = board(self.jobs_dir)
