@@ -353,3 +353,9 @@ draws from it on every refresh (PR #459).
   fetch from an earlier job, a job with no card, a percent-encoded id and a round's last reviewer
   before the next round. The UI review moved the header's number lines clear of the close button at
   phone width.
+- **Round-2 review.** The quiet 404 also fired when a card was first opened, so a card with no
+  matching job folder showed the previous job's files and text under it. Opening a card now draws
+  that card's header from the board and clears the files and the document. A 404 is quiet only for
+  a job the drawer has already drawn, and otherwise shows its error. The mutant review asked for a
+  test that a second file with the same tone, or a longer body, redraws the document, and that an
+  unchanged file is not redrawn on every poll.
