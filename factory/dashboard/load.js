@@ -22,18 +22,6 @@ export function prState(n) {
   return pending.get(n)
 }
 
-// python -m http.server serves an HTML index for directories; read its links.
-export async function listFiles(dir) {
-  const doc = new DOMParser().parseFromString(await fetchText(dir), 'text/html')
-  const hrefs = [...doc.querySelectorAll('a')].map((a) => decodeURIComponent(a.getAttribute('href')))
-  const out = []
-  for (const h of hrefs) {
-    if (h.endsWith('/')) out.push(...(await listFiles(dir + h)).map((f) => h + f))
-    else if (h.endsWith('.md')) out.push(h)
-  }
-  return out
-}
-
 // The PR tour page per job, when its file exists for the job's PR.
 export const tours = new Map()
 
