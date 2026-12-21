@@ -118,6 +118,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- `GET /pr-state/<n>` is gone. The dashboard card and drawer show one PR status chip, `Draft`, `Open`, `Mergeable`,
+  `Conflict`, `Merged` or `Closed`, which the server refreshes in the background every
+  `dashboard.pr_state_cache_seconds`. The approved card's `MERGE IT` flag keeps one colour
+  ([#464](https://github.com/jrcopeti/software-factory/pull/464)).
 - The adversarial and mutant reviews list where they ran as bullets, `- Worktree:` first, then `- Ran:` and
   `- No test:` or `- No mutant:` lines. `job` refuses a bare line
   ([#454](https://github.com/jrcopeti/software-factory/pull/454)).
