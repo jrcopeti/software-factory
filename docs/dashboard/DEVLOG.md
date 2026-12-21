@@ -359,3 +359,7 @@ draws from it on every refresh (PR #459).
   a job the drawer has already drawn, and otherwise shows its error. The mutant review asked for a
   test that a second file with the same tone, or a longer body, redraws the document, and that an
   unchanged file is not redrawn on every poll.
+- **Round-3 review.** The mutant review showed that no test sent a late 404 from an earlier job,
+  so the guard after the endpoint fetch could go without a failing test. A new browser test holds
+  that 404 while another job opens and checks the drawer and the status bar stay clean. The
+  `factory/bin/dashboard` docstring now describes `GET /job/<id>.json`, not the directory listing.
