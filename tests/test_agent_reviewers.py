@@ -5,6 +5,7 @@ import re
 import subprocess
 import unittest
 
+from tests.git_env import clean_env
 from tests.harness import SOURCE
 from tests.prompt_text import section
 
@@ -366,7 +367,7 @@ class ReviewerLookTest(unittest.TestCase):
 class RepoTest(unittest.TestCase):
     def test_name_only_in_credits_and_history(self):
         res = subprocess.run(["git", "-C", str(SOURCE), "grep", "-l", SKILL],
-                             capture_output=True, text=True)
+                             capture_output=True, text=True, env=clean_env())
         self.assertIn(res.returncode, (0, 1), res.stderr)  # 1 is "no match"; anything else is a git error
         files = set(res.stdout.split())
         self.assertLessEqual(files, {"NOTICE", "CHANGELOG.md", "docs/extraction/PLAN.md",

@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from tests.dashboard_page import load, source
+from tests.git_env import clean_env
 
 SOURCE = Path(__file__).resolve().parents[1]
 SCRIPT = SOURCE / "factory" / "bin" / "dashboard"
@@ -23,7 +24,7 @@ URL_RE = re.compile(r"^http://127\.0\.0\.1:(\d+)/dashboard\.html$")
 
 def git(cwd, *args):
     subprocess.run(["git", "-C", str(cwd), "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-                   check=True, capture_output=True)
+                   check=True, capture_output=True, env=clean_env())
 
 
 class DashboardTest(unittest.TestCase):

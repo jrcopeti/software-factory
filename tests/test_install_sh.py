@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.git_env import clean_env
+
 REAL = Path(__file__).resolve().parents[1]
 INSTALL = REAL / "install.sh"
 FAKE_GIT = """#!/bin/bash
@@ -42,9 +44,9 @@ class InstallShTest(unittest.TestCase):
         self.cwd.mkdir()
 
     def run_sh(self, *args, env=None, path=None):
-        e = dict(os.environ, FAKE_LOG=str(self.log), FAKE_STUB=str(self.stub),
-                 TMPDIR=str(self.tmpdir),
-                 PATH=path or f"{self.bin}{os.pathsep}{os.environ['PATH']}")
+        e = clean_env(FAKE_LOG=str(self.log), FAKE_STUB=str(self.stub),
+                      TMPDIR=str(self.tmpdir),
+                      PATH=path or f"{self.bin}{os.pathsep}{os.environ['PATH']}")
         e.pop("SF_REF", None)
         e.update(env or {})
         return subprocess.run(["bash", str(INSTALL), *args], cwd=self.cwd, env=e,

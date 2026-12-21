@@ -250,3 +250,62 @@ so that the job can be approved without a stop at `needs-human`.
 
 Checks: `tests/same_tests.py origin/main` exits 0 and prints 2 `new` lines, both in `tests/test_repo_git_env.py`.
 `python3 tests/run.py` ran 1111 of 1111 tests.
+
+## 2026-12-21: Step 8a added, test helpers clean their own git env
+
+Step 8 (#446) clears git's repo-location variables when the `tests` package is imported. Its reviewers
+found three gaps, grouped here because fixing one changes the others.
+
+- **Direct runs leak.** `python3 tests/test_installer.py` never imports the package, and line 427 runs
+  `git add -f` with the caller's environment. The adversarial reviewer staged two files in the repo
+  `GIT_DIR` named this way, on `origin/main` too. Nine places in eight files run git with the caller's
+  environment or hand a copy of `os.environ` to a subprocess. They now use `clean_env()` from a new
+  helper module, `tests/git_env.py`, which also holds the list `tests/__init__.py` clears. Importing it
+  as `tests.git_env` means a direct run either loads the package or fails at import.
+  `tests/harness.py` already builds its environment from scratch, and `tests/same_tests.py` is meant to
+  read the real repo, so neither changes.
+- **The sentinel loses its target.** Once the dashboard helper is clean, step 8's sentinel would pass
+  without testing anything. It now runs a fixture whose only job is to leak, `tests/git_leak_fixture.py`,
+  and fails unless the child prints `Ran 1 test`. The name avoids `leak_`, taken by `tests/leak_env.py`.
+- **`GIT_COMMON_DIR` goes untested.** The sentinel runs the fixture twice, once with only `GIT_DIR` and
+  once with only `GIT_COMMON_DIR`, so clearing one of them alone fails.
+
+The plan review changed four details. `tests/test_installer.py` line 427 takes the isolated `self.env`
+that line 54 builds, not a bare `clean_env()`, so the developer's global git config stays out, and line
+560 already does this. The fixture commits with its own name and email, so it can't fail quietly on a
+host where git can't guess one and let the `GIT_COMMON_DIR` check pass without testing anything. The
+grep check uses separate `-e` patterns, which BSD grep reads the same way, and skips
+`mock.patch.dict(os.environ, ...)`. The fake `gh` script in `tests/harness.py` is exempt from the
+`env=` check, because it runs under the environment harness builds.
+
+`next-number.py` refuses this plan because of its step 0, so the owner gave the number, 8a, and the row
+was placed after step 8 by hand.
+
+## 2026-12-21: step 8a built (#456)
+
+- New `tests/git_env.py` holds `LOCAL_ENV_VARS` and `local_env_vars()`, moved unchanged from
+  `tests/__init__.py`, and `clean_env(**extra)`, a copy of `os.environ` without those variables, updated with
+  `extra`. `tests/__init__.py` imports `local_env_vars` from it and still clears the variables on import.
+- The nine caller sites in eight files build their environment with `clean_env()` and keep every key they set.
+  `tests/test_installer.py` line 427 passes `env=self.env`. `tests/harness.py` and `tests/same_tests.py` are
+  unchanged.
+- New `tests/git_leak_fixture.py`, which discovery skips, has one test that runs `git init`, `git commit` and
+  `git branch` in a temp folder with the inherited environment.
+- The sentinel, renamed `test_a_run_with_git_dir_or_git_common_dir_set_leaves_that_repo_unchanged`, runs that
+  fixture twice, once with only `GIT_DIR` and once with only `GIT_COMMON_DIR`. Each run must print
+  `Ran 1 test` and exit 0. A failed import also prints `Ran 1 test`, so the exit code check is what catches a
+  renamed fixture.
+- With git 2.56, a leaked `GIT_COMMON_DIR` writes the fixture's commit into the target's objects but keeps
+  the branch ref in the temp folder's own `.git`, so `HEAD`, branches and the worktree list stay the same.
+  The sentinel therefore also compares the target's object list.
+- Mutation results. With the clearing loop removed, the sentinel failed in both runs. With only
+  `GIT_COMMON_DIR` skipped, the `GIT_COMMON_DIR` run failed on a new object. With the fixture renamed, both
+  runs failed with exit code 1.
+
+Checks: `python3 tests/run.py` with `GIT_DIR` set to a temp repo ran 1155 of 1155 tests and left that repo
+unchanged. `tests/same_tests.py origin/main` reports the three caller tests whose bodies changed, and the
+sentinel as missing under its old name and new under its new one.
+
+Review: the mutant reviewer found that `clean_env()` could stop dropping the variables without any test failing,
+since `tests/__init__.py` has already cleared them. A new test in `tests/test_repo_git_env.py` sets `GIT_DIR` and
+`GIT_COMMON_DIR` after import and checks that `clean_env(FOO="1")` drops both and leaves `os.environ` alone.
