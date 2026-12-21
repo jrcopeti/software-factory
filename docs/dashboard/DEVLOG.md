@@ -363,3 +363,8 @@ draws from it on every refresh (PR #459).
   so the guard after the endpoint fetch could go without a failing test. A new browser test holds
   that 404 while another job opens and checks the drawer and the status bar stay clean. The
   `factory/bin/dashboard` docstring now describes `GET /job/<id>.json`, not the directory listing.
+- **Round-4 review.** The adversarial review showed that a 404 on an earlier job's file text, let
+  through after another job opened, put that error under the open job and left it there. A fetch
+  that fails once the drawer has moved on is now dropped, for the job endpoint and the file text.
+  New browser tests cover a late 404 on the file text, a failed endpoint fetch from an earlier job,
+  and the open job's own failed file text, which still shows its error.
