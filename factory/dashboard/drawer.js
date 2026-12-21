@@ -1,5 +1,5 @@
-import { fetchText, prState, tours, findTour } from './load.js'
-import { $, esc, elapsed, link, links, mergeTone } from './board.js'
+import { fetchText, tours, findTour } from './load.js'
+import { $, esc, elapsed, link, links } from './board.js'
 import { markdown } from './markdown.js'
 import { jobs } from './main.js'
 
@@ -12,12 +12,9 @@ let drawnJobId = null
 // Bumped by each refresh and by closing the drawer, so only the latest refresh may draw.
 let generation = 0
 
-// The last merge chip per job, so a poll tick redraws it instead of blinking it away.
-const drawerChips = new Map()
-
 function drawerLinks(job) {
   const tour = tours.get(job.id)
-  return links(job) + (tour ? link(tour, 'PR tour') : '') + (drawerChips.get(job.id) || '')
+  return links(job) + (tour ? link(tour, 'PR tour') : '')
 }
 
 function drawHeader(card) {
@@ -33,15 +30,9 @@ export async function refreshDrawer() {
   const current = () => gen === generation
   const id = openJobId
   const asked = openPath
-  // The board's entry names the PR, so its state is asked for before the file list is awaited.
+  // The board's entry names the PR, so its tour is looked for before the file list is awaited.
   const job = jobs.find((j) => j.id === id) || {}
   if (job.id) findTour(job).then(() => {
-    if (openJobId === job.id) $('d-links').innerHTML = drawerLinks(job)
-  })
-  if (job.pr) prState(job.pr).then((state) => {
-    const merge = mergeTone(state)
-    const chip = merge === 'good' ? '<span class="chip PASS">Merge</span>' : merge === 'bad' ? '<span class="chip bad">Conflict</span>' : ''
-    drawerChips.set(job.id, chip)
     if (openJobId === job.id) $('d-links').innerHTML = drawerLinks(job)
   })
 

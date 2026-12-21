@@ -1,4 +1,4 @@
-"""The dashboard server: the HTTP handler, the port choice and the PR state cache.
+"""The dashboard server: the HTTP handler, the port choice and the background PR status refresh.
 
 It reads config.json itself, not through lib.config, so it starts on a broken one."""
 
@@ -10,22 +10,19 @@ import re
 import subprocess
 import sys
 import threading
-import time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
-from lib.board import board, job_files
+from lib.board import board, job_files, pr_numbers
 
 FACTORY = Path(__file__).resolve().parents[1]
 HOST = "127.0.0.1"
 LOW, HIGH = 8000, 8999
-PR_STATE_PATH = re.compile(r"/pr-state/([0-9]+)")
 JOB_PATH = re.compile(r"/job/(.+)\.json")
 TOUR_PAGE = re.compile(r"jobs/[^/]+/pr-tour/[^/]+\.html", re.IGNORECASE)
 GH_TIMEOUT = 10
-NO_STATE = {"state": None, "mergeable": None}
 
 
 def die(msg):
@@ -65,46 +62,59 @@ def read_cache_seconds():
         return 60
 
 
-class PrStates:
-    """Each PR's `gh pr view` answer, failures too, kept for `seconds`; one gh call per PR at a time."""
+class PrRefresh:
+    """The last `gh pr view` answer per open PR, None when gh failed, refreshed by one daemon thread every `seconds`."""
 
-    def __init__(self, project, seconds):
-        self.project, self.seconds = project, seconds
-        self.cache = {}  # n -> (time, answer)
-        self.locks = {}  # n -> Lock
-        self.guard = threading.Lock()
+    def __init__(self, project, jobs_dir, seconds):
+        self.project, self.jobs_dir, self.seconds = project, jobs_dir, seconds
+        self.answers = {}  # n -> answer or None
+        self.lock = threading.Lock()
+        self.stopped = threading.Event()
+        self.thread = threading.Thread(target=self.run, daemon=True)
 
-    def fresh(self, n):
-        hit = self.cache.get(n)
-        if hit and time.monotonic() - hit[0] < self.seconds:
-            return hit[1]
+    def start(self):
+        self.thread.start()
 
-    def get(self, n):
-        with self.guard:
-            lock = self.locks.setdefault(n, threading.Lock())
-        with lock:
-            answer = self.fresh(n)
-            if answer is None:
-                answer = self.ask(n)
-                self.cache[n] = (time.monotonic(), answer)
-            return answer
+    def stop(self, timeout=GH_TIMEOUT + 1):
+        """End the thread after its current pass, waiting up to `timeout`; True when it ended. Only tests call it."""
+        self.stopped.set()
+        if self.thread.ident is not None:
+            self.thread.join(timeout)
+        return not self.thread.is_alive()
+
+    def snapshot(self):
+        with self.lock:
+            return dict(self.answers)
+
+    def run(self):
+        while not self.stopped.is_set():
+            try:
+                self.refresh()
+            except Exception:  # one bad pass must not end the thread
+                pass
+            self.stopped.wait(self.seconds)
+
+    def refresh(self):
+        for n in pr_numbers(self.jobs_dir):
+            answer = self.ask(n)
+            with self.lock:
+                self.answers[n] = answer
 
     def ask(self, n):
         try:
-            res = subprocess.run(["gh", "pr", "view", n, "--json", "state,mergeable"],
+            res = subprocess.run(["gh", "pr", "view", str(n), "--json", "state,mergeable,isDraft"],
                                  capture_output=True, text=True, cwd=self.project, timeout=GH_TIMEOUT)
             if res.returncode != 0:
-                return NO_STATE
-            data = json.loads(res.stdout)
-            return {"state": data["state"], "mergeable": data["mergeable"]}
-        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
-            return NO_STATE
+                return None
+            return json.loads(res.stdout)
+        except (OSError, subprocess.SubprocessError, ValueError, RecursionError):
+            return None
 
 
 class Handler(SimpleHTTPRequestHandler):
-    """Static files, plus the read-only GET /board.json, GET /job/<id>.json and GET /pr-state/<n>."""
+    """Static files, plus the read-only GET /board.json and GET /job/<id>.json."""
 
-    states = None
+    prs = None
 
     def end_headers(self):
         if self.is_tour_page():
@@ -122,17 +132,12 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         if path == "/board.json":
-            return self.send_json(board(Path(self.directory) / "jobs"))
+            return self.send_json(board(Path(self.directory) / "jobs", self.prs.snapshot()))
         if path.startswith("/job/"):
             m = JOB_PATH.fullmatch(path)
-            files = m and job_files(Path(self.directory) / "jobs", unquote(m.group(1)))
+            files = m and job_files(Path(self.directory) / "jobs", unquote(m.group(1)), self.prs.snapshot())
             return self.send_json(files) if files else self.send_error(404)
-        if not path.startswith("/pr-state"):
-            return super().do_GET()
-        m = PR_STATE_PATH.fullmatch(path)
-        if not m:
-            return self.send_error(404)
-        self.send_json(self.states.get(m.group(1)))
+        return super().do_GET()
 
     def do_HEAD(self):
         """HEAD /board.json gets GET's headers and no body; any other path is answered as before."""
@@ -150,10 +155,10 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
 
 
-def bind(start, directory, states=None):
+def bind(start, directory, prs):
     """Bind the first free port from `start`, wrapping inside the range; no probe first."""
     handler = partial(Handler, directory=str(directory))
-    Handler.states = states
+    Handler.prs = prs
     size = HIGH - LOW + 1
     for i in range(size):
         port = LOW + (start - LOW + i) % size

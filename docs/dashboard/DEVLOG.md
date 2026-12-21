@@ -431,3 +431,36 @@ covered. Step 5a replaces those guards with one design.
 - **Round-2 review:** marking the clicked file at once moved the highlight off the shown text when a
   drawn job's folder had gone, because that refresh returns quietly. The handler now moves the
   highlight to the open file only when it writes a note, and a test pins the removed-folder click.
+
+## 2026-12-21: Step 6, one PR status (#429)
+
+- **Status function:** `board.py` gets `pr_status`, which turns a `gh pr view --json state,mergeable,isDraft`
+  answer into `Draft`, `Open`, `Mergeable`, `Conflict`, `Merged`, `Closed` or none. An open draft reads `Draft`
+  even when it conflicts. `pr_numbers` lists the PRs of jobs outside Done whose `pr` is a positive int, and
+  `board` and `job_files` take the answers and put `pr_status` on each card.
+- **Refresh thread:** `PrRefresh` in `dashboard_server.py` replaces `PrStates`. One daemon thread asks `gh` for
+  each open PR at start, then every `dashboard.pr_state_cache_seconds`, and keeps the last answer per PR behind a
+  lock. A failed call clears that PR's status until the next pass. Requests read a copy and never run `gh`.
+- **Removed:** `GET /pr-state/<n>`, the page's `prState` fetch and its caches, `mergeTone`, `mergeWord`,
+  `approvedFlag`, `fillMergeStates`, the drawer's own chip cache, and the `.flag.neutral` and `.merge-*` styles.
+- **Page:** `links(job)` appends one chip from `prStatusChip`, green for `Mergeable`, red for `Conflict`, plain
+  for the rest, so the card and the drawer show the same word. `MERGE IT` keeps one colour, and the Owner hint
+  reads `Review PR #<n> on GitHub`.
+- **Tests:** unit tests for the seven answers, the draft order, `pr_numbers` and the board's `pr_status`. Server
+  tests on the fake `gh` cover the 404 for `/pr-state/7`, a `Conflict` in both endpoints, one call for a failing
+  PR, a `board.json` that answers while `gh` sleeps, and no call for a merged job. A browser test sees `Conflict`
+  on the `008-approved` card and in its drawer. `DashboardMergeStateTest` is gone.
+- **Fake `gh` sleep:** the fake `gh` takes a `pr_view_sleep` fixture key, so a test can hold a `pr view` call
+  without a new script.
+- **Round-1 review:** a `job.json` whose stage is a list or an object no longer stops every refresh pass, and an
+  odd `mergeable` from `gh` reads `Open` instead of dropping the card. `bind` now requires the refresh object. New
+  tests start `PrRefresh` with a short interval and check that a later pass shows a new status, that a failed `gh`
+  clears the last good one, and that a pass that raises leaves the thread running. The browser test also checks
+  the green `Mergeable` chip.
+- **Round-2 review:** `PrRefresh` gets `stop()`, which ends the thread after its pass, and `PrRefreshTest` stops
+  each thread before it restores the environment, so a test thread never runs the real `gh`. `DONE` now comes from
+  the Done column, and `board` and `pr_numbers` share `job_folders`.
+- **Round-3 review:** `stop()` takes a `timeout` (one `gh` call plus a second by default), joins only a started
+  thread and returns whether the thread ended. Two tests cover it: a `stop()` during a slow `gh` pass ends the
+  thread, and a `stop()` on a refresh that never started returns True. The list or object stage test now pins
+  `pr_numbers` to `[1, 2, 3]`, and ADR 7 gets an amendment line saying `GET /pr-state/<n>` is gone.

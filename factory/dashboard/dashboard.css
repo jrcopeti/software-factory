@@ -103,9 +103,6 @@
   .card.rejected .feature { text-decoration: line-through; text-decoration-color: var(--faint); }
   .flag.wait { color: var(--changes); }
   .flag.approved { color: var(--pass); }
-  .flag.neutral { color: var(--muted); }
-  .merge-good { color: var(--pass); }
-  .merge-bad { color: var(--human); }
   .links .chip { flex: none; padding: 2px 8px; }
   .flag.info { color: var(--info); }
   .card-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }

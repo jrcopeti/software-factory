@@ -15,7 +15,7 @@ SOURCE = Path(__file__).resolve().parents[1]
 
 FAKE_GH = '''#!{python}
 """Fake gh: answers from $FAKE_GH_DIR/fixtures.json and logs every call."""
-import json, os, subprocess, sys
+import json, os, subprocess, sys, time
 d = os.environ["FAKE_GH_DIR"]
 args = sys.argv[1:]
 with open(os.path.join(d, "calls.jsonl"), "a") as f:
@@ -36,6 +36,7 @@ elif args[:2] == ["issue", "list"]:  # honours --state and --label, ignores --se
     print(json.dumps([{{"number": i["number"], "title": i["title"]}} for i in fx["issues"].values()
                       if state in ("all", i["state"].lower()) and label in [None, *[l["name"] for l in i["labels"]]]]))
 elif args[:2] == ["pr", "view"]:
+    time.sleep(fx.get("pr_view_sleep", 0))  # a slow gh, for a test that must not wait on it
     print(json.dumps(fx["prs"][args[2]]))
 elif args[:2] == ["pr", "merge"]:
     refs = subprocess.run(["git", "--git-dir", fx["origin"], "for-each-ref", "--format=%(refname) %(objectname)"],
