@@ -7,7 +7,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+from tests.git_env import clean_env
 from tests.run import ROOT, discover
 
 
@@ -18,6 +20,15 @@ class GitEnvTest(unittest.TestCase):
         ids = [test.id() for test in discover()]
         self.assertTrue(ids)
         self.assertEqual([i for i in ids if not i.startswith("tests.")], [])
+
+    def test_clean_env_drops_git_dir_and_git_common_dir_and_leaves_os_environ_alone(self):
+        with mock.patch.dict(os.environ, {"GIT_DIR": "/x", "GIT_COMMON_DIR": "/y"}):
+            env = clean_env(FOO="1")
+            self.assertEqual(env["FOO"], "1")
+            self.assertNotIn("GIT_DIR", env)
+            self.assertNotIn("GIT_COMMON_DIR", env)
+            self.assertEqual((os.environ["GIT_DIR"], os.environ["GIT_COMMON_DIR"]), ("/x", "/y"))
+            self.assertNotIn("FOO", os.environ)
 
     def test_a_run_with_git_dir_or_git_common_dir_set_leaves_that_repo_unchanged(self):
         tmp = Path(tempfile.mkdtemp()).resolve()
