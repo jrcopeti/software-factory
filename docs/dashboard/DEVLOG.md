@@ -616,3 +616,26 @@ extra key that still loads. Each refusal test fails on `main`.
 - **Round-1 review:** the tests now check the word after each key (`pr missing`, `round wrong type`,
   `id not the folder name`), not only its name, and a new test shows that a whole-number `cost_usd` still
   loads.
+
+## 2026-12-22: Step 10, the server serves the archive (#477)
+
+- **Views:** `board()` takes `archive=False`. The board view leaves out every job whose `job.json` has
+  `archived`; `archive=True` lists only those, newest `ended` first, a missing or non-string `ended` last and
+  ties by id, with the Done column in the same order. Both views carry `archived`, the count of archived jobs
+  with a card, and their `tokens` count only the listed jobs. `problems` and `repo` are the same in both.
+  `/board.json?view=archive` gives the archive view, any other `view` gets 400, and `/archived-jobs` serves
+  `dashboard.html`.
+- **Writes:** `POST /archive/<job>` and `POST /unarchive/<job>` run `factory/bin/job archive` or `unarchive` with
+  `subprocess.run`, an argument list and a 30-second `JOB_TIMEOUT`. Exit 0 answers 200 with `id`, `archived`
+  and `kept` read back from `job.json`; a `job: ` refusal answers 409 with its message; a timeout, an `OSError`
+  or any other exit answers 500. The server never calls `set_archived` and imports no config-reading module.
+- **Id match:** the percent-decoded id must equal a folder name in `jobs/`, found through the new
+  `board.job_folder`, which `job_files` now uses too. An id `job` would read as an issue number, a step name or
+  an option gets 404 and runs nothing.
+- **Origin:** every `POST` whose `Origin` is not exactly `http://127.0.0.1:<port>`, sent once, gets 403 before
+  the path is looked at. `GET` and `HEAD` of the write paths still fall to the static 404.
+- **Tests:** `tests/test_dashboard_board.py` covers both views, the order, the totals and the count.
+  `tests/test_dashboard_server.py` covers each status, the four origins and others, unknown paths, folders
+  named `12`, `DSB-10` and `-x`, a `GET` that changes nothing, and `job unarchive` run while the server runs.
+- **Recipe:** the Dashboard fixtures recipe in `factory/project.md` also copies `bin/job` and `config.json`,
+  so an archive request works on the fixture board.
