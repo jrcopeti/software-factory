@@ -464,3 +464,31 @@ covered. Step 5a replaces those guards with one design.
   thread and returns whether the thread ended. Two tests cover it: a `stop()` during a slow `gh` pass ends the
   thread, and a `stop()` on a refresh that never started returns True. The list or object stage test now pins
   `pr_numbers` to `[1, 2, 3]`, and ADR 7 gets an amendment line saying `GET /pr-state/<n>` is gone.
+
+## 2026-12-22: Step 6a added, a transcript that starts with an attachment
+
+On 2026-12-22 every `job next` stopped with `KeyError: 'message'` in `prompt_text` in
+`factory/lib/cost.py`. No PR caused it: the code is unchanged since 2026-12-20. Claude Code 2.1.352 now
+writes attachment lines (the queued command, the environment, the model, the auto-mode rules) before a
+subagent's prompt, while every earlier transcript in this project started with it. `cost_usd` read line
+one as the prompt, so it crashed on the first new transcript, and `sync` runs it in every `job next`.
+That stopped jobs 153 (step 7) and 154 (MUT-7b) after intake. Step 6a fixes the reader before step 7
+adds token counts to the same loop.
+
+- **Every user line before the first reply, not a caught error:** a transcript belongs to a job when
+  any user line before the first assistant line names its folder. Only catching the `KeyError` would
+  stop the crash, but the new transcripts would then never match and every new job would cost $0. Taking
+  only the first user line is not enough either: the new transcripts also carry `isMeta` user lines
+  (system reminders), and one can come before the prompt.
+- **Bad lines are skipped everywhere:** a line that is not JSON, a user line whose `content` is neither
+  a string nor a list, or an assistant line with no `id` or `model` is passed over in the prompt search
+  and in the usage loop, so one odd or truncated line cannot stop every job again.
+- **Tests:** in `tests/test_cmd_summary.py`, one test each for an attachment-first transcript, an
+  `isMeta` line before the prompt, no user line, and bad lines. The first-line-prompt tests stay.
+- **By hand:** the factory cannot build 6a. `cost_usd` reads every transcript in the project for every
+  job, and 6a's own intake agent would write another attachment-first one, so its `job next` would crash
+  like 153's. It is built in the owner's session, like step 12, and its issue is filed with
+  `--no-factory 6a`.
+- **Out:** token counts (step 7), a backfill, and any change to `job summary` output.
+- **Order:** 6a is merged before step 7, whose job waits after intake. Step 7's spec is written against
+  the fixed reader, and its row is unchanged.
