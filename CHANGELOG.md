@@ -275,6 +275,8 @@ under Upgrading. Each entry links to the pull request that made it.
   `--yes` exits non-zero ([#472](https://github.com/jrcopeti/software-factory/pull/472)).
 - A `job.json` missing a core key, or with one of the wrong type, or whose id names another folder, is refused by
   name ([#473](https://github.com/jrcopeti/software-factory/pull/473)).
+- A job that ends removes the mutant and adversarial reviewers' scratch worktrees, and each reviewer clears a leftover
+  one before it starts ([#475](https://github.com/jrcopeti/software-factory/pull/475)).
 - Cost reading works with transcripts that start with attachment lines (Claude Code 2.1.352), so `job next` no
   longer stops with `KeyError: 'message'`, and odd or truncated transcript lines are skipped
   ([#468](https://github.com/jrcopeti/software-factory/pull/468)).

@@ -480,3 +480,32 @@ tests stay in the scratch worktree's tests.
 A new test in `tests/test_agent_reviewers.py` reads `## Where you work` in both briefs and finds the brief's own scratch
 path after its add line, `mkdir -p`, and the ban sentence, and checks that the other lens's suffix is absent. Swapping a
 brief's suffix or deleting its ban sentence makes the test fail.
+
+## 2026-12-22: step 7a, remove a reviewer's scratch worktree (#475)
+
+`advance` in `factory/lib/stages/machine.py` now removes the reviewers' scratch worktrees on every move to `merged` or
+`rejected`, whether or not the job's main worktree is still there. One tuple, `SCRATCH_SUFFIXES = ("-mutant",
+"-adversarial")`, names them, and each path is exactly `.worktrees/<job-id><suffix>`, with no glob. For each one on
+disk it runs `git worktree remove --force`, then deletes what is left (a symlink is unlinked, a folder removed), and
+then runs `git worktree prune` once. The git calls don't check their exit code and a failed delete is caught, so the
+cleanup never blocks the move. The main worktree's removal and the branch delete are unchanged.
+
+The mutant and adversarial briefs now clear a leftover before their `git worktree add`: `git worktree remove --force`
+on the scratch path with its failure ignored, `rm -rf` on the folder, then `git worktree prune`, so a rerun after a
+crash starts clean even when git no longer tracks the folder.
+
+New tests in `tests/test_cmd_advance.py` drive `job advance` to `merged` and to `rejected` and check that both scratch
+folders are gone and `git worktree list` names neither, also with the main worktree already gone. An untracked
+`-mutant` folder is deleted, and a `<job-id>-manual` sibling, a plain folder or a git worktree, survives with its
+contents. A new test in `tests/test_agent_reviewers.py` finds the remove, the folder delete and the prune, in that
+order, before the add line in both briefs. Without the change, every new test but the sibling one fails.
+
+Round 2: the adversarial review proved that `git worktree remove --force` on a symlinked scratch path follows the link
+and removes the worktree it points to. `advance` now unlinks a symlink without calling git, and both briefs delete a
+link with `rm` before they would call git. The mutant review's survivors got tests: a non-terminal move keeps the
+scratch worktrees, a delete that fails still lets the job reach `merged`, a symlink goes while its target worktree
+stays, and a stale entry whose folder is already gone is pruned.
+
+Round 3: a crash during `git worktree add` leaves the scratch worktree locked, and both `remove --force` and `prune`
+skip a locked one. `advance` and both briefs now run `git worktree unlock` on the scratch path before the remove. New
+tests cover a locked scratch worktree and a dangling symlink at a scratch path.

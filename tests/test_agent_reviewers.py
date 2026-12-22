@@ -345,6 +345,28 @@ class ScratchFolderTest(unittest.TestCase):
                     self.assertNotIn(f"<job-id>-{other}", work)
 
 
+class ScratchLeftoverTest(unittest.TestCase):
+    """The mutant and adversarial reviewers clear a leftover scratch worktree before they add theirs."""
+
+    def test_remove_delete_and_prune_come_before_the_add(self):
+        for lens, path in {"mutant": MUTANT, "adversarial": AGENT}.items():
+            with self.subTest(lens):
+                work = section(path.read_text(), "## Where you work")
+                add = work.index(f"git worktree add --detach .worktrees/<job-id>-{lens} <branch>")
+                before = work[:add]
+                link = before.find(f"if [ -L .worktrees/<job-id>-{lens} ]; then rm .worktrees/<job-id>-{lens}; else")
+                unlock = before.find(f"git worktree unlock .worktrees/<job-id>-{lens};")
+                remove = before.find(f"git worktree remove --force .worktrees/<job-id>-{lens}")
+                delete = before.find(f"rm -rf .worktrees/<job-id>-{lens}")
+                prune = before.find("git worktree prune")
+                self.assertGreaterEqual(link, 0)
+                self.assertLess(link, unlock)
+                self.assertLess(unlock, remove)
+                self.assertLess(remove, delete)
+                self.assertLess(delete, prune)
+                self.assertIn("a rerun after a crash starts clean", flat(before))
+
+
 class ReviewerClosingTest(unittest.TestCase):
     """Every reviewer writes its file before it replies, so a reply is never taken for the review."""
 

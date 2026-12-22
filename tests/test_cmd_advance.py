@@ -1,5 +1,8 @@
 """Tests of the `job advance` command."""
 
+import json
+import os
+import shutil
 import unittest
 
 from tests.harness import Env
@@ -215,6 +218,129 @@ class TransitionTest(Env):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("next picks rejected, not spec", res.stderr)
         self.assertEqual(self.job_bytes(), before)
+
+
+class ScratchCleanupTest(Env):
+    """A job that ends removes its reviewers' scratch worktrees, and nothing beside them."""
+
+    def scratch(self, lens):
+        path = self.repo / ".worktrees" / f"{JOB}-{lens}"
+        self.git("worktree", "add", "-q", "--detach", path, "origin/main")
+        return path
+
+    def end(self, stage):
+        self.add_issue(1, "Add dark mode to the app")
+        if stage == "merged":
+            self.write_job(stage="approved", pr=5, branch=BRANCH)
+            self.set_pr(5, "MERGED")
+        else:
+            self.write_job(stage="needs-human", pr=5, branch=BRANCH)
+            (self.job_dir(JOB) / "rejection.md").write_text("# Rejected\n\nNot wanted.\n")
+        res = self.job("advance", JOB, stage)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], stage)
+
+    def assert_gone(self, *paths):
+        listed = self.git("worktree", "list", "--porcelain")
+        for path in paths:
+            self.assertFalse(path.exists() or path.is_symlink(), path)
+            self.assertNotIn(path.name, listed)
+
+    def test_merged_removes_both_scratch_worktrees(self):
+        self.make_worktree(JOB, BRANCH)
+        paths = self.scratch("mutant"), self.scratch("adversarial")
+        self.end("merged")
+        self.assert_gone(*paths)
+
+    def test_rejected_removes_both_scratch_worktrees(self):
+        self.make_worktree(JOB, BRANCH)
+        paths = self.scratch("mutant"), self.scratch("adversarial")
+        self.end("rejected")
+        self.assert_gone(*paths)
+
+    def test_scratch_worktrees_go_when_the_main_worktree_is_gone(self):
+        for stage in ("merged", "rejected"):
+            with self.subTest(stage):
+                paths = self.scratch("mutant"), self.scratch("adversarial")
+                self.assertFalse((self.repo / ".worktrees" / JOB).exists())
+                self.end(stage)
+                self.assert_gone(*paths)
+
+    def test_untracked_scratch_folder_is_deleted(self):
+        path = self.repo / ".worktrees" / f"{JOB}-mutant"
+        (path / "sub").mkdir(parents=True)
+        (path / "sub" / "left.txt").write_text("left over\n")
+        self.end("merged")
+        self.assert_gone(path)
+
+    def test_sibling_worktree_survives(self):
+        hand = self.repo / ".worktrees" / f"{JOB}-manual"
+        hand.mkdir(parents=True)
+        (hand / "notes.txt").write_text("mine\n")
+        tracked = self.repo / ".worktrees" / f"{JOB}-manual-git"
+        self.git("worktree", "add", "-q", "--detach", tracked, "origin/main")
+        (tracked / "work.txt").write_text("mine too\n")
+        self.scratch("mutant")
+        self.end("merged")
+        self.assertEqual((hand / "notes.txt").read_text(), "mine\n")
+        self.assertEqual((tracked / "work.txt").read_text(), "mine too\n")
+        self.assertIn(str(tracked.resolve()), self.git("worktree", "list", "--porcelain"))
+
+    def test_symlink_is_unlinked_and_its_target_kept(self):
+        target = self.repo / ".worktrees" / f"{JOB}-manual-git"
+        self.git("worktree", "add", "-q", "--detach", target, "origin/main")
+        (target / "work.txt").write_text("mine\n")
+        link = self.repo / ".worktrees" / f"{JOB}-mutant"
+        link.symlink_to(target)
+        self.end("merged")
+        self.assertFalse(link.is_symlink())
+        self.assertEqual((target / "work.txt").read_text(), "mine\n")
+        self.assertIn(str(target.resolve()), self.git("worktree", "list", "--porcelain"))
+
+    def test_dangling_symlink_is_unlinked(self):
+        link = self.repo / ".worktrees" / f"{JOB}-mutant"
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(self.repo / ".worktrees" / f"{JOB}-gone")
+        self.end("merged")
+        self.assertFalse(os.path.lexists(link))
+
+    def test_locked_scratch_worktree_is_removed(self):
+        # A crash during `git worktree add` leaves the worktree locked "initializing".
+        paths = self.scratch("mutant"), self.scratch("adversarial")
+        self.git("worktree", "lock", "--reason", "initializing", paths[0])
+        self.end("merged")
+        self.assert_gone(*paths)
+
+    def test_stale_scratch_entry_is_pruned(self):
+        path = self.scratch("mutant")
+        shutil.rmtree(path)
+        self.assertIn(path.name, self.git("worktree", "list", "--porcelain"))
+        self.end("merged")
+        self.assert_gone(path)
+
+    def test_a_failed_delete_does_not_block_the_move(self):
+        locked = self.repo / ".worktrees" / f"{JOB}-mutant" / "locked"
+        locked.mkdir(parents=True)
+        (locked / "stuck.txt").write_text("stuck\n")
+        locked.chmod(0o500)
+        self.addCleanup(locked.chmod, 0o700)
+        self.end("merged")
+        self.assertTrue((locked / "stuck.txt").exists())
+        events = (self.job_dir(JOB) / "events.jsonl").read_text().splitlines()
+        self.assertEqual(json.loads(events[-1])["to"], "merged")
+
+    def test_a_non_terminal_move_keeps_the_scratch_worktrees(self):
+        self.add_issue(1, "Add dark mode to the app")
+        self.write_job(stage="approved", pr=5, branch=BRANCH)
+        self.set_pr(5, "CLOSED")
+        paths = self.scratch("mutant"), self.scratch("adversarial")
+        res = self.job("advance", JOB, "needs-human")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        listed = self.git("worktree", "list", "--porcelain")
+        for path in paths:
+            self.assertTrue(path.is_dir(), path)
+            self.assertIn(path.name, listed)
 
 
 if __name__ == "__main__":
