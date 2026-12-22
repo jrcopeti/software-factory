@@ -101,8 +101,9 @@ function closeDrawer() {
   document.body.classList.remove('open')
 }
 
+// A link, or a button inside a card, opens no drawer.
 document.addEventListener('click', (e) => {
-  if (e.target.closest('a')) return
+  if (e.target.closest('a, [data-job] button')) return
   const cardEl = e.target.closest('[data-job]')
   if (cardEl) return openDrawer(cardEl.dataset.job)
   const fileEl = e.target.closest('[data-file]')
@@ -117,5 +118,5 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') return closeDrawer()
   const cardEl = e.target.closest?.('[data-job]')
-  if (cardEl && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDrawer(cardEl.dataset.job) }
+  if (cardEl && !e.target.closest('[data-job] button') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDrawer(cardEl.dataset.job) }
 })

@@ -639,3 +639,26 @@ extra key that still loads. Each refusal test fails on `main`.
   named `12`, `DSB-10` and `-x`, a `GET` that changes nothing, and `job unarchive` run while the server runs.
 - **Recipe:** the Dashboard fixtures recipe in `factory/project.md` also copies `bin/job` and `config.json`,
   so an archive request works on the fixture board.
+
+## 2026-12-22: Step 11, archive and unarchive on the page (#482)
+
+- **Button:** each card in the Done column has an icon button named `Archive <job id>`. A click, or Enter or
+  Space on it, POSTs `archive/<id>` to the dashboard server. On a 2xx answer the page sends nothing more, and
+  the card leaves the board when the next poll draws `board.json`.
+- **View switch:** the page reads `location.pathname`. At `/archived-jobs` it polls `board.json?view=archive`
+  and draws one Archived section, a wrapping grid of the same cards, each with its end date and an
+  `Unarchive <job id>` button. The header link reads `Archive (<n>)` on the board and `Board` in the archive.
+  The footer totals count the drawn view's jobs.
+- **Status line:** a failed request shows the server's `error`, or `HTTP <status>`, or the network error,
+  escaped, on the status line. It stays through later polls until the next archive or unarchive request.
+- **No drawer:** the drawer's click and keydown listeners ignore a button inside a card. A click elsewhere on
+  the card, and Enter or Space on the card, still open the drawer in both views.
+- **Layout:** the archive grid uses `auto-fill` tracks of at most 360px, so it shows one card per row at a
+  360px window with no sideways scroll, and several at 1280px. The board's layout is unchanged.
+- **Tests:** the new `tests/test_dashboard_browser_archive.py` covers the round trip, the buttons on Done
+  cards only, the footer drop of $5.00, Enter and Space, the no-drawer rule, a 409 whose message holds HTML,
+  the header link, the end date and the drawer in the archive, and the 360px and 1280px layouts.
+- **Review round 1:** a new request now clears the last error from the status line as soon as it starts,
+  showing `<archive|unarchive> <id>…` until its answer or the next poll. On a phone the header's link, repo
+  and status wrap as whole items. New tests cover the clearing, the `HTTP <status>` and network-error
+  messages, no end date on board cards or for a job without `ended`, and the archive's newest-first order.

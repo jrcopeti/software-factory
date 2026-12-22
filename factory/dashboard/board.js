@@ -82,7 +82,20 @@ function tokenSpan(t) {
   return `<span title="${title}">${esc(tok(t.input + t.output + t.cache_write + t.cache_read))}</span>`
 }
 
-function card(job) {
+// An archive box icon in the text colour, with an arrow out of it when up.
+const ICON = (up) => `<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"
+  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="3" rx="1"/>
+  <path d="M2.5 5.5v8h11v-8"/>${up ? '<path d="M8 12V7.5M6 9.5l2-2 2 2"/>' : '<path d="M6.5 8.5h3"/>'}</svg>`
+
+// The card's archive button on the board's Done column, its unarchive button in the archive, else ''.
+function actButton(job, done, archive) {
+  if (!archive && !done) return ''
+  const verb = archive ? 'Unarchive' : 'Archive'
+  const name = `${verb} ${job.id}`
+  return `<button type="button" class="card-act" data-act="${verb.toLowerCase()}" aria-label="${esc(name)}" title="${esc(name)}">${ICON(archive)}</button>`
+}
+
+function card(job, archive) {
   const done = job.column === 'Done'
   const [num, ...slug] = job.id.split('-')
   const flag = !job.flag ? ''
@@ -92,6 +105,7 @@ function card(job) {
     `<span>$${Number(job.cost).toFixed(2)}</span>`,
     tokenSpan(job.tokens),
     `<span>${elapsed(job)}</span>`,
+    archive && job.ended ? `<span class="ended">ended ${esc(new Date(job.ended).toLocaleDateString())}</span>` : '',
   ].join('')
   const stages = stageBadge(job.builder) + stageBadge(job.prose)
   const rounds = job.rounds.map((r) => roundRow(job, r)).join('')
@@ -104,6 +118,7 @@ function card(job) {
         ${job.live ? '<span class="pulse" aria-label="running"></span>' : ''}
         <span class="num">${esc(num)} · ${esc(slug.join('-'))}</span>
         ${flag}
+        ${actButton(job, done, archive)}
       </div>
       <p class="feature">${esc(job.title)}</p>
       <div class="links">${links(job)}</div>
@@ -114,11 +129,19 @@ function card(job) {
     </article>`
 }
 
-// Draws the board's columns, cards, banner and totals; each column's ids come newest first.
-export function render(board) {
+// Draws the board's columns, or in the archive one Archived section, with cards, banner and totals;
+// each column's ids come newest first.
+export function render(board, archive) {
   const byId = new Map(board.jobs.map((j) => [j.id, j]))
-  const cards = (c) => c.jobs.map((id) => byId.get(id)).map(card)
-  const html = board.columns.map((c) => `
+  const cards = (c) => c.jobs.map((id) => byId.get(id)).map((j) => card(j))
+  const html = archive ? `
+    <section class="col archived">
+      <div class="col-head">
+        <h2>Archived</h2>
+        <span class="count">${board.jobs.length || ''}</span>
+      </div>
+      ${board.jobs.length ? `<div class="archive-grid">${board.jobs.map((j) => card(j, true)).join('')}</div>` : '<div class="empty">—</div>'}
+    </section>` : board.columns.map((c) => `
     <section class="col ${esc(c.cls)}">
       <div class="col-head">
         <h2>${esc(c.label)}</h2><span class="who">${esc(c.who)}</span>
@@ -129,6 +152,7 @@ export function render(board) {
   const banner = board.problems.map((p) => `<div class="banner">${esc(p)}</div>`).join('')
   if (html + banner !== lastRender) {
     lastRender = html + banner
+    $('board').className = archive ? 'board archive' : 'board'
     $('board').innerHTML = html
     $('banner').innerHTML = banner
   }
