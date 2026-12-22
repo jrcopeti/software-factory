@@ -23,6 +23,14 @@ and run your breaking tests in a scratch worktree of the same commit:
 cd <main checkout> && git worktree add --detach .worktrees/<job-id>-adversarial <branch>
 ```
 
+Keep every helper script and scratch output in the scratch worktree's own git
+folder, `$(git -C .worktrees/<job-id>-adversarial rev-parse --absolute-git-dir)/scratch/`,
+made with `mkdir -p`. Never put them in a temp or scratchpad folder outside it.
+That folder belongs to this job and lens alone, no test runner collects from it,
+and `git worktree remove --force` deletes it. The review file still goes in
+`<job folder>/round-<N>/`, and your breaking tests stay in the scratch
+worktree's tests.
+
 To check whether a failure was caused by this change, check out `<base>` in the
 scratch worktree and run the test again. When you're done, remove it:
 `git worktree remove --force .worktrees/<job-id>-adversarial`. Start every Bash

@@ -118,6 +118,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The mutant and adversarial reviewers keep their helper files in their own scratch worktree's git folder, so two
+  reviewers running at once can't overwrite each other's files
+  ([#469](https://github.com/jrcopeti/software-factory/pull/469)).
 - `GET /pr-state/<n>` is gone. The dashboard card and drawer show one PR status chip, `Draft`, `Open`, `Mergeable`,
   `Conflict`, `Merged` or `Closed`, which the server refreshes in the background every
   `dashboard.pr_state_cache_seconds`. The approved card's `MERGE IT` flag keeps one colour

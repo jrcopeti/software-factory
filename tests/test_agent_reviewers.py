@@ -328,6 +328,23 @@ class MutantAgentTest(unittest.TestCase):
         self.assertNotIn("~/.agents/skills", self.text)
 
 
+class ScratchFolderTest(unittest.TestCase):
+    """The mutant and adversarial reviewers keep helper files in their own scratch worktree's git folder."""
+
+    def test_helper_files_stay_in_the_lens_git_folder(self):
+        lenses = {"mutant": MUTANT, "adversarial": AGENT}
+        for lens, path in lenses.items():
+            with self.subTest(lens):
+                work = flat(section(path.read_text(), "## Where you work"))
+                scratch = f"$(git -C .worktrees/<job-id>-{lens} rev-parse --absolute-git-dir)/scratch/"
+                add = work.index(f"git worktree add --detach .worktrees/<job-id>-{lens} <branch>")
+                self.assertGreater(work.find(scratch, add), add)
+                self.assertIn("mkdir -p", work[add:])
+                self.assertIn("Never put them in a temp or scratchpad folder outside it.", work)
+                for other in set(lenses) - {lens}:
+                    self.assertNotIn(f"<job-id>-{other}", work)
+
+
 class ReviewerClosingTest(unittest.TestCase):
     """Every reviewer writes its file before it replies, so a reply is never taken for the review."""
 

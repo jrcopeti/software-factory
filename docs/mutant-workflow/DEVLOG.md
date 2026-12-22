@@ -467,3 +467,16 @@ of both briefs. `.claude/*` escalates, so the owner merges it.
 The plan review moved the folder: the round chose the worktree root, but an untracked helper there would make the
 mutant brief's `git status` clean check fail, a pytest or jest project could collect a helper named like a test, and
 "every output file" could send the review file into the worktree. The git folder avoids all three.
+
+## 2026-12-22: step 7b, helper files stay in the scratch worktree (#469)
+
+The mutant and adversarial briefs now tell the reviewer, right after the `git worktree add` block, to keep every helper
+script and scratch output in `$(git -C .worktrees/<job-id>-<lens> rev-parse --absolute-git-dir)/scratch/`, made with
+`mkdir -p`, and never in a temp or scratchpad folder outside it. Both briefs say why: the folder is per job and lens, no
+test runner collects from it, and `git worktree remove --force` deletes it. The mutant brief adds that `git status`
+doesn't list it, so its clean-tree check holds. The review file stays in the job folder, and the adversarial breaking
+tests stay in the scratch worktree's tests.
+
+A new test in `tests/test_agent_reviewers.py` reads `## Where you work` in both briefs and finds the brief's own scratch
+path after its add line, `mkdir -p`, and the ban sentence, and checks that the other lens's suffix is absent. Swapping a
+brief's suffix or deleting its ban sentence makes the test fail.
