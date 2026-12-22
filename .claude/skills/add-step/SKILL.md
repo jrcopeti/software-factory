@@ -140,21 +140,29 @@ instead of a long grill one question at a time.
    step's name is its prefix and number, as in `PRW-23`. Done when the PR URL is in the
    conversation.
 
-9. **Ask** the owner to review the PR: give feedback, or merge it. Stop and wait. On
-   feedback, apply it, go back to step 5 and push to the same PR. Never merge yourself.
-   Done when the owner says it is merged. Take their word: don't check with `gh pr view`.
+9. **Ask** the owner to review the PR: give feedback, or merge it. Stop and wait. Put
+   step 7's dry-run output in the message, because merging the PR approves every line of
+   it: step 10 applies those lines without asking again. Name each line that isn't the
+   new step's `create` (an `update` or a `close` on another step's issue, a `warn`) and
+   say what it will do. On feedback, apply it, go back to step 5 and push to the same PR.
+   Never merge yourself. Done when the owner says it is merged. Take their word: don't
+   check with `gh pr view`.
 
 10. **File the issue, after the merge only.** `git checkout <base> && git pull`, then run
     step 7's dry run again. Only when the new step needs the owner's hands (a VPS touch,
     an email, a merge), add `--no-factory <n>` with its step number; never pass the flag
     without a number. This dry run is a check, not a question for the owner. It is clean
-    when it exits zero and prints what step 7's printed. When it is clean, run the same
-    command with `--yes` right away and report the issue it filed. When it fails, or
-    prints a line step 7's didn't (an `update`, a `close`, a `warn`, another `create`),
-    show the owner the output and stop without `--yes`. Done when the `--yes` output is in
-    the conversation; no dry run after it.
+    when it exits zero, prints every line the owner saw in step 9's message, and prints no
+    other line. When it is clean, run the same command with `--yes` right away and report
+    the issue it filed. Anything else stops the filing: a non-zero exit, a missing line (no
+    `create` for the new step means the PR isn't on the base branch yet), or a new line
+    (another PR merged in between). Show the owner the output and wait, then run `--yes`
+    only on their word. If `--yes` exits non-zero, show its output and stop: some issues
+    may be filed and some not, and the script finds issues by their marker, so running it
+    again is safe. Done when `--yes` exits zero; no dry run after it.
 
-Then tell the owner the step is ready for `/factory run`, and stop.
+Then tell the owner the step is ready for `/factory run`, and stop. When nothing was filed,
+say that instead.
 
 ## Gotchas
 

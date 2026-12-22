@@ -71,9 +71,12 @@ the two match. The factory starts only when the owner says `/factory run`.
    `factory/conventions.md`), push, and `gh pr create --base <base> --title "docs: <topic> plan"`.
    Done when the PR URL is in the conversation.
 
-7. **Ask** the owner to review the PR: give feedback, or merge it. Stop and wait. On feedback,
-   apply it, go back to step 3 and push to the same PR. Never merge yourself. Done when the owner
-   says it is merged. Take their word: don't check with `gh pr view`.
+7. **Ask** the owner to review the PR: give feedback, or merge it. Stop and wait. Put step 5's
+   dry-run output in the message, because merging the PR approves every line of it: step 8 applies
+   those lines without asking again. Name each line the owner might not expect (a `close`, a
+   `warn`, an `update` or a `create` for a step this PR doesn't touch) and say what it will do. On
+   feedback, apply it, go back to step 3 and push to the same PR. Never merge yourself. Done when
+   the owner says it is merged. Take their word: don't check with `gh pr view`.
 
 8. **File the issues, after the merge only.** `git checkout <base> && git pull`, then run step 5's
    dry run again:
@@ -84,21 +87,31 @@ the two match. The factory starts only when the owner says `/factory run`.
 
    Take the `--no-factory` list from the plan's Needs the owner section (a VPS touch, an email, a
    merge); with no such step, leave the flag out, because the script refuses it without a number.
-   This dry run is a check, not a question for the owner. It is clean when it exits zero and prints
-   what step 5's printed. When it is clean, run the same command with `--yes` right away and report
-   the issues it filed. When it fails, or prints a line step 5's didn't, show the owner the output
-   and stop. Done when the `--yes` output is in the conversation; no dry run after it.
+   This dry run is a check, not a question for the owner. It is clean when it exits zero, prints
+   every line the owner saw in step 7's message, and prints no other line. When it is clean, run
+   the same command with `--yes` right away and report the issues it filed. Anything else stops the
+   filing: a non-zero exit, a missing line (no `create` for a new step means the PR isn't on the
+   base branch yet), or a new line (another PR merged in between). Show the owner the output and
+   wait, then run `--yes` only on their word. If `--yes` exits non-zero, show its output and stop:
+   some issues may be filed and some not, and the script finds issues by their marker, so running
+   it again is safe. Done when `--yes` exits zero; no dry run after it.
 
-Then tell the owner the epic is ready for `/factory run`, and stop.
+Then tell the owner the epic is ready for `/factory run`, and stop. When nothing was filed, say
+that instead.
 
 ## When the steps change
 
-To add a single step, use `add-step`. For other changes, change `PLAN.md` and add a DEVLOG entry
-on a new branch, then run steps 3 to 8. Change only the rows the owner named, and never renumber
-a row: an issue is tied to its step by the number in its marker, so a renumbered step closes one
-issue and files another. Here step 5's dry run prints an `update` or `close` line for each changed
-row in place of `create`: the script retitles, relabels and closes issues to match. The docs and
-the issues never differ once step 8 has run.
+To add a single step, use `add-step`. For other changes, branch off a fresh base branch
+(`git checkout <base> && git pull && git checkout -b docs/<topic>-<slug>`), change `PLAN.md` and
+add a DEVLOG entry, then run steps 3 to 8. The branch step 6 checks is this one, not step 1's.
+Change only the rows the owner named, and never renumber a row: an issue is tied to its step by
+the number in its marker, so a renumbered step closes one issue and files another.
+
+Step 5's dry run is done here when it exits zero, whatever it prints: an `update` or a `close`
+line for a changed or removed row that has an open issue, a `create` line for a new row, or
+`in sync: nothing to do` when the change touches no issue. The script retitles, relabels and
+closes issues to match. It never reopens one: for a closed issue whose step isn't done it prints
+`warn`, and the owner reopens it by hand or changes the plan.
 
 ## Gotchas
 

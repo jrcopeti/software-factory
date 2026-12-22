@@ -226,6 +226,14 @@ class SharedTailTest(unittest.TestCase):
         "This dry run is a check, not a question for the owner.",
         "with `--yes` right away and report the",
         "no dry run after it",
+        "dry-run output in the message, because merging the PR approves every line of it",
+        "prints every line the owner saw in step",
+        "and prints no other line.",
+        "Anything else stops the filing: a non-zero exit, a missing line",
+        "Show the owner the output and wait, then run `--yes` only on their word.",
+        "If `--yes` exits non-zero, show its output and stop",
+        "Done when `--yes` exits zero",
+        "When nothing was filed, say that instead.",
         "Write a `|` inside a cell as `\\|`.",
     )
 
@@ -234,6 +242,13 @@ class SharedTailTest(unittest.TestCase):
             text = " ".join((SOURCE / rel).read_text().split())
             for sentence in self.SHARED:
                 self.assertIn(sentence, text, rel)
+
+    def test_descriptions_say_what_the_body_does(self):
+        for rel in (".claude/skills/plan-epic/SKILL.md", SKILL):
+            description = frontmatter((SOURCE / rel).read_text())["description"]
+            self.assertIn("dry-runs sync-issues.py, opens the plan PR without asking", description, rel)
+            self.assertNotIn("on approval", description, rel)
+        self.assertIn("then --yes when it is clean", frontmatter((SOURCE / SKILL).read_text())["description"])
 
 
 if __name__ == "__main__":
