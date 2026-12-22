@@ -492,3 +492,18 @@ adds token counts to the same loop.
 - **Out:** token counts (step 7), a backfill, and any change to `job summary` output.
 - **Order:** 6a is merged before step 7, whose job waits after intake. Step 7's spec is written against
   the fixed reader, and its row is unchanged.
+
+## 2026-12-22: Step 6a, a transcript that starts with an attachment (#467)
+
+- **Reader:** `cost.py` splits the work into `entries` (the JSON objects of a file, one per line), `prompt_text`
+  (a user line's text, or None), `reply_usage` (an assistant line's id, model and usage, or None) and
+  `job_usage` (one transcript's replies, or none when no user line before the first reply names the job).
+  `cost_usd` keeps its price sum.
+- **Skipped, never raised:** a line that is not a JSON object, a user line with no string or list `content`, an
+  assistant line with no string `id` or `model`, a usage whose token counts are not whole numbers, a file that
+  can't be opened, and bytes that are not UTF-8 (read as replacement characters).
+- **Tests:** `test_cmd_summary.py` gets a shared `TranscriptEnv` base and `SummaryTranscriptShapeTest`: an
+  attachment first, an `isMeta` line first, no user line, the folder named only after the first reply, bad
+  lines between good replies, and a file that is not UTF-8. Five of them fail on the old reader.
+- **Check:** `job next 153-DSB-7-tokens-next-to` prints `stage: intake`, and `job summary` gives job 153 its
+  intake cost of $0.28, read from an attachment-first transcript.
