@@ -118,6 +118,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The `add-step` and `plan-epic` skills dry-run `sync-issues.py` before they open the plan PR, so a row the script
+  would refuse is fixed before the merge. They open the PR without asking, take the owner's word that it is merged,
+  and then file the issues with `--yes` as soon as a second dry run matches the first, with no approval in between
+  ([#471](https://github.com/jrcopeti/software-factory/pull/471)).
 - `GET /pr-state/<n>` is gone. The dashboard card and drawer show one PR status chip, `Draft`, `Open`, `Mergeable`,
   `Conflict`, `Merged` or `Closed`, which the server refreshes in the background every
   `dashboard.pr_state_cache_seconds`. The approved card's `MERGE IT` flag keeps one colour
