@@ -509,3 +509,29 @@ stays, and a stale entry whose folder is already gone is pruned.
 Round 3: a crash during `git worktree add` leaves the scratch worktree locked, and both `remove --force` and `prune`
 skip a locked one. `advance` and both briefs now run `git worktree unlock` on the scratch path before the remove. New
 tests cover a locked scratch worktree and a dangling symlink at a scratch path.
+
+## 2026-12-22: step 8, the smoke run is done (#348)
+
+Part two of the run, the docs-only job that waited for step 8a. It ran as job 140 on #417, from a fresh job folder,
+at the same low risk that routes `mutant`. The job's issue forbade it to edit this plan and this devlog, so the
+owner records the result here.
+
+- **Docs-only job, PR #422, merged by the factory.** The only file is `smoke/README.md`, a prose path, so
+  `owners.build` was empty. The builder committed nothing and wrote READY, and the prose-writer's one commit was
+  the whole change. The draft PR opened after that commit, which is step 8a working as built. Round 1 passed the
+  gate, and the code, spec and adversarial reviews passed with no findings. The approver recommended APPROVE.
+- **No mutant review ran.** The job folder has no `review-mutant.md` and its `events.jsonl` never mentions the
+  mutant lens, so a job with no build files skips it. Done when 3 holds.
+- **Cost and time.** One round, 11 minutes and $1.36 for the whole job, none of it a mutant review.
+
+Done when, against the plan:
+
+1. Round 1 of #416 (job 137, PR #418) got `VERDICT: CHANGES` with a `[build] [SURVIVED]` finding for the planted
+   gap. Held in part one.
+2. Round 2 got `VERDICT: PASS` and listed the replanted mutant as killed. Held in part one.
+3. Job 140 reached approve with no `review-mutant.md`. Held here.
+4. The mutants planted, the minutes and the cost of each mutant review are in the part one entry: 10 mutants in
+   round 1 and 5 in round 2, about 26 seconds each, at $0.084 and $0.086. This entry adds the docs-only job.
+
+Step 8 is done. The two things part one marked to read again in a larger job (a mutant given with no line number,
+and round 2 planting new mutants on unchanged lines) stay open, since no run here was large enough to settle them.
