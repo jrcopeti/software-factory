@@ -6,7 +6,7 @@ from pathlib import Path
 
 MODULE = Path(__file__).resolve().parents[1] / "factory" / "lib" / "dashboard_server.py"
 PAGE = Path(__file__).resolve().parents[1] / "factory" / "dashboard.html"
-FILES = ["dashboard.css", "load.js", "board.js", "drawer.js", "markdown.js", "main.js"]
+FILES = ["dashboard.css", "load.js", "board.js", "drawer.js", "markdown.js", "main.js", "theme.js"]
 
 
 def load(path=MODULE):
@@ -21,5 +21,5 @@ def load(path=MODULE):
 
 
 def source():
-    """The dashboard page followed by the six files under factory/dashboard/, as one string."""
+    """The dashboard page followed by the seven files under factory/dashboard/, as one string."""
     return "".join(f.read_text() for f in [PAGE] + [PAGE.parent / "dashboard" / n for n in FILES])

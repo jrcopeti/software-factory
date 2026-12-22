@@ -1,19 +1,69 @@
   :root {
-    --bg: #14151b;
-    --panel: #1a1c24;
-    --card: #20222c;
-    --card-hover: #252835;
-    --line: #2b2e3b;
-    --text: #e4e5ea;
-    --muted: #868ba0;
-    --faint: #5b6075;
-    --active: #8be9fd;
-    --pass: #50fa7b;
-    --changes: #ffb86c;
-    --human: #ff5555;
-    --info: #f1fa8c;
-    --merged: #bd93f9;
+    color-scheme: dark;
+    --bg: #141414;
+    --panel: #1b1b1b;
+    --card: #232323;
+    --card-hover: #2b2b2b;
+    --line: #363636;
+    --text: #f3f2ee;
+    --muted: #b0afa9;
+    --faint: #989791;
+    --active: #74b4ff;
+    --pass: #63dd8d;
+    --changes: #ffb05c;
+    --human: #ff8088;
+    --info: #ecd35a;
+    --merged: #cdaeff;
+    --btn: #f3f2ee;
+    --btn-text: #141414;
+    --scrim: rgba(0, 0, 0, .6);
+    --glow: 55%;
+    --grad-live-1: #22d3ee;
+    --grad-live-2: #4f8dff;
+    --grad-live-3: #8b6cff;
+    --grad-approved-1: #19d3a2;
+    --grad-approved-2: #4ade80;
+    --grad-approved-3: #c6f04d;
+    --grad-human-1: #ff3d6e;
+    --grad-human-2: #ff5fa2;
+    --grad-human-3: #ff9a4d;
+    --grad-info-1: #fff06a;
+    --grad-info-2: #ffc53d;
+    --grad-info-3: #ff8a3d;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #e8e6df;
+    --panel: #f0eee8;
+    --card: #faf9f5;
+    --card-hover: #f3f1ea;
+    --line: #d2cfc4;
+    --text: #16150f;
+    --muted: #504e45;
+    --faint: #605e54;
+    --active: #1c4fb8;
+    --pass: #2c6410;
+    --changes: #9a4208;
+    --human: #ad221b;
+    --info: #665300;
+    --merged: #6236bd;
+    --btn: #16150f;
+    --btn-text: #faf9f5;
+    --scrim: rgba(22, 21, 15, .35);
+    --glow: 35%;
+    --grad-live-1: #0ea5e9;
+    --grad-live-2: #3b6cf6;
+    --grad-live-3: #8b5cf6;
+    --grad-approved-1: #0fa878;
+    --grad-approved-2: #4fbf26;
+    --grad-approved-3: #a6d61c;
+    --grad-human-1: #e5334b;
+    --grad-human-2: #ec4899;
+    --grad-human-3: #f97316;
+    --grad-info-1: #d9a700;
+    --grad-info-2: #f0b000;
+    --grad-info-3: #f2762e;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
@@ -33,7 +83,10 @@
   h1 { margin: 0; line-height: 0; }
   /* The logo is white on black: lighten lets the page background show through. */
   .logo { height: 44px; width: auto; display: block; mix-blend-mode: lighten; }
+  /* In light, invert makes it black on white and multiply drops the white. */
+  :root[data-theme="light"] .logo { filter: invert(1); mix-blend-mode: multiply; }
   .meta { text-align: right; }
+  header .meta { align-items: center; }
   .repo { font-family: var(--mono); font-size: 13px; font-weight: 600; }
   .repo:empty { display: none; }
   .brand { display: flex; flex-direction: column; align-items: center; }
@@ -47,6 +100,19 @@
   .view-link { font-family: var(--mono); font-size: 12px; color: var(--active); text-decoration: none; white-space: nowrap; }
   .view-link:hover { text-decoration: underline; }
   .status.error { color: var(--human); }
+  .theme-toggle {
+    flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+    border-radius: 8px; border: 1px solid var(--line); background: none; cursor: pointer; color: var(--muted);
+  }
+  .theme-toggle:hover { color: var(--text); border-color: var(--muted); }
+  .theme-toggle:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+  .theme-toggle svg {
+    width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  /* The moon switches to light, the sun to dark. */
+  .theme-toggle .sun, :root[data-theme="light"] .theme-toggle .moon { display: none; }
+  :root[data-theme="light"] .theme-toggle .sun { display: block; }
   .status.error .dot { background: var(--human); }
   .banner {
     margin: 12px 32px 0; padding: 10px 14px; border: 1px solid var(--human);
@@ -177,7 +243,7 @@
 
   /* Drawer */
   .scrim {
-    position: fixed; inset: 0; background: rgba(5, 6, 10, .55);
+    position: fixed; inset: 0; background: var(--scrim);
     opacity: 0; pointer-events: none; transition: opacity .2s;
   }
   .drawer {
