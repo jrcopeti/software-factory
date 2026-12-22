@@ -39,6 +39,16 @@ LAYOUT = ("JSON.stringify({cards: [...document.querySelectorAll('[data-job]')].m
 FIXTURE_ENDED = "JSON.stringify(new Date('2026-01-01T01:00:00Z').toLocaleDateString())"
 # The server runs bin/job with Python: this one refuses every request with a message that holds HTML.
 FAIL_JOB = "import sys\nsys.exit('job: <b>nope</b>')\n"
+# Holds every later board.json fetch forever, so only an archive or unarchive request can change the status line.
+HOLD_POLL = ("(() => { const real = window.fetch;"
+             " window.fetch = (url, opts) => String(url).startsWith('board.json') ? new Promise(() => {}) : real(url, opts);"
+             " return JSON.stringify('holding') })()")
+# Answers every archive POST itself: with a body that has no error field and this status, or as a network failure.
+STUB_POST = ("(() => { const real = window.fetch;"
+             " window.fetch = (url, opts) => !String(url).startsWith('archive/') ? real(url, opts)"
+             " : %s ? Promise.resolve(new Response('<html>bad gateway</html>', {status: %s}))"
+             " : Promise.reject(new TypeError('Failed to fetch'));"
+             " return JSON.stringify('stubbed') })()")
 
 
 class DashboardArchiveBrowserTest(Env):
@@ -129,6 +139,7 @@ class DashboardArchiveBrowserTest(Env):
         self.assertEqual({j: b for j, b in buttons.items() if b},
                          {"010-merged": ["Archive 010-merged"], "011-rejected": ["Archive 011-rejected"]})
         self.assertEqual(len(buttons), 11)
+        self.assertEqual({j: e for j, e in self.eval(ENDED).items() if e is not None}, {})
         self.archive("011-rejected")
         self.open_archive("011-rejected")
         self.assertEqual(self.eval(BUTTONS), {"011-rejected": ["Unarchive 011-rejected"]})
@@ -233,3 +244,53 @@ class DashboardArchiveBrowserTest(Env):
         narrow = self.wait_for(LAYOUT, lambda l: l["cards"][0][0] != l["cards"][1][0], "one card per row")
         self.assertEqual([fits for _, fits in narrow["cards"]], [True, True])
         self.assertTrue(narrow["scroll"], narrow)
+
+    def test_a_failure_shows_at_once_and_the_next_request_clears_it_when_it_starts(self):
+        real_job = (self.repo / "factory" / "bin" / "job").read_text()
+        (self.repo / "factory" / "bin" / "job").write_text(FAIL_JOB)
+        self.serve()
+        self.open_board()
+        self.eval(HOLD_POLL)
+        self.click("Archive 010-merged")
+        self.wait_for(STATUS, lambda s: "nope" in s["text"] and s["cls"] == "status error",
+                      "the error from the request itself, with the poll held")
+        (self.repo / "factory" / "bin" / "job").write_text(real_job)
+        self.click("Archive 011-rejected")
+        status = self.eval(STATUS)
+        self.assertNotIn("nope", status["text"])
+        self.assertEqual(status["cls"], "status")
+
+    def test_a_success_after_a_failure_puts_the_normal_line_back_on_the_next_poll(self):
+        real_job = (self.repo / "factory" / "bin" / "job").read_text()
+        (self.repo / "factory" / "bin" / "job").write_text(FAIL_JOB)
+        self.serve()
+        self.open_board()
+        self.click("Archive 010-merged")
+        self.wait_for(STATUS, lambda s: "nope" in s["text"], "the server's message")
+        (self.repo / "factory" / "bin" / "job").write_text(real_job)
+        self.click("Archive 011-rejected")
+        self.wait_for(CARDS, lambda c: "011-rejected" not in c, "011-rejected to leave the board")
+        self.wait_for(STATUS, lambda s: s["cls"] == "status" and s["text"].startswith("jobs/ · "), "the normal line")
+        time.sleep(2.5)  # one more poll keeps it
+        self.assertEqual(self.eval(STATUS)["cls"], "status")
+
+    def test_an_answer_with_no_error_shows_its_http_status_and_a_network_failure_its_message(self):
+        self.serve()
+        self.open_board()
+        for stub, shown in (("true", "HTTP 502"), ("false", "Failed to fetch")):
+            with self.subTest(shown=shown):
+                self.open_board()
+                self.eval(STUB_POST % (stub, 502))
+                self.click("Archive 010-merged")
+                status = self.wait_for(STATUS, lambda s: s["cls"] == "status error", "the error")
+                self.assertEqual(status["text"], shown)
+
+    def test_the_archive_lists_newest_ended_first_and_a_job_with_no_end_shows_no_date(self):
+        self.write_job("020-older", stage="merged", ended="2026-01-01T00:00:00Z", archived="2026-04-01T00:00:00Z")
+        self.write_job("021-newer", stage="merged", ended="2026-03-01T00:00:00Z", archived="2026-04-01T00:00:00Z")
+        self.write_job("022-no-end", stage="rejected", ended=None, archived="2026-04-01T00:00:00Z")
+        self.serve()
+        self.open_archive("020-older", "021-newer", "022-no-end")
+        cards = self.eval(CARDS)
+        self.assertLess(cards.index("021-newer"), cards.index("020-older"), cards)
+        self.assertIsNone(self.eval(ENDED)["022-no-end"])
