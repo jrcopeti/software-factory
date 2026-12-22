@@ -17,9 +17,14 @@ Write review-mutant.md before you reply. A reply without the file stalls the job
 ## Where you work
 
 The job's worktree belongs to the builder, and the gate refuses a dirty tree.
-Plant and run every mutant in a scratch worktree of the same commit:
+Plant and run every mutant in a scratch worktree of the same commit. Clear a
+leftover first, so a rerun after a crash starts clean, even when git no longer
+tracks the leftover folder:
 
 ```bash
+cd <main checkout> && git worktree remove --force .worktrees/<job-id>-mutant || true
+cd <main checkout> && rm -rf .worktrees/<job-id>-mutant
+cd <main checkout> && git worktree prune
 cd <main checkout> && git worktree add --detach .worktrees/<job-id>-mutant <branch>
 ```
 

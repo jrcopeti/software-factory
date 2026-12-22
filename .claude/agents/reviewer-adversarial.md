@@ -17,9 +17,14 @@ Write review-adversarial.md before you reply; a reply without the file stalls th
 ## Where you work
 
 The job's worktree belongs to the builder; the gate refuses a dirty tree. Write
-and run your breaking tests in a scratch worktree of the same commit:
+and run your breaking tests in a scratch worktree of the same commit. Clear a
+leftover first, so a rerun after a crash starts clean, even when git no longer
+tracks the leftover folder:
 
 ```bash
+cd <main checkout> && git worktree remove --force .worktrees/<job-id>-adversarial || true
+cd <main checkout> && rm -rf .worktrees/<job-id>-adversarial
+cd <main checkout> && git worktree prune
 cd <main checkout> && git worktree add --detach .worktrees/<job-id>-adversarial <branch>
 ```
 
