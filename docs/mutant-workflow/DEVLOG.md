@@ -505,3 +505,7 @@ and removes the worktree it points to. `advance` now unlinks a symlink without c
 link with `rm` before they would call git. The mutant review's survivors got tests: a non-terminal move keeps the
 scratch worktrees, a delete that fails still lets the job reach `merged`, a symlink goes while its target worktree
 stays, and a stale entry whose folder is already gone is pruned.
+
+Round 3: a crash during `git worktree add` leaves the scratch worktree locked, and both `remove --force` and `prune`
+skip a locked one. `advance` and both briefs now run `git worktree unlock` on the scratch path before the remove. New
+tests cover a locked scratch worktree and a dangling symlink at a scratch path.
