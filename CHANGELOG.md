@@ -78,6 +78,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Added
 
+- Each job records the tokens its agents used, as `tokens` in `job.json`. The dashboard shows them as a compact
+  figure after the cost on the card, with the input, output, cache write and cache read counts in its tooltip, and
+  as a total in the footer. Jobs that finished before this change have no `tokens` and show no figure
+  ([#470](https://github.com/jrcopeti/software-factory/pull/470)).
 - `job archive` marks merged or rejected jobs as archived: the named jobs, every finished job with `--all`, or
   those that ended more than a number of days ago with `--older-than <days>`. `job unarchive` undoes it. Each change
   is logged in the job's `events.jsonl` ([#439](https://github.com/jrcopeti/software-factory/pull/439)).
