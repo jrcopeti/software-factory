@@ -56,8 +56,9 @@ Five steps, from an idea to a merged PR. Run them in Claude Code, in the target 
 2. **Add a step later.** Say "add a step". The `add-step` skill reads the plan and code itself, asks
    you one round of five to ten questions with its recommended answers, adds one row to the plan,
    and opens a plan PR the same way.
-3. **File the issues.** After you merge a plan PR, the skill runs `sync-issues.py`, first as a dry
-   run and then with `--yes` once you approve it. You can run it yourself:
+3. **File the issues.** The skill dry-runs `sync-issues.py` before it opens the plan PR, so a row the
+   script would refuse never gets merged. After you merge and say so, it runs the dry run again and,
+   when that is clean, runs it with `--yes`. You can run it yourself:
 
    ```sh
    .claude/skills/plan-epic/scripts/sync-issues.py docs/<topic>/PLAN.md          # dry run

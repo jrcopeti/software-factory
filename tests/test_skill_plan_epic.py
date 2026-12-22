@@ -57,16 +57,21 @@ class PlanEpicSkillTest(unittest.TestCase):
         self.assertIn("factory/bin/preflight --planning", steps["0"])
         for skill in ("mattpocock-skills:grilling", "mattpocock-skills:domain-modeling"):
             self.assertRegex(steps["1"], r"(?s)Skill tool.{0,80}" + skill)
-        for number in ("1", "6", "8"):
+        for number in ("1", "7"):
             self.assertIn("**Ask**", steps[number])
+        self.assertNotIn("**Ask**", steps["8"], "the post-merge dry run is a check, not a question")
         self.assertIn("Never merge yourself", steps["7"])
         self.assertRegex(steps["3"], r"(?s)code-review.{0,60}--max-findings all")
-        self.assertIn("MERGED", steps["7"])
+        self.assertIn("sync-issues.py docs/<topic>/PLAN.md", steps["5"])
+        self.assertIn("Don't ask first", steps["6"])
+        self.assertIn("gh pr create", steps["6"])
+        self.assertNotIn("MERGED", body, "the owner's word is enough that the PR is merged")
         self.assertIn("sync-issues.py docs/<topic>/PLAN.md --no-factory", steps["8"])
         self.assertIn("--yes", steps["8"])
         for number in "01234567":
             self.assertNotIn("--yes", steps[number])
-
+        self.assertIn("Write a `|` inside a cell as `\\|`", body)
+        self.assertIn("never renumber", body)
 
 PLAN = "docs/topic/PLAN.md"
 HEAD = "| Prefix | # | Step | Summary | Tasks | Done when | Status |\n| - | - | - | - | - | - | - |\n"

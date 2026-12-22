@@ -64,6 +64,23 @@ class AddStepSkillTest(unittest.TestCase):
         self.assertGreaterEqual(len(numbers), 10, "the steps lost their bold labels")
         self.assertEqual(numbers, list(range(len(numbers))))
 
+    def test_dry_run_comes_before_the_pr_and_the_merge_is_not_polled(self):
+        text = (SOURCE / SKILL).read_text()
+        steps = re.search(r"## Steps\n(.*?)\n## ", text, re.S).group(1)
+        parts = re.split(r"(?m)^\d+\. ", steps)[1:]
+        self.assertEqual(len(parts), 11)
+        self.assertIn("sync-issues.py docs/<topic>/PLAN.md", parts[7])
+        self.assertIn("Don't ask first", parts[8])
+        self.assertIn("gh pr create", parts[8])
+        self.assertIn("**Ask**", parts[9])
+        self.assertIn("Never merge yourself", parts[9])
+        self.assertNotIn("**Ask**", parts[10], "the post-merge dry run is a check, not a question")
+        for part in parts[:10]:
+            self.assertNotIn("--yes", part)
+        self.assertIn("--yes", parts[10])
+        self.assertNotIn("MERGED", text, "the owner's word is enough that the PR is merged")
+        self.assertIn("Write a `|` inside a cell as `\\|`. Never renumber or edit other rows.", text)
+
     def test_manifest_lists_script(self):
         files = json.loads((SOURCE / "manifest.json").read_text())["files"]
         self.assertIn(SCRIPT, files)
@@ -190,6 +207,33 @@ class SevenColumnHeaderTest(unittest.TestCase):
         header = "| Prefix | # | Step | Summary | Tasks | Done when | Status |"
         for rel in ("factory/conventions.md", ".claude/skills/plan-epic/SKILL.md", SKILL):
             self.assertIn(header, (SOURCE / rel).read_text(), rel)
+
+
+class SharedTailTest(unittest.TestCase):
+    """From the review to the filed issues the two planning skills run the same steps, each in its own words for
+    one row or a whole table. These sentences are the ones that must not drift apart."""
+
+    SHARED = (
+        "--max-findings all",
+        "Do this last before the commit, once every fix is in",
+        "With no apply flag it files nothing.",
+        "A review fix can lengthen a Summary, so run it again after any later edit to the",
+        "Don't ask first: the owner asked for this PR by starting the skill",
+        "Check that `git branch --show-current` still prints the branch from step",
+        "give feedback, or merge it. Stop and wait.",
+        "Never merge yourself.",
+        "Take their word: don't check with `gh pr view`.",
+        "This dry run is a check, not a question for the owner.",
+        "with `--yes` right away and report the",
+        "no dry run after it",
+        "Write a `|` inside a cell as `\\|`.",
+    )
+
+    def test_both_skills_keep_the_shared_sentences(self):
+        for rel in (".claude/skills/plan-epic/SKILL.md", SKILL):
+            text = " ".join((SOURCE / rel).read_text().split())
+            for sentence in self.SHARED:
+                self.assertIn(sentence, text, rel)
 
 
 if __name__ == "__main__":
