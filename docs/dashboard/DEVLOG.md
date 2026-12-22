@@ -521,3 +521,8 @@ adds token counts to the same loop.
   agents, whose user lines before the first reply are all `isMeta`. So when no user line without `isMeta` has
   text, the first `isMeta` one is the prompt, and such an agent keeps its cost. The PLAN row's Summary and
   Task 1 now give this rule. A prompt that names two jobs' folders still counts toward both, as on `main`.
+- **Round-3 review:** the `isMeta` fallback passes over `<system-reminder>` lines, so a reminder that quotes
+  another job's folder can't take a skill-run agent's cost. In the transcripts here, that fallback's reminders
+  all start that way and come after the prompt. An assistant line that `reply_usage` skips no longer ends the
+  search for the prompt, so it is skipped there as well. The `cost_usd` docstring now says a factory prompt
+  names its folder: the real prompts read `Job: <id>. Job folder: …`, so none starts with it.

@@ -171,6 +171,21 @@ class SummaryTranscriptShapeTest(TranscriptEnv):
         self.write("a", [meta, self.reply("msg-a", 1_500_000)])
         self.assertEqual(self.cost(OLD), "$0.00")
 
+    def test_a_reminder_before_an_is_meta_prompt_is_not_the_prompt(self):
+        reminder = {"type": "user", "isMeta": True,
+                    "message": {"content": "<system-reminder>\nthe owner said: Job folder: /elsewhere/other-job/."}}
+        meta = {"type": "user", "isMeta": True, "message": {"content": self.folder(OLD)}}
+        self.write("a", [reminder, meta, self.reply("msg-a", 1_500_000)])
+        self.assertEqual(self.cost(OLD), "$1.50")
+
+    def test_a_bad_assistant_line_before_the_prompt_does_not_end_the_search(self):
+        no_id = {"type": "assistant", "message": {"model": "test-model", "usage": {"input_tokens": 9_000_000}}}
+        for bad in ({"type": "assistant", "message": None}, no_id):
+            with self.subTest(bad=bad):
+                self.write("a", [ATTACHMENT, bad, {"type": "user", "message": {"content": self.folder(OLD)}},
+                                 self.reply("msg-a", 1_500_000)])
+                self.assertEqual(self.cost(OLD), "$1.50")
+
 
 if __name__ == "__main__":
     unittest.main()

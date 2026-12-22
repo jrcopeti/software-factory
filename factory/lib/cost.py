@@ -1,6 +1,5 @@
 """A job's cost, from the Claude Code transcripts, and its elapsed time."""
 
-import itertools
 import json
 import os
 import re
@@ -74,32 +73,36 @@ def reply_usage(entry):
 def job_usage(path, needles):
     """The counts of each reply in one transcript, by message id, or {} when it is not one of the job's.
 
-    The prompt is the first user line before the first assistant line that has text and is not an
-    `isMeta` reminder, or, when there is none, the first `isMeta` one with text: a skill-run agent's
-    prompt is `isMeta`. The transcript is the job's when its prompt names one of the needles. Other lines
-    before the prompt (attachments) and lines that can't be read are passed over.
+    The prompt is the first user line before the first reply (an assistant line `reply_usage` reads)
+    that has text and is not `isMeta`. When there is none, it is the first `isMeta` one with text that
+    is not a `<system-reminder>`: a skill-run agent's prompt is `isMeta`. The transcript is the job's
+    when its prompt names one of the needles. Other lines before the prompt (attachments, reminders)
+    and lines that can't be read are passed over.
     """
     usage_by_message = {}
     try:
         with path.open(encoding="utf-8", errors="replace") as f:
             lines = entries(f)
-            prompt = meta_prompt = first_reply = None
+            prompt = meta_prompt = None
             for entry in lines:
                 if entry.get("type") == "assistant":
-                    first_reply = entry
-                    break
+                    reply = reply_usage(entry)
+                    if reply:
+                        usage_by_message[reply[0]] = reply[1:]
+                        break
+                    continue
                 text = prompt_text(entry) if entry.get("type") == "user" else None
                 if text is None:
                     continue
                 if not entry.get("isMeta"):
                     prompt = text
                     break
-                if meta_prompt is None:
+                if meta_prompt is None and not text.lstrip().startswith("<system-reminder>"):
                     meta_prompt = text
             prompt = prompt if prompt is not None else meta_prompt
             if prompt is None or not any(n in prompt for n in needles):
                 return {}
-            for entry in itertools.chain([first_reply] if first_reply else [], lines):
+            for entry in lines:
                 if entry.get("type") == "assistant":
                     reply = reply_usage(entry)
                     if reply:
@@ -114,9 +117,9 @@ def cost_usd(job):
 
     Claude Code writes each subagent's messages, with model and token usage, to
     <config>/projects/<project>/<session>/subagents/agent-<id>.jsonl. Every
-    factory prompt starts with `Job folder: <path>`, which ties a transcript to
-    its job across sessions. Since Claude Code 2.1.352 the prompt can follow
-    attachment lines and `isMeta` user lines, which `job_usage` passes over.
+    factory prompt names `Job folder: <path>`, which ties a transcript to its
+    job across sessions. Since Claude Code 2.1.352 the prompt can follow
+    attachment lines and `isMeta` user lines: `job_usage` says which line is the prompt.
     Ids in the optional `former_ids` list count too, so a renamed job keeps its cost.
     """
     needles = [f"Job folder: {job_dir(i)}/" for i in [job["id"], *job.get("former_ids", [])]]
