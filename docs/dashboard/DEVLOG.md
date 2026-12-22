@@ -595,3 +595,24 @@ adds token counts to the same loop.
   the new step.
 - **Needs the owner:** `templates/config.json` ships `7`, but `factory/config.json` is protected, so the owner adds
   `archive_after_days` to its `dashboard` block to turn auto-archive on in this repo.
+
+## 2026-12-22: Step 8b, a malformed job.json is refused (#473)
+
+`load()` in `factory/lib/store.py` now also checks a `job.json` that is a JSON object. It refuses one that
+lacks any of `id`, `issue`, `title`, `stage`, `round`, `worktree`, `pr`, `cost_usd`, `started` or `ended`,
+or has one of the wrong type, or whose `id` is not its folder name. `true` and `false` count as the wrong
+type for every key. The keys and their types sit in one small table above `load()`, checked with plain
+`isinstance`. Later keys, extra keys and the value of `stage` are not checked.
+
+The message follows 8a: `factory/jobs/<id>/job.json has bad keys (...): repair it or move ...`, with each bad
+key in the table's order and `missing`, `wrong type` or `not the folder name` after it. It shows no values
+and no absolute path. `read()` and the dashboard's `board.py` are unchanged.
+
+The new tests in `tests/test_cmd_corrupt_job.py` cover `{}` under `job queue`, `job summary` and
+`job archive --all`, each naming all ten keys in order, a text `round`, an `issue` of `true`, a `cost_usd`
+of `false`, a job without `pr`, an `id` naming another folder, and a job with null `pr` and `ended` and an
+extra key that still loads. Each refusal test fails on `main`.
+
+- **Round-1 review:** the tests now check the word after each key (`pr missing`, `round wrong type`,
+  `id not the folder name`), not only its name, and a new test shows that a whole-number `cost_usd` still
+  loads.

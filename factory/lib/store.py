@@ -65,9 +65,17 @@ def _has_job_or_refuse(job_id):
                       f"run chmod u+rwx {folder}") from None
 
 
+# The keys `job queue`, `job summary` and `job archive` read without a default, and the types load() accepts.
+_CORE_KEYS = {
+    "id": (str,), "issue": (int,), "title": (str,), "stage": (str,), "round": (int,), "worktree": (str,),
+    "pr": (int, type(None)), "cost_usd": (int, float), "started": (str,), "ended": (str, type(None)),
+}
+
+
 def load(job_id, lock=True):
     """Read a job, holding its lock until this process exits, or without the lock for a read-only command.
-    Refuses a job.json it can't read or parse, or that isn't a JSON object."""
+    Refuses a job.json it can't read or parse, that isn't a JSON object, that lacks a core key, has one of
+    the wrong type, or whose id is not its folder name."""
     from lib.tools import Refused, die
     if not _has_job_or_refuse(job_id):
         die(f"no job {job_id}")
@@ -82,6 +90,16 @@ def load(job_id, lock=True):
         raise Refused(f"cannot read or parse {path}: {fix}") from None
     if not isinstance(job, dict):
         raise Refused(f"{path} is not a JSON object: {fix}")
+    bad = []
+    for key, types in _CORE_KEYS.items():
+        if key not in job:
+            bad.append(f"{key} missing")
+        elif isinstance(job[key], bool) or not isinstance(job[key], types):
+            bad.append(f"{key} wrong type")
+        elif key == "id" and job[key] != job_id:
+            bad.append("id not the folder name")
+    if bad:
+        raise Refused(f"{path} has bad keys ({', '.join(bad)}): {fix}")
     return job
 
 
