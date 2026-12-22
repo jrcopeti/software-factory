@@ -43,3 +43,46 @@ the owner must add the `recheck` block to the protected `factory/config.json` be
 queued, because a test compares its keys with the template's; a merged job's `origin/<base>` is
 stale until fetched and its worktree and branch are gone; the owner-merge rule in the factory skill
 would have stopped recheck; and `docs/agents.md` doesn't exist until EXT-33.
+
+## 2026-12-22: IMP-1 written after the work (#471, #472)
+
+IMP-1 was a reserved row. Its work was done by hand in the owner's session, as an audit of the
+`add-step` and `plan-epic` skills, so this entry and the row were written afterwards and the factory
+built nothing.
+
+What the owner asked for:
+
+- both skills carry the rule for a pipe inside a cell, and never renumber or edit other rows;
+- a dry run of `sync-issues.py` before the plan PR, because twice a Summary over 30 words was merged
+  and refused only afterwards (DSB-8b and DSB-6a, each needing a fix PR);
+- no question before opening the plan PR, and no approval of the dry run after the merge.
+
+#471 gave the two skills one tail: review, fix, dry run, plan PR, owner review, filing. It also fixed
+drift found in the audit: `plan-epic` named the script by a path that doesn't resolve, staged only
+the plan for review, and wrote the glossary and ADRs before it branched.
+
+The owner merged #471 before any review. `/code-review` and an adversarial run on the merged change
+then found that dropping the approval left a gap: the pre-PR dry run was never shown to the owner,
+so `--yes` could apply an `update` or a `close` nobody had read. #472 closed it over two review
+rounds:
+
+- the review message carries the dry-run output, and merging approves its lines;
+- the post-merge dry run is clean only when it exits zero and prints those lines and no other;
+- anything else stops the filing, and after the owner's word the step starts again from the pull;
+- a local `git diff` shows whether the PR's rows are on the base branch, with no `gh pr view`;
+- the filing is done only when `--yes` exits zero.
+
+Decided along the way:
+
+- **One tail, two texts.** The shared steps stay written out in each skill, and `SharedTailTest`
+  fails when a shared sentence drifts. A single shared file was considered and left out, because
+  `add-step` must be readable without `plan-epic`.
+- **`--offline` stays in `add-step`'s preflight.** It only skips the brain fetch, and `gh` is still
+  checked.
+- **README step 3 is not pinned by a test.** It is prose.
+- **The Follow-up entry in `GLOSSARY.md` is unchanged.** It says agents never file a follow-up's
+  issue; `add-step` files one only after a merged plan PR. The wording is the owner's to settle.
+
+Sandbox runs of both skills (a local remote and a stand-in `gh`) showed the first tail removing the
+merge poll, the approval question and the trailing dry run. On the second round the new and the old
+text both passed every check, so those runs show the text works, not that it beats #471's.
