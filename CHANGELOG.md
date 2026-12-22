@@ -266,6 +266,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- The `add-step` and `plan-epic` skills put the pre-PR dry run's output in the review message, so the owner sees every
+  issue change before merging. After the merge they stop and wait when the second dry run differs from it, and when
+  `--yes` exits non-zero ([#472](https://github.com/jrcopeti/software-factory/pull/472)).
 - Cost reading works with transcripts that start with attachment lines (Claude Code 2.1.352), so `job next` no
   longer stops with `KeyError: 'message'`, and odd or truncated transcript lines are skipped
   ([#468](https://github.com/jrcopeti/software-factory/pull/468)).
