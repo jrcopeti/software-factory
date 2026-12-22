@@ -2,7 +2,7 @@
 
 import re
 
-from lib.cost import cost_usd
+from lib.cost import cost_and_tokens
 from lib.reports import header, verdict
 from lib.reviews import round_reviewers
 from lib.store import job_dir, round_dir
@@ -32,7 +32,7 @@ def sync(job):
             for r in names:
                 p = rd / f"review-{r}.md"
                 job["reviews"][r] = verdict(p) or ("invalid" if p.exists() else "pending")
-    job["cost_usd"] = cost_usd(job)
+    job["cost_usd"], job["tokens"] = cost_and_tokens(job)
     return job
 
 

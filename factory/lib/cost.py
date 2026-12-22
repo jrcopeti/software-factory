@@ -157,8 +157,11 @@ def job_usage(path, needles):
     return usage_by_message
 
 
-def cost_usd(job):
-    """API-equivalent cost of every subagent whose prompt names this job's folder.
+def cost_and_tokens(job):
+    """(cost, tokens) of every subagent whose prompt names this job's folder.
+
+    cost is the API-equivalent cost in dollars, rounded to cents. tokens holds the input, output, cache_write
+    and cache_read counts of the same replies, with cache_write covering both the 5-minute and the hour writes.
 
     Claude Code writes each subagent's messages, with model and token usage, to
     <config>/projects/<project>/<session>/subagents/agent-<id>.jsonl. Every
@@ -170,6 +173,7 @@ def cost_usd(job):
     needles = [f"Job folder: {job_dir(i)}/" for i in [job["id"], *job.get("former_ids", [])]]
     prices = CONFIG["prices_usd_per_mtok"]
     total = 0.0
+    tokens = {"input": 0, "output": 0, "cache_write": 0, "cache_read": 0}
     for path in transcripts_dir().glob("*/subagents/agent-*.jsonl"):
         for model, c in job_usage(path, needles).values():
             if sum(c[k] for k in TOKEN_KEYS) == 0:
@@ -183,7 +187,11 @@ def cost_usd(job):
                       + write_5m * p["cache_write_5m"]
                       + c["write_1h"] * p["cache_write_1h"]
                       + c["cache_read_input_tokens"] * p["cache_read"]) / 1e6
-    return round(total, 2)
+            tokens["input"] += c["input_tokens"]
+            tokens["output"] += c["output_tokens"]
+            tokens["cache_write"] += c["cache_creation_input_tokens"]
+            tokens["cache_read"] += c["cache_read_input_tokens"]
+    return round(total, 2), tokens
 
 
 def elapsed(job):
