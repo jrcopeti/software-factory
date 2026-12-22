@@ -1,6 +1,7 @@
 """Tests of the `job advance` command."""
 
 import json
+import os
 import shutil
 import unittest
 
@@ -295,6 +296,20 @@ class ScratchCleanupTest(Env):
         self.assertFalse(link.is_symlink())
         self.assertEqual((target / "work.txt").read_text(), "mine\n")
         self.assertIn(str(target.resolve()), self.git("worktree", "list", "--porcelain"))
+
+    def test_dangling_symlink_is_unlinked(self):
+        link = self.repo / ".worktrees" / f"{JOB}-mutant"
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(self.repo / ".worktrees" / f"{JOB}-gone")
+        self.end("merged")
+        self.assertFalse(os.path.lexists(link))
+
+    def test_locked_scratch_worktree_is_removed(self):
+        # A crash during `git worktree add` leaves the worktree locked "initializing".
+        paths = self.scratch("mutant"), self.scratch("adversarial")
+        self.git("worktree", "lock", "--reason", "initializing", paths[0])
+        self.end("merged")
+        self.assert_gone(*paths)
 
     def test_stale_scratch_entry_is_pruned(self):
         path = self.scratch("mutant")

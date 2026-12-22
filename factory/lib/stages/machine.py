@@ -101,6 +101,8 @@ def remove_scratch(job):
             if path.is_symlink():
                 path.unlink()
             elif path.exists():
+                # A crash during `git worktree add` leaves it locked, and remove and prune skip a locked worktree.
+                run(["git", "worktree", "unlock", str(path)], check=False)
                 run(["git", "worktree", "remove", "--force", str(path)], check=False)
                 if path.exists():
                     shutil.rmtree(path)
