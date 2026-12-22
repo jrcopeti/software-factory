@@ -44,6 +44,8 @@
     display: inline-block; width: 7px; height: 7px; border-radius: 50%;
     background: var(--pass); margin-right: 6px; vertical-align: 1px;
   }
+  .view-link { font-family: var(--mono); font-size: 12px; color: var(--active); text-decoration: none; }
+  .view-link:hover { text-decoration: underline; }
   .status.error { color: var(--human); }
   .status.error .dot { background: var(--human); }
   .banner {
@@ -73,6 +75,10 @@
   .col.human h2 { color: var(--human); }
   .col.merged-col h2 { color: var(--merged); }
   .empty { color: var(--faint); font-size: 12px; padding: 4px 2px; }
+  /* The archive is one section whose cards wrap into as many columns as fit. */
+  .board.archive { grid-template-columns: minmax(0, 1fr); overflow-x: visible; }
+  .board.archive .col { min-width: 0; }
+  .archive-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 0 12px; }
 
   /* Cards */
   .card {
@@ -116,6 +122,13 @@
     margin-left: auto; font-size: 10px; font-weight: 600; letter-spacing: .06em;
     text-transform: uppercase; color: var(--human); white-space: nowrap;
   }
+  .card-act {
+    margin-left: auto; flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
+    border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--muted); cursor: pointer;
+  }
+  .flag ~ .card-act { margin-left: 0; }
+  .card-act:hover { color: var(--text); border-color: var(--muted); }
+  .card-act:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
   .feature { font-size: 13px; line-height: 1.4; margin: 0 0 6px; }
   .links { display: flex; gap: 10px; font-family: var(--mono); font-size: 11px; }
   .links a { color: var(--active); text-decoration: none; }

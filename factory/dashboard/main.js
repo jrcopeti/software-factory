@@ -3,19 +3,39 @@ import { $, esc, render } from './board.js'
 import { openJobId, refreshDrawer } from './drawer.js'
 
 const POLL_MS = 2000
+// The server serves this same page at /archived-jobs, the archive view.
+const ARCHIVE = location.pathname === '/archived-jobs'
 
 export let jobs = []
+// The last failed archive or unarchive request's message, kept on the status line until the next request starts.
+let actError = null
+
+function showError(text) {
+  const status = $('status')
+  status.className = 'status error'
+  status.innerHTML = `<span class="dot"></span>${esc(text)}`
+}
+
+// The header's link to the other view, with the archived count on the board.
+function viewLink(board) {
+  const a = $('view-link')
+  a.href = ARCHIVE ? 'dashboard.html' : 'archived-jobs'
+  a.textContent = ARCHIVE ? 'Board' : `Archive (${board.archived})`
+}
 
 // One board.json per poll; the next poll starts POLL_MS after this one ends, so two never overlap.
 async function poll() {
   const status = $('status')
   try {
-    const board = JSON.parse(await fetchText('board.json'))
+    const board = JSON.parse(await fetchText(ARCHIVE ? 'board.json?view=archive' : 'board.json'))
     jobs = board.jobs
     $('repo').textContent = board.repo
-    render(board)
+    viewLink(board)
+    render(board, ARCHIVE)
     if (openJobId) await refreshDrawer()
-    if (board.problems.length) {
+    if (actError !== null) {
+      showError(actError)
+    } else if (board.problems.length) {
       status.className = 'status error'
       status.innerHTML = `<span class="dot"></span>${board.problems.map((p) => esc(p)).join(' · ')}`
     } else {
@@ -23,12 +43,31 @@ async function poll() {
       status.innerHTML = `<span class="dot"></span>jobs/ · ${new Date().toLocaleTimeString()}`
     }
   } catch (err) {
-    status.className = 'status error'
-    status.innerHTML = `<span class="dot"></span>${esc(err.message)}`
+    showError(err.message)
   } finally {
     setTimeout(poll, POLL_MS)
   }
 }
+
+// POSTs archive/<id> or unarchive/<id>. A 2xx answer waits for the next poll to redraw; any other shows its error.
+async function act(kind, id) {
+  actError = null
+  try {
+    const res = await fetch(`${kind}/${encodeURIComponent(id)}`, { method: 'POST' })
+    if (res.ok) return
+    const body = await res.json().catch(() => null)
+    actError = typeof body?.error === 'string' && body.error ? body.error : `HTTP ${res.status}`
+  } catch (err) {
+    actError = err.message
+  }
+  showError(actError)
+}
+
+// A button fires click on Enter and Space too, so this one listener serves the mouse and the keyboard.
+document.addEventListener('click', (e) => {
+  const button = e.target.closest('[data-job] button[data-act]')
+  if (button) act(button.dataset.act, button.closest('[data-job]').dataset.job)
+})
 
 // installed.json `version` as recorded, or '' when the record is not a usable object with a string version.
 function versionOf(text) {
