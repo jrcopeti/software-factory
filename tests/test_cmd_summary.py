@@ -1,6 +1,7 @@
 """Tests of the `job summary` command: the cost it reads from the subagent transcripts."""
 
 import json
+import os
 import re
 import shutil
 import unittest
@@ -185,6 +186,22 @@ class SummaryTranscriptShapeTest(TranscriptEnv):
                 self.write("a", [ATTACHMENT, bad, {"type": "user", "message": {"content": self.folder(OLD)}},
                                  self.reply("msg-a", 1_500_000)])
                 self.assertEqual(self.cost(OLD), "$1.50")
+
+    def test_reminder_blocks_in_a_user_line_are_not_the_prompt(self):
+        quote = "<system-reminder>\nthe owner said: Job folder: /elsewhere/other-job/.\n</system-reminder>"
+        plain = {"type": "user", "message": {"content": quote}}
+        mixed = {"type": "user", "isMeta": True,
+                 "message": {"content": [{"type": "text", "text": quote}, {"type": "text", "text": self.folder(OLD)}]}}
+        for lines in ([plain, {"type": "user", "message": {"content": self.folder(OLD)}}], [mixed]):
+            with self.subTest(lines=len(lines)):
+                self.write("a", [*lines, self.reply("msg-a", 1_500_000)])
+                self.assertEqual(self.cost(OLD), "$1.50")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs named pipes")
+    def test_a_pipe_named_like_a_transcript_is_passed_over(self):
+        self.transcript("a", self.folder(OLD), 1_500_000)
+        os.mkfifo(self.sessions / "session" / "subagents" / "agent-pipe.jsonl")
+        self.assertEqual(self.cost(OLD), "$1.50")
 
 
 if __name__ == "__main__":

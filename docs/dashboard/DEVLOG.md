@@ -526,3 +526,8 @@ adds token counts to the same loop.
   all start that way and come after the prompt. An assistant line that `reply_usage` skips no longer ends the
   search for the prompt, so it is skipped there as well. The `cost_usd` docstring now says a factory prompt
   names its folder: the real prompts read `Job: <id>. Job folder: …`, so none starts with it.
+- **Round-4 review:** `prompt_text` drops `<system-reminder>` blocks before it decides whether a line has text.
+  So a user line that holds only a reminder is never the prompt, with `isMeta` or without it, and a prompt that
+  follows a reminder in the same line still counts. A reminder with no closing tag runs to the end of its text. This replaces the round-3 test of how the line starts.
+  `cost_usd` passes over a path that is not a regular file, because opening a named pipe would block `job next`.
+  The PLAN row's Task 2 now names the odd token counts that are skipped.

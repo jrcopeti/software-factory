@@ -31,13 +31,19 @@ def entries(f):
             yield entry
 
 
+REMINDER = re.compile(r"<system-reminder\b.*?(?:</system-reminder>|\Z)", re.S)  # an unclosed one runs to the end
+
+
 def prompt_text(entry):
-    """The text of a user line, or None when its message has no text: no string or list content, or only blanks."""
+    """The text of a user line without its `<system-reminder>` blocks, or None when no text is left."""
     msg = entry.get("message")
     content = msg.get("content") if isinstance(msg, dict) else None
     if isinstance(content, list):
         content = " ".join(b["text"] for b in content if isinstance(b, dict) and isinstance(b.get("text"), str))
-    return content if isinstance(content, str) and content.strip() else None
+    if not isinstance(content, str):
+        return None
+    content = REMINDER.sub(" ", content)
+    return content if content.strip() else None
 
 
 def count(value):
@@ -74,8 +80,8 @@ def job_usage(path, needles):
     """The counts of each reply in one transcript, by message id, or {} when it is not one of the job's.
 
     The prompt is the first user line before the first reply (an assistant line `reply_usage` reads)
-    that has text and is not `isMeta`. When there is none, it is the first `isMeta` one with text that
-    is not a `<system-reminder>`: a skill-run agent's prompt is `isMeta`. The transcript is the job's
+    that has text outside `<system-reminder>` blocks and is not `isMeta`. When there is none, it is the
+    first `isMeta` one with such text: a skill-run agent's prompt is `isMeta`. The transcript is the job's
     when its prompt names one of the needles. Other lines before the prompt (attachments, reminders)
     and lines that can't be read are passed over.
     """
@@ -97,7 +103,7 @@ def job_usage(path, needles):
                 if not entry.get("isMeta"):
                     prompt = text
                     break
-                if meta_prompt is None and not text.lstrip().startswith("<system-reminder>"):
+                if meta_prompt is None:
                     meta_prompt = text
             prompt = prompt if prompt is not None else meta_prompt
             if prompt is None or not any(n in prompt for n in needles):
@@ -126,6 +132,8 @@ def cost_usd(job):
     prices = CONFIG["prices_usd_per_mtok"]
     total = 0.0
     for path in transcripts_dir().glob("*/subagents/agent-*.jsonl"):
+        if not path.is_file():  # a pipe would block the read, and so every `job next`
+            continue
         for model, c in job_usage(path, needles).values():
             if sum(c[k] for k in TOKEN_KEYS) == 0:
                 continue
