@@ -161,8 +161,17 @@ On a window 640px wide or less the page's side padding drops to `--space-4`.
 - **Drawer files:** a row per file: a shape for its tone (a dot for good, a square for a warning, a
   diamond for a stop, a hollow ring for none), then the name in `--mono`. The open file is a
   `--btn` pill with `--btn-text`. Group names are small upper-case labels in `--faint`.
-- **Archive:** one tray, Archived, holding a grid of cards:
-  `repeat(auto-fill, minmax(min(320px, 100%), 1fr))`. One card per row at 360px.
+- **Archive:** `/archived-jobs`, the same page with one tray, Archived, and its count. The tray
+  holds a grid of cards, 10px apart: `repeat(auto-fill, minmax(min(354px, 100%), 1fr))`. 354px is
+  a card's width inside a 376px column, so eight chips fit one line here too. At 320px they wrap.
+  One card per row at 360px, and the cards of a row are the same height.
+- **Archived card:** the Done card, with the unarchive button in place of the archive button and
+  the end date last in the meta row (`ended 22 Dec`, class `ended`). It keeps its links, its PR
+  status chip, its rounds and its resolver rows.
+- **Empty archive:** the tray stays and shows a dash, as an empty column does.
+- **Archive requests:** the status line names a request while it runs
+  (`unarchive 152-DSB-6-one-pr-status…`). A failed one shows its error in `--human` with the
+  square dot, until the next request starts.
 - **Phone, 640px or less:** one column, and the totals wrap under the switch. The drawer covers
   the page, and its files become one strip above the document that scrolls sideways, each name
   with its round in front (`R2 checks.md`), as today.
@@ -226,8 +235,9 @@ On a window 640px wide or less the page's side padding drops to `--space-4`.
   1.4 stroke, in `--muted`. Under the pointer the icon is `--text`, the border `--muted` and the
   fill `--card-hover`.
 - **Sizes:** 28px in a card's top row, 44px on a window 640px wide or less.
-- **Name:** each has an `aria-label` and the same text as its `title`: "Archive job 158",
-  "Unarchive job 158", "Close", "Switch to light theme".
+- **Name:** each has an `aria-label` and the same text as its `title`. A card's button is named
+  with the job's id, as the page names it today: "Archive 158-DSB-9-auto-archive",
+  "Unarchive 152-DSB-6-one-pr-status". The others: "Close", "Switch to light theme".
 - **Icons:** inline SVG, never an emoji or a text glyph. The drawer's `×` becomes the close icon.
   The four icons are in `mockup.html`: archive, unarchive, close, and the sun and moon of the toggle.
 
@@ -249,7 +259,9 @@ second image is needed.
   The class names in `mockup.html` are the page's own (`card`, `live`, `approved`, `needs-human`,
   `needs-info`, `done`, `rejected`, `chip`, `pr-status`, `flag`, `col`, `col-head`, `drawer`, `scrim`,
   `files`, `file`), so the browser
-  tests keep finding them. New ones: `views` for the switch, `icon-btn`, `grid` for the archive, and
-  `open` for the open card.
+  tests keep finding them. The archive keeps the names step 11 gave it: `board archive`,
+  `archived` on the tray, `archive-grid`, `card-act` on a card's button and `ended`. New ones:
+  `views` for the switch, `icon-btn`, which a card's button takes beside `card-act`, and `open`
+  for the open card.
 - **Behaviour does not change.** The drawer opens, closes and refreshes as it does today. Only its
   look changes.

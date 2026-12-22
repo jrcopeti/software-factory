@@ -688,3 +688,23 @@ light side by side.
 - **Logo:** no new image. On light it is inverted and multiplied.
 - **For step 14:** the mockup's class names are the page's own. It changes the tests that pin 360px and
   38px.
+
+## 2026-12-22: The mockup's archive view matches the built page
+
+Step 12's mockup drew the archive before step 11 was merged, so its archived cards were bare. Done by
+hand in the owner's session, after #482. `mockup.html` and `DESIGN.md` only: the page is step 14's.
+
+- **Cards:** the archive view now shows eight archived jobs as `/archived-jobs` draws them: the PR
+  status chip, the build and round chips, a resolver row, a rejected job with a closed PR, and the end
+  date. They are not the jobs in the board's Done column, since a job is in one view only.
+- **Grid:** the minimum track goes from 320px to 354px, a card's width in a 376px column. Measured in
+  the mockup, eight chips wrap to two lines in a 320px card and fit one line at 354px.
+- **Names:** the mockup uses the page's own `board archive`, `archived`, `archive-grid`, `card-act` and
+  `ended`, and the buttons are named with the job's id (`Unarchive 152-DSB-6-one-pr-status`), as the
+  browser tests of step 11 expect. `DESIGN.md` had `grid` and "Archive job 158".
+- **Parts:** two new ones, the empty archive and the status line of an archive request, running and
+  failed.
+- **Left for step 14:** the page has one `view-link` whose text the tests pin (`Archive (1)`, `Board`),
+  shows the repo name in the header and writes `0 running` in the archive's totals. The mockup has a
+  two-link switch, no repo name and `8 archived`. Step 14 has to pick one for each.
+
