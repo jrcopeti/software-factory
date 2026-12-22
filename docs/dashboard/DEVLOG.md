@@ -708,8 +708,7 @@ hand in the owner's session, after #482. `mockup.html` and `DESIGN.md` only: the
   shows the repo name in the header and writes `0 running` in the archive's totals. The mockup has a
   two-link switch, no repo name and `8 archived`. Step 14 has to pick one for each.
 
-
-## 2026-12-23: Step 13, light mode (#436)
+## 2026-12-23: Step 13, light mode (#486)
 
 The dashboard has a dark and a light theme, from the colour tokens of `DESIGN.md`, and a header
 toggle the browser remembers.
@@ -733,3 +732,8 @@ toggle the browser remembers.
 - **Tests:** source tests for the two blocks, the colour scan and its self-check, and the classic
   script in `<head>`; browser tests in `tests/test_dashboard_browser_theme.py` for both system
   settings, a click and Enter with a reload, the logo, and the archive.
+- **Review, round 1:** the adversarial review found that Back from the archive showed the board in
+  the theme from before a toggle, as the browser restored the page without running its script. The
+  script now applies the stored choice again on a restored page. The colour scan also reads a
+  declaration after a nested rule, and new tests cover every token value, an unknown or blocked
+  stored choice, the scrim and the toggle's focus ring.
