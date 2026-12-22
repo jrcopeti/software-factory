@@ -36,22 +36,24 @@ ROUND_ORDER = ["checks", "review-code", "review-spec", "review-adversarial", "re
                "review-ux", "review-ui"]
 
 
-def board(jobs_dir, answers=None):
-    """The repo line, the problems, the seven columns with their job ids newest first, one entry per job, and the
-    sum of the entries' token counts.
-    A folder whose job.json can't be read, parsed or isn't an object, whose id an earlier folder has, or whose
-    fields the card can't use, is one problem line and no entry. `answers` maps a PR number to its last
-    `gh pr view` answer."""
+def board(jobs_dir, answers=None, archive=False):
+    """The repo line, the problems, the seven columns with their job ids newest first, one entry per job, the
+    sum of the entries' token counts, and the number of archived jobs.
+    The board view leaves out every job whose job.json has `archived`; the archive view lists only those, newest
+    `ended` first, ties by id. A folder whose job.json can't be read, parsed or isn't an object, whose id an
+    earlier folder has, or whose fields the card can't use, is one problem line and no entry. `answers` maps a
+    PR number to its last `gh pr view` answer."""
     folders = job_folders(jobs_dir)
     columns = [{**c, "stages": list(c["stages"]), "jobs": []} for c in COLUMNS]
-    problems, jobs = [], []
+    problems, cards, jobs = [], [], []
+    archived = 0
     for folder in folders:
         job, problem = read_job(folder)
         if problem:
             problems.append(problem)
         if job is None:
             continue
-        if job.get("id") in [j["id"] for j in jobs]:
+        if job.get("id") in [j["id"] for j in cards]:
             problems.append(f'Job {folder.name}: id "{job.get("id")}" is already used by another job folder')
             continue
         try:
@@ -60,14 +62,25 @@ def board(jobs_dir, answers=None):
             problems.append(f"Job {folder.name}: job.json has a field the board can't use "
                             f"({type(err).__name__}: {err})")
             continue
+        cards.append(entry)
         column = next((c for c in columns if c["label"] == entry["column"]), None)
+        if not column:
+            problems.append(f'Job {entry["id"]} has unknown stage "{entry["stage"]}"')
+        archived += "archived" in job
+        if ("archived" in job) != archive:
+            continue
         if column:
             column["jobs"].insert(0, entry["id"])
-        else:
-            problems.append(f'Job {entry["id"]} has unknown stage "{entry["stage"]}"')
         jobs.append(entry)
+    if archive:
+        jobs.sort(key=lambda j: j["id"])
+        # reverse keeps a stable sort's order, so ties stay by id, and "" puts a missing ended last
+        jobs.sort(key=lambda j: j["ended"] if isinstance(j["ended"], str) else "", reverse=True)
+        for column in columns:
+            column["jobs"] = [j["id"] for j in jobs if j["column"] == column["label"]]
     total = sum(sum(j["tokens"].values()) for j in jobs if j["tokens"])
-    return {"repo": repo(jobs_dir, jobs), "problems": problems, "columns": columns, "jobs": jobs, "tokens": total}
+    return {"repo": repo(jobs_dir, cards), "problems": problems, "columns": columns, "jobs": jobs, "tokens": total,
+            "archived": archived}
 
 
 def job_folders(jobs_dir):
@@ -91,11 +104,16 @@ def read_job(folder):
     return job, None
 
 
+def job_folder(jobs_dir, job_id):
+    """The folder in jobs_dir named exactly job_id, found by comparing names, never by joining a path; else None."""
+    folders = jobs_dir.iterdir() if jobs_dir.is_dir() else []
+    return next((d for d in folders if d.name == job_id and d.is_dir()), None)
+
+
 def job_files(jobs_dir, job_id, answers=None):
     """The drawer's data for one job: its card, None when the board can't draw one, and its .md files in the
     drawer's order. None when job_id is not the name of a folder in jobs_dir. `answers` is as for board()."""
-    folders = jobs_dir.iterdir() if jobs_dir.is_dir() else []
-    folder = next((d for d in folders if d.name == job_id and d.is_dir()), None)
+    folder = job_folder(jobs_dir, job_id)
     if folder is None:
         return None
     job, _ = read_job(folder)
