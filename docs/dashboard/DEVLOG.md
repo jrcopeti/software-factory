@@ -737,3 +737,39 @@ toggle the browser remembers.
   script now applies the stored choice again on a restored page. The colour scan also reads a
   declaration after a nested rule, and new tests cover every token value, an unknown or blocked
   stored choice, the scrim and the toggle's focus ring.
+
+## 2026-12-23: Step 14, the redesign (#487)
+
+The board, the cards, the chips, the drawer and the archive take the look of `DESIGN.md` and
+`mockup.html`, in both themes. The server, `board.json` and how the drawer behaves did not change.
+
+- **Font:** DM Sans is copied to `factory/dashboard/dm-sans-latin.woff2` with its licence as
+  `dm-sans-OFL.txt`, both in `manifest.json`, and loaded by one `@font-face` with a relative URL. The
+  page still fetches nothing from another server.
+- **Tokens:** the type, spacing and shape variables sit in a third `:root` block after the two
+  colour blocks, so the colour tests still read exactly 30 names in each. Every 10px and 10.5px text
+  went up to `--text-xs`, 11px.
+- **Top bar:** the logo, the version and the repo name, then the Board / Archive switch, then on the
+  right the totals, the status line and the theme toggle. The totals left the footer, which keeps
+  the three commands.
+- **Columns and cards:** columns are trays at least 376px wide, and the arrows between them are
+  gone. The live, approved, needs-human and needs-info cards have a gradient border, and the last
+  three a glow. A done card keeps full opacity and mutes its title. The card the drawer shows has the
+  class `open`, set again after each redraw.
+- **Chips and buttons:** chips are a little rounder at 11px, the round label is 40px, and the PR
+  status chip is a pill, with a `merged` class for Merged. The theme toggle, the drawer's close
+  button and a card's archive button share one round `icon-btn` style, with the mockup's icons. The
+  close button's `×` became an icon.
+- **Drawer:** a 2px state line along its top takes the open card's gradient, and the file rows show
+  their tone as a dot, a square, a diamond or a hollow ring.
+- **Choices left to this step:** the switch is the mockup's two links, `#view-board` and
+  `#view-archive`, as the intake named the switch and the design draws two links. The repo name
+  stays in the top bar, since the README says the config `name` shows on the dashboard and an owner
+  with several projects tells their dashboards apart by it. The archive's totals read `<n> archived`,
+  as the mockup shows, in place of a running count that is always zero there.
+- **Tests:** the source tests pin 376px and 40px, check that no text is under 11px with a
+  self-check, and that the stylesheet has one `@font-face` naming the bundled file. New browser
+  tests check each card state's markers in both themes, the font and same-origin resources, the icon
+  buttons' names and icons, and the open card. The seven-reviewer fit runs in both themes. The
+  archive and theme tests use the switch in place of the old `#view-link`.
+- **Still to do:** the owner retakes `docs/assets/dashboard.png`.
