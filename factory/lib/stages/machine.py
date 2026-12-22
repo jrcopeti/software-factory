@@ -1,7 +1,10 @@
 """The move and route every stage shares, over the stage modules."""
 
 import re
+import shutil
 from pathlib import Path
+
+from lib.config import REPO
 
 from lib.owners import no_owners
 from lib.reviews import malformed_reviews, missing_reviews
@@ -23,6 +26,9 @@ STAGES = {
     "approved": waiting,
     "needs-human": waiting,
 }
+
+# The reviewers' scratch worktrees, at .worktrees/<job-id><suffix>, removed when the job ends.
+SCRATCH_SUFFIXES = ("-mutant", "-adversarial")
 
 
 def require_legal(job, stage):
@@ -77,11 +83,29 @@ def advance(job, stage, why=None):
     if stage in TERMINAL and Path(job["worktree"]).exists():
         run(["git", "worktree", "remove", "--force", job["worktree"]])
         run(["git", "branch", "-D", job["branch"]], check=False)
+    if stage in TERMINAL:
+        remove_scratch(job)
 
     job["stage"] = stage
     job["ended"] = now() if stage in TERMINAL | WAITING else None
     record_move(job, old, stage)
     return job
+
+
+def remove_scratch(job):
+    """Remove the job's scratch worktrees by exact path, then prune. A failure here never fails the move."""
+    for suffix in SCRATCH_SUFFIXES:
+        path = REPO / ".worktrees" / f"{job['id']}{suffix}"
+        if path.exists() or path.is_symlink():
+            run(["git", "worktree", "remove", "--force", str(path)], check=False)
+        try:
+            if path.is_symlink():
+                path.unlink()
+            elif path.exists():
+                shutil.rmtree(path)
+        except OSError:
+            pass
+    run(["git", "worktree", "prune"], check=False)
 
 
 def route_next(job):
