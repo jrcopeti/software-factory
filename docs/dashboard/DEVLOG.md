@@ -639,3 +639,29 @@ extra key that still loads. Each refusal test fails on `main`.
   named `12`, `DSB-10` and `-x`, a `GET` that changes nothing, and `job unarchive` run while the server runs.
 - **Recipe:** the Dashboard fixtures recipe in `factory/project.md` also copies `bin/job` and `config.json`,
   so an archive request works on the fixture board.
+
+## 2026-12-22: Step 12, design direction (#484)
+
+Done by hand in the owner's session with the `ui-ux-pro-max` skill, while step 11 was still in the
+factory. The owner picked the look over four rounds of options, each a throwaway page with dark and
+light side by side.
+
+- **Rounds:** three directions from the skill (graphite, slate, ledger), then three layouts built from
+  two reference designs the owner supplied, then three chip styles, then two passes on the gradients.
+- **Agreed:** charcoal in dark and warm stone in light, DM Sans bundled as a file, a three-hue gradient
+  border per card state, today's tinted chips, columns as trays and a Board and Archive switch in the
+  top bar.
+- **Drawer:** a drawer docked beside the board was picked first and dropped. With many rounds its file
+  tabs pushed the document down, and it left room for two and a half columns. The drawer keeps today's
+  shape, with the file list down its left side, and only takes the new styles.
+- **Contrast:** the tables in `DESIGN.md` are computed from the token values, tints included. The
+  lowest figure is 4.8 in dark and 4.6 in light. Today's `--faint` and the done card's `opacity: .72`
+  are under 4.5.
+- **Review:** `/code-review` found that trays left eight chips less spare room than the seven-reviewer
+  browser test asks for, that `Res 10` no longer fit its label at 11px, and that a `fonts/` subfolder
+  under `factory/dashboard/` breaks the manifest test. So the column minimum goes to 376px, the label
+  to 40px, and step 14 puts the font flat in `factory/dashboard/`.
+- **Resolver chip:** lower case, by one CSS rule on the resolver row. The board's label is unchanged.
+- **Logo:** no new image. On light it is inverted and multiplied.
+- **For step 14:** the mockup's class names are the page's own. It changes the tests that pin 360px and
+  38px.
