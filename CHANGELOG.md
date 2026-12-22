@@ -78,6 +78,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Added
 
+- `job archive --auto` archives the merged and rejected jobs that ended more than `dashboard.archive_after_days`
+  days ago, and `/factory run` runs it once at the start of each run. It is off when the key is missing or `0`.
+  `templates/config.json` ships `7`. `job unarchive` now marks a job as kept, so `--auto` leaves it on the board
+  ([#474](https://github.com/jrcopeti/software-factory/pull/474)).
 - Each job records the tokens its agents used, as `tokens` in `job.json`. The dashboard shows them as a compact
   figure after the cost on the card, with the input, output, cache write and cache read counts in its tooltip, and
   as a total in the footer. Jobs that finished before this change have no `tokens` and show no figure
@@ -266,6 +270,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- The `add-step` and `plan-epic` skills put the pre-PR dry run's output in the review message, so the owner sees every
+  issue change before merging. After the merge they stop and wait when the second dry run differs from it, and when
+  `--yes` exits non-zero ([#472](https://github.com/jrcopeti/software-factory/pull/472)).
 - A `job.json` missing a core key, or with one of the wrong type, or whose id names another folder, is refused by
   name ([#473](https://github.com/jrcopeti/software-factory/pull/473)).
 - Cost reading works with transcripts that start with attachment lines (Claude Code 2.1.352), so `job next` no

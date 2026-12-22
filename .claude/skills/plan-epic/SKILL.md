@@ -71,34 +71,54 @@ the two match. The factory starts only when the owner says `/factory run`.
    `factory/conventions.md`), push, and `gh pr create --base <base> --title "docs: <topic> plan"`.
    Done when the PR URL is in the conversation.
 
-7. **Ask** the owner to review the PR: give feedback, or merge it. Stop and wait. On feedback,
-   apply it, go back to step 3 and push to the same PR. Never merge yourself. Done when the owner
-   says it is merged. Take their word: don't check with `gh pr view`.
+7. **Ask** the owner to review the PR: give feedback, or merge it. Stop and wait. Put step 5's
+   dry-run output in the message, because merging the PR approves every line of it: step 8 applies
+   those lines without asking again. Name each line the owner might not expect (a `close`, a
+   `warn`, an `update` or a `create` for a step this PR doesn't touch) and say what it will do. On
+   feedback, apply it, go back to step 3 and push to the same PR. Never merge yourself. Done when
+   the owner says it is merged. Take their word: don't check with `gh pr view`.
 
-8. **File the issues, after the merge only.** `git checkout <base> && git pull`, then run step 5's
-   dry run again:
+8. **File the issues, after the merge only.** `git checkout <base> && git pull`, then look at the
+   plan: `git diff <branch> -- docs/<topic>/PLAN.md` shows whether the base branch has this PR's
+   rows (`<branch>` is the plan branch). This is a local check, not a `gh` call. If the rows are
+   missing, the PR isn't merged: tell the owner and wait. Then run step 5's dry run again:
 
    ```bash
    .claude/skills/plan-epic/scripts/sync-issues.py docs/<topic>/PLAN.md --no-factory <steps only the owner can do>
    ```
 
    Take the `--no-factory` list from the plan's Needs the owner section (a VPS touch, an email, a
-   merge); with no such step, leave the flag out, because the script refuses it without a number.
-   This dry run is a check, not a question for the owner. It is clean when it exits zero and prints
-   what step 5's printed. When it is clean, run the same command with `--yes` right away and report
-   the issues it filed. When it fails, or prints a line step 5's didn't, show the owner the output
-   and stop. Done when the `--yes` output is in the conversation; no dry run after it.
+   merge) and write it as step numbers joined by commas with no spaces, as in `--no-factory 6c,6d`:
+   the script takes a list with a space in it as a usage error. With no such step, leave the flag
+   out, because the script refuses it without a number.
+   This dry run is a check, not a question for the owner. It is clean when it exits zero, prints
+   every line the owner saw in step 7's message, and prints no other line. When it is clean, run
+   the same command with `--yes` right away and report the issues it filed. Anything else stops the
+   filing: a non-zero exit, a missing line, or a new line (another PR merged in between). Show the
+   owner the output and wait. On their word, start this step again from the pull: `--yes` runs only
+   when the fresh dry run prints what they approved, never on the old checkout. If `--yes` exits
+   non-zero, show its output and stop: some issues may be filed and some not, and the script finds
+   issues by their marker, so running it again is safe. Done when `--yes` exits zero; no dry run
+   after it.
 
-Then tell the owner the epic is ready for `/factory run`, and stop.
+Then tell the owner the epic is ready for `/factory run`, and stop. When `--yes` did not run, say
+that instead.
 
 ## When the steps change
 
-To add a single step, use `add-step`. For other changes, change `PLAN.md` and add a DEVLOG entry
-on a new branch, then run steps 3 to 8. Change only the rows the owner named, and never renumber
-a row: an issue is tied to its step by the number in its marker, so a renumbered step closes one
-issue and files another. Here step 5's dry run prints an `update` or `close` line for each changed
-row in place of `create`: the script retitles, relabels and closes issues to match. The docs and
-the issues never differ once step 8 has run.
+To add a single step, use `add-step`. For other changes, branch off a fresh base branch
+(`git checkout <base> && git pull && git checkout -b docs/<topic>-<slug>`), change `PLAN.md` and
+add a DEVLOG entry, then run steps 3 to 8. The branch step 6 checks is this one, not step 1's, and
+its commit message and PR title say what changed, not `plan the epic`.
+Change only the rows the owner named, and never renumber a row: an issue is tied to its step by
+the number in its marker, so a renumbered step closes one issue and files another.
+
+Step 5's dry run is done here when it exits zero, whatever it prints: an `update` line for a row
+whose issue, open or closed, no longer matches it, a `close` line for a removed or done row with an
+open issue, a `create` line for a new row, `label` and `skip` lines, or `in sync: nothing to do`
+when no issue changes. The script retitles, relabels and closes issues to match. It never reopens
+one: for a closed issue whose step isn't done it prints `warn`, and the owner reopens it by hand or
+changes the plan.
 
 ## Gotchas
 

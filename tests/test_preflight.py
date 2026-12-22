@@ -113,10 +113,10 @@ class SkillsTest(Env):
 
 
 class PreflightDashboardTest(Env):
-    def fails(self, **config):
+    def fails(self, key="pr_state_cache_seconds", **config):
         self.set_config(**config)
         res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight", "--offline"])
-        return [l for l in res.stdout.splitlines() if l.startswith("FAIL") and "pr_state_cache_seconds" in l]
+        return [l for l in res.stdout.splitlines() if l.startswith("FAIL") and key in l]
 
     def test_out_of_range_fails(self):
         for n in (29, 301, 10):
@@ -127,6 +127,17 @@ class PreflightDashboardTest(Env):
             self.assertEqual(self.fails(dashboard={"pr_state_cache_seconds": n}), [], n)
         self.assertEqual(self.fails(dashboard={}), [])
         self.assertEqual(self.fails(dashboard=None), [])
+
+    def test_archive_after_days_not_a_whole_number_from_0_fails(self):
+        for n in (-1, True, 1.5, "7", None):
+            [line] = self.fails("archive_after_days", dashboard={"archive_after_days": n})
+            self.assertIn("set dashboard.archive_after_days to a whole number of days, 0 or more", line)
+
+    def test_archive_after_days_from_0_or_absent_passes(self):
+        for n in (0, 7):
+            self.assertEqual(self.fails("archive_after_days", dashboard={"archive_after_days": n}), [], n)
+        self.assertEqual(self.fails("archive_after_days", dashboard={"pr_state_cache_seconds": 60}), [])
+        self.assertEqual(self.fails("archive_after_days", dashboard=None), [])
 
 
 class PreflightSpecTest(Env):

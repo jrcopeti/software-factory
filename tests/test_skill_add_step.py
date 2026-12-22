@@ -226,6 +226,18 @@ class SharedTailTest(unittest.TestCase):
         "This dry run is a check, not a question for the owner.",
         "with `--yes` right away and report the",
         "no dry run after it",
+        "dry-run output in the message, because merging the PR approves every line of it",
+        "prints every line the owner saw in step",
+        "and prints no other line.",
+        "Anything else stops the filing: a non-zero exit, a missing line",
+        "Show the owner the output and wait. On their word, start this step again from the pull",
+        "`--yes` runs only when the fresh dry run prints what they approved, never on the old checkout.",
+        "This is a local check, not a `gh` call.",
+        "the PR isn't merged: tell the owner and wait.",
+        "and say what it will do.",
+        "If `--yes` exits non-zero, show its output and stop",
+        "Done when `--yes` exits zero",
+        "When `--yes` did not run, say that instead.",
         "Write a `|` inside a cell as `\\|`.",
     )
 
@@ -234,6 +246,30 @@ class SharedTailTest(unittest.TestCase):
             text = " ".join((SOURCE / rel).read_text().split())
             for sentence in self.SHARED:
                 self.assertIn(sentence, text, rel)
+
+    def test_descriptions_say_what_the_body_does(self):
+        for rel in (".claude/skills/plan-epic/SKILL.md", SKILL):
+            description = frontmatter((SOURCE / rel).read_text())["description"]
+            self.assertIn("dry-runs sync-issues.py, opens the plan PR without asking", description, rel)
+            self.assertNotIn("on approval", description, rel)
+            self.assertIn("after the owner merges", description, rel)
+            self.assertNotIn("before the owner merges", description, rel)
+
+    def test_the_review_message_shows_the_dry_run_step(self):
+        for rel, step in ((SKILL, 7), (".claude/skills/plan-epic/SKILL.md", 5)):
+            text = " ".join((SOURCE / rel).read_text().split())
+            self.assertIn(f"Put step {step}'s dry-run output in the message", text, rel)
+            self.assertIn(f"Then run step {step}'s dry run again", text, rel)
+
+    def test_plan_epic_change_flow_has_its_own_branch_and_dry_run_check(self):
+        text = (SOURCE / ".claude/skills/plan-epic/SKILL.md").read_text()
+        section = " ".join(text.split("## When the steps change")[1].split("## Gotchas")[0].split())
+        self.assertIn("git checkout -b docs/<topic>-<slug>", section)
+        self.assertIn("The branch step 6 checks is this one, not step 1's", section)
+        self.assertIn("Step 5's dry run is done here when it exits zero, whatever it prints", section)
+        self.assertIn("open or closed", section)
+        self.assertIn("never renumber", section)
+        self.assertIn("then --yes when it is clean", frontmatter((SOURCE / SKILL).read_text())["description"])
 
 
 if __name__ == "__main__":

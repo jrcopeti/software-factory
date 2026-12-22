@@ -158,6 +158,13 @@ Go through the keys in this order:
       leak. The check runs in `gate`, in `job` before every comment and in `preflight`, which prints how many files it scanned and groups its warnings to one line per
       file. `preflight --leaks` lists every line.
     - `leak_allow` lists phrases the leak check lets through. Only the owner edits it.
+18. **`dashboard`**: how the dashboard and `/factory run` treat finished jobs.
+    - `pr_state_cache_seconds` is how often the dashboard asks `gh` for PR status.
+    - `archive_after_days` is how many days after a job is merged or rejected `/factory run`
+      archives it with `job archive --auto`. A missing key or `0` turns auto-archive off, so an
+      existing install sees no change until you set it. A job you unarchive is kept on the board.
+      `preflight` fails on a value that isn't a whole number from 0 up, and `job archive --auto`
+      refuses one and changes no job. `templates/config.json` has the shipped value.
 
 Check the file is valid JSON with `python3 -m json.tool factory/config.json`, then run `doctor`.
 
