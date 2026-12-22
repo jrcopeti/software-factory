@@ -23,6 +23,14 @@ Plant and run every mutant in a scratch worktree of the same commit:
 cd <main checkout> && git worktree add --detach .worktrees/<job-id>-mutant <branch>
 ```
 
+Keep every helper script and scratch output in the scratch worktree's own git
+folder, `$(git -C .worktrees/<job-id>-mutant rev-parse --absolute-git-dir)/scratch/`,
+made with `mkdir -p`. Never put them in a temp or scratchpad folder outside it.
+That folder belongs to this job and lens alone, `git status` in the worktree
+doesn't list it, so the clean-tree check still holds, no test runner collects
+from it, and `git worktree remove --force` deletes it. The review file still
+goes in `<job folder>/round-<N>/`.
+
 When you're done, remove it:
 `cd <main checkout> && git worktree remove --force .worktrees/<job-id>-mutant`.
 Start every Bash command with `cd <path> && `.
