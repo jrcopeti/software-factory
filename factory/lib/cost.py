@@ -17,6 +17,7 @@ def transcripts_dir():
 
 
 TOKEN_KEYS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+MAX_TOKENS = 10 ** 12  # no one reply comes near this; a larger count is a bad line, not a cost
 
 
 def entries(f):
@@ -24,7 +25,7 @@ def entries(f):
     for line in f:
         try:
             entry = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if isinstance(entry, dict):
             yield entry
@@ -41,12 +42,20 @@ def prompt_text(entry):
     return None
 
 
-def is_count(value):
-    return isinstance(value, int) and not isinstance(value, bool)
+def count(value):
+    """A token count as a whole number, with a missing or null one as 0, or None when it is odd."""
+    if value is None:
+        return 0
+    if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= MAX_TOKENS:
+        return value
+    return None
 
 
 def reply_usage(entry):
-    """(id, model, usage) of an assistant line, or None when the line lacks one of them or a token count is odd."""
+    """(id, model, counts) of an assistant line, or None when it lacks one of them or a count is odd.
+
+    counts holds the four TOKEN_KEYS and `write_1h`, the part of the cache writes kept for an hour.
+    """
     msg = entry.get("message")
     if not isinstance(msg, dict):
         return None
@@ -54,33 +63,42 @@ def reply_usage(entry):
     if not (usage and isinstance(usage, dict) and isinstance(msg_id, str) and isinstance(model, str)):
         return None
     split = usage.get("cache_creation") or {}
-    if (not all(is_count(usage.get(k, 0)) for k in TOKEN_KEYS) or not isinstance(split, dict)
-            or not is_count(split.get("ephemeral_1h_input_tokens", 0))):
+    if not isinstance(split, dict):
         return None
-    return msg_id, model, usage
+    counts = {k: count(usage.get(k)) for k in TOKEN_KEYS}
+    counts["write_1h"] = count(split.get("ephemeral_1h_input_tokens"))
+    if None in counts.values() or counts["write_1h"] > counts["cache_creation_input_tokens"]:
+        return None
+    return msg_id, model, counts
 
 
 def job_usage(path, needles):
-    """The usage of each reply in one transcript, by message id, or {} when it is not one of the job's.
+    """The counts of each reply in one transcript, by message id, or {} when it is not one of the job's.
 
-    A transcript is the job's when a user line before the first assistant line names one of the needles.
-    Lines before the prompt (attachments, `isMeta` reminders) and lines that can't be read are passed over.
+    The prompt is the first user line that is not an `isMeta` reminder and has text. Lines before it
+    (attachments, reminders) and lines that can't be read are passed over. The transcript is the job's
+    when the prompt names one of the needles and comes before the first assistant line.
     """
-    matched = False
     usage_by_message = {}
     try:
         with path.open(encoding="utf-8", errors="replace") as f:
-            for entry in entries(f):
-                kind = entry.get("type")
-                if kind == "assistant":
-                    if not matched:
-                        return {}
+            lines = entries(f)
+            for entry in lines:
+                if entry.get("type") == "assistant":
+                    return {}
+                if entry.get("type") == "user" and not entry.get("isMeta"):
+                    text = prompt_text(entry)
+                    if text is not None:
+                        if not any(n in text for n in needles):
+                            return {}
+                        break
+            else:
+                return {}
+            for entry in lines:
+                if entry.get("type") == "assistant":
                     reply = reply_usage(entry)
                     if reply:
                         usage_by_message[reply[0]] = reply[1:]
-                elif kind == "user" and not matched:
-                    text = prompt_text(entry)
-                    matched = text is not None and any(n in text for n in needles)
     except OSError:
         return {}
     return usage_by_message
@@ -93,29 +111,25 @@ def cost_usd(job):
     <config>/projects/<project>/<session>/subagents/agent-<id>.jsonl. Every
     factory prompt starts with `Job folder: <path>`, which ties a transcript to
     its job across sessions. Since Claude Code 2.1.352 the prompt can follow
-    attachment lines and `isMeta` user lines, so every user line before the
-    first reply is searched. Ids in the optional `former_ids` list count too,
-    so a renamed job keeps its cost.
+    attachment lines and `isMeta` user lines, which `job_usage` passes over.
+    Ids in the optional `former_ids` list count too, so a renamed job keeps its cost.
     """
     needles = [f"Job folder: {job_dir(i)}/" for i in [job["id"], *job.get("former_ids", [])]]
     prices = CONFIG["prices_usd_per_mtok"]
     total = 0.0
     for path in transcripts_dir().glob("*/subagents/agent-*.jsonl"):
-        for model, u in job_usage(path, needles).values():
-            tokens = sum(u.get(k, 0) for k in TOKEN_KEYS)
-            if tokens == 0:
+        for model, c in job_usage(path, needles).values():
+            if sum(c[k] for k in TOKEN_KEYS) == 0:
                 continue
             if model not in prices:
                 die(f"no price for model {model} in factory/config.json prices_usd_per_mtok")
             p = prices[model]
-            split = u.get("cache_creation") or {}
-            write_1h = split.get("ephemeral_1h_input_tokens", 0)
-            write_5m = u.get("cache_creation_input_tokens", 0) - write_1h
-            total += (u.get("input_tokens", 0) * p["input"]
-                      + u.get("output_tokens", 0) * p["output"]
+            write_5m = c["cache_creation_input_tokens"] - c["write_1h"]
+            total += (c["input_tokens"] * p["input"]
+                      + c["output_tokens"] * p["output"]
                       + write_5m * p["cache_write_5m"]
-                      + write_1h * p["cache_write_1h"]
-                      + u.get("cache_read_input_tokens", 0) * p["cache_read"]) / 1e6
+                      + c["write_1h"] * p["cache_write_1h"]
+                      + c["cache_read_input_tokens"] * p["cache_read"]) / 1e6
     return round(total, 2)
 
 

@@ -118,6 +118,41 @@ class SummaryTranscriptShapeTest(TranscriptEnv):
         self.transcript("a", self.folder(OLD), 1_000_000)
         self.assertEqual(self.cost(OLD), "$1.50")
 
+    def test_an_is_meta_line_naming_a_job_does_not_tie_the_transcript_to_it(self):
+        meta = {"type": "user", "isMeta": True,
+                "message": {"content": [{"type": "text", "text": "the owner said: " + self.folder(OLD)}]}}
+        self.write("a", [meta, {"type": "user", "message": {"content": "Job folder: /elsewhere/other-job/."}},
+                         self.reply("msg-a", 1_500_000)])
+        self.assertEqual(self.cost(OLD), "$0.00")
+
+    def test_a_deeply_nested_line_is_passed_over(self):
+        deep = "[" * 1_000_000 + "]" * 1_000_000
+        self.write("a", [{"type": "user", "message": {"content": self.folder(OLD)}}, deep,
+                         self.reply("msg-a", 1_500_000)])
+        self.assertEqual(self.cost(OLD), "$1.50")
+
+    def test_a_negative_or_huge_token_count_skips_its_reply(self):
+        for name, tokens in (("neg", -1_000_000), ("huge", 10 ** 400), ("big", 10 ** 12 + 1)):
+            with self.subTest(tokens=name):
+                self.write("a", [{"type": "user", "message": {"content": self.folder(OLD)}},
+                                 self.reply("msg-odd", tokens), self.reply("msg-a", 1_500_000)])
+                self.assertEqual(self.cost(OLD), "$1.50")
+
+    def test_a_null_token_count_reads_as_zero(self):
+        reply = {"type": "assistant", "message": {"id": "msg-a", "model": "test-model", "usage": {
+            "input_tokens": 1_500_000, "output_tokens": None, "cache_creation_input_tokens": None,
+            "cache_creation": {"ephemeral_1h_input_tokens": None}}}}
+        self.write("a", [{"type": "user", "message": {"content": self.folder(OLD)}}, reply])
+        self.assertEqual(self.cost(OLD), "$1.50")
+
+    def test_more_hour_writes_than_cache_writes_skips_the_reply(self):
+        odd = {"type": "assistant", "message": {"id": "msg-odd", "model": "test-model", "usage": {
+            "input_tokens": 9_000_000, "cache_creation_input_tokens": 10,
+            "cache_creation": {"ephemeral_1h_input_tokens": 20}}}}
+        self.write("a", [{"type": "user", "message": {"content": self.folder(OLD)}}, odd,
+                         self.reply("msg-a", 1_500_000)])
+        self.assertEqual(self.cost(OLD), "$1.50")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -507,3 +507,12 @@ adds token counts to the same loop.
   lines between good replies, and a file that is not UTF-8. Five of them fail on the old reader.
 - **Check:** `job next 153-DSB-7-tokens-next-to` prints `stage: intake`, and `job summary` gives job 153 its
   intake cost of $0.28, read from an attachment-first transcript.
+- **Round-1 review:** the prompt is now the first user line that is not `isMeta` and has text, not any user line
+  before the first reply, and the PLAN row says so. An `isMeta` reminder can quote other text, such as the
+  coordinator's words naming another job's folder, which tied that transcript to the wrong job. Stopping at the
+  prompt also ends the read of a transcript that is not the job's at its first lines: reading every line up to
+  the first reply took a bare `job summary` 115 s on the 2236 transcripts here, and now it takes 25 s. In the
+  2052 transcripts that name a job, no `isMeta` line names one the prompt doesn't, and jobs 153 and 154 cost
+  the same under both rules. A null token count reads as 0, so its reply still counts. A negative count, one
+  above `MAX_TOKENS`, more hour writes than cache writes and a line nested too deep for `json` are skipped.
+  `reply_usage` returns clean counts, so the price sum reads no raw usage.
