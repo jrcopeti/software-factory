@@ -357,5 +357,65 @@ class DashboardModulesTest(unittest.TestCase):
         self.assertEqual(1, source().count('<script type="module" src="dashboard/main.js">'))
 
 
+CSS = SOURCE / "factory" / "dashboard" / "dashboard.css"
+# The dark block, then the light block, at the top of the stylesheet.
+TOKENS = re.compile(r'\A  :root \{\n(.*?)\n  \}\n  :root\[data-theme="light"\] \{\n(.*?)\n  \}\n', re.S)
+HEX = re.compile(r"#[0-9a-fA-F]{3,8}\b")
+COLOUR_FUNCTION = re.compile(r"\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(", re.I)
+NAMED = {"black", "silver", "gray", "white", "maroon", "red", "purple", "fuchsia", "green", "lime", "olive", "yellow",
+         "navy", "blue", "teal", "aqua"}
+
+
+def colour_literals(css):
+    """Every literal colour in a declaration value below the two token blocks."""
+    rest = css[TOKENS.match(css).end():]
+    rest = re.sub(r"/\*.*?\*/", "", rest, flags=re.S)
+    rest = re.sub(r"\"[^\"]*\"|'[^']*'", '""', rest)
+    found = []
+    for value in re.findall(r"[{;]\s*[\w-]+\s*:\s*([^;{}]+)", rest):
+        found += HEX.findall(value) + COLOUR_FUNCTION.findall(value)
+        found += [w for w in re.findall(r"[\w-]+", value) if w.lower() in NAMED]
+    return found
+
+
+def token_names(block):
+    return {m for m in re.findall(r"(--[\w-]+):", block) if m != "--mono"}
+
+
+class DashboardThemeTest(unittest.TestCase):
+    def setUp(self):
+        self.css = CSS.read_text()
+
+    def test_token_blocks_define_the_same_colours_and_the_design_backgrounds(self):
+        tokens = TOKENS.match(self.css)
+        self.assertIsNotNone(tokens, "dashboard.css does not open with the :root and light token blocks")
+        dark, light = tokens.groups()
+        self.assertEqual(token_names(dark), token_names(light))
+        self.assertEqual(30, len(token_names(dark)))
+        self.assertIn("--bg: #141414;", dark)
+        self.assertIn("--bg: #e8e6df;", light)
+        self.assertIn("color-scheme: dark;", dark)
+        self.assertIn("color-scheme: light;", light)
+
+    def test_no_literal_colour_outside_the_token_blocks(self):
+        self.assertEqual([], colour_literals(self.css))
+
+    def test_the_colour_scan_reports_a_literal_added_to_a_rule(self):
+        tokens = TOKENS.match(self.css).end()
+        rule = self.css.index("}", tokens)
+        added = self.css[:rule] + " color: #fff;" + self.css[rule:]
+        self.assertEqual(["#fff"], colour_literals(added))
+        named = self.css[:rule] + " color: White;" + self.css[rule:]
+        self.assertEqual(["White"], colour_literals(named))
+
+    def test_the_page_loads_the_theme_script_in_its_head_as_a_classic_script(self):
+        page = (SOURCE / "factory" / "dashboard.html").read_text()
+        head = page[:page.index("</head>")]
+        self.assertIn('<script src="dashboard/theme.js"></script>', head)
+        self.assertEqual(1, page.count("dashboard/theme.js"))
+        self.assertEqual([], [b for b in re.findall(r"<script\b[^>]*>(.*?)</script>", page, re.S) if b.strip()])
+        self.assertNotIn("<style", page)
+
+
 if __name__ == "__main__":
     unittest.main()

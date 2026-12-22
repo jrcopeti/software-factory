@@ -33,6 +33,7 @@
     "factory/dashboard/load.js",
     "factory/dashboard/main.js",
     "factory/dashboard/markdown.js",
+    "factory/dashboard/theme.js",
     "factory/lib/__init__.py",
     "factory/lib/board.py",
     "factory/lib/brain.py",
