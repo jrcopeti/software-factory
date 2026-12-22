@@ -499,3 +499,9 @@ folders are gone and `git worktree list` names neither, also with the main workt
 `-mutant` folder is deleted, and a `<job-id>-manual` sibling, a plain folder or a git worktree, survives with its
 contents. A new test in `tests/test_agent_reviewers.py` finds the remove, the folder delete and the prune, in that
 order, before the add line in both briefs. Without the change, every new test but the sibling one fails.
+
+Round 2: the adversarial review proved that `git worktree remove --force` on a symlinked scratch path follows the link
+and removes the worktree it points to. `advance` now unlinks a symlink without calling git, and both briefs delete a
+link with `rm` before they would call git. The mutant review's survivors got tests: a non-terminal move keeps the
+scratch worktrees, a delete that fails still lets the job reach `merged`, a symlink goes while its target worktree
+stays, and a stale entry whose folder is already gone is pruned.
