@@ -531,3 +531,8 @@ adds token counts to the same loop.
   follows a reminder in the same line still counts. A reminder with no closing tag runs to the end of its text. This replaces the round-3 test of how the line starts.
   `cost_usd` passes over a path that is not a regular file, because opening a named pipe would block `job next`.
   The PLAN row's Task 2 now names the odd token counts that are skipped.
+- **Round-5 review:** a reminder's closing tag can carry an id, as in `</system-reminder id="…">`, which
+  Claude Code writes in its request lines. `REMINDER` now reads such a tag as the close, where before it
+  read the block as unclosed and dropped the prompt after it. Task 2 also names the skip for more hour
+  writes than cache writes. The prompt is still the first user line with text: a user line without `isMeta`
+  that came before the real prompt would end the search, but no transcript here has one.

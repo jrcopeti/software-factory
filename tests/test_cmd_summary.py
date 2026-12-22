@@ -197,6 +197,13 @@ class SummaryTranscriptShapeTest(TranscriptEnv):
                 self.write("a", [*lines, self.reply("msg-a", 1_500_000)])
                 self.assertEqual(self.cost(OLD), "$1.50")
 
+    def test_a_prompt_after_a_reminder_with_ids_on_its_tags_still_counts(self):
+        quote = '<system-reminder id="d1d7">\nBackground\n</system-reminder id="d1d7">\n'
+        for content in (quote + self.folder(OLD), [{"type": "text", "text": quote}, {"type": "text", "text": self.folder(OLD)}]):
+            with self.subTest(content=type(content).__name__):
+                self.write("a", [ATTACHMENT, {"type": "user", "message": {"content": content}}, self.reply("msg-a", 1_500_000)])
+                self.assertEqual(self.cost(OLD), "$1.50")
+
     @unittest.skipUnless(hasattr(os, "mkfifo"), "needs named pipes")
     def test_a_pipe_named_like_a_transcript_is_passed_over(self):
         self.transcript("a", self.folder(OLD), 1_500_000)

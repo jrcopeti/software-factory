@@ -31,7 +31,8 @@ def entries(f):
             yield entry
 
 
-REMINDER = re.compile(r"<system-reminder\b.*?(?:</system-reminder>|\Z)", re.S)  # an unclosed one runs to the end
+# Either tag can carry attributes, such as an id; an unclosed block runs to the end of the text.
+REMINDER = re.compile(r"<system-reminder\b.*?(?:</system-reminder\b[^>]*>|\Z)", re.S)
 
 
 def prompt_text(entry):
