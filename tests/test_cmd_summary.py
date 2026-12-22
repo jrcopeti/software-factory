@@ -210,6 +210,19 @@ class SummaryTranscriptShapeTest(TranscriptEnv):
         self.write("a", [{"type": "user", "message": {"content": prompt}}, self.reply("msg-a", 1_500_000)])
         self.assertEqual(self.cost(OLD), "$1.50")
 
+    def test_a_tag_mention_before_the_folder_and_a_reminder_after_keep_the_folder(self):
+        mention = "Context: the reader drops <system-reminder> text.\n" + self.folder(OLD)
+        reminder = "<system-reminder>\nSome context\n</system-reminder>"
+        for content in (mention + "\n" + reminder, [{"type": "text", "text": mention}, {"type": "text", "text": reminder}]):
+            with self.subTest(content=type(content).__name__):
+                self.write("a", [{"type": "user", "message": {"content": content}}, self.reply("msg-a", 1_500_000)])
+                self.assertEqual(self.cost(OLD), "$1.50")
+
+    def test_look_alike_tags_are_not_reminders(self):
+        lines = "<system-reminders>\n" + self.folder(OLD) + "\n</system-reminders>"
+        self.write("a", [{"type": "user", "message": {"content": lines}}, self.reply("msg-a", 1_500_000)])
+        self.assertEqual(self.cost(OLD), "$1.50")
+
     def test_an_is_meta_prompt_after_another_is_meta_line_still_counts(self):
         caveat = {"type": "user", "isMeta": True, "message": {"content": "Caveat: the messages below were generated"}}
         meta = {"type": "user", "isMeta": True, "message": {"content": self.folder(OLD)}}

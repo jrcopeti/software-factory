@@ -542,3 +542,8 @@ adds token counts to the same loop.
   keeps its folder. When a transcript has no user line without `isMeta`, any `isMeta` line before the first
   reply can name the job, so a caveat line ahead of a skill-run prompt no longer hides it. A `>` inside a
   tag's attribute still ends the tag: every real id is hex.
+- **Round-7 review:** in `drop_reminders` each closing tag now closes the last opening tag before it, so a
+  prompt that mentions the tag ahead of a real reminder keeps the words between them, its folder included.
+  A tag counts only when its name ends at `>` or a space, so `<system-reminders>` is text, and in list
+  content each text block loses its own reminders. It stays linear: 7 MB of tags takes under 0.1 s. A
+  reminder that quotes a closing tag still ends there, and no factory prompt does that.

@@ -31,33 +31,55 @@ def entries(f):
             yield entry
 
 
-def drop_reminders(text):
-    """text without its closed `<system-reminder>` blocks, in one pass.
+OPEN, CLOSE = "<system-reminder", "</system-reminder"
 
-    Either tag can carry attributes, such as an id, that hold no `>`. An opening tag with no close after
-    it is kept as text, so a prompt that only mentions the tag keeps the rest of its words.
+
+def is_tag(text, at, name):
+    """Whether the tag name at `at` ends there, at a `>` or a space, so `<system-reminders>` is not one."""
+    nxt = text[at + len(name):at + len(name) + 1]
+    return nxt == ">" or nxt.isspace()
+
+
+def drop_reminders(text):
+    """text without its closed `<system-reminder>` blocks, in time linear in its length.
+
+    Each closing tag closes the last opening tag before it, and either can carry attributes, such as an
+    id, that hold no `>`. Text outside a closed block stays, so a prompt that only mentions the tag keeps
+    the rest of its words. A reminder that quotes a closing tag ends there: no factory prompt does.
     """
-    kept, i = [], 0
-    while (start := text.find("<system-reminder", i)) >= 0:
-        close = text.find("</system-reminder", start)
-        end = text.find(">", close) if close >= 0 else -1
+    kept, i, pos, low = [], 0, 0, 0  # an opening tag before `low` is closed already, or has no close
+    while (close := text.find(CLOSE, pos)) >= 0:
+        end = text.find(">", close)
         if end < 0:
             break
-        kept.append(text[i:start])
-        i = end + 1
+        pos = close + 1
+        if not is_tag(text, close, CLOSE):
+            continue
+        start = text.rfind(OPEN, low, close)
+        while start >= 0 and not is_tag(text, start, OPEN):
+            start = text.rfind(OPEN, low, start)
+        if start >= 0:
+            kept.append(text[i:start])
+            i = end + 1
+        pos = low = end + 1
     kept.append(text[i:])
     return " ".join(kept)
 
 
 def prompt_text(entry):
-    """The text of a user line without its `<system-reminder>` blocks, or None when no text is left."""
+    """The text of a user line without its `<system-reminder>` blocks, or None when no text is left.
+
+    In a list, each text block loses its own reminders, so a tag in one block can't reach into the next.
+    """
     msg = entry.get("message")
     content = msg.get("content") if isinstance(msg, dict) else None
     if isinstance(content, list):
-        content = " ".join(b["text"] for b in content if isinstance(b, dict) and isinstance(b.get("text"), str))
-    if not isinstance(content, str):
+        content = " ".join(drop_reminders(b["text"]) for b in content
+                           if isinstance(b, dict) and isinstance(b.get("text"), str))
+    elif isinstance(content, str):
+        content = drop_reminders(content)
+    else:
         return None
-    content = drop_reminders(content)
     return content if content.strip() else None
 
 
