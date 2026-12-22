@@ -90,9 +90,9 @@ const ICON = (up) => `<svg aria-hidden="true" viewBox="0 0 16 16" width="14" hei
 // The card's archive button on the board's Done column, its unarchive button in the archive, else ''.
 function actButton(job, done, archive) {
   if (!archive && !done) return ''
-  const act = archive ? 'unarchive' : 'archive'
-  const name = `${archive ? 'Unarchive' : 'Archive'} ${job.id}`
-  return `<button type="button" class="card-act" data-act="${act}" aria-label="${esc(name)}" title="${esc(name)}">${ICON(archive)}</button>`
+  const verb = archive ? 'Unarchive' : 'Archive'
+  const name = `${verb} ${job.id}`
+  return `<button type="button" class="card-act" data-act="${verb.toLowerCase()}" aria-label="${esc(name)}" title="${esc(name)}">${ICON(archive)}</button>`
 }
 
 function card(job, archive) {

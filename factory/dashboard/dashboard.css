@@ -44,7 +44,7 @@
     display: inline-block; width: 7px; height: 7px; border-radius: 50%;
     background: var(--pass); margin-right: 6px; vertical-align: 1px;
   }
-  .view-link { font-family: var(--mono); font-size: 12px; color: var(--active); text-decoration: none; }
+  .view-link { font-family: var(--mono); font-size: 12px; color: var(--active); text-decoration: none; white-space: nowrap; }
   .view-link:hover { text-decoration: underline; }
   .status.error { color: var(--human); }
   .status.error .dot { background: var(--human); }
@@ -267,6 +267,8 @@
 
   @media (max-width: 640px) {
     header { padding: 12px 16px 4px; }
+    /* The header's link, repo and status wrap as whole items instead of breaking inside one. */
+    header .meta { flex-wrap: wrap; justify-content: flex-end; }
     .banner { margin: 12px 16px 0; }
     .board { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 32px; }
     .col, .card { min-width: 0; }

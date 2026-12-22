@@ -36,8 +36,7 @@ async function poll() {
     if (actError !== null) {
       showError(actError)
     } else if (board.problems.length) {
-      status.className = 'status error'
-      status.innerHTML = `<span class="dot"></span>${board.problems.map((p) => esc(p)).join(' · ')}`
+      showError(board.problems.join(' · '))
     } else {
       status.className = 'status'
       status.innerHTML = `<span class="dot"></span>jobs/ · ${new Date().toLocaleTimeString()}`
@@ -50,8 +49,12 @@ async function poll() {
 }
 
 // POSTs archive/<id> or unarchive/<id>. A 2xx answer waits for the next poll to redraw; any other shows its error.
+// The status line drops an earlier request's error as soon as this one starts.
 async function act(kind, id) {
   actError = null
+  const status = $('status')
+  status.className = 'status'
+  status.innerHTML = `<span class="dot"></span>${esc(kind)} ${esc(id)}…`
   try {
     const res = await fetch(`${kind}/${encodeURIComponent(id)}`, { method: 'POST' })
     if (res.ok) return
