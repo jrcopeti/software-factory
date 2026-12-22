@@ -180,6 +180,13 @@ escalates (a blocked builder, used-up rounds, a closed PR), the factory writes t
 Each round has its own file, and an earlier round's file never counts.
 _Avoid_: verdict (that word is for reviews), decision.md
 
+**Recheck**:
+The agent that reads what a finished job left open (proposed follow-ups, review notes, findings a
+passing review did not ask to be fixed, and the PR tour's claims about the code) and checks each one
+against the code. It reports which are worth a follow-up, and never blocks, moves or merges a job.
+The owner turns it on in `config.json`.
+_Avoid_: revise, second approver, follow-up report
+
 ## Dashboard
 
 **Dashboard**:
