@@ -413,6 +413,22 @@ class ArchiveWriteTest(Env):
         self.assertIsInstance(body["error"], str)
         self.assertNotIn("archived", self.job_state("010-merged"))
 
+    def test_a_job_that_crashes_with_exit_1_gets_500_not_409(self):
+        (self.repo / "factory" / "bin" / "job").write_text("raise RuntimeError('boom')\n")
+        before = self.files()
+        status, ctype, body = post(self.base, "/archive/010-merged", self.base)
+        self.assertEqual((status, ctype), (500, "application/json"))
+        self.assertNotIn("Traceback", body["error"])
+        self.assertEqual(self.files(), before)
+
+    def test_a_job_json_that_cant_be_read_after_the_change_gets_500(self):
+        (self.repo / "factory" / "bin" / "job").write_text(
+            "import pathlib, sys\n"
+            "pathlib.Path(sys.argv[0]).parents[1].joinpath('jobs', sys.argv[2], 'job.json').write_text('{')\n")
+        status, ctype, body = post(self.base, "/archive/010-merged", self.base)
+        self.assertEqual((status, ctype), (500, "application/json"))
+        self.assertIsInstance(body["error"], str)
+
     def test_a_get_or_head_of_a_write_path_changes_no_file(self):
         before = self.files()
         for method in ("GET", "HEAD"):
