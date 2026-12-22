@@ -492,3 +492,68 @@ adds token counts to the same loop.
 - **Out:** token counts (step 7), a backfill, and any change to `job summary` output.
 - **Order:** 6a is merged before step 7, whose job waits after intake. Step 7's spec is written against
   the fixed reader, and its row is unchanged.
+
+## 2026-12-22: Step 6a, a transcript that starts with an attachment (#467)
+
+- **Reader:** `cost.py` splits the work into `entries` (the JSON objects of a file, one per line), `prompt_text`
+  (a user line's text, or None), `reply_usage` (an assistant line's id, model and usage, or None) and
+  `job_usage` (one transcript's replies, or none when its prompt does not name the job).
+  `cost_usd` keeps its price sum.
+- **Skipped, never raised:** a line that is not a JSON object, a user line with no string or list `content`, an
+  assistant line with no string `id` or `model`, a usage whose token counts are not whole numbers, a file that
+  can't be opened, and bytes that are not UTF-8 (read as replacement characters).
+- **Tests:** `test_cmd_summary.py` gets a shared `TranscriptEnv` base and `SummaryTranscriptShapeTest`: an
+  attachment first, an `isMeta` line first, no user line, the folder named only after the first reply, bad
+  lines between good replies, and a file that is not UTF-8. Five of them fail on the old reader.
+- **Check:** `job next 153-DSB-7-tokens-next-to` prints `stage: intake`, and `job summary` gives job 153 its
+  intake cost of $0.28, read from an attachment-first transcript.
+- **Round-1 review:** the prompt is now the first user line that is not `isMeta` and has text, not any user line
+  before the first reply, and the PLAN row says so. An `isMeta` reminder can quote other text, such as the
+  coordinator's words naming another job's folder, which tied that transcript to the wrong job. Stopping at the
+  prompt also ends the read of a transcript that is not the job's at its first lines: reading every line up to
+  the first reply took a bare `job summary` 115 s on the 2236 transcripts here, and now it takes 25 s. In the
+  2052 transcripts that name a job, no `isMeta` line names one the prompt doesn't, and jobs 153 and 154 cost
+  the same under both rules. A null token count reads as 0, so its reply still counts. A negative count, one
+  above `MAX_TOKENS`, more hour writes than cache writes and a line nested too deep for `json` are skipped.
+  `reply_usage` returns clean counts, so the price sum reads no raw usage.
+- **Round-2 review:** a user line with no text, such as one holding only an image, is no longer taken as the
+  prompt, so the scan goes on to the next one. In 105 transcripts here the prompt itself is `isMeta`: skill-run
+  agents, whose user lines before the first reply are all `isMeta`. So when no user line without `isMeta` has
+  text, the first `isMeta` one is the prompt, and such an agent keeps its cost. The PLAN row's Summary and
+  Task 1 now give this rule. A prompt that names two jobs' folders still counts toward both, as on `main`.
+- **Round-3 review:** the `isMeta` fallback passes over `<system-reminder>` lines, so a reminder that quotes
+  another job's folder can't take a skill-run agent's cost. In the transcripts here, that fallback's reminders
+  all start that way and come after the prompt. An assistant line that `reply_usage` skips no longer ends the
+  search for the prompt, so it is skipped there as well. The `cost_usd` docstring now says a factory prompt
+  names its folder: the real prompts read `Job: <id>. Job folder: …`, so none starts with it.
+- **Round-4 review:** `prompt_text` drops `<system-reminder>` blocks before it decides whether a line has text.
+  So a user line that holds only a reminder is never the prompt, with `isMeta` or without it, and a prompt that
+  follows a reminder in the same line still counts. A reminder with no closing tag runs to the end of its text. This replaces the round-3 test of how the line starts.
+  `cost_usd` passes over a path that is not a regular file, because opening a named pipe would block `job next`.
+  The PLAN row's Task 2 now names the odd token counts that are skipped.
+- **Round-5 review:** a reminder's closing tag can carry an id, as in `</system-reminder id="…">`, which
+  Claude Code writes in its request lines. `REMINDER` now reads such a tag as the close, where before it
+  read the block as unclosed and dropped the prompt after it. Task 2 also names the skip for more hour
+  writes than cache writes. The prompt is still the first user line with text: a user line without `isMeta`
+  that came before the real prompt would end the search, but no transcript here has one.
+- **Round-6 review:** `drop_reminders` replaces the `REMINDER` regex. It removes closed blocks in one pass
+  of `str.find`, where the regex took quadratic time on a line with many closing tags that never end in
+  `>`: 17 s for 860 KB. An opening tag with no close is now kept as text, so a prompt that mentions the tag
+  keeps its folder. When a transcript has no user line without `isMeta`, any `isMeta` line before the first
+  reply can name the job, so a caveat line ahead of a skill-run prompt no longer hides it. A `>` inside a
+  tag's attribute still ends the tag: every real id is hex.
+- **Round-7 review:** in `drop_reminders` each closing tag now closes the last opening tag before it, so a
+  prompt that mentions the tag ahead of a real reminder keeps the words between them, its folder included.
+  A tag counts only when its name ends at `>` or a space, so `<system-reminders>` is text, and in list
+  content each text block loses its own reminders. It stays linear: 7 MB of tags takes under 0.1 s. A
+  reminder that quotes a closing tag still ends there, and no factory prompt does that.
+- **Round-8 review:** a closing tag counts only when its own `>` comes before the next `<`, and the tag name is
+  checked before that search. Before, each look-alike `</system-reminders` searched ahead for a `>`, which took
+  36 s for a 7.6 MB line, and a closing tag with no `>` of its own took a later one, swallowing the prompt's
+  folder. Nested reminders stay out: an inner close pairs with the inner opening tag, so the outer block's
+  words are kept. Pairing outer blocks instead would drop a prompt's words after a mention of the tag, and no
+  transcript here nests them.
+- **Round-9 review:** the check that a path is a regular file moved inside `job_usage`'s `try`, because on
+  Python 3.10 to 3.12 `Path.is_file` raises when the folder denies a stat. The code review's three points this
+  round are the trade-offs already written above: nested reminders, any `isMeta` line in the fallback, and
+  the first user line as the prompt.

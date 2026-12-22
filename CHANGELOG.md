@@ -255,6 +255,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- Cost reading works with transcripts that start with attachment lines (Claude Code 2.1.352), so `job next` no
+  longer stops with `KeyError: 'message'`, and odd or truncated transcript lines are skipped
+  ([#468](https://github.com/jrcopeti/software-factory/pull/468)).
 - A corrupt `job.json` stops `job` commands with a message naming the file, not a traceback
   ([#445](https://github.com/jrcopeti/software-factory/pull/445)).
 - A prose-only job leaves build with no commit, and the prose stage opens its draft PR
