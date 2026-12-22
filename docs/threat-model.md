@@ -90,6 +90,19 @@ all three, and says below which limits are weak.
   `factory/bin/job` runs the same check before every issue or PR comment and posts nothing on a
   match. Both use `factory/lib/leakcheck.py`. It sits there because the agents that read the brain
   can also write public text, so the check watches where that text leaves.
+- The dashboard server binds to `127.0.0.1` only. It can archive and unarchive a finished job through
+  `POST /archive/<job>` and `POST /unarchive/<job>`. That changes `archived` and `kept` in that job's
+  `job.json`, plus one line in its `events.jsonl`, and nothing else. The write goes through
+  `factory/bin/job archive` or `job unarchive`, run as a subprocess with an argument list and a 30-second
+  timeout (`factory/lib/dashboard_server.py`). `factory/lib/store.py` stays the only writer, and `job`
+  refuses a job that is not merged or rejected. The job id must exactly match a job folder name before
+  anything runs, and it is never used to build a path. The server answers 404 and runs no command for an id
+  that `job` would read as an issue number (all digits), a step name or an option (a leading `-`), so a
+  folder name can never make `job` touch another job. Any page open in the owner's browser can send a
+  request to `127.0.0.1`, so the server refuses, with 403, any `POST` whose `Origin` header is not exactly
+  its own `http://127.0.0.1:<port>`, including a missing or `null` one. That check runs before the path is
+  looked at, so a cross-origin `POST` to any path gets 403. No `GET` changes a file
+  ([ADR 14](adr/0014-the-dashboard-server-builds-the-board.md)).
 - Which files escalate is set by `escalate_paths` alone. The approver's prompt and the project profile
   add judgment calls only, such as a change to merging or the trust boundary. This repo's list leaves
   the ADRs and the public prose out by the owner's choice.
@@ -145,6 +158,7 @@ Not done here, and not filed as issues:
 - [ADR 6: Auto-merge is opt-in](adr/0006-auto-merge-is-opt-in.md)
 - [ADR 8: The brain is an optional core feature](adr/0008-the-brain-is-an-optional-core-feature.md)
 - [ADR 11: The unit tests run in parallel](adr/0011-unit-tests-run-in-parallel.md)
+- [ADR 14: The dashboard server builds the board](adr/0014-the-dashboard-server-builds-the-board.md)
 - [Glossary](../GLOSSARY.md)
 - [Extraction plan](extraction/PLAN.md)
 - [Brain plan](brain/PLAN.md)

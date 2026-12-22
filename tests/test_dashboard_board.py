@@ -28,7 +28,8 @@ class FixtureBoardTest(unittest.TestCase):
         self.jobs = {j["id"]: j for j in self.result["jobs"]}
 
     def test_each_fixture_job_is_in_the_column_of_its_stage(self):
-        self.assertEqual(set(self.result), {"repo", "problems", "columns", "jobs", "tokens"})
+        self.assertEqual(set(self.result), {"repo", "problems", "columns", "jobs", "tokens", "archived"})
+        self.assertEqual(self.result["archived"], 0)
         self.assertEqual(len(self.result["jobs"]), 11)
         self.assertEqual(self.result["problems"], [])
         self.assertEqual([c["label"] for c in self.result["columns"]],
@@ -458,6 +459,61 @@ class TempBoardTest(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertFalse((self.factory / "config.json").exists())
         self.assertEqual([j["column"] for j in json.loads(out.stdout)["jobs"]], ["Review"])
+
+    ONE_TOKEN = {"input": 1, "output": 0, "cache_write": 0, "cache_read": 0}
+
+    def done(self, id, ended, archived=True, tokens=1, **fields):
+        """A merged job, archived unless told not, with `tokens` input tokens."""
+        if archived:
+            fields["archived"] = "2026-02-01T00:00:00Z"
+        self.job(id, stage="merged", ended=ended, tokens={**self.ONE_TOKEN, "input": tokens}, **fields)
+
+    def ids(self, result, label="Done"):
+        return next(c["jobs"] for c in result["columns"] if c["label"] == label)
+
+    def test_the_board_view_leaves_out_archived_jobs_and_counts_them(self):
+        self.job("001-live", tokens={**self.ONE_TOKEN, "input": 5})
+        self.done("002-kept", "2026-01-02T00:00:00Z", archived=False, tokens=20)
+        self.done("003-old", "2026-01-03T00:00:00Z", tokens=300)
+        result = board(self.jobs_dir)
+        self.assertEqual([j["id"] for j in result["jobs"]], ["001-live", "002-kept"])
+        self.assertEqual((self.ids(result), self.ids(result, "Build")), (["002-kept"], ["001-live"]))
+        self.assertEqual((result["tokens"], result["archived"]), (25, 1))
+
+    def test_the_archive_view_lists_only_archived_jobs_newest_ended_first(self):
+        self.job("001-live", tokens={**self.ONE_TOKEN, "input": 5})
+        self.done("002-kept", "2026-01-09T00:00:00Z", archived=False, tokens=20)
+        self.done("003-mid", "2026-01-03T00:00:00Z", tokens=300)
+        self.done("004-new", "2026-01-05T00:00:00Z", tokens=4000)
+        self.done("005-tie", "2026-01-03T00:00:00Z", tokens=50_000)
+        self.done("006-none", None, tokens=600_000)
+        self.done("007-text", 7, tokens=7_000_000)
+        self.done("008-old", "2026-01-01T00:00:00Z", tokens=80_000_000)
+        result = board(self.jobs_dir, archive=True)
+        order = ["004-new", "003-mid", "005-tie", "008-old", "006-none", "007-text"]
+        self.assertEqual([j["id"] for j in result["jobs"]], order)
+        self.assertEqual(self.ids(result), order)
+        self.assertEqual([c["jobs"] for c in result["columns"][:-1]], [[]] * 6)
+        self.assertEqual(result["tokens"], 87_654_300)
+        self.assertEqual(result["archived"], 6)
+        self.assertEqual(board(self.jobs_dir)["tokens"], 25)
+
+    def test_problems_and_repo_are_the_same_in_both_views(self):
+        self.done("001-a", "2026-01-01T00:00:00Z", issue_url="https://example.invalid/o/r/issues/1")
+        self.job("002-odd", stage="nope")
+        (self.jobs_dir / "003-broken").mkdir()
+        (self.jobs_dir / "003-broken" / "job.json").write_text("{")
+        views = board(self.jobs_dir), board(self.jobs_dir, archive=True)
+        self.assertEqual([v["repo"] for v in views], ["o/r", "o/r"])
+        self.assertEqual(views[0]["problems"], views[1]["problems"])
+        self.assertEqual(len(views[0]["problems"]), 2, views[0]["problems"])
+
+    def test_an_archived_job_the_board_cant_draw_is_a_problem_and_not_counted(self):
+        self.done("001-a", "2026-01-01T00:00:00Z")
+        self.job("002-bad", stage="merged", archived="2026-02-01T00:00:00Z", cost_usd="NaN")
+        result = board(self.jobs_dir, archive=True)
+        self.assertEqual(([j["id"] for j in result["jobs"]], result["archived"]), (["001-a"], 1))
+        self.assertEqual(len(result["problems"]), 1)
 
 
 class PrStatusTest(unittest.TestCase):

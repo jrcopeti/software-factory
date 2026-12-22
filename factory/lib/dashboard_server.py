@@ -13,9 +13,9 @@ import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote
 
-from lib.board import board, job_files, pr_numbers
+from lib.board import board, job_files, job_folder, pr_numbers, read_job
 
 FACTORY = Path(__file__).resolve().parents[1]
 HOST = "127.0.0.1"
@@ -23,6 +23,10 @@ LOW, HIGH = 8000, 8999
 JOB_PATH = re.compile(r"/job/(.+)\.json")
 TOUR_PAGE = re.compile(r"jobs/[^/]+/pr-tour/[^/]+\.html", re.IGNORECASE)
 GH_TIMEOUT = 10
+WRITE_PATH = re.compile(r"/(archive|unarchive)/([^/]+)")
+# Ids `job` reads as an issue number, a step name or an option, not as a job id.
+NOT_A_JOB_ID = re.compile(r"[0-9]+|[A-Za-z]{3}-[0-9]+[A-Za-z]*|-.*", re.ASCII | re.DOTALL)
+JOB_TIMEOUT = 30
 
 
 def die(msg):
@@ -112,7 +116,8 @@ class PrRefresh:
 
 
 class Handler(SimpleHTTPRequestHandler):
-    """Static files, plus the read-only GET /board.json and GET /job/<id>.json."""
+    """Static files, the read-only GET /board.json, /archived-jobs and /job/<id>.json, and POST /archive/<id> and
+    /unarchive/<id>, which run `job` and are refused without this server's own Origin."""
 
     prs = None
 
@@ -130,9 +135,14 @@ class Handler(SimpleHTTPRequestHandler):
         return TOUR_PAGE.fullmatch(rel.replace(os.sep, "/")) is not None
 
     def do_GET(self):
-        path = self.path.split("?", 1)[0]
+        path, _, query = self.path.partition("?")
         if path == "/board.json":
-            return self.send_json(board(Path(self.directory) / "jobs", self.prs.snapshot()))
+            view = parse_qs(query, keep_blank_values=True).get("view")
+            if view not in (None, ["archive"]):
+                return self.send_error(400, "view must be archive")
+            return self.send_json(board(Path(self.directory) / "jobs", self.prs.snapshot(), archive=view is not None))
+        if path == "/archived-jobs":
+            self.path = "/dashboard.html"
         if path.startswith("/job/"):
             m = JOB_PATH.fullmatch(path)
             files = m and job_files(Path(self.directory) / "jobs", unquote(m.group(1)), self.prs.snapshot())
@@ -140,14 +150,44 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_HEAD(self):
-        """HEAD /board.json gets GET's headers and no body; any other path is answered as before."""
-        if self.path.split("?", 1)[0] == "/board.json":
+        """HEAD /board.json gets GET's headers and no body, /archived-jobs is the page's; any other path is answered as
+        before."""
+        path = self.path.split("?", 1)[0]
+        if path == "/board.json":
             return self.do_GET()
+        if path == "/archived-jobs":
+            self.path = "/dashboard.html"
         super().do_HEAD()
 
-    def send_json(self, data):
+    def do_POST(self):
+        """Archive or unarchive one job through `job`, run as a subprocess. Any Origin but this server's own is
+        refused before anything else, and the id must be a job folder's name. The body is ignored."""
+        if self.headers.get_all("Origin") != [f"http://{HOST}:{self.server.server_address[1]}"]:
+            return self.send_json({"error": "the Origin is not this dashboard's"}, 403)
+        m = WRITE_PATH.fullmatch(self.path)
+        job_id = m and unquote(m.group(2))
+        folder = job_id and not NOT_A_JOB_ID.fullmatch(job_id) and job_folder(Path(self.directory) / "jobs", job_id)
+        if not folder:
+            return self.send_json({"error": "not found"}, 404)
+        try:
+            res = subprocess.run([sys.executable, str(Path(self.directory) / "bin" / "job"), m.group(1), folder.name],
+                                 capture_output=True, text=True, cwd=Path(self.directory).parent, timeout=JOB_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return self.send_json({"error": f"job {m.group(1)} took more than {JOB_TIMEOUT} seconds"}, 500)
+        except OSError as err:
+            return self.send_json({"error": f"job could not run: {err.strerror or err}"}, 500)
+        if res.returncode == 1 and res.stderr.startswith("job: "):
+            return self.send_json({"error": res.stderr[len("job: "):].strip()}, 409)
+        if res.returncode != 0:
+            return self.send_json({"error": f"job {m.group(1)} failed with exit code {res.returncode}"}, 500)
+        job = read_job(folder)[0]
+        if job is None:
+            return self.send_json({"error": "job.json can't be read after the change"}, 500)
+        return self.send_json({"id": folder.name, "archived": job.get("archived"), "kept": job.get("kept") is True})
+
+    def send_json(self, data, status=200):
         body = json.dumps(data).encode()
-        self.send_response(200)
+        self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()

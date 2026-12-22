@@ -1,6 +1,7 @@
-"""factory/bin/dashboard's GET /board.json and GET /job/<id>.json, its PR status refresh on the harness's fake gh,
-and its tour page header."""
+"""factory/bin/dashboard's GET /board.json, /archived-jobs and /job/<id>.json, its POST /archive/<id> and
+/unarchive/<id>, its PR status refresh on the harness's fake gh, and its tour page header."""
 
+import http.client
 import json
 import os
 import re
@@ -49,6 +50,22 @@ def get(base, path):
     except urllib.error.HTTPError as err:
         err.close()
         return err.code, None, None
+
+
+def post(base, path, *origins):
+    """POST `path` with one Origin header per origin and an empty body: (status, Content-Type, parsed body)."""
+    host, port = base.removeprefix("http://").split(":")
+    conn = http.client.HTTPConnection(host, int(port), timeout=30)
+    try:
+        conn.putrequest("POST", path)
+        for origin in origins:
+            conn.putheader("Origin", origin)
+        conn.putheader("Content-Length", "0")
+        conn.endheaders()
+        r = conn.getresponse()
+        return r.status, r.getheader("Content-Type"), json.loads(r.read())
+    finally:
+        conn.close()
 
 
 class PrStatusTest(Env):
@@ -279,6 +296,150 @@ class BoardJsonTest(Env):
         (self.repo / "factory" / "config.json").write_text("{not json")
         status, _, body = get(serve(self), "/board.json")
         self.assertEqual((status, body["jobs"], body["problems"]), (200, [], []))
+
+
+class ArchiveViewTest(Env):
+    def test_view_archive_lists_archived_jobs_and_any_other_view_gets_400(self):
+        self.write_job("001-old", stage="merged", ended="2026-01-01T00:00:00Z", archived="2026-02-01T00:00:00Z")
+        self.write_job("002-new", stage="rejected", ended="2026-01-02T00:00:00Z", archived="2026-02-01T00:00:00Z")
+        self.write_job("003-live", stage="build")
+        base = serve(self)
+        status, ctype, body = get(base, "/board.json?view=archive&t=1")
+        self.assertEqual((status, ctype), (200, "application/json"))
+        self.assertEqual([j["id"] for j in body["jobs"]], ["002-new", "001-old"])
+        self.assertEqual((body["columns"][-1]["jobs"], body["archived"]), (["002-new", "001-old"], 2))
+        status, _, body = get(base, "/board.json?t=1")
+        self.assertEqual((status, [j["id"] for j in body["jobs"]], body["archived"]), (200, ["003-live"], 2))
+        for query in ("view=nope", "view=", "view=archive&view=archive", "view=ARCHIVE"):
+            self.assertEqual(get(base, "/board.json?" + query)[0], 400, query)
+        req = urllib.request.Request(base + "/board.json?view=archive", method="HEAD")
+        with urllib.request.urlopen(req) as r:
+            self.assertEqual((r.status, r.headers["Content-Type"], r.read()), (200, "application/json", b""))
+
+    def test_archived_jobs_serves_the_page(self):
+        page = (self.repo / "factory" / "dashboard.html")
+        page.write_text("<!doctype html><title>dashboard</title>\n")
+        base = serve(self)
+        for path in ("/archived-jobs", "/archived-jobs?t=1"):
+            with urllib.request.urlopen(base + path) as r:
+                self.assertEqual((r.status, r.headers["Content-Type"], r.read()), (200, "text/html", page.read_bytes()))
+            req = urllib.request.Request(base + path, method="HEAD")
+            with urllib.request.urlopen(req) as r:
+                self.assertEqual((r.status, r.headers["Content-Type"], r.read()), (200, "text/html", b""))
+
+
+class ArchiveWriteTest(Env):
+    """POST /archive/<id> and /unarchive/<id> on the fixture jobs, through the test repo's real bin/job."""
+
+    def setUp(self):
+        super().setUp()
+        shutil.copytree(FIXTURES, self.repo / "factory" / "jobs", dirs_exist_ok=True)
+        self.base = serve(self)
+
+    def files(self):
+        """Every file under jobs/ but the empty .lock files `job` leaves, with its bytes, to show nothing changed."""
+        jobs = self.repo / "factory" / "jobs"
+        return {p.relative_to(jobs).as_posix(): p.read_bytes() for p in sorted(jobs.rglob("*"))
+                if p.is_file() and p.name != ".lock"}
+
+    def test_archive_answers_with_the_new_state_and_the_job_leaves_the_board(self):
+        status, ctype, body = post(self.base, "/archive/010-merged", self.base)
+        self.assertEqual((status, ctype), (200, "application/json"))
+        self.assertEqual((body["id"], body["kept"]), ("010-merged", False))
+        self.assertEqual(body["archived"], self.job_state("010-merged")["archived"])
+        _, _, board_view = get(self.base, "/board.json")
+        self.assertNotIn("010-merged", [j["id"] for j in board_view["jobs"]])
+        self.assertEqual(board_view["archived"], 1)
+        _, _, archive_view = get(self.base, "/board.json?view=archive")
+        self.assertEqual([j["id"] for j in archive_view["jobs"]], ["010-merged"])
+
+    def test_unarchive_answers_kept_and_a_second_archive_is_skipped_with_200(self):
+        self.assertEqual(post(self.base, "/archive/011-rejected", self.base)[0], 200)
+        self.assertEqual(post(self.base, "/archive/011-rejected", self.base)[0], 200)
+        status, _, body = post(self.base, "/unarchive/011-rejected", self.base)
+        self.assertEqual((status, body), (200, {"id": "011-rejected", "archived": None, "kept": True}))
+
+    def test_job_unarchive_runs_while_the_server_still_runs(self):
+        self.assertEqual(post(self.base, "/archive/010-merged", self.base)[0], 200)
+        res = subprocess.run([sys.executable, str(self.repo / "factory" / "bin" / "job"), "unarchive", "010-merged"],
+                             cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        job = self.job_state("010-merged")
+        self.assertNotIn("archived", job)
+        self.assertIs(job["kept"], True)
+
+    def test_a_post_without_this_servers_own_origin_gets_403_and_changes_nothing(self):
+        before = self.files()
+        port = self.base.rsplit(":", 1)[1]
+        for origins in ((), ("http://example.invalid",), ("null",), (self.base + "/",), (f"http://localhost:{port}",),
+                        (self.base.replace("http", "https"),), (self.base, self.base)):
+            for path in ("/archive/010-merged", "/unarchive/010-merged", "/nope"):
+                status, ctype, body = post(self.base, path, *origins)
+                self.assertEqual((status, ctype), (403, "application/json"), (origins, path))
+                self.assertIn("error", body)
+        self.assertEqual(self.files(), before)
+
+    def test_an_unknown_path_or_an_id_that_is_not_a_job_folder_gets_404_and_runs_nothing(self):
+        jobs = self.repo / "factory" / "jobs"
+        for name in ("12", "DSB-10", "-x"):
+            shutil.copytree(jobs / "010-merged", jobs / name)
+        (jobs / "plain").write_text("{}")
+        before = self.files()
+        for path in ("/archive/nope", "/archive/12", "/archive/DSB-10", "/unarchive/DSB-10", "/archive/-x",
+                     "/archive/plain", "/archive/010-merged/", "/archive/", "/archive", "/delete/010-merged",
+                     "/archive/..%2f010-merged", "/archive/%2e%2e", "/ARCHIVE/010-merged", "/archive/010-merged?x=1"):
+            status, ctype, body = post(self.base, path, self.base)
+            self.assertEqual((status, ctype), (404, "application/json"), path)
+            self.assertIn("error", body)
+        self.assertEqual(self.files(), before)
+
+    def test_a_percent_encoded_id_is_decoded(self):
+        self.write_job("012-a b", stage="merged")
+        status, _, body = post(self.base, "/archive/012-a%20b", self.base)
+        self.assertEqual((status, body["id"]), (200, "012-a b"))
+
+    def test_an_unfinished_job_gets_409_with_jobs_message(self):
+        before = self.files()
+        status, ctype, body = post(self.base, "/archive/004-build", self.base)
+        self.assertEqual((status, ctype), (409, "application/json"))
+        self.assertEqual(body["error"],
+                         "004-build is in build: only a merged or rejected job can be archived or unarchived")
+        self.assertEqual(self.files(), before)
+
+    def test_a_job_that_cant_run_gets_500(self):
+        (self.repo / "factory" / "bin" / "job").unlink()
+        status, ctype, body = post(self.base, "/archive/010-merged", self.base)
+        self.assertEqual((status, ctype), (500, "application/json"))
+        self.assertIsInstance(body["error"], str)
+        self.assertNotIn("archived", self.job_state("010-merged"))
+
+    def test_a_job_that_crashes_with_exit_1_gets_500_not_409(self):
+        (self.repo / "factory" / "bin" / "job").write_text("raise RuntimeError('boom')\n")
+        before = self.files()
+        status, ctype, body = post(self.base, "/archive/010-merged", self.base)
+        self.assertEqual((status, ctype), (500, "application/json"))
+        self.assertNotIn("Traceback", body["error"])
+        self.assertEqual(self.files(), before)
+
+    def test_a_job_json_that_cant_be_read_after_the_change_gets_500(self):
+        (self.repo / "factory" / "bin" / "job").write_text(
+            "import pathlib, sys\n"
+            "pathlib.Path(sys.argv[0]).parents[1].joinpath('jobs', sys.argv[2], 'job.json').write_text('{')\n")
+        status, ctype, body = post(self.base, "/archive/010-merged", self.base)
+        self.assertEqual((status, ctype), (500, "application/json"))
+        self.assertIsInstance(body["error"], str)
+
+    def test_a_get_or_head_of_a_write_path_changes_no_file(self):
+        before = self.files()
+        for method in ("GET", "HEAD"):
+            for path in ("/archive/010-merged", "/unarchive/010-merged"):
+                req = urllib.request.Request(self.base + path, method=method, headers={"Origin": self.base})
+                with self.assertRaises(urllib.error.HTTPError) as caught:
+                    urllib.request.urlopen(req)
+                caught.exception.close()
+                self.assertIn(caught.exception.code, (404, 405), (method, path))
+        self.assertEqual(self.files(), before)
+        self.assertFalse((self.repo / "factory" / "jobs" / "010-merged" / "events.jsonl").exists())
 
 
 class JobJsonTest(Env):
