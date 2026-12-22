@@ -266,6 +266,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- A `job.json` missing a core key, or with one of the wrong type, or whose id names another folder, is refused by
+  name ([#473](https://github.com/jrcopeti/software-factory/pull/473)).
 - Cost reading works with transcripts that start with attachment lines (Claude Code 2.1.352), so `job next` no
   longer stops with `KeyError: 'message'`, and odd or truncated transcript lines are skipped
   ([#468](https://github.com/jrcopeti/software-factory/pull/468)).
