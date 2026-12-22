@@ -573,3 +573,7 @@ adds token counts to the same loop.
   a transcript with a repeated message id and an hour write, and pins both the counts and the cost. Board tests
   cover the sum and a table of bad values, and a browser test reads `1.2M tok` and its title on the `010-merged`
   fixture and the footer's total.
+- **Round-1 review:** each count must now be at most 2^53 - 1, the largest whole number the page reads exactly,
+  so a hand-edited `job.json` can't add up to a total that `board.json` would carry as a number the page reads as
+  Infinity. New tests cover that cap, `{}`, `0`, `""` and `false` as bad values, and the figure at 0, 999, 1,000,
+  999,949 and 999,950 tokens.
