@@ -270,29 +270,36 @@ class DashboardBrowserTest(Env):
         self.assertNotEqual(shown["bg"], "", "the page has no --bg colour, so its stylesheet did not load")
         self.assertNotEqual(shown["body"], "rgba(0, 0, 0, 0)", "the page's background is not painted")
 
-    def test_seven_reviewers_fit_one_line_at_the_minimum_column_width(self):
+    def test_seven_reviewers_fit_one_line_at_the_minimum_column_width_in_both_themes(self):
         if not shutil.which("agent-browser"):
             self.fail(MISSING)
         self.browse("set", "viewport", "1280", "800")
-        self.browse("open", self.serve())
-        rows = self.wait_for(round_chips("007-approve"), lambda rows: len(rows) == 1, "the round row of 007-approve")
-        self.assertEqual(rows[0], ["R1", [["gate", "PASS"], ["code", "PASS"], ["spec", "PASS"], ["adv", "PASS"],
-                                          ["mut", "PASS"], ["sec", "PASS"], ["ux", "PASS"], ["ui", "PASS"]]])
-
-        # The row's rendered width, its chips' tops, and its max-content width from a hidden clone in the same card.
+        url = self.serve()
+        # The row's rendered width, its chips' tops, and its max-content width from a hidden clone in the same card,
+        # once the bundled font has loaded.
         fit = ("(() => { const row = [...document.querySelectorAll('[data-job=\"007-approve\"] .round')]"
                ".find(r => r.querySelector('.r').textContent === 'R1');"
                " const clone = row.cloneNode(true);"
                " clone.style.cssText = 'position: absolute; visibility: hidden; width: max-content';"
                " row.parentNode.appendChild(clone);"
                " const needed = clone.getBoundingClientRect().width; clone.remove();"
-               " return JSON.stringify({width: row.getBoundingClientRect().width, needed,"
+               " return JSON.stringify({theme: document.documentElement.dataset.theme,"
+               " font: document.fonts.check('14px \"DM Sans\"'), width: row.getBoundingClientRect().width, needed,"
                " tops: [...row.querySelectorAll('.chip')].map(c => c.getBoundingClientRect().top)}); })()")
-        shown = self.page(fit)
-        self.assertEqual(len(shown["tops"]), 8)
-        self.assertEqual(len(set(shown["tops"])), 1, f"the chips wrap: {shown['tops']}")
-        self.assertLessEqual(shown["needed"], shown["width"] - 16,
-                             f"the row needs {shown['needed']}px of its {shown['width']}px, less than 16px spare")
+        for theme in ("dark", "light"):
+            with self.subTest(theme=theme):
+                self.browse("set", "media", theme)
+                self.browse("open", url)
+                rows = self.wait_for(round_chips("007-approve"), lambda rows: len(rows) == 1,
+                                     "the round row of 007-approve")
+                self.assertEqual(rows[0], ["R1", [["gate", "PASS"], ["code", "PASS"], ["spec", "PASS"], ["adv", "PASS"],
+                                                  ["mut", "PASS"], ["sec", "PASS"], ["ux", "PASS"], ["ui", "PASS"]]])
+                shown = self.wait_for(fit, lambda f: f["font"], "the bundled font")
+                self.assertEqual(shown["theme"], theme)
+                self.assertEqual(len(shown["tops"]), 8)
+                self.assertEqual(len(set(shown["tops"])), 1, f"the chips wrap: {shown['tops']}")
+                self.assertLessEqual(shown["needed"], shown["width"] - 16,
+                                     f"the row needs {shown['needed']}px of its {shown['width']}px, less than 16px spare")
 
         self.click('[data-job="007-approve"]')
         md_files = sum(1 for _ in (FIXTURES / "007-approve").rglob("*.md"))

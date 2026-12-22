@@ -246,7 +246,7 @@ class DashboardResolverRowTest(unittest.TestCase):
     def test_chips_stay_on_one_line_and_the_label_column_fits_res_10(self):
         chip = re.search(r"\n  \.chip \{(.*?)\}", self.src, re.S).group(1)
         self.assertIn("white-space: nowrap", chip)
-        self.assertRegex(self.src, r"\.round \.r \{[^}]*width: 38px; flex: none;")
+        self.assertRegex(self.src, r"\.round \.r \{[^}]*width: 40px; flex: none;")
 
     def test_reduced_motion_stops_the_flash(self):
         rule = re.search(r"@media \(prefers-reduced-motion: reduce\) \{(.*?)\}", self.src).group(1)
@@ -273,7 +273,7 @@ class DashboardChipsTest(unittest.TestCase):
 
 
 class DashboardColumnWidthTest(unittest.TestCase):
-    """Columns keep 360px above 640px; text pins, as the repo has no browser runner."""
+    """Columns keep 376px above 640px; text pins, as the repo has no browser runner."""
 
     def setUp(self):
         self.src = source()
@@ -282,11 +282,11 @@ class DashboardColumnWidthTest(unittest.TestCase):
     def rule(self, selector, src=None):
         return re.search(r"\n\s*" + re.escape(selector) + r" \{(.*?)\}", src or self.src, re.S).group(1)
 
-    def test_board_columns_keep_360px_and_scroll_sideways(self):
+    def test_board_columns_keep_376px_and_scroll_sideways(self):
         board = self.rule(".board")
-        self.assertIn("repeat(7, minmax(360px, 1fr))", board)
+        self.assertIn("repeat(7, minmax(376px, 1fr))", board)
         self.assertIn("overflow-x: auto", board)
-        self.assertIn("min-width: 360px", self.rule(".col"))
+        self.assertIn("min-width: 376px", self.rule(".col"))
 
     def test_the_four_column_wrap_is_gone(self):
         self.assertNotIn("max-width: 1100px", self.src)
@@ -294,9 +294,9 @@ class DashboardColumnWidthTest(unittest.TestCase):
     def test_phone_width_is_one_column_with_no_minimum_and_no_arrows(self):
         board = self.rule(".board", self.phone)
         self.assertIn("grid-template-columns: minmax(0, 1fr)", board)
-        self.assertNotIn("360px", board)
+        self.assertNotIn("376px", board)
         self.assertIn("min-width: 0", self.rule(".col, .card", self.phone))
-        self.assertIn("display: none", self.rule(".col-head::after", self.phone))
+        self.assertNotIn('content: "›"', self.src)
 
     def test_chips_grow_but_never_shrink_and_rows_wrap(self):
         chip = self.rule(".chip")
@@ -380,6 +380,35 @@ def colour_literals(css):
 
 def token_names(block):
     return {m for m in re.findall(r"(--[\w-]+):", block) if m != "--mono"}
+
+
+# A text size given in px, in a font-size, a font shorthand or a --text-* token, with the number it holds.
+FONT_SIZE_PX = re.compile(r"(?:font(?:-size)?|--text-[\w-]+)\s*:[^;{}]*?(?<![\w.-])(\d+(?:\.\d+)?)px")
+
+
+def small_font_sizes(css):
+    """Every text size in px under 11."""
+    return [float(n) for n in FONT_SIZE_PX.findall(re.sub(r"/\*.*?\*/", "", css, flags=re.S)) if float(n) < 11]
+
+
+class DashboardTypeTest(unittest.TestCase):
+    def setUp(self):
+        self.css = CSS.read_text()
+
+    def test_no_font_size_is_under_11px(self):
+        self.assertEqual([], small_font_sizes(self.css))
+
+    def test_the_font_size_scan_reports_a_10px_rule(self):
+        self.assertEqual([10.0], small_font_sizes(self.css + ".x { font-size: 10px; }\n"))
+        self.assertEqual([10.5], small_font_sizes(self.css + ".x { font: 600 10.5px/1.2 var(--mono); }\n"))
+        self.assertEqual([9.0], small_font_sizes(self.css.replace("--text-xs: 11px;", "--text-xs: 9px;")))
+
+    def test_the_font_is_loaded_once_from_the_bundled_file(self):
+        faces = re.findall(r"@font-face \{(.*?)\}", self.css, re.S)
+        self.assertEqual(1, len(faces))
+        src = re.search(r"src: ([^;]*);", faces[0]).group(1)
+        self.assertIn("dm-sans-latin.woff2", src)
+        self.assertNotIn("http", self.css)
 
 
 class DashboardThemeTest(unittest.TestCase):

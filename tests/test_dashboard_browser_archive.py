@@ -1,5 +1,5 @@
 """Open the real dashboard over the fixture jobs and archive and unarchive cards from the page: the buttons, the
-/archived-jobs view, the header link, the footer totals, a failed request and the archive's narrow layout."""
+/archived-jobs view, the view switch, the totals, a failed request and the archive's narrow layout."""
 
 import json
 import shutil
@@ -24,8 +24,11 @@ BUTTONS = ("JSON.stringify(Object.fromEntries([...document.querySelectorAll('[da
 DONE = ("JSON.stringify([...document.querySelectorAll('.col')].filter(c => c.querySelector('h2').textContent === 'Done')"
         ".flatMap(c => [...c.querySelectorAll('[data-job]')].map(j => j.dataset.job)))")
 TOTALS = "JSON.stringify(document.getElementById('totals').textContent)"
-LINK = ("JSON.stringify({text: document.getElementById('view-link').textContent,"
-        " href: document.getElementById('view-link').href, target: document.getElementById('view-link').target})")
+# The view switch: the archived count, each link's href, and the links marked as the view on screen.
+SWITCH = ("JSON.stringify({count: document.querySelector('#view-archive .count').textContent,"
+          " board: document.getElementById('view-board').href, archive: document.getElementById('view-archive').href,"
+          " current: [...document.querySelectorAll('.views a')].filter(a => a.getAttribute('aria-current') === 'page')"
+          ".map(a => a.id)})")
 OPEN = "JSON.stringify(document.body.classList.contains('open'))"
 STATUS = ("JSON.stringify({cls: document.getElementById('status').className,"
           " text: document.getElementById('status').textContent,"
@@ -40,12 +43,16 @@ LAYOUT = ("JSON.stringify({cards: [...document.querySelectorAll('[data-job]')].m
           " scroll: document.documentElement.scrollWidth <= window.innerWidth})")
 # The local date the page shows for the fixtures' ended time.
 FIXTURE_ENDED = "JSON.stringify(new Date('2026-01-01T01:00:00Z').toLocaleDateString())"
-# Whether each header item's text sits on one line (its text boxes share one top; the 7px status dot is left out),
-# and whether the page scrolls sideways.
-HEADER = ("JSON.stringify({items: ['view-link', 'repo', 'status'].map(id => { const r = document.createRange();"
-          " r.selectNodeContents(document.getElementById(id));"
-          " return [id, new Set([...r.getClientRects()].filter(b => b.height > 8).map(b => Math.round(b.top))).size === 1] }),"
-          " text: document.getElementById('view-link').textContent,"
+# Whether each header item's text sits on one line (the tops of its text nodes' boxes lie within 8px, less than a
+# line, as the switch's count is set in another font), and whether the page scrolls sideways.
+HEADER = ("JSON.stringify({items: ['views', 'repo', 'totals', 'status'].map(name => {"
+          " const walk = document.createTreeWalker(document.getElementById(name) || document.querySelector('.' + name),"
+          " NodeFilter.SHOW_TEXT); const tops = [];"
+          " while (walk.nextNode()) { const r = document.createRange(); r.selectNodeContents(walk.currentNode);"
+          " tops.push(...[...r.getClientRects()].filter(b => b.width > 0).map(b => b.top)) }"
+          " return [name, tops.length > 0 && Math.max(...tops) - Math.min(...tops) < 8] }),"
+          " count: document.querySelector('#view-archive .count').textContent,"
+          " totals: document.getElementById('totals').textContent,"
           " scroll: document.documentElement.scrollWidth <= window.innerWidth})")
 # The server runs bin/job with Python: this one refuses every request with a message that holds HTML.
 FAIL_JOB = "import sys\nsys.exit('job: <b>nope</b>')\n"
@@ -163,7 +170,7 @@ class DashboardArchiveBrowserTest(Env):
         after = self.wait_for(TOTALS, lambda t: t != before, "the totals to change")
         self.assertAlmostEqual(cost(before) - cost(after), 5.00, places=2)
         self.open_archive("010-merged")
-        self.wait_for(TOTALS, lambda t: t == "0 running · $5.00 API-equivalent · 1.2M tok", "the archive's totals")
+        self.wait_for(TOTALS, lambda t: t == "1 archived · $5.00 API-equivalent · 1.2M tok", "the archive's totals")
 
     def test_enter_archives_and_space_unarchives_and_neither_opens_the_drawer(self):
         self.serve()
@@ -211,17 +218,18 @@ class DashboardArchiveBrowserTest(Env):
         self.assertIn("010-merged", self.eval(CARDS))
         self.assertNotIn("archived", self.job_state("010-merged"))
 
-    def test_the_header_links_the_board_and_the_archive_with_the_archived_count(self):
+    def test_the_view_switch_links_both_views_counts_the_archive_and_marks_the_view_on_screen(self):
         self.serve()
         self.open_board()
-        self.wait_for(LINK, lambda l: l["text"] == "Archive (0)", "the link with no archived job")
+        switch = self.wait_for(SWITCH, lambda s: s["current"], "the switch to mark the board")
+        self.assertEqual((switch["count"], switch["current"]), ("0", ["view-board"]))
         self.archive("010-merged")
-        link = self.wait_for(LINK, lambda l: l["text"] == "Archive (1)", "the link with one archived job")
-        self.assertEqual((link["href"], link["target"]), (self.base + "/archived-jobs", ""))
-        self.browse("click", "#view-link")
+        switch = self.wait_for(SWITCH, lambda s: s["count"] == "1", "the count of one archived job")
+        self.assertEqual((switch["archive"], switch["current"]), (self.base + "/archived-jobs", ["view-board"]))
+        self.browse("click", "#view-archive")
         self.wait_for(CARDS, lambda c: c == ["010-merged"], "the archive's card")
-        link = self.wait_for(LINK, lambda l: l["text"] == "Board", "the link back to the board")
-        self.assertEqual(link["href"], self.page)
+        switch = self.wait_for(SWITCH, lambda s: s["current"] == ["view-archive"], "the switch to mark the archive")
+        self.assertEqual((switch["board"], switch["count"]), (self.page, "1"))
         self.assertTrue(self.page.endswith("/dashboard.html"), self.page)
 
     def test_the_archive_is_one_section_of_cards_with_their_end_date_and_the_drawer_opens_there(self):
@@ -322,11 +330,12 @@ class DashboardArchiveBrowserTest(Env):
             with self.subTest(width=width):
                 self.browse("set", "viewport", width, "800")
                 self.open_board()
-                header = self.wait_for(HEADER, lambda h: h["text"] == "Archive (0)", "the header link")
-                self.assertEqual(header["items"], [["view-link", True], ["repo", True], ["status", True]], header)
+                header = self.wait_for(HEADER, lambda h: "running" in h["totals"], "the board's totals")
+                self.assertEqual(header["items"], [["views", True], ["repo", True], ["totals", True], ["status", True]],
+                                 header)
                 self.assertTrue(header["scroll"], header)
 
-    def test_the_header_link_stays_on_one_line_beside_a_long_repo_name(self):
+    def test_the_view_switch_stays_on_one_line_beside_a_long_repo_name(self):
         config = self.repo / "factory" / "config.json"
         data = json.loads(config.read_text()) if config.exists() else {}
         data["name"] = "an-owner/" + "-".join(["a-very-long-repository-name"] * 4)
@@ -334,5 +343,5 @@ class DashboardArchiveBrowserTest(Env):
         self.serve()
         self.browse("set", "viewport", "800", "800")
         self.open_board()
-        header = self.wait_for(HEADER, lambda h: h["text"] == "Archive (0)", "the header link")
-        self.assertEqual(header["items"][0], ["view-link", True], header)
+        header = self.wait_for(HEADER, lambda h: "running" in h["totals"], "the board's totals")
+        self.assertEqual(header["items"][0], ["views", True], header)

@@ -1,4 +1,5 @@
-"""Open the real dashboard over the fixture jobs and check what it draws from board.json: badge colours and totals."""
+"""Open the real dashboard over the fixture jobs and check what it draws from board.json: badge colours, totals, the
+markers that tell each card state apart without colour, the bundled font, the icon buttons and the open card."""
 
 import json
 import shutil
@@ -21,9 +22,31 @@ BADGES = ("JSON.stringify(Object.fromEntries([...document.querySelectorAll('[dat
           ".flatMap(r => [...r.querySelectorAll('.chip')]).map(ch => [ch.textContent,"
           " ['PASS', 'bad', 'stage-run'].find(k => ch.classList.contains(k)) || ''])])))")
 TOTALS = "JSON.stringify(document.getElementById('totals').textContent)"
+CARDS = "JSON.stringify([...document.querySelectorAll('[data-job]')].map(c => c.dataset.job))"
 # Each card's meta spans as [text, title], keyed by job id.
 META = ("JSON.stringify(Object.fromEntries([...document.querySelectorAll('[data-job]')].map(c => [c.dataset.job,"
         " [...c.querySelectorAll('.meta > span')].map(s => [s.textContent, s.title])])))")
+# What tells a card's state apart without colour, keyed by job id: the pulse's role and name, the flag, the hint line,
+# the buttons' names, the title's line-through and the card's opacity.
+MARKERS = ("JSON.stringify(Object.fromEntries([...document.querySelectorAll('[data-job]')].map(c => [c.dataset.job, {"
+           " pulse: c.querySelector('.pulse') && [c.querySelector('.pulse').getAttribute('role'),"
+           " c.querySelector('.pulse').getAttribute('aria-label')],"
+           " flag: c.querySelector('.flag')?.textContent ?? null, hint: !!c.querySelector('.hint'),"
+           " buttons: [...c.querySelectorAll('button')].map(b => b.getAttribute('aria-label')),"
+           " strike: getComputedStyle(c.querySelector('.feature')).textDecorationLine,"
+           " opacity: getComputedStyle(c).opacity}])))")
+# Whether DM Sans is loaded, and the origin of every resource the page fetched.
+FONT = ("JSON.stringify({font: document.fonts.check('14px \"DM Sans\"'), page: location.origin,"
+        " resources: performance.getEntriesByType('resource').map(e => [new URL(e.name).origin, new URL(e.name).pathname])})")
+# Every icon button's name, title, whether it holds an svg, and its trimmed text.
+ICONS = ("JSON.stringify([...document.querySelectorAll('.icon-btn')].map(b => ({name: b.getAttribute('aria-label'),"
+         " title: b.title, svg: !!b.querySelector('svg'), text: b.textContent.trim(), close: b.matches('.close')})))")
+# The ids of the cards marked open, and the drawer's state.
+OPEN = ("JSON.stringify({cards: [...document.querySelectorAll('.card.open')].map(c => c.dataset.job),"
+        " state: document.querySelector('.drawer').dataset.state ?? null,"
+        " title: document.getElementById('d-title').textContent})")
+# The fixture card of each state.
+STATES = ("001-intake", "008-approved", "009-needs-human", "002-needs-info", "010-merged", "011-rejected")
 
 
 class DashboardBoardBrowserTest(Env):
@@ -46,17 +69,21 @@ class DashboardBoardBrowserTest(Env):
         self.assertEqual(res.returncode, 0, f"agent-browser {' '.join(args)} failed: {res.stdout}{res.stderr}")
         return res.stdout
 
+    def eval(self, js):
+        return json.loads(json.loads(self.browse("eval", js)))
+
     def wait_for(self, js, done, what):
         deadline = time.time() + 20
         while True:
-            value = json.loads(json.loads(self.browse("eval", js)))
+            value = self.eval(js)
             if done(value):
                 return value
             if time.time() > deadline:
                 self.fail(f"timed out waiting for {what}: {value}")
             time.sleep(0.2)
 
-    def open_board(self):
+    def open_board(self, system=None):
+        """Open the board, under the system theme `system` when one is given."""
         proc = subprocess.Popen([sys.executable, str(self.repo / "factory" / "bin" / "dashboard"), str(self.repo)],
                                 env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
@@ -67,6 +94,8 @@ class DashboardBoardBrowserTest(Env):
             proc.stderr.close()
 
         self.addCleanup(stop)
+        if system:
+            self.browse("set", "media", system)
         self.browse("open", proc.stdout.readline().strip())
 
     def test_builder_and_prose_badges_take_the_colour_of_their_state(self):
@@ -111,3 +140,54 @@ class DashboardBoardBrowserTest(Env):
         expected = f"{running} running · ${sum(j['cost'] for j in jobs):.2f} API-equivalent · 1.2M tok"
         self.open_board()
         self.wait_for(TOTALS, lambda t: t == expected, f"the totals line {expected!r}")
+
+    def test_each_card_state_has_markers_of_its_own_in_both_themes(self):
+        for system in ("dark", "light"):
+            with self.subTest(theme=system):
+                self.open_board(system)
+                markers = self.wait_for(MARKERS, lambda m: all(j in m for j in STATES), "the cards of every state")
+                self.assertEqual(markers["001-intake"]["pulse"], ["img", "running"])
+                self.assertEqual((markers["008-approved"]["flag"], markers["008-approved"]["hint"]), ("MERGE IT", True))
+                self.assertEqual((markers["009-needs-human"]["flag"], markers["009-needs-human"]["hint"]),
+                                 ("your call", True))
+                self.assertEqual(markers["002-needs-info"]["flag"], "asked author")
+                self.assertEqual(markers["010-merged"]["buttons"], ["Archive 010-merged"])
+                self.assertEqual(markers["010-merged"]["opacity"], "1")
+                self.assertEqual((markers["011-rejected"]["flag"], markers["011-rejected"]["strike"]),
+                                 ("rejected", "line-through"))
+                sets = {j: json.dumps({k: v for k, v in markers[j].items() if k != "opacity"}) for j in STATES}
+                self.assertEqual(len(set(sets.values())), len(STATES), sets)
+
+    def test_the_bundled_font_loads_and_every_resource_comes_from_the_page_s_own_server(self):
+        self.open_board()
+        self.wait_for(CARDS, lambda c: "010-merged" in c, "the board's cards")
+        shown = self.wait_for(FONT, lambda f: f["font"], "DM Sans to load")
+        self.assertIn([shown["page"], "/dashboard/dm-sans-latin.woff2"], shown["resources"])
+        self.assertEqual({origin for origin, _ in shown["resources"]}, {shown["page"]}, shown["resources"])
+
+    def test_every_icon_button_holds_an_svg_and_is_named_by_its_title(self):
+        self.open_board()
+        self.wait_for(CARDS, lambda c: "010-merged" in c, "the board's cards")
+        self.browse("click", "[data-job='010-merged'] .feature")
+        self.wait_for(OPEN, lambda o: o["title"] == "Fixture job merged", "the drawer of 010-merged")
+        buttons = self.eval(ICONS)
+        names = [b["name"] for b in buttons]
+        for name in ("Archive 010-merged", "Archive 011-rejected", "Close", "Switch to light theme"):
+            self.assertIn(name, names)
+        for button in buttons:
+            with self.subTest(name=button["name"]):
+                self.assertEqual(button["name"], button["title"])
+                self.assertTrue(button["svg"])
+        self.assertEqual([b["text"] for b in buttons if b["close"]], [""])
+
+    def test_the_card_the_drawer_shows_is_open_until_the_drawer_closes(self):
+        self.open_board()
+        self.wait_for(CARDS, lambda c: "008-approved" in c, "the board's cards")
+        self.browse("click", "[data-job='008-approved'] .feature")
+        shown = self.wait_for(OPEN, lambda o: o["cards"], "the card to be marked open")
+        self.assertEqual((shown["cards"], shown["state"]), (["008-approved"], "approved"))
+        self.write_job("097-new", stage="intake", cost_usd=0.1)
+        self.wait_for(CARDS, lambda c: "097-new" in c, "the board to redraw with a new card")
+        self.assertEqual(self.eval(OPEN)["cards"], ["008-approved"])
+        self.browse("press", "Escape")
+        self.assertEqual(self.eval(OPEN)["cards"], [])

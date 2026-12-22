@@ -16,11 +16,10 @@ function showError(text) {
   status.innerHTML = `<span class="dot"></span>${esc(text)}`
 }
 
-// The header's link to the other view, with the archived count on the board.
-function viewLink(board) {
-  const a = $('view-link')
-  a.href = ARCHIVE ? 'dashboard.html' : 'archived-jobs'
-  a.textContent = ARCHIVE ? 'Board' : `Archive (${board.archived})`
+// The view switch: the archived count on the Archive link, and the view on screen marked current.
+function viewSwitch(board) {
+  $('view-archive').querySelector('.count').textContent = board.archived
+  $(ARCHIVE ? 'view-archive' : 'view-board').setAttribute('aria-current', 'page')
 }
 
 // One board.json per poll; the next poll starts POLL_MS after this one ends, so two never overlap.
@@ -30,7 +29,7 @@ async function poll() {
     const board = JSON.parse(await fetchText(ARCHIVE ? 'board.json?view=archive' : 'board.json'))
     jobs = board.jobs
     $('repo').textContent = board.repo
-    viewLink(board)
+    viewSwitch(board)
     render(board, ARCHIVE)
     if (openJobId) await refreshDrawer()
     if (actError !== null) {
