@@ -557,3 +557,23 @@ adds token counts to the same loop.
   Python 3.10 to 3.12 `Path.is_file` raises when the folder denies a stat. The code review's three points this
   round are the trade-offs already written above: nested reminders, any `isMeta` line in the fallback, and
   the first user line as the prompt.
+
+## 2026-12-22: Step 7, tokens next to cost (#430)
+
+- **Counts:** `cost.py`'s `cost_usd` becomes `cost_and_tokens`, which returns the cost and four token counts from
+  the same loop: `input`, `output`, `cache_write` (the 5-minute and the hour writes together) and `cache_read`.
+  They come from the replies the cost already prices, each message id once. `sync` writes them to `job.json` as
+  `tokens`, four zeros for a job with no transcript.
+- **Board:** each card carries `tokens`, `None` for a job without them, and `board.json` carries their sum as a
+  top-level `tokens` int. A value that is not four whole counts of 0 or more is a problem line with no card, the
+  way a bad `cost_usd` is.
+- **Page:** the card adds one span after the cost, `870 tok`, `12.3k tok` or `1.2M tok`, with the four counts in
+  its title. The footer ends with the board's total. A job without `tokens` shows no figure.
+- **Tests:** `TranscriptEnv` moves to `tests/transcript_env.py`. A new `tests/test_cmd_sync.py` runs `job sync` on
+  a transcript with a repeated message id and an hour write, and pins both the counts and the cost. Board tests
+  cover the sum and a table of bad values, and a browser test reads `1.2M tok` and its title on the `010-merged`
+  fixture and the footer's total.
+- **Round-1 review:** each count must now be at most 2^53 - 1, the largest whole number the page reads exactly,
+  so a hand-edited `job.json` can't add up to a total that `board.json` would carry as a number the page reads as
+  Infinity. New tests cover that cap, `{}`, `0`, `""` and `false` as bad values, and the figure at 0, 999, 1,000,
+  999,949 and 999,950 tokens.

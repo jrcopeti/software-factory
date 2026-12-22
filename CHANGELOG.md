@@ -78,6 +78,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Added
 
+- Each job records the tokens its agents used, as `tokens` in `job.json`. The dashboard shows them as a compact
+  figure after the cost on the card, with the input, output, cache write and cache read counts in its tooltip, and
+  as a total in the footer. Jobs that finished before this change have no `tokens` and show no figure
+  ([#470](https://github.com/jrcopeti/software-factory/pull/470)).
 - `job archive` marks merged or rejected jobs as archived: the named jobs, every finished job with `--all`, or
   those that ended more than a number of days ago with `--older-than <days>`. `job unarchive` undoes it. Each change
   is logged in the job's `events.jsonl` ([#439](https://github.com/jrcopeti/software-factory/pull/439)).
@@ -118,6 +122,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The mutant and adversarial reviewers keep their helper files in their own scratch worktree's git folder, so two
+  reviewers running at once can't overwrite each other's files
+  ([#469](https://github.com/jrcopeti/software-factory/pull/469)).
 - The `add-step` and `plan-epic` skills dry-run `sync-issues.py` before they open the plan PR, so a row the script
   would refuse is fixed before the merge. They open the PR without asking, take the owner's word that it is merged,
   and then file the issues with `--yes` as soon as a second dry run matches the first, with no approval in between
