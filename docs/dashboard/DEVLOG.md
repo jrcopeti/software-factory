@@ -594,3 +594,7 @@ The new tests in `tests/test_cmd_corrupt_job.py` cover `{}` under `job queue`, `
 `job archive --all`, each naming all ten keys in order, a text `round`, an `issue` of `true`, a `cost_usd`
 of `false`, a job without `pr`, an `id` naming another folder, and a job with null `pr` and `ended` and an
 extra key that still loads. Each refusal test fails on `main`.
+
+- **Round-1 review:** the tests now check the word after each key (`pr missing`, `round wrong type`,
+  `id not the folder name`), not only its name, and a new test shows that a whole-number `cost_usd` still
+  loads.
