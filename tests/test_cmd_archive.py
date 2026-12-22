@@ -14,7 +14,7 @@ def days_ago(days):
     return (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-class ArchiveTest(Env):
+class ArchiveEnv(Env):
 
     def finished(self, job_id, issue=1, stage="merged", ended=ENDED, **fields):
         return self.write_job(job_id, issue=issue, stage=stage, round=1, ended=ended, **fields)
@@ -37,6 +37,9 @@ class ArchiveTest(Env):
         state = self.job_state(job_id)
         self.assertRegex(state["archived"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertEqual(self.events(job_id)[-1], {"at": state["archived"], "kind": "archive"})
+
+
+class ArchiveTest(ArchiveEnv):
 
     def test_archive_a_job_by_id(self):
         self.finished(A)
@@ -183,7 +186,7 @@ class ArchiveTest(Env):
         state = self.job_state(A)
         self.assertNotIn("archived", state)
         del archived["archived"]
-        self.assertEqual(state, archived)
+        self.assertEqual(state, {**archived, "kept": True})
         archive, unarchive = self.events(A)
         self.assertEqual(archive["kind"], "archive")
         self.assertEqual(unarchive["kind"], "unarchive")
@@ -220,8 +223,132 @@ class ArchiveTest(Env):
     def test_usage_lists_the_commands(self):
         usage = "\n".join(self.ok("--help"))
         for line in ("job archive <job>...", "job archive --all", "job archive --older-than <days>",
-                     "job unarchive <job>..."):
+                     "job archive --auto", "job unarchive <job>..."):
             self.assertIn(line, usage)
+
+    def test_unarchive_marks_the_job_kept(self):
+        self.finished(A)
+        self.ok("archive", A)
+        self.ok("unarchive", A)
+        self.assertIs(self.job_state(A)["kept"], True)
+
+    def test_every_manual_archive_removes_kept(self):
+        for args in (["archive", A], ["archive", "--all"], ["archive", "--older-than", "1"]):
+            with self.subTest(args=args):
+                self.finished(A, ended=days_ago(10), kept=True)
+                self.assertEqual(self.ok(*args), [f"{A}: archived", "1 job archived"])
+                self.assert_archived(A)
+                self.assertNotIn("kept", self.job_state(A))
+
+    def test_skipping_a_kept_job_leaves_kept(self):
+        self.finished(A, kept=True)
+        before = self.job_bytes(A)
+        self.assertEqual(self.ok("unarchive", A), [f"{A} is already not archived: skipped", "0 jobs unarchived"])
+        self.assertEqual(self.job_bytes(A), before)
+
+
+class ArchiveAutoTest(ArchiveEnv):
+
+    def auto_days(self, days):
+        self.set_config(dashboard={"pr_state_cache_seconds": 60, "archive_after_days": days})
+
+    def test_a_missing_key_or_zero_archives_nothing_and_prints_nothing(self):
+        for dashboard in ({"pr_state_cache_seconds": 60}, {"pr_state_cache_seconds": 60, "archive_after_days": 0},
+                          None):
+            with self.subTest(dashboard=dashboard):
+                self.set_config(dashboard=dashboard)
+                self.finished(A, ended=days_ago(400))
+                before = self.job_bytes(A)
+                self.assertEqual(self.ok("archive", "--auto"), [])
+                self.assertEqual(self.job_bytes(A), before)
+                self.assertEqual(self.events(A), [])
+
+    def test_archives_only_jobs_ended_before_the_limit(self):
+        self.auto_days(7)
+        self.finished(A, issue=1, ended=days_ago(8))
+        self.finished(B, issue=2, ended=days_ago(6))
+        before = self.job_bytes(B)
+        self.assertEqual(self.ok("archive", "--auto"), ["1 job archived"])
+        self.assert_archived(A)
+        self.assertEqual(self.job_bytes(B), before)
+        self.assertEqual(self.events(B), [])
+
+    def test_prints_the_count_when_nothing_is_old_enough(self):
+        self.auto_days(7)
+        self.finished(A, ended=days_ago(6))
+        self.assertEqual(self.ok("archive", "--auto"), ["0 jobs archived"])
+
+    def test_archives_several_jobs_with_one_count_line(self):
+        self.auto_days(7)
+        self.finished(A, issue=1, ended=days_ago(8))
+        self.finished(B, issue=2, stage="rejected", ended=days_ago(30))
+        self.assertEqual(self.ok("archive", "--auto"), ["2 jobs archived"])
+        self.assert_archived(A)
+        self.assert_archived(B)
+
+    def test_a_rejected_job_older_than_the_limit_is_archived(self):
+        self.auto_days(7)
+        self.finished(A, stage="rejected", ended=days_ago(8))
+        self.assertEqual(self.ok("archive", "--auto"), ["1 job archived"])
+        self.assert_archived(A)
+
+    def test_a_kept_job_is_left(self):
+        self.auto_days(7)
+        self.finished(A, ended=days_ago(30), kept=True)
+        before = self.job_bytes(A)
+        self.assertEqual(self.ok("archive", "--auto"), ["0 jobs archived"])
+        self.assertEqual(self.job_bytes(A), before)
+
+    def test_an_unfinished_job_is_left(self):
+        self.auto_days(7)
+        self.write_job(A, stage="review", round=1, ended=days_ago(30))
+        before = self.job_bytes(A)
+        self.assertEqual(self.ok("archive", "--auto"), ["0 jobs archived"])
+        self.assertEqual(self.job_bytes(A), before)
+        self.assertEqual(self.events(A), [])
+
+    def test_an_archived_job_or_one_without_an_ended_time_is_left(self):
+        self.auto_days(7)
+        self.finished(A, issue=1, ended=days_ago(30), archived="2026-02-01T00:00:00Z")
+        self.finished(B, issue=2, ended=None)
+        self.finished(C, issue=3, ended="garbage")
+        before = {j: self.job_bytes(j) for j in (A, B, C)}
+        self.assertEqual(self.ok("archive", "--auto"), ["0 jobs archived"])
+        self.assertEqual({j: self.job_bytes(j) for j in (A, B, C)}, before)
+
+    def test_an_unarchived_job_stays_out_of_auto(self):
+        self.auto_days(7)
+        self.finished(A, ended=days_ago(30))
+        self.assertEqual(self.ok("archive", "--auto"), ["1 job archived"])
+        self.ok("unarchive", A)
+        self.assertEqual(self.ok("archive", "--auto"), ["0 jobs archived"])
+        state = self.job_state(A)
+        self.assertIs(state["kept"], True)
+        self.assertNotIn("archived", state)
+        self.assertEqual([e["kind"] for e in self.events(A)], ["archive", "unarchive"])
+
+    def test_a_bad_value_is_refused(self):
+        self.finished(A, issue=1, ended=days_ago(30))
+        self.write_job(B, issue=2, stage="review", round=1)
+        before = {j: self.job_bytes(j) for j in (A, B)}
+        for value in (True, False, -1, "7", 1.5, 7.0, None, [7]):
+            with self.subTest(value=value):
+                self.auto_days(value)
+                err = self.refused("archive", "--auto")
+                self.assertIn("dashboard.archive_after_days", err)
+                self.assertIn("a whole number of days, 0 or more (0 turns auto-archive off), in factory/config.json",
+                              err)
+                self.assertEqual({j: self.job_bytes(j) for j in (A, B)}, before)
+                self.assertEqual(self.events(A), [])
+
+    def test_auto_takes_no_other_argument(self):
+        self.auto_days(7)
+        self.finished(A, ended=days_ago(30))
+        before = self.job_bytes(A)
+        for args in (["archive", "--auto", A], ["archive", "--auto", "--all"], ["unarchive", "--auto"]):
+            with self.subTest(args=args):
+                self.assertIn("bad arguments", self.refused(*args))
+                self.assertEqual(self.job_bytes(A), before)
 
 
 if __name__ == "__main__":

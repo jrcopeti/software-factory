@@ -33,6 +33,18 @@ class QueueNoMergeTest(Env):
         self.assert_no_merge_call()
 
 
+class QueueNoArchiveTest(Env):
+    def test_queue_archives_nothing(self):
+        self.set_config(dashboard={"pr_state_cache_seconds": 60, "archive_after_days": 1})
+        self.add_issue(1, "Add dark mode to the app")
+        self.write_job("001-a", issue=1, stage="merged", round=1, ended="2020-01-01T00:00:00Z")
+        before = self.job_bytes("001-a")
+        res = self.job("queue")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_bytes("001-a"), before)
+        self.assertFalse((self.job_dir("001-a") / "events.jsonl").exists())
+
+
 class QueueHoldNoteTest(Env):
     def rows(self):
         res = self.job("queue")

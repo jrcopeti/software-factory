@@ -325,11 +325,12 @@ def cmd_summary(args):
     print(f"total ${sum(j['cost_usd'] for j in jobs):.2f} (API-equivalent, factory agents only)")
 
 
-def _set_all(jobs, archived):
+def _set_all(jobs, archived, each=True):
     verb = "archived" if archived else "unarchived"
     for j in jobs:
         set_archived(j, archived)
-        print(f"{j['id']}: {verb}")
+        if each:
+            print(f"{j['id']}: {verb}")
     print(f"{len(jobs)} job{'' if len(jobs) == 1 else 's'} {verb}")
 
 
@@ -361,9 +362,30 @@ def cmd_archive_all(days=None):
     days × 24 hours ago. A job whose ended is missing or doesn't parse is left alone."""
     require(days is None or (days.isascii() and days.isdigit()),
             f"--older-than {days!r}: expected a whole number of days, 0 or more")
-    jobs = [j for j in all_jobs() if j["stage"] in TERMINAL and "archived" not in j]
-    if days is not None:
+    if days is None:
+        jobs = _archivable()
+    else:
         days = days.lstrip("0") or "0"
         # A count of 13 digits or more is older than any date, and int() refuses one of 4300 digits or more.
-        jobs = [j for j in jobs if len(days) <= 12 and _ended_before(j, int(days) * 86400)]
+        jobs = _archivable(int(days)) if len(days) <= 12 else []
     _set_all(jobs, True)
+
+
+def _archivable(days=None, skip_kept=False):
+    """The merged or rejected jobs not archived yet, without a kept job when skip_kept, and with days, only those
+    that ended more than days × 24 hours ago."""
+    jobs = [j for j in all_jobs() if j["stage"] in TERMINAL and "archived" not in j
+            and not (skip_kept and j.get("kept") is True)]
+    return jobs if days is None else [j for j in jobs if _ended_before(j, days * 86400)]
+
+
+def cmd_archive_auto():
+    """Archive the merged or rejected jobs, not kept, that ended more than dashboard.archive_after_days days ago,
+    and print only the count. A missing key or 0 does nothing, and any value but a whole number is refused."""
+    dash = CONFIG.get("dashboard")
+    days = dash.get("archive_after_days", 0) if isinstance(dash, dict) else 0
+    require(isinstance(days, int) and not isinstance(days, bool) and days >= 0,
+            f"dashboard.archive_after_days is {days!r}: set dashboard.archive_after_days to a whole number "
+            "of days, 0 or more (0 turns auto-archive off), in factory/config.json")
+    if days:
+        _set_all(_archivable(days, skip_kept=True), True, each=False)

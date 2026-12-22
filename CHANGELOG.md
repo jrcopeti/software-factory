@@ -78,6 +78,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Added
 
+- `job archive --auto` archives the merged and rejected jobs that ended more than `dashboard.archive_after_days`
+  days ago, and `/factory run` runs it once at the start of each run. It is off when the key is missing or `0`.
+  `templates/config.json` ships `7`. `job unarchive` now marks a job as kept, so `--auto` leaves it on the board
+  ([#474](https://github.com/jrcopeti/software-factory/pull/474)).
 - Each job records the tokens its agents used, as `tokens` in `job.json`. The dashboard shows them as a compact
   figure after the cost on the card, with the input, output, cache write and cache read counts in its tooltip, and
   as a total in the footer. Jobs that finished before this change have no `tokens` and show no figure

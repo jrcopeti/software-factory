@@ -577,3 +577,21 @@ adds token counts to the same loop.
   so a hand-edited `job.json` can't add up to a total that `board.json` would carry as a number the page reads as
   Infinity. New tests cover that cap, `{}`, `0`, `""` and `false` as bad values, and the figure at 0, 999, 1,000,
   999,949 and 999,950 tokens.
+
+## 2026-12-22: Step 9, the factory archives old jobs by itself (#474)
+
+- **Command:** `job archive --auto` reads `dashboard.archive_after_days`. With the key missing or `0` it changes
+  nothing and prints nothing. With a whole number above 0 it archives the merged and rejected jobs that ended more
+  than that many days ago, through `set_archived`, and prints only the count line. Any other value is refused with
+  the preflight fix. It shares the stage, `archived` and days filter with `--all` and `--older-than`.
+- **Kept:** `job unarchive` sets `kept: true` in the same save that removes `archived`, and every archive removes
+  it. `--auto` skips a kept job, so a job the owner brings back stays on the board.
+- **Preflight:** a new check after `pr_state_cache_seconds` fails on a value that isn't a whole number from 0 up.
+- **Skill:** `/factory run` starts with `job archive --auto`, once, before its first `job queue`, and stops on a
+  failure. `/factory run <n>`, resuming and `/factory <anything>` don't run it. `job queue` is unchanged.
+- **Tests:** `tests/test_cmd_archive.py` covers the missing key, `0`, the 7-day limit, rejected, kept, unfinished,
+  the unarchive round trip, `kept` cleared by the other archives, and bad values. `tests/test_cmd_queue.py` shows
+  `job queue` archives nothing, `tests/test_preflight.py` covers the new check and `tests/test_skill_factory.py`
+  the new step.
+- **Needs the owner:** `templates/config.json` ships `7`, but `factory/config.json` is protected, so the owner adds
+  `archive_after_days` to its `dashboard` block to turn auto-archive on in this repo.
