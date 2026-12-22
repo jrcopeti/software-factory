@@ -354,10 +354,12 @@ class ScratchLeftoverTest(unittest.TestCase):
                 work = section(path.read_text(), "## Where you work")
                 add = work.index(f"git worktree add --detach .worktrees/<job-id>-{lens} <branch>")
                 before = work[:add]
+                link = before.find(f"if [ -L .worktrees/<job-id>-{lens} ]; then rm .worktrees/<job-id>-{lens}; else")
                 remove = before.find(f"git worktree remove --force .worktrees/<job-id>-{lens}")
                 delete = before.find(f"rm -rf .worktrees/<job-id>-{lens}")
                 prune = before.find("git worktree prune")
-                self.assertGreaterEqual(remove, 0)
+                self.assertGreaterEqual(link, 0)
+                self.assertLess(link, remove)
                 self.assertLess(remove, delete)
                 self.assertLess(delete, prune)
                 self.assertIn("a rerun after a crash starts clean", flat(before))
