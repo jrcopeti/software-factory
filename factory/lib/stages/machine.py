@@ -93,16 +93,17 @@ def advance(job, stage, why=None):
 
 
 def remove_scratch(job):
-    """Remove the job's scratch worktrees by exact path, then prune. A failure here never fails the move."""
+    """Remove the job's scratch worktrees by exact path, then prune. A failure here never fails the move.
+    A symlink is unlinked without git, which would follow it and remove the worktree it points to."""
     for suffix in SCRATCH_SUFFIXES:
         path = REPO / ".worktrees" / f"{job['id']}{suffix}"
-        if path.exists() or path.is_symlink():
-            run(["git", "worktree", "remove", "--force", str(path)], check=False)
         try:
             if path.is_symlink():
                 path.unlink()
             elif path.exists():
-                shutil.rmtree(path)
+                run(["git", "worktree", "remove", "--force", str(path)], check=False)
+                if path.exists():
+                    shutil.rmtree(path)
         except OSError:
             pass
     run(["git", "worktree", "prune"], check=False)

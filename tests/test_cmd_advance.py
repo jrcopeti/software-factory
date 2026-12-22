@@ -1,5 +1,7 @@
 """Tests of the `job advance` command."""
 
+import json
+import shutil
 import unittest
 
 from tests.harness import Env
@@ -282,6 +284,48 @@ class ScratchCleanupTest(Env):
         self.assertEqual((hand / "notes.txt").read_text(), "mine\n")
         self.assertEqual((tracked / "work.txt").read_text(), "mine too\n")
         self.assertIn(str(tracked.resolve()), self.git("worktree", "list", "--porcelain"))
+
+    def test_symlink_is_unlinked_and_its_target_kept(self):
+        target = self.repo / ".worktrees" / f"{JOB}-manual-git"
+        self.git("worktree", "add", "-q", "--detach", target, "origin/main")
+        (target / "work.txt").write_text("mine\n")
+        link = self.repo / ".worktrees" / f"{JOB}-mutant"
+        link.symlink_to(target)
+        self.end("merged")
+        self.assertFalse(link.is_symlink())
+        self.assertEqual((target / "work.txt").read_text(), "mine\n")
+        self.assertIn(str(target.resolve()), self.git("worktree", "list", "--porcelain"))
+
+    def test_stale_scratch_entry_is_pruned(self):
+        path = self.scratch("mutant")
+        shutil.rmtree(path)
+        self.assertIn(path.name, self.git("worktree", "list", "--porcelain"))
+        self.end("merged")
+        self.assert_gone(path)
+
+    def test_a_failed_delete_does_not_block_the_move(self):
+        locked = self.repo / ".worktrees" / f"{JOB}-mutant" / "locked"
+        locked.mkdir(parents=True)
+        (locked / "stuck.txt").write_text("stuck\n")
+        locked.chmod(0o500)
+        self.addCleanup(locked.chmod, 0o700)
+        self.end("merged")
+        self.assertTrue((locked / "stuck.txt").exists())
+        events = (self.job_dir(JOB) / "events.jsonl").read_text().splitlines()
+        self.assertEqual(json.loads(events[-1])["to"], "merged")
+
+    def test_a_non_terminal_move_keeps_the_scratch_worktrees(self):
+        self.add_issue(1, "Add dark mode to the app")
+        self.write_job(stage="approved", pr=5, branch=BRANCH)
+        self.set_pr(5, "CLOSED")
+        paths = self.scratch("mutant"), self.scratch("adversarial")
+        res = self.job("advance", JOB, "needs-human")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        listed = self.git("worktree", "list", "--porcelain")
+        for path in paths:
+            self.assertTrue(path.is_dir(), path)
+            self.assertIn(path.name, listed)
 
 
 if __name__ == "__main__":
