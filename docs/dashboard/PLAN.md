@@ -77,6 +77,11 @@ empties the Done column, `factory/bin/dashboard` holds no function but `main`, a
 - **The design is decided in the owner's session.** The builder has no Skill tool, so it can't run a
   design skill. Step 12 is done by hand with the `ui-ux-pro-max` skill and produces
   `docs/dashboard/DESIGN.md` and a static mockup. Steps 13 and 14 build what those two files say.
+- **The look is in `DESIGN.md` and `mockup.html`,** agreed in step 12: charcoal in dark and warm
+  stone in light, DM Sans bundled as a file, a gradient border per card state, today's tinted chips,
+  columns as trays, and a Board and Archive switch in the top bar. The drawer keeps its shape and
+  takes the new styles. Step 14 copies the font from `docs/dashboard/fonts/` into `factory/dashboard/`, with no
+  subfolder, and adds it to `manifest.json`.
 - **Light mode follows the system,** with a toggle in the header that the browser remembers.
 - **The redesign is last,** so the PR status chip, the token figure and the archive are styled once.
 - **Each step runs alone, in order.** Every step changes the same few files.

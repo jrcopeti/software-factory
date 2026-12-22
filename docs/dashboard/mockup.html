@@ -1,0 +1,934 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Software Factory dashboard: design mockup</title>
+<style>
+:root {
+  --sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-chip: 6px;
+  --radius-card: 14px;
+  --radius-panel: 18px;
+  --radius-pill: 999px;
+  --tint: 15%;
+}
+.theme-dark {
+  --bg: #141414;
+  --panel: #1b1b1b;
+  --card: #232323;
+  --card-hover: #2b2b2b;
+  --line: #363636;
+  --text: #f3f2ee;
+  --muted: #b0afa9;
+  --faint: #989791;
+  --active: #74b4ff;
+  --pass: #63dd8d;
+  --changes: #ffb05c;
+  --human: #ff8088;
+  --info: #ecd35a;
+  --merged: #cdaeff;
+  --btn: #f3f2ee;
+  --btn-text: #141414;
+  --grad-live-1: #22d3ee;
+  --grad-live-2: #4f8dff;
+  --grad-live-3: #8b6cff;
+  --grad-approved-1: #19d3a2;
+  --grad-approved-2: #4ade80;
+  --grad-approved-3: #c6f04d;
+  --grad-human-1: #ff3d6e;
+  --grad-human-2: #ff5fa2;
+  --grad-human-3: #ff9a4d;
+  --grad-info-1: #fff06a;
+  --grad-info-2: #ffc53d;
+  --grad-info-3: #ff8a3d;
+  --glow: 55%;
+  --scrim: rgba(0, 0, 0, .6);
+}
+.theme-light {
+  --bg: #e8e6df;
+  --panel: #f0eee8;
+  --card: #faf9f5;
+  --card-hover: #f3f1ea;
+  --line: #d2cfc4;
+  --text: #16150f;
+  --muted: #504e45;
+  --faint: #605e54;
+  --active: #1c4fb8;
+  --pass: #2c6410;
+  --changes: #9a4208;
+  --human: #ad221b;
+  --info: #665300;
+  --merged: #6236bd;
+  --btn: #16150f;
+  --btn-text: #faf9f5;
+  --grad-live-1: #0ea5e9;
+  --grad-live-2: #3b6cf6;
+  --grad-live-3: #8b5cf6;
+  --grad-approved-1: #0fa878;
+  --grad-approved-2: #4fbf26;
+  --grad-approved-3: #a6d61c;
+  --grad-human-1: #e5334b;
+  --grad-human-2: #ec4899;
+  --grad-human-3: #f97316;
+  --grad-info-1: #d9a700;
+  --grad-info-2: #f0b000;
+  --grad-info-3: #f2762e;
+  --glow: 35%;
+  --scrim: rgba(22, 21, 15, .35);
+}
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/dm-sans-latin.woff2") format("woff2"); }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: #8b8a85; font: var(--text-md)/1.5 var(--sans); -webkit-font-smoothing: antialiased; padding: var(--space-6); }
+.note { max-width: 900px; margin: 0 auto var(--space-6); padding: var(--space-4) var(--space-5); border-radius: var(--radius-panel); background: #faf9f5; color: #16150f; }
+.note h1 { margin: 0 0 var(--space-1); font-size: var(--text-xl); letter-spacing: -.02em; }
+.note p { margin: 0; }
+.theme { background: var(--bg); color: var(--text); border-radius: var(--radius-panel); padding: var(--space-5); margin-bottom: var(--space-6); }
+.theme > h2 { margin: 0 0 var(--space-4); font-size: var(--text-xl); font-weight: 600; letter-spacing: -.02em; }
+.screen-title { margin: var(--space-6) 0 var(--space-2); font: 600 var(--text-xs) var(--sans); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.screen { border: 1px solid var(--line); border-radius: var(--radius-panel); overflow: hidden; background: var(--bg); }
+button { font: inherit; color: inherit; }
+
+/* Header */
+header { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; padding: var(--space-3) var(--space-5); }
+.brand { display: flex; align-items: center; gap: var(--space-3); }
+.logo { height: 40px; width: auto; display: block; mix-blend-mode: lighten; }
+.theme-light .logo { filter: invert(1); mix-blend-mode: multiply; }
+.version { font: var(--text-xs) var(--mono); color: var(--muted); }
+.views { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--panel); }
+.views a { padding: 5px 14px; border-radius: var(--radius-pill); font-size: var(--text-sm); font-weight: 500; color: var(--muted); text-decoration: none; }
+.views a[aria-current] { background: var(--btn); color: var(--btn-text); }
+.views .count { font: 500 var(--text-xs) var(--mono); margin-left: 2px; }
+.grow { flex: 1; }
+.totals, .status { font: var(--text-sm) var(--mono); color: var(--muted); white-space: nowrap; }
+.status .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--pass); margin-right: 6px; vertical-align: 1px; }
+.status.error { color: var(--human); }
+.status.error .dot { background: var(--human); border-radius: 1px; }
+.banner { margin: 0 var(--space-5) var(--space-3); padding: 10px 14px; border: 1px solid var(--human); border-radius: var(--radius-card); color: var(--human); font: var(--text-sm) var(--mono); }
+footer { padding: 0 var(--space-5) var(--space-4); font: var(--text-xs) var(--mono); color: var(--faint); display: flex; gap: var(--space-5); flex-wrap: wrap; }
+
+/* Icon button */
+.icon-btn { width: 32px; height: 32px; display: inline-grid; place-items: center; flex: none; padding: 0; background: none; border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--muted); cursor: pointer; }
+.icon-btn:hover { color: var(--text); border-color: var(--muted); background: var(--card-hover); }
+.icon-btn:focus-visible, .card:focus-visible, .file:focus-visible, .views a:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+.icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Board */
+.board { display: grid; grid-template-columns: repeat(7, minmax(376px, 1fr)); gap: var(--space-3); padding: var(--space-2) var(--space-5) var(--space-5); align-items: start; overflow-x: auto; }
+.col { min-width: 376px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-panel); padding: var(--space-3) 10px 2px; }
+.col-head { display: flex; align-items: center; gap: var(--space-2); padding: 2px 4px 0; margin-bottom: 10px; }
+.col-head h3 { margin: 0; font-size: var(--text-md); font-weight: 600; letter-spacing: -.01em; }
+.col-head .who { font: var(--text-xs) var(--mono); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.col-head .count { margin-left: auto; font: 500 var(--text-xs) var(--mono); color: var(--muted); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 1px 8px; }
+.col.human h3 { color: var(--human); }
+.col.merged-col h3 { color: var(--merged); }
+.empty { color: var(--faint); font-size: var(--text-sm); padding: 2px 6px 12px; }
+
+/* Cards */
+.card { position: relative; display: block; width: 100%; text-align: left; cursor: pointer; color: inherit; background: var(--card); border: 1.5px solid var(--line); border-radius: var(--radius-card); padding: var(--space-3) 13px 11px; margin-bottom: 10px; transition: background .15s; }
+.card:hover, .card.open { background-color: var(--card-hover); }
+.card.open { border-color: var(--muted); }
+.card.live, .drawer.live { --g1: var(--grad-live-1); --g2: var(--grad-live-2); --g3: var(--grad-live-3); }
+.card.approved, .drawer.approved { --g1: var(--grad-approved-1); --g2: var(--grad-approved-2); --g3: var(--grad-approved-3); }
+.card.needs-human, .drawer.needs-human { --g1: var(--grad-human-1); --g2: var(--grad-human-2); --g3: var(--grad-human-3); }
+.card.needs-info, .drawer.needs-info { --g1: var(--grad-info-1); --g2: var(--grad-info-2); --g3: var(--grad-info-3); }
+.card.live, .card.needs-human, .card.approved, .card.needs-info {
+  --surface: var(--card);
+  border-color: transparent;
+  background:
+    radial-gradient(140% 90% at 0% 0%, color-mix(in srgb, var(--g1) 10%, transparent), transparent 55%) padding-box,
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(90deg, var(--g1), var(--g2) 50%, var(--g3)) border-box;
+}
+.card.needs-human, .card.approved, .card.needs-info { box-shadow: 0 10px 30px -18px color-mix(in srgb, var(--g2) var(--glow), transparent); }
+.card.live:hover, .card.needs-human:hover, .card.approved:hover, .card.needs-info:hover, .card.open { --surface: var(--card-hover); }
+.card.done .feature, .card.done .links a { color: var(--muted); }
+.card.rejected .feature { text-decoration: line-through; }
+.card-top { display: flex; align-items: center; gap: var(--space-2); margin-bottom: 5px; min-height: 28px; }
+.num { font: var(--text-sm) var(--mono); color: var(--muted); }
+.card-top .num { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pulse { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--active); box-shadow: 0 0 0 3px color-mix(in srgb, var(--active) 25%, transparent); animation: pulse 1.6s ease-in-out infinite; }
+.flag { margin-left: auto; font: 600 var(--text-xs) var(--sans); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; color: var(--human); padding: 2px 9px; border-radius: var(--radius-pill); background: color-mix(in srgb, currentColor var(--tint), var(--card)); }
+.flag.approved { color: var(--pass); }
+.flag.info { color: var(--info); }
+.flag.wait { color: var(--changes); }
+.card-top .icon-btn { width: 28px; height: 28px; margin-left: auto; }
+.card-top .flag + .icon-btn { margin-left: 0; }
+.feature { margin: 0 0 7px; font-size: var(--text-md); font-weight: 500; line-height: 1.35; letter-spacing: -.01em; }
+.links { display: flex; gap: 10px; align-items: center; font: var(--text-xs) var(--mono); }
+.links a { color: var(--active); text-decoration: none; }
+.links a:hover { text-decoration: underline; }
+.rounds { margin-top: 10px; display: grid; gap: 5px; }
+.round { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-width: 0; }
+.round .r { font: var(--text-xs) var(--mono); color: var(--faint); width: 40px; flex: none; }
+.meta { display: flex; gap: 10px; margin-top: 9px; font: var(--text-xs) var(--mono); color: var(--muted); }
+.meta .risk-high { color: var(--human); }
+.meta .risk-medium { color: var(--changes); }
+.hint { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font: var(--text-xs)/1.6 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+
+/* Chips */
+.chip { flex: 1 0 auto; text-align: center; font: var(--text-xs) var(--mono); padding: 2px 3px; border-radius: var(--radius-chip); border: 1px dashed var(--faint); color: var(--faint); white-space: nowrap; }
+.chip.gate { flex: 0 0 38px; }
+.chip.wait { animation: breathe 1.6s ease-in-out infinite; }
+.chip.PASS, .chip.CHANGES, .chip.FAIL, .chip.merged { border: 1px solid transparent; background: color-mix(in srgb, currentColor var(--tint), var(--card)); }
+.chip.PASS { color: var(--pass); }
+.chip.CHANGES { color: var(--changes); }
+.chip.FAIL { color: var(--human); }
+.chip.merged { color: var(--merged); }
+.chip.bad { border: 1px solid var(--human); color: var(--human); }
+.chip.stage-run, .chip.resolver-run { border: 1px solid var(--active); color: var(--active); animation: pulse 1.6s ease-in-out infinite; }
+.round.res .chip { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-transform: lowercase; }
+.chip.pr-status { flex: none; padding: 2px 9px; border-radius: var(--radius-pill); }
+.chip.pr-status:not(.PASS):not(.FAIL):not(.merged) { border: 1px solid var(--line); color: var(--muted); }
+
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .pulse, .chip.wait, .chip.stage-run, .chip.resolver-run { animation: none; } .card { transition: none; } }
+
+/* Drawer: slides over the board, as today */
+.overlay { position: relative; min-height: 760px; }
+.scrim { position: absolute; inset: 0; background: var(--scrim); }
+.drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(920px, 100%); background: var(--panel); border-left: 1px solid var(--line); display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.drawer::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--line); }
+.drawer.live, .drawer.approved, .drawer.needs-human, .drawer.needs-info { background: radial-gradient(90% 220px at 0% 0%, color-mix(in srgb, var(--g1) 8%, transparent), transparent 60%), var(--panel); }
+.drawer.live::before, .drawer.approved::before, .drawer.needs-human::before, .drawer.needs-info::before { background: linear-gradient(90deg, var(--g1), var(--g2) 50%, var(--g3)); }
+.d-head { padding: var(--space-5) var(--space-6) var(--space-4); border-bottom: 1px solid var(--line); position: relative; }
+.d-head .num { margin-right: 48px; }
+.d-head .close { position: absolute; top: var(--space-4); right: var(--space-4); }
+.d-head h3 { margin: 6px 48px 4px 0; font-size: var(--text-lg); font-weight: 600; letter-spacing: -.01em; line-height: 1.3; }
+.d-head .links { margin-top: var(--space-2); }
+.d-body { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 0; }
+.files { border-right: 1px solid var(--line); padding: var(--space-3) var(--space-2); overflow-y: auto; }
+.files .group { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: var(--space-3) 10px 4px; }
+.files .group:first-child { margin-top: 0; }
+.file { display: flex; align-items: center; gap: var(--space-2); width: 100%; text-align: left; background: none; border: 0; border-radius: var(--radius-pill); padding: 5px 10px; cursor: pointer; font: var(--text-sm) var(--mono); color: var(--muted); }
+.file:hover { background: var(--card-hover); color: var(--text); }
+.file.on { background: var(--btn); color: var(--btn-text); }
+.file .rn { display: none; }
+.file .v { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--faint); flex: none; }
+.file .v.good { background: var(--pass); border-color: var(--pass); }
+.file .v.warn { background: var(--changes); border-color: var(--changes); border-radius: 0; }
+.file .v.stop { background: var(--human); border-color: var(--human); border-radius: 0; transform: rotate(45deg); }
+.file.on .v { background: currentColor; border-color: currentColor; }
+.doc { overflow-y: auto; padding: var(--space-5) var(--space-6) var(--space-8); min-width: 0; }
+.md { max-width: 680px; line-height: 1.65; }
+.md h1, .md h2, .md h3 { line-height: 1.3; margin: 1.4em 0 .4em; letter-spacing: -.01em; }
+.md h1 { font-size: var(--text-xl); } .md h2 { font-size: var(--text-lg); } .md h3 { font-size: var(--text-md); color: var(--muted); }
+.md p, .md ul, .md pre, .md table { margin: 0 0 .9em; }
+.md ul { padding-left: 1.3em; }
+.md code { font: var(--text-sm) var(--mono); background: var(--card); padding: 1px 5px; border-radius: var(--radius-chip); }
+.md pre { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 12px 14px; overflow-x: auto; }
+.md pre code { background: none; padding: 0; }
+.md a { color: var(--active); }
+.md table { border-collapse: collapse; font-size: var(--text-sm); }
+.md th, .md td { border: 1px solid var(--line); padding: 5px 9px; text-align: left; }
+.verdict { display: inline-block; font: 600 var(--text-sm) var(--mono); padding: 4px 11px; border-radius: var(--radius-pill); margin-bottom: var(--space-3); background: color-mix(in srgb, currentColor var(--tint), var(--panel)); }
+.verdict.good { color: var(--pass); } .verdict.warn { color: var(--changes); } .verdict.stop { color: var(--human); }
+.md .summary { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 10px 14px 2px; margin: 0 0 var(--space-4); }
+.md .summary h2 { margin: 0 0 4px; font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+
+/* Archive */
+.archive { padding: var(--space-2) var(--space-5) var(--space-5); }
+.archive .col { min-width: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 10px; }
+.grid .card { margin: 0; }
+.archive .col { padding-bottom: 10px; }
+
+/* Parts sheet */
+.parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--space-3); padding: var(--space-4); }
+.part { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-panel); padding: var(--space-3) var(--space-4) var(--space-4); }
+.part h4 { margin: 0 0 var(--space-2); font: 600 var(--text-xs) var(--sans); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.part .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.part .row .chip { flex: none; }
+.part .row .flag { margin: 0; }
+.part .cap { font: var(--text-xs) var(--mono); color: var(--muted); }
+.part .card { margin: 0; }
+
+/* Phone */
+.phone { width: 360px; }
+.phone header { padding: var(--space-3) var(--space-4); }
+.phone .board { grid-template-columns: minmax(0, 1fr); padding: var(--space-2) var(--space-4) var(--space-4); }
+.phone .col, .phone .card { min-width: 0; }
+.phone .icon-btn { width: 44px; height: 44px; }
+.phones { display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: start; }
+.phone .overlay { min-height: 620px; }
+.phone .drawer { width: 100%; border-left: 0; }
+.phone .d-head { padding: var(--space-4); }
+.phone .d-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.phone .files { border-right: 0; border-bottom: 1px solid var(--line); display: flex; gap: 4px; overflow-x: auto; padding: var(--space-2); }
+.phone .files .group { display: none; }
+.phone .file { width: auto; white-space: nowrap; }
+.phone .file .rn { display: inline; white-space: pre; }
+.phone .doc { padding: var(--space-4) var(--space-4) var(--space-8); }
+</style>
+</head>
+<body>
+<div class="note"><h1>Dashboard design mockup</h1><p>A static picture of the design in <code>DESIGN.md</code>, with no script: the dark theme first, the light theme below it. Nothing here is live. The numbers and jobs are made up.</p></div>
+<section class="theme theme-dark">
+<h2>Dark theme</h2>
+<h3 class="screen-title">Board: seven columns, a card in every state (scrolls sideways)</h3><div class="screen "><header>
+  <div class="brand"><img class="logo" alt="Software factory" src="../assets/logo.png"><span class="version">v1.9.0</span></div>
+  <nav class="views" aria-label="Views"><a href="#" aria-current="page">Board</a><a href="#">Archive <span class="count">42</span></a></nav>
+  <span class="grow"></span>
+  <span class="totals">7 running · $23.76 API-equivalent · 7.5M tok</span>
+  <span class="status"><span class="dot"></span>jobs/ · 14:02:11</span>
+  <button class="icon-btn " type="button" aria-label="Switch to light theme" title="Switch to light theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/></svg></button>
+</header><main class="board"><section class="col "><div class="col-head"><h3>Intake</h3><span class="who">intake</span><span class="count">2</span></div><article class="card live intake" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">171 · IMP-5-shared-tail</span></div>
+  <p class="feature">IMP-5 Planning skills share one tail</p>
+  <div class="links"><a href="#">issue #488</a></div>
+  
+  <div class="meta"><span>$0.08</span><span>21.4k tok</span><span>1m</span></div>
+  
+</article><article class="card needs-info" tabindex="0">
+  <div class="card-top"><span class="num">170 · DSB-15-filters</span><span class="flag info">asked author</span></div>
+  <p class="feature">DSB-15 Filter the board by epic</p>
+  <div class="links"><a href="#">issue #487</a></div>
+  
+  <div class="meta"><span>$0.21</span><span>64.0k tok</span><span>2m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Spec</h3><span class="who">spec-writer</span><span class="count">1</span></div><article class="card live spec" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">169 · MUT-9-survivor-report</span></div>
+  <p class="feature">MUT-9 Survivors in the PR body</p>
+  <div class="links"><a href="#">issue #485</a></div>
+  
+  <div class="meta"><span>low</span><span>$0.74</span><span>212k tok</span><span>6m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Build</h3><span class="who">builder · prose-writer · gate</span><span class="count">3</span></div><article class="card live build" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">168 · DSB-13-light-mode</span></div>
+  <p class="feature">DSB-13 Light mode</p>
+  <div class="links"><a href="#">issue #436</a><a href="#">PR #490</a><span class="chip pr-status ">Draft</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip stage-run">build</span></div></div>
+  <div class="meta"><span class="risk-medium">medium</span><span>$1.92</span><span>610k tok</span><span>18m</span></div>
+  
+</article><article class="card live prose" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">167 · IMP-3-readme-quickstart</span></div>
+  <p class="feature">IMP-3 A shorter quickstart</p>
+  <div class="links"><a href="#">issue #484</a><a href="#">PR #489</a><span class="chip pr-status ">Draft</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip PASS">build</span><span class="chip stage-run">prose</span></div></div>
+  <div class="meta"><span>low</span><span>$1.10</span><span>402k tok</span><span>11m</span></div>
+  
+</article><article class="card live gate" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">165 · IMP-6-preflight</span></div>
+  <p class="feature">IMP-6 Preflight names the missing tool</p>
+  <div class="links"><a href="#">issue #481</a><a href="#">PR #491</a><span class="chip pr-status ">Draft</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip PASS">build</span></div><div class="round "><span class="r">R1</span><span class="chip gate FAIL">gate</span></div></div>
+  <div class="meta"><span>low</span><span>$0.96</span><span>330k tok</span><span>9m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Review</h3><span class="who">routed reviewers</span><span class="count">1</span></div><article class="card live review" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">161 · DSB-11-archive-on-the-page</span></div>
+  <p class="feature">DSB-11 Archive and unarchive on the page</p>
+  <div class="links"><a href="#">issue #434</a><a href="#">PR #486</a><span class="chip pr-status ">Open</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip PASS">build</span><span class="chip PASS">prose</span></div><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip CHANGES">code</span><span class="chip PASS">spec</span><span class="chip FAIL">adv</span><span class="chip PASS">ux</span><span class="chip PASS">ui</span><span class="chip PASS">sec</span><span class="chip bad" title="mutant: invalid">mut</span></div><div class="round "><span class="r">R2</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip wait">adv</span><span class="chip wait">mut</span></div></div>
+  <div class="meta"><span class="risk-medium">medium</span><span>$4.12</span><span>1.2M tok</span><span>47m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Approve</h3><span class="who">approver</span><span class="count">1</span></div><article class="card live approve" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">166 · MUT-8-mutant-budget</span></div>
+  <p class="feature">MUT-8 A time budget for the mutant lens</p>
+  <div class="links"><a href="#">issue #482</a><a href="#">PR #483</a><span class="chip pr-status PASS">Mergeable</span></div>
+  <div class="rounds"><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip PASS">spec</span><span class="chip PASS">adv</span><span class="chip PASS">mut</span></div></div>
+  <div class="meta"><span>low</span><span>$2.31</span><span>790k tok</span><span>26m</span></div>
+  
+</article></section><section class="col human"><div class="col-head"><h3>Owner</h3><span class="who">you merge or give feedback</span><span class="count">2</span></div><article class="card human approved " tabindex="0">
+  <div class="card-top"><span class="num">160 · DSB-10-server-archive</span><span class="flag approved">MERGE IT</span></div>
+  <p class="feature">DSB-10 The server serves the archive</p>
+  <div class="links"><a href="#">issue #433</a><a href="#">PR #477</a><span class="chip pr-status PASS">Mergeable</span></div>
+  <div class="rounds"><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip PASS">spec</span><span class="chip PASS">adv</span><span class="chip PASS">sec</span></div><div class="round res"><span class="r">Res 1</span><span class="chip PASS" title="RESOLVED 1a2b3c4">RESOLVED 1a2b3c4</span></div></div>
+  <div class="meta"><span class="risk-high">high</span><span>$6.40</span><span>2.1M tok</span><span>1h12m</span></div>
+  <div class="hint">Review PR #477 on GitHub<br>or give feedback: /factory &lt;anything&gt;</div>
+</article><article class="card human needs-human" tabindex="0">
+  <div class="card-top"><span class="num">157 · MUT-7b-mutant-lens</span><span class="flag ">your call</span></div>
+  <p class="feature">MUT-7b The mutant lens reports survivors</p>
+  <div class="links"><a href="#">issue #451</a><a href="#">PR #472</a><span class="chip pr-status FAIL">Conflict</span></div>
+  <div class="rounds"><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip PASS">spec</span><span class="chip CHANGES">adv</span><span class="chip PASS">mut</span></div><div class="round res"><span class="r">Res 1</span><span class="chip bad" title="BLOCKED: the rebase has a conflict in a docs file">RESOLVE: BLOCKED</span></div></div>
+  <div class="meta"><span class="risk-medium">medium</span><span>$3.05</span><span>940k tok</span><span>38m</span></div>
+  <div class="hint">Review PR #472 on GitHub<br>or give feedback: /factory &lt;anything&gt;</div>
+</article></section><section class="col merged-col"><div class="col-head"><h3>Done</h3><span class="who">merged · rejected</span><span class="count">2</span></div><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">158 · DSB-9-auto-archive</span><button class="icon-btn " type="button" aria-label="Archive job 158" title="Archive job 158"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M6.3 9h3.4"/></svg></button></div>
+  <p class="feature">DSB-9 The factory archives old jobs by itself</p>
+  <div class="links"><a href="#">issue #432</a><a href="#">PR #474</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span></div>
+  
+</article><article class="card done rejected" tabindex="0">
+  <div class="card-top"><span class="num">155 · IMP-2-board-cache</span><span class="flag wait">rejected</span><button class="icon-btn " type="button" aria-label="Archive job 155" title="Archive job 155"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M6.3 9h3.4"/></svg></button></div>
+  <p class="feature">IMP-2 Cache the board between polls</p>
+  <div class="links"><a href="#">issue #461</a></div>
+  
+  <div class="meta"><span>$0.18</span><span>41.2k tok</span><span>1m</span></div>
+  
+</article></section></main><footer><span>/factory run</span><span>/factory run &lt;n&gt;</span><span>/factory &lt;anything&gt;</span></footer></div>
+<h3 class="screen-title">Drawer open over the board: a job with three rounds, the file list scrolls on its own</h3><div class="screen "><div class="overlay"><header>
+  <div class="brand"><img class="logo" alt="Software factory" src="../assets/logo.png"><span class="version">v1.9.0</span></div>
+  <nav class="views" aria-label="Views"><a href="#" aria-current="page">Board</a><a href="#">Archive <span class="count">42</span></a></nav>
+  <span class="grow"></span>
+  <span class="totals">7 running · $23.76 API-equivalent · 7.5M tok</span>
+  <span class="status"><span class="dot"></span>jobs/ · 14:02:11</span>
+  <button class="icon-btn " type="button" aria-label="Switch to light theme" title="Switch to light theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/></svg></button>
+</header><main class="board"><section class="col "><div class="col-head"><h3>Intake</h3><span class="who">intake</span><span class="count">2</span></div><article class="card live intake" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">171 · IMP-5-shared-tail</span></div>
+  <p class="feature">IMP-5 Planning skills share one tail</p>
+  <div class="links"><a href="#">issue #488</a></div>
+  
+  <div class="meta"><span>$0.08</span><span>21.4k tok</span><span>1m</span></div>
+  
+</article><article class="card needs-info" tabindex="0">
+  <div class="card-top"><span class="num">170 · DSB-15-filters</span><span class="flag info">asked author</span></div>
+  <p class="feature">DSB-15 Filter the board by epic</p>
+  <div class="links"><a href="#">issue #487</a></div>
+  
+  <div class="meta"><span>$0.21</span><span>64.0k tok</span><span>2m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Spec</h3><span class="who">spec-writer</span><span class="count">1</span></div><article class="card live spec" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">169 · MUT-9-survivor-report</span></div>
+  <p class="feature">MUT-9 Survivors in the PR body</p>
+  <div class="links"><a href="#">issue #485</a></div>
+  
+  <div class="meta"><span>low</span><span>$0.74</span><span>212k tok</span><span>6m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Build</h3><span class="who">builder · prose-writer · gate</span><span class="count">3</span></div><article class="card live build" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">168 · DSB-13-light-mode</span></div>
+  <p class="feature">DSB-13 Light mode</p>
+  <div class="links"><a href="#">issue #436</a><a href="#">PR #490</a><span class="chip pr-status ">Draft</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip stage-run">build</span></div></div>
+  <div class="meta"><span class="risk-medium">medium</span><span>$1.92</span><span>610k tok</span><span>18m</span></div>
+  
+</article><article class="card live prose" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">167 · IMP-3-readme-quickstart</span></div>
+  <p class="feature">IMP-3 A shorter quickstart</p>
+  <div class="links"><a href="#">issue #484</a><a href="#">PR #489</a><span class="chip pr-status ">Draft</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip PASS">build</span><span class="chip stage-run">prose</span></div></div>
+  <div class="meta"><span>low</span><span>$1.10</span><span>402k tok</span><span>11m</span></div>
+  
+</article><article class="card live gate" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">165 · IMP-6-preflight</span></div>
+  <p class="feature">IMP-6 Preflight names the missing tool</p>
+  <div class="links"><a href="#">issue #481</a><a href="#">PR #491</a><span class="chip pr-status ">Draft</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip PASS">build</span></div><div class="round "><span class="r">R1</span><span class="chip gate FAIL">gate</span></div></div>
+  <div class="meta"><span>low</span><span>$0.96</span><span>330k tok</span><span>9m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Review</h3><span class="who">routed reviewers</span><span class="count">1</span></div><article class="card live review" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">161 · DSB-11-archive-on-the-page</span></div>
+  <p class="feature">DSB-11 Archive and unarchive on the page</p>
+  <div class="links"><a href="#">issue #434</a><a href="#">PR #486</a><span class="chip pr-status ">Open</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip PASS">build</span><span class="chip PASS">prose</span></div><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip CHANGES">code</span><span class="chip PASS">spec</span><span class="chip FAIL">adv</span><span class="chip PASS">ux</span><span class="chip PASS">ui</span><span class="chip PASS">sec</span><span class="chip bad" title="mutant: invalid">mut</span></div><div class="round "><span class="r">R2</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip wait">adv</span><span class="chip wait">mut</span></div></div>
+  <div class="meta"><span class="risk-medium">medium</span><span>$4.12</span><span>1.2M tok</span><span>47m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Approve</h3><span class="who">approver</span><span class="count">1</span></div><article class="card live approve" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">166 · MUT-8-mutant-budget</span></div>
+  <p class="feature">MUT-8 A time budget for the mutant lens</p>
+  <div class="links"><a href="#">issue #482</a><a href="#">PR #483</a><span class="chip pr-status PASS">Mergeable</span></div>
+  <div class="rounds"><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip PASS">spec</span><span class="chip PASS">adv</span><span class="chip PASS">mut</span></div></div>
+  <div class="meta"><span>low</span><span>$2.31</span><span>790k tok</span><span>26m</span></div>
+  
+</article></section><section class="col human"><div class="col-head"><h3>Owner</h3><span class="who">you merge or give feedback</span><span class="count">2</span></div><article class="card human approved open" tabindex="0">
+  <div class="card-top"><span class="num">160 · DSB-10-server-archive</span><span class="flag approved">MERGE IT</span></div>
+  <p class="feature">DSB-10 The server serves the archive</p>
+  <div class="links"><a href="#">issue #433</a><a href="#">PR #477</a><span class="chip pr-status PASS">Mergeable</span></div>
+  <div class="rounds"><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip PASS">spec</span><span class="chip PASS">adv</span><span class="chip PASS">sec</span></div><div class="round res"><span class="r">Res 1</span><span class="chip PASS" title="RESOLVED 1a2b3c4">RESOLVED 1a2b3c4</span></div></div>
+  <div class="meta"><span class="risk-high">high</span><span>$6.40</span><span>2.1M tok</span><span>1h12m</span></div>
+  <div class="hint">Review PR #477 on GitHub<br>or give feedback: /factory &lt;anything&gt;</div>
+</article><article class="card human needs-human" tabindex="0">
+  <div class="card-top"><span class="num">157 · MUT-7b-mutant-lens</span><span class="flag ">your call</span></div>
+  <p class="feature">MUT-7b The mutant lens reports survivors</p>
+  <div class="links"><a href="#">issue #451</a><a href="#">PR #472</a><span class="chip pr-status FAIL">Conflict</span></div>
+  <div class="rounds"><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip PASS">spec</span><span class="chip CHANGES">adv</span><span class="chip PASS">mut</span></div><div class="round res"><span class="r">Res 1</span><span class="chip bad" title="BLOCKED: the rebase has a conflict in a docs file">RESOLVE: BLOCKED</span></div></div>
+  <div class="meta"><span class="risk-medium">medium</span><span>$3.05</span><span>940k tok</span><span>38m</span></div>
+  <div class="hint">Review PR #472 on GitHub<br>or give feedback: /factory &lt;anything&gt;</div>
+</article></section><section class="col merged-col"><div class="col-head"><h3>Done</h3><span class="who">merged · rejected</span><span class="count">2</span></div><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">158 · DSB-9-auto-archive</span><button class="icon-btn " type="button" aria-label="Archive job 158" title="Archive job 158"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M6.3 9h3.4"/></svg></button></div>
+  <p class="feature">DSB-9 The factory archives old jobs by itself</p>
+  <div class="links"><a href="#">issue #432</a><a href="#">PR #474</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span></div>
+  
+</article><article class="card done rejected" tabindex="0">
+  <div class="card-top"><span class="num">155 · IMP-2-board-cache</span><span class="flag wait">rejected</span><button class="icon-btn " type="button" aria-label="Archive job 155" title="Archive job 155"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M6.3 9h3.4"/></svg></button></div>
+  <p class="feature">IMP-2 Cache the board between polls</p>
+  <div class="links"><a href="#">issue #461</a></div>
+  
+  <div class="meta"><span>$0.18</span><span>41.2k tok</span><span>1m</span></div>
+  
+</article></section></main><div class="scrim"></div><aside class="drawer approved" role="dialog" aria-modal="true" aria-labelledby="d-title">
+  <div class="d-head">
+    <div class="num">160 · DSB-10-server-archive</div>
+    <div class="num">started 22 Dec 09:14 · ended 22 Dec 10:26</div>
+    <h3 id="d-title">DSB-10 The server serves the archive</h3>
+    <div class="links"><a href="#">issue #433</a><a href="#">PR #477</a><span class="chip pr-status PASS">Mergeable</span></div>
+    <button class="icon-btn close" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
+  </div>
+  <div class="d-body">
+    <nav class="files" aria-label="Job files"><div class="group">Job</div><button class="file " type="button"><span class="v good"></span>intake.md</button><button class="file " type="button"><span class="v "></span>spec.md</button><button class="file " type="button"><span class="v good"></span>build.md</button><button class="file " type="button"><span class="v good"></span>prose.md</button><div class="group">Round 3</div><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>decision-3.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>checks.md</button><button class="file on" type="button"><span class="v good"></span><span class="rn">R3 </span>review-code.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-spec.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-adversarial.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-security.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-mutant.md</button><div class="group">Round 2</div><button class="file " type="button"><span class="v warn"></span><span class="rn">R2 </span>decision-2.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>checks.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>review-code.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>review-spec.md</button><button class="file " type="button"><span class="v warn"></span><span class="rn">R2 </span>review-adversarial.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>review-security.md</button><button class="file " type="button"><span class="v stop"></span><span class="rn">R2 </span>review-mutant.md</button><div class="group">Round 1</div><button class="file " type="button"><span class="v stop"></span><span class="rn">R1 </span>checks.md</button><div class="group">Resolver</div><button class="file " type="button"><span class="v good"></span>resolver-1.md</button></nav>
+    <article class="doc"><div class="md">
+      <span class="verdict good">VERDICT: PASS</span>
+      <div class="summary"><h2>Summary</h2><ul><li>Both views and every status code are covered by server tests.</li><li>The id is matched against the folder names before anything runs.</li></ul></div>
+      <h2>Findings</h2>
+      <p>No blocking finding. The <code>Origin</code> check runs before the path is looked at, as the spec asks. See <a href="#">the server tests</a>.</p>
+      <table><tr><th>Check</th><th>Result</th></tr><tr><td>Standards</td><td>pass</td></tr><tr><td>Tests</td><td>pass</td></tr></table>
+      <pre><code>python3 tests/run.py tests/test_dashboard_server.py</code></pre>
+    </div></article>
+  </div>
+</aside></div></div>
+<h3 class="screen-title">Archive view: /archived-jobs</h3><div class="screen "><header>
+  <div class="brand"><img class="logo" alt="Software factory" src="../assets/logo.png"><span class="version">v1.9.0</span></div>
+  <nav class="views" aria-label="Views"><a href="#">Board</a><a href="#" aria-current="page">Archive <span class="count">42</span></a></nav>
+  <span class="grow"></span>
+  <span class="totals">42 archived · $118.40 API-equivalent · 39.2M tok</span>
+  <span class="status"><span class="dot"></span>jobs/ · 14:02:11</span>
+  <button class="icon-btn " type="button" aria-label="Switch to light theme" title="Switch to light theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/></svg></button>
+</header><main class="archive"><section class="col merged-col"><div class="col-head"><h3>Archived</h3><span class="who">merged · rejected, newest first</span><span class="count">42</span></div><div class="grid"><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">158 · DSB-9-auto-archive</span><button class="icon-btn " type="button" aria-label="Unarchive job 158" title="Unarchive job 158"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button></div>
+  <p class="feature">DSB-9 The factory archives old jobs by itself</p>
+  <div class="links"><a href="#">issue #432</a><a href="#">PR #474</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span><span>ended 22 Dec</span></div>
+  
+</article><article class="card done rejected" tabindex="0">
+  <div class="card-top"><span class="num">155 · IMP-2-board-cache</span><span class="flag wait">rejected</span><button class="icon-btn " type="button" aria-label="Unarchive job 155" title="Unarchive job 155"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button></div>
+  <p class="feature">IMP-2 Cache the board between polls</p>
+  <div class="links"><a href="#">issue #461</a></div>
+  
+  <div class="meta"><span>$0.18</span><span>41.2k tok</span><span>1m</span><span>ended 21 Dec</span></div>
+  
+</article><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">152 · DSB-6-one-pr-status</span><button class="icon-btn " type="button" aria-label="Unarchive job 152" title="Unarchive job 152"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button></div>
+  <p class="feature">DSB-6 One PR status</p>
+  <div class="links"><a href="#">issue #429</a><a href="#">PR #464</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span><span>ended 21 Dec</span></div>
+  
+</article><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">149 · DSB-3-board-model</span><button class="icon-btn " type="button" aria-label="Unarchive job 149" title="Unarchive job 149"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button></div>
+  <p class="feature">DSB-3 The board model in Python</p>
+  <div class="links"><a href="#">issue #426</a><a href="#">PR #447</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span><span>ended 20 Dec</span></div>
+  
+</article><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">147 · DSB-8-archive-command</span><button class="icon-btn " type="button" aria-label="Unarchive job 147" title="Unarchive job 147"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button></div>
+  <p class="feature">DSB-8 The job archive command</p>
+  <div class="links"><a href="#">issue #431</a><a href="#">PR #439</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span><span>ended 20 Dec</span></div>
+  
+</article></div></section></main><footer><span>/factory run</span><span>/factory run &lt;n&gt;</span><span>/factory &lt;anything&gt;</span></footer></div>
+<h3 class="screen-title">Parts</h3><div class="screen "><div class="parts">
+<div class="part"><h4>Round chips</h4><div class="row"><span class="chip ">pending</span><span class="chip wait">waiting</span><span class="chip PASS">PASS</span><span class="chip CHANGES">CHANGES</span><span class="chip FAIL">FAIL</span><span class="chip bad">invalid</span><span class="chip stage-run">running</span></div><p class="cap">dashed = not started · tinted = verdict · outlined red = unreadable report</p></div>
+<div class="part"><h4>PR status chip</h4><div class="row"><span class="chip pr-status ">Draft</span><span class="chip pr-status ">Open</span><span class="chip pr-status PASS">Mergeable</span><span class="chip pr-status FAIL">Conflict</span><span class="chip pr-status merged">Merged</span><span class="chip pr-status ">Closed</span></div><p class="cap">always a pill, so it never reads as a round chip</p></div>
+<div class="part"><h4>Flags</h4><div class="row"><span class="flag approved">MERGE IT</span><span class="flag">your call</span><span class="flag info">asked author</span><span class="flag wait">rejected</span></div><p class="cap">the flag's words carry the state; the border only repeats it</p></div>
+<div class="part"><h4>Icon buttons</h4><div class="row"><button class="icon-btn " type="button" aria-label="Archive" title="Archive"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M6.3 9h3.4"/></svg></button><button class="icon-btn " type="button" aria-label="Unarchive" title="Unarchive"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button><button class="icon-btn " type="button" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button><button class="icon-btn " type="button" aria-label="Switch theme" title="Switch theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/></svg></button><button class="icon-btn " type="button" aria-label="Switch theme" title="Switch theme"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg></button></div><p class="cap">32px, 28px in a card's top row, 44px on a phone</p></div>
+<div class="part"><h4>Status line and banner</h4><div class="row"><span class="status"><span class="dot"></span>jobs/ · 14:02:11</span><span class="status error"><span class="dot"></span>board.json: 500</span></div><div class="banner" style="margin:0">factory/jobs/163-x/job.json can't be read</div></div>
+<div class="part"><h4>Open card (drawer showing it)</h4><article class="card done merged open" tabindex="0">
+  <div class="card-top"><span class="num">158 · DSB-9-auto-archive</span></div>
+  <p class="feature">DSB-9 The factory archives old jobs by itself</p>
+  <div class="links"><a href="#">issue #432</a><a href="#">PR #474</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span></div>
+  
+</article></div>
+</div></div>
+<h3 class="screen-title">Phone, 360px: one column, one archived card per row, and the drawer with its files as a strip</h3><div class="phones"><div class="screen phone"><header>
+  <div class="brand"><img class="logo" alt="Software factory" src="../assets/logo.png"><span class="version">v1.9.0</span></div>
+  <nav class="views" aria-label="Views"><a href="#" aria-current="page">Board</a><a href="#">Archive <span class="count">42</span></a></nav>
+  <span class="grow"></span>
+  
+  <span class="status"><span class="dot"></span>jobs/ · 14:02:11</span>
+  <button class="icon-btn " type="button" aria-label="Switch to light theme" title="Switch to light theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/></svg></button>
+</header><main class="board"><section class="col human"><div class="col-head"><h3>Owner</h3><span class="who">you merge or give feedback</span><span class="count">1</span></div><article class="card human approved " tabindex="0">
+  <div class="card-top"><span class="num">160 · DSB-10-server-archive</span><span class="flag approved">MERGE IT</span></div>
+  <p class="feature">DSB-10 The server serves the archive</p>
+  <div class="links"><a href="#">issue #433</a><a href="#">PR #477</a><span class="chip pr-status PASS">Mergeable</span></div>
+  <div class="rounds"><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip PASS">spec</span><span class="chip PASS">adv</span><span class="chip PASS">sec</span></div><div class="round res"><span class="r">Res 1</span><span class="chip PASS" title="RESOLVED 1a2b3c4">RESOLVED 1a2b3c4</span></div></div>
+  <div class="meta"><span class="risk-high">high</span><span>$6.40</span><span>2.1M tok</span><span>1h12m</span></div>
+  <div class="hint">Review PR #477 on GitHub<br>or give feedback: /factory &lt;anything&gt;</div>
+</article></section><section class="col merged-col"><div class="col-head"><h3>Done</h3><span class="who">merged · rejected</span><span class="count">1</span></div><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">158 · DSB-9-auto-archive</span><button class="icon-btn " type="button" aria-label="Archive job 158" title="Archive job 158"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M6.3 9h3.4"/></svg></button></div>
+  <p class="feature">DSB-9 The factory archives old jobs by itself</p>
+  <div class="links"><a href="#">issue #432</a><a href="#">PR #474</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span></div>
+  
+</article></section></main></div><div class="screen phone"><header>
+  <div class="brand"><img class="logo" alt="Software factory" src="../assets/logo.png"><span class="version">v1.9.0</span></div>
+  <nav class="views" aria-label="Views"><a href="#">Board</a><a href="#" aria-current="page">Archive <span class="count">42</span></a></nav>
+  <span class="grow"></span>
+  
+  <span class="status"><span class="dot"></span>jobs/ · 14:02:11</span>
+  <button class="icon-btn " type="button" aria-label="Switch to light theme" title="Switch to light theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/></svg></button>
+</header><main class="archive" style="padding:8px 16px 16px"><section class="col merged-col"><div class="col-head"><h3>Archived</h3><span class="count">42</span></div><div class="grid"><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">158 · DSB-9-auto-archive</span><button class="icon-btn " type="button" aria-label="Unarchive job 158" title="Unarchive job 158"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button></div>
+  <p class="feature">DSB-9 The factory archives old jobs by itself</p>
+  <div class="links"><a href="#">issue #432</a><a href="#">PR #474</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span><span>ended 22 Dec</span></div>
+  
+</article><article class="card done rejected" tabindex="0">
+  <div class="card-top"><span class="num">155 · IMP-2-board-cache</span><span class="flag wait">rejected</span><button class="icon-btn " type="button" aria-label="Unarchive job 155" title="Unarchive job 155"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button></div>
+  <p class="feature">IMP-2 Cache the board between polls</p>
+  <div class="links"><a href="#">issue #461</a></div>
+  
+  <div class="meta"><span>$0.18</span><span>41.2k tok</span><span>1m</span><span>ended 21 Dec</span></div>
+  
+</article></div></section></main></div><div class="screen phone"><div class="overlay"><aside class="drawer approved" role="dialog" aria-modal="true" aria-labelledby="d-title">
+  <div class="d-head">
+    <div class="num">160 · DSB-10-server-archive</div>
+    <div class="num">started 22 Dec 09:14 · ended 22 Dec 10:26</div>
+    <h3 id="d-title">DSB-10 The server serves the archive</h3>
+    <div class="links"><a href="#">issue #433</a><a href="#">PR #477</a><span class="chip pr-status PASS">Mergeable</span></div>
+    <button class="icon-btn close" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
+  </div>
+  <div class="d-body">
+    <nav class="files" aria-label="Job files"><div class="group">Job</div><button class="file " type="button"><span class="v good"></span>intake.md</button><button class="file " type="button"><span class="v "></span>spec.md</button><button class="file " type="button"><span class="v good"></span>build.md</button><button class="file " type="button"><span class="v good"></span>prose.md</button><div class="group">Round 3</div><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>decision-3.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>checks.md</button><button class="file on" type="button"><span class="v good"></span><span class="rn">R3 </span>review-code.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-spec.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-adversarial.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-security.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-mutant.md</button><div class="group">Round 2</div><button class="file " type="button"><span class="v warn"></span><span class="rn">R2 </span>decision-2.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>checks.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>review-code.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>review-spec.md</button><button class="file " type="button"><span class="v warn"></span><span class="rn">R2 </span>review-adversarial.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>review-security.md</button><button class="file " type="button"><span class="v stop"></span><span class="rn">R2 </span>review-mutant.md</button><div class="group">Round 1</div><button class="file " type="button"><span class="v stop"></span><span class="rn">R1 </span>checks.md</button><div class="group">Resolver</div><button class="file " type="button"><span class="v good"></span>resolver-1.md</button></nav>
+    <article class="doc"><div class="md">
+      <span class="verdict good">VERDICT: PASS</span>
+      <div class="summary"><h2>Summary</h2><ul><li>Both views and every status code are covered by server tests.</li><li>The id is matched against the folder names before anything runs.</li></ul></div>
+      <h2>Findings</h2>
+      <p>No blocking finding. The <code>Origin</code> check runs before the path is looked at, as the spec asks. See <a href="#">the server tests</a>.</p>
+      <table><tr><th>Check</th><th>Result</th></tr><tr><td>Standards</td><td>pass</td></tr><tr><td>Tests</td><td>pass</td></tr></table>
+      <pre><code>python3 tests/run.py tests/test_dashboard_server.py</code></pre>
+    </div></article>
+  </div>
+</aside></div></div></div>
+</section>
+<section class="theme theme-light">
+<h2>Light theme</h2>
+<h3 class="screen-title">Board: seven columns, a card in every state (scrolls sideways)</h3><div class="screen "><header>
+  <div class="brand"><img class="logo" alt="Software factory" src="../assets/logo.png"><span class="version">v1.9.0</span></div>
+  <nav class="views" aria-label="Views"><a href="#" aria-current="page">Board</a><a href="#">Archive <span class="count">42</span></a></nav>
+  <span class="grow"></span>
+  <span class="totals">7 running · $23.76 API-equivalent · 7.5M tok</span>
+  <span class="status"><span class="dot"></span>jobs/ · 14:02:11</span>
+  <button class="icon-btn " type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg></button>
+</header><main class="board"><section class="col "><div class="col-head"><h3>Intake</h3><span class="who">intake</span><span class="count">2</span></div><article class="card live intake" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">171 · IMP-5-shared-tail</span></div>
+  <p class="feature">IMP-5 Planning skills share one tail</p>
+  <div class="links"><a href="#">issue #488</a></div>
+  
+  <div class="meta"><span>$0.08</span><span>21.4k tok</span><span>1m</span></div>
+  
+</article><article class="card needs-info" tabindex="0">
+  <div class="card-top"><span class="num">170 · DSB-15-filters</span><span class="flag info">asked author</span></div>
+  <p class="feature">DSB-15 Filter the board by epic</p>
+  <div class="links"><a href="#">issue #487</a></div>
+  
+  <div class="meta"><span>$0.21</span><span>64.0k tok</span><span>2m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Spec</h3><span class="who">spec-writer</span><span class="count">1</span></div><article class="card live spec" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">169 · MUT-9-survivor-report</span></div>
+  <p class="feature">MUT-9 Survivors in the PR body</p>
+  <div class="links"><a href="#">issue #485</a></div>
+  
+  <div class="meta"><span>low</span><span>$0.74</span><span>212k tok</span><span>6m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Build</h3><span class="who">builder · prose-writer · gate</span><span class="count">3</span></div><article class="card live build" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">168 · DSB-13-light-mode</span></div>
+  <p class="feature">DSB-13 Light mode</p>
+  <div class="links"><a href="#">issue #436</a><a href="#">PR #490</a><span class="chip pr-status ">Draft</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip stage-run">build</span></div></div>
+  <div class="meta"><span class="risk-medium">medium</span><span>$1.92</span><span>610k tok</span><span>18m</span></div>
+  
+</article><article class="card live prose" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">167 · IMP-3-readme-quickstart</span></div>
+  <p class="feature">IMP-3 A shorter quickstart</p>
+  <div class="links"><a href="#">issue #484</a><a href="#">PR #489</a><span class="chip pr-status ">Draft</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip PASS">build</span><span class="chip stage-run">prose</span></div></div>
+  <div class="meta"><span>low</span><span>$1.10</span><span>402k tok</span><span>11m</span></div>
+  
+</article><article class="card live gate" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">165 · IMP-6-preflight</span></div>
+  <p class="feature">IMP-6 Preflight names the missing tool</p>
+  <div class="links"><a href="#">issue #481</a><a href="#">PR #491</a><span class="chip pr-status ">Draft</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip PASS">build</span></div><div class="round "><span class="r">R1</span><span class="chip gate FAIL">gate</span></div></div>
+  <div class="meta"><span>low</span><span>$0.96</span><span>330k tok</span><span>9m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Review</h3><span class="who">routed reviewers</span><span class="count">1</span></div><article class="card live review" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">161 · DSB-11-archive-on-the-page</span></div>
+  <p class="feature">DSB-11 Archive and unarchive on the page</p>
+  <div class="links"><a href="#">issue #434</a><a href="#">PR #486</a><span class="chip pr-status ">Open</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip PASS">build</span><span class="chip PASS">prose</span></div><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip CHANGES">code</span><span class="chip PASS">spec</span><span class="chip FAIL">adv</span><span class="chip PASS">ux</span><span class="chip PASS">ui</span><span class="chip PASS">sec</span><span class="chip bad" title="mutant: invalid">mut</span></div><div class="round "><span class="r">R2</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip wait">adv</span><span class="chip wait">mut</span></div></div>
+  <div class="meta"><span class="risk-medium">medium</span><span>$4.12</span><span>1.2M tok</span><span>47m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Approve</h3><span class="who">approver</span><span class="count">1</span></div><article class="card live approve" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">166 · MUT-8-mutant-budget</span></div>
+  <p class="feature">MUT-8 A time budget for the mutant lens</p>
+  <div class="links"><a href="#">issue #482</a><a href="#">PR #483</a><span class="chip pr-status PASS">Mergeable</span></div>
+  <div class="rounds"><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip PASS">spec</span><span class="chip PASS">adv</span><span class="chip PASS">mut</span></div></div>
+  <div class="meta"><span>low</span><span>$2.31</span><span>790k tok</span><span>26m</span></div>
+  
+</article></section><section class="col human"><div class="col-head"><h3>Owner</h3><span class="who">you merge or give feedback</span><span class="count">2</span></div><article class="card human approved " tabindex="0">
+  <div class="card-top"><span class="num">160 · DSB-10-server-archive</span><span class="flag approved">MERGE IT</span></div>
+  <p class="feature">DSB-10 The server serves the archive</p>
+  <div class="links"><a href="#">issue #433</a><a href="#">PR #477</a><span class="chip pr-status PASS">Mergeable</span></div>
+  <div class="rounds"><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip PASS">spec</span><span class="chip PASS">adv</span><span class="chip PASS">sec</span></div><div class="round res"><span class="r">Res 1</span><span class="chip PASS" title="RESOLVED 1a2b3c4">RESOLVED 1a2b3c4</span></div></div>
+  <div class="meta"><span class="risk-high">high</span><span>$6.40</span><span>2.1M tok</span><span>1h12m</span></div>
+  <div class="hint">Review PR #477 on GitHub<br>or give feedback: /factory &lt;anything&gt;</div>
+</article><article class="card human needs-human" tabindex="0">
+  <div class="card-top"><span class="num">157 · MUT-7b-mutant-lens</span><span class="flag ">your call</span></div>
+  <p class="feature">MUT-7b The mutant lens reports survivors</p>
+  <div class="links"><a href="#">issue #451</a><a href="#">PR #472</a><span class="chip pr-status FAIL">Conflict</span></div>
+  <div class="rounds"><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip PASS">spec</span><span class="chip CHANGES">adv</span><span class="chip PASS">mut</span></div><div class="round res"><span class="r">Res 1</span><span class="chip bad" title="BLOCKED: the rebase has a conflict in a docs file">RESOLVE: BLOCKED</span></div></div>
+  <div class="meta"><span class="risk-medium">medium</span><span>$3.05</span><span>940k tok</span><span>38m</span></div>
+  <div class="hint">Review PR #472 on GitHub<br>or give feedback: /factory &lt;anything&gt;</div>
+</article></section><section class="col merged-col"><div class="col-head"><h3>Done</h3><span class="who">merged · rejected</span><span class="count">2</span></div><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">158 · DSB-9-auto-archive</span><button class="icon-btn " type="button" aria-label="Archive job 158" title="Archive job 158"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M6.3 9h3.4"/></svg></button></div>
+  <p class="feature">DSB-9 The factory archives old jobs by itself</p>
+  <div class="links"><a href="#">issue #432</a><a href="#">PR #474</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span></div>
+  
+</article><article class="card done rejected" tabindex="0">
+  <div class="card-top"><span class="num">155 · IMP-2-board-cache</span><span class="flag wait">rejected</span><button class="icon-btn " type="button" aria-label="Archive job 155" title="Archive job 155"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M6.3 9h3.4"/></svg></button></div>
+  <p class="feature">IMP-2 Cache the board between polls</p>
+  <div class="links"><a href="#">issue #461</a></div>
+  
+  <div class="meta"><span>$0.18</span><span>41.2k tok</span><span>1m</span></div>
+  
+</article></section></main><footer><span>/factory run</span><span>/factory run &lt;n&gt;</span><span>/factory &lt;anything&gt;</span></footer></div>
+<h3 class="screen-title">Drawer open over the board: a job with three rounds, the file list scrolls on its own</h3><div class="screen "><div class="overlay"><header>
+  <div class="brand"><img class="logo" alt="Software factory" src="../assets/logo.png"><span class="version">v1.9.0</span></div>
+  <nav class="views" aria-label="Views"><a href="#" aria-current="page">Board</a><a href="#">Archive <span class="count">42</span></a></nav>
+  <span class="grow"></span>
+  <span class="totals">7 running · $23.76 API-equivalent · 7.5M tok</span>
+  <span class="status"><span class="dot"></span>jobs/ · 14:02:11</span>
+  <button class="icon-btn " type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg></button>
+</header><main class="board"><section class="col "><div class="col-head"><h3>Intake</h3><span class="who">intake</span><span class="count">2</span></div><article class="card live intake" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">171 · IMP-5-shared-tail</span></div>
+  <p class="feature">IMP-5 Planning skills share one tail</p>
+  <div class="links"><a href="#">issue #488</a></div>
+  
+  <div class="meta"><span>$0.08</span><span>21.4k tok</span><span>1m</span></div>
+  
+</article><article class="card needs-info" tabindex="0">
+  <div class="card-top"><span class="num">170 · DSB-15-filters</span><span class="flag info">asked author</span></div>
+  <p class="feature">DSB-15 Filter the board by epic</p>
+  <div class="links"><a href="#">issue #487</a></div>
+  
+  <div class="meta"><span>$0.21</span><span>64.0k tok</span><span>2m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Spec</h3><span class="who">spec-writer</span><span class="count">1</span></div><article class="card live spec" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">169 · MUT-9-survivor-report</span></div>
+  <p class="feature">MUT-9 Survivors in the PR body</p>
+  <div class="links"><a href="#">issue #485</a></div>
+  
+  <div class="meta"><span>low</span><span>$0.74</span><span>212k tok</span><span>6m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Build</h3><span class="who">builder · prose-writer · gate</span><span class="count">3</span></div><article class="card live build" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">168 · DSB-13-light-mode</span></div>
+  <p class="feature">DSB-13 Light mode</p>
+  <div class="links"><a href="#">issue #436</a><a href="#">PR #490</a><span class="chip pr-status ">Draft</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip stage-run">build</span></div></div>
+  <div class="meta"><span class="risk-medium">medium</span><span>$1.92</span><span>610k tok</span><span>18m</span></div>
+  
+</article><article class="card live prose" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">167 · IMP-3-readme-quickstart</span></div>
+  <p class="feature">IMP-3 A shorter quickstart</p>
+  <div class="links"><a href="#">issue #484</a><a href="#">PR #489</a><span class="chip pr-status ">Draft</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip PASS">build</span><span class="chip stage-run">prose</span></div></div>
+  <div class="meta"><span>low</span><span>$1.10</span><span>402k tok</span><span>11m</span></div>
+  
+</article><article class="card live gate" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">165 · IMP-6-preflight</span></div>
+  <p class="feature">IMP-6 Preflight names the missing tool</p>
+  <div class="links"><a href="#">issue #481</a><a href="#">PR #491</a><span class="chip pr-status ">Draft</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip PASS">build</span></div><div class="round "><span class="r">R1</span><span class="chip gate FAIL">gate</span></div></div>
+  <div class="meta"><span>low</span><span>$0.96</span><span>330k tok</span><span>9m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Review</h3><span class="who">routed reviewers</span><span class="count">1</span></div><article class="card live review" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">161 · DSB-11-archive-on-the-page</span></div>
+  <p class="feature">DSB-11 Archive and unarchive on the page</p>
+  <div class="links"><a href="#">issue #434</a><a href="#">PR #486</a><span class="chip pr-status ">Open</span></div>
+  <div class="rounds"><div class="round "><span class="r">B</span><span class="chip PASS">build</span><span class="chip PASS">prose</span></div><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip CHANGES">code</span><span class="chip PASS">spec</span><span class="chip FAIL">adv</span><span class="chip PASS">ux</span><span class="chip PASS">ui</span><span class="chip PASS">sec</span><span class="chip bad" title="mutant: invalid">mut</span></div><div class="round "><span class="r">R2</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip wait">adv</span><span class="chip wait">mut</span></div></div>
+  <div class="meta"><span class="risk-medium">medium</span><span>$4.12</span><span>1.2M tok</span><span>47m</span></div>
+  
+</article></section><section class="col "><div class="col-head"><h3>Approve</h3><span class="who">approver</span><span class="count">1</span></div><article class="card live approve" tabindex="0">
+  <div class="card-top"><span class="pulse" role="img" aria-label="running"></span><span class="num">166 · MUT-8-mutant-budget</span></div>
+  <p class="feature">MUT-8 A time budget for the mutant lens</p>
+  <div class="links"><a href="#">issue #482</a><a href="#">PR #483</a><span class="chip pr-status PASS">Mergeable</span></div>
+  <div class="rounds"><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip PASS">spec</span><span class="chip PASS">adv</span><span class="chip PASS">mut</span></div></div>
+  <div class="meta"><span>low</span><span>$2.31</span><span>790k tok</span><span>26m</span></div>
+  
+</article></section><section class="col human"><div class="col-head"><h3>Owner</h3><span class="who">you merge or give feedback</span><span class="count">2</span></div><article class="card human approved open" tabindex="0">
+  <div class="card-top"><span class="num">160 · DSB-10-server-archive</span><span class="flag approved">MERGE IT</span></div>
+  <p class="feature">DSB-10 The server serves the archive</p>
+  <div class="links"><a href="#">issue #433</a><a href="#">PR #477</a><span class="chip pr-status PASS">Mergeable</span></div>
+  <div class="rounds"><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip PASS">spec</span><span class="chip PASS">adv</span><span class="chip PASS">sec</span></div><div class="round res"><span class="r">Res 1</span><span class="chip PASS" title="RESOLVED 1a2b3c4">RESOLVED 1a2b3c4</span></div></div>
+  <div class="meta"><span class="risk-high">high</span><span>$6.40</span><span>2.1M tok</span><span>1h12m</span></div>
+  <div class="hint">Review PR #477 on GitHub<br>or give feedback: /factory &lt;anything&gt;</div>
+</article><article class="card human needs-human" tabindex="0">
+  <div class="card-top"><span class="num">157 · MUT-7b-mutant-lens</span><span class="flag ">your call</span></div>
+  <p class="feature">MUT-7b The mutant lens reports survivors</p>
+  <div class="links"><a href="#">issue #451</a><a href="#">PR #472</a><span class="chip pr-status FAIL">Conflict</span></div>
+  <div class="rounds"><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip PASS">spec</span><span class="chip CHANGES">adv</span><span class="chip PASS">mut</span></div><div class="round res"><span class="r">Res 1</span><span class="chip bad" title="BLOCKED: the rebase has a conflict in a docs file">RESOLVE: BLOCKED</span></div></div>
+  <div class="meta"><span class="risk-medium">medium</span><span>$3.05</span><span>940k tok</span><span>38m</span></div>
+  <div class="hint">Review PR #472 on GitHub<br>or give feedback: /factory &lt;anything&gt;</div>
+</article></section><section class="col merged-col"><div class="col-head"><h3>Done</h3><span class="who">merged · rejected</span><span class="count">2</span></div><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">158 · DSB-9-auto-archive</span><button class="icon-btn " type="button" aria-label="Archive job 158" title="Archive job 158"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M6.3 9h3.4"/></svg></button></div>
+  <p class="feature">DSB-9 The factory archives old jobs by itself</p>
+  <div class="links"><a href="#">issue #432</a><a href="#">PR #474</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span></div>
+  
+</article><article class="card done rejected" tabindex="0">
+  <div class="card-top"><span class="num">155 · IMP-2-board-cache</span><span class="flag wait">rejected</span><button class="icon-btn " type="button" aria-label="Archive job 155" title="Archive job 155"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M6.3 9h3.4"/></svg></button></div>
+  <p class="feature">IMP-2 Cache the board between polls</p>
+  <div class="links"><a href="#">issue #461</a></div>
+  
+  <div class="meta"><span>$0.18</span><span>41.2k tok</span><span>1m</span></div>
+  
+</article></section></main><div class="scrim"></div><aside class="drawer approved" role="dialog" aria-modal="true" aria-labelledby="d-title">
+  <div class="d-head">
+    <div class="num">160 · DSB-10-server-archive</div>
+    <div class="num">started 22 Dec 09:14 · ended 22 Dec 10:26</div>
+    <h3 id="d-title">DSB-10 The server serves the archive</h3>
+    <div class="links"><a href="#">issue #433</a><a href="#">PR #477</a><span class="chip pr-status PASS">Mergeable</span></div>
+    <button class="icon-btn close" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
+  </div>
+  <div class="d-body">
+    <nav class="files" aria-label="Job files"><div class="group">Job</div><button class="file " type="button"><span class="v good"></span>intake.md</button><button class="file " type="button"><span class="v "></span>spec.md</button><button class="file " type="button"><span class="v good"></span>build.md</button><button class="file " type="button"><span class="v good"></span>prose.md</button><div class="group">Round 3</div><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>decision-3.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>checks.md</button><button class="file on" type="button"><span class="v good"></span><span class="rn">R3 </span>review-code.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-spec.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-adversarial.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-security.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-mutant.md</button><div class="group">Round 2</div><button class="file " type="button"><span class="v warn"></span><span class="rn">R2 </span>decision-2.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>checks.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>review-code.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>review-spec.md</button><button class="file " type="button"><span class="v warn"></span><span class="rn">R2 </span>review-adversarial.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>review-security.md</button><button class="file " type="button"><span class="v stop"></span><span class="rn">R2 </span>review-mutant.md</button><div class="group">Round 1</div><button class="file " type="button"><span class="v stop"></span><span class="rn">R1 </span>checks.md</button><div class="group">Resolver</div><button class="file " type="button"><span class="v good"></span>resolver-1.md</button></nav>
+    <article class="doc"><div class="md">
+      <span class="verdict good">VERDICT: PASS</span>
+      <div class="summary"><h2>Summary</h2><ul><li>Both views and every status code are covered by server tests.</li><li>The id is matched against the folder names before anything runs.</li></ul></div>
+      <h2>Findings</h2>
+      <p>No blocking finding. The <code>Origin</code> check runs before the path is looked at, as the spec asks. See <a href="#">the server tests</a>.</p>
+      <table><tr><th>Check</th><th>Result</th></tr><tr><td>Standards</td><td>pass</td></tr><tr><td>Tests</td><td>pass</td></tr></table>
+      <pre><code>python3 tests/run.py tests/test_dashboard_server.py</code></pre>
+    </div></article>
+  </div>
+</aside></div></div>
+<h3 class="screen-title">Archive view: /archived-jobs</h3><div class="screen "><header>
+  <div class="brand"><img class="logo" alt="Software factory" src="../assets/logo.png"><span class="version">v1.9.0</span></div>
+  <nav class="views" aria-label="Views"><a href="#">Board</a><a href="#" aria-current="page">Archive <span class="count">42</span></a></nav>
+  <span class="grow"></span>
+  <span class="totals">42 archived · $118.40 API-equivalent · 39.2M tok</span>
+  <span class="status"><span class="dot"></span>jobs/ · 14:02:11</span>
+  <button class="icon-btn " type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg></button>
+</header><main class="archive"><section class="col merged-col"><div class="col-head"><h3>Archived</h3><span class="who">merged · rejected, newest first</span><span class="count">42</span></div><div class="grid"><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">158 · DSB-9-auto-archive</span><button class="icon-btn " type="button" aria-label="Unarchive job 158" title="Unarchive job 158"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button></div>
+  <p class="feature">DSB-9 The factory archives old jobs by itself</p>
+  <div class="links"><a href="#">issue #432</a><a href="#">PR #474</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span><span>ended 22 Dec</span></div>
+  
+</article><article class="card done rejected" tabindex="0">
+  <div class="card-top"><span class="num">155 · IMP-2-board-cache</span><span class="flag wait">rejected</span><button class="icon-btn " type="button" aria-label="Unarchive job 155" title="Unarchive job 155"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button></div>
+  <p class="feature">IMP-2 Cache the board between polls</p>
+  <div class="links"><a href="#">issue #461</a></div>
+  
+  <div class="meta"><span>$0.18</span><span>41.2k tok</span><span>1m</span><span>ended 21 Dec</span></div>
+  
+</article><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">152 · DSB-6-one-pr-status</span><button class="icon-btn " type="button" aria-label="Unarchive job 152" title="Unarchive job 152"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button></div>
+  <p class="feature">DSB-6 One PR status</p>
+  <div class="links"><a href="#">issue #429</a><a href="#">PR #464</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span><span>ended 21 Dec</span></div>
+  
+</article><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">149 · DSB-3-board-model</span><button class="icon-btn " type="button" aria-label="Unarchive job 149" title="Unarchive job 149"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button></div>
+  <p class="feature">DSB-3 The board model in Python</p>
+  <div class="links"><a href="#">issue #426</a><a href="#">PR #447</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span><span>ended 20 Dec</span></div>
+  
+</article><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">147 · DSB-8-archive-command</span><button class="icon-btn " type="button" aria-label="Unarchive job 147" title="Unarchive job 147"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button></div>
+  <p class="feature">DSB-8 The job archive command</p>
+  <div class="links"><a href="#">issue #431</a><a href="#">PR #439</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span><span>ended 20 Dec</span></div>
+  
+</article></div></section></main><footer><span>/factory run</span><span>/factory run &lt;n&gt;</span><span>/factory &lt;anything&gt;</span></footer></div>
+<h3 class="screen-title">Parts</h3><div class="screen "><div class="parts">
+<div class="part"><h4>Round chips</h4><div class="row"><span class="chip ">pending</span><span class="chip wait">waiting</span><span class="chip PASS">PASS</span><span class="chip CHANGES">CHANGES</span><span class="chip FAIL">FAIL</span><span class="chip bad">invalid</span><span class="chip stage-run">running</span></div><p class="cap">dashed = not started · tinted = verdict · outlined red = unreadable report</p></div>
+<div class="part"><h4>PR status chip</h4><div class="row"><span class="chip pr-status ">Draft</span><span class="chip pr-status ">Open</span><span class="chip pr-status PASS">Mergeable</span><span class="chip pr-status FAIL">Conflict</span><span class="chip pr-status merged">Merged</span><span class="chip pr-status ">Closed</span></div><p class="cap">always a pill, so it never reads as a round chip</p></div>
+<div class="part"><h4>Flags</h4><div class="row"><span class="flag approved">MERGE IT</span><span class="flag">your call</span><span class="flag info">asked author</span><span class="flag wait">rejected</span></div><p class="cap">the flag's words carry the state; the border only repeats it</p></div>
+<div class="part"><h4>Icon buttons</h4><div class="row"><button class="icon-btn " type="button" aria-label="Archive" title="Archive"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M6.3 9h3.4"/></svg></button><button class="icon-btn " type="button" aria-label="Unarchive" title="Unarchive"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button><button class="icon-btn " type="button" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button><button class="icon-btn " type="button" aria-label="Switch theme" title="Switch theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/></svg></button><button class="icon-btn " type="button" aria-label="Switch theme" title="Switch theme"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg></button></div><p class="cap">32px, 28px in a card's top row, 44px on a phone</p></div>
+<div class="part"><h4>Status line and banner</h4><div class="row"><span class="status"><span class="dot"></span>jobs/ · 14:02:11</span><span class="status error"><span class="dot"></span>board.json: 500</span></div><div class="banner" style="margin:0">factory/jobs/163-x/job.json can't be read</div></div>
+<div class="part"><h4>Open card (drawer showing it)</h4><article class="card done merged open" tabindex="0">
+  <div class="card-top"><span class="num">158 · DSB-9-auto-archive</span></div>
+  <p class="feature">DSB-9 The factory archives old jobs by itself</p>
+  <div class="links"><a href="#">issue #432</a><a href="#">PR #474</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span></div>
+  
+</article></div>
+</div></div>
+<h3 class="screen-title">Phone, 360px: one column, one archived card per row, and the drawer with its files as a strip</h3><div class="phones"><div class="screen phone"><header>
+  <div class="brand"><img class="logo" alt="Software factory" src="../assets/logo.png"><span class="version">v1.9.0</span></div>
+  <nav class="views" aria-label="Views"><a href="#" aria-current="page">Board</a><a href="#">Archive <span class="count">42</span></a></nav>
+  <span class="grow"></span>
+  
+  <span class="status"><span class="dot"></span>jobs/ · 14:02:11</span>
+  <button class="icon-btn " type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg></button>
+</header><main class="board"><section class="col human"><div class="col-head"><h3>Owner</h3><span class="who">you merge or give feedback</span><span class="count">1</span></div><article class="card human approved " tabindex="0">
+  <div class="card-top"><span class="num">160 · DSB-10-server-archive</span><span class="flag approved">MERGE IT</span></div>
+  <p class="feature">DSB-10 The server serves the archive</p>
+  <div class="links"><a href="#">issue #433</a><a href="#">PR #477</a><span class="chip pr-status PASS">Mergeable</span></div>
+  <div class="rounds"><div class="round "><span class="r">R1</span><span class="chip gate PASS">gate</span><span class="chip PASS">code</span><span class="chip PASS">spec</span><span class="chip PASS">adv</span><span class="chip PASS">sec</span></div><div class="round res"><span class="r">Res 1</span><span class="chip PASS" title="RESOLVED 1a2b3c4">RESOLVED 1a2b3c4</span></div></div>
+  <div class="meta"><span class="risk-high">high</span><span>$6.40</span><span>2.1M tok</span><span>1h12m</span></div>
+  <div class="hint">Review PR #477 on GitHub<br>or give feedback: /factory &lt;anything&gt;</div>
+</article></section><section class="col merged-col"><div class="col-head"><h3>Done</h3><span class="who">merged · rejected</span><span class="count">1</span></div><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">158 · DSB-9-auto-archive</span><button class="icon-btn " type="button" aria-label="Archive job 158" title="Archive job 158"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M6.3 9h3.4"/></svg></button></div>
+  <p class="feature">DSB-9 The factory archives old jobs by itself</p>
+  <div class="links"><a href="#">issue #432</a><a href="#">PR #474</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span></div>
+  
+</article></section></main></div><div class="screen phone"><header>
+  <div class="brand"><img class="logo" alt="Software factory" src="../assets/logo.png"><span class="version">v1.9.0</span></div>
+  <nav class="views" aria-label="Views"><a href="#">Board</a><a href="#" aria-current="page">Archive <span class="count">42</span></a></nav>
+  <span class="grow"></span>
+  
+  <span class="status"><span class="dot"></span>jobs/ · 14:02:11</span>
+  <button class="icon-btn " type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg></button>
+</header><main class="archive" style="padding:8px 16px 16px"><section class="col merged-col"><div class="col-head"><h3>Archived</h3><span class="count">42</span></div><div class="grid"><article class="card done merged" tabindex="0">
+  <div class="card-top"><span class="num">158 · DSB-9-auto-archive</span><button class="icon-btn " type="button" aria-label="Unarchive job 158" title="Unarchive job 158"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button></div>
+  <p class="feature">DSB-9 The factory archives old jobs by itself</p>
+  <div class="links"><a href="#">issue #432</a><a href="#">PR #474</a></div>
+  
+  <div class="meta"><span>low</span><span>$2.87</span><span>870k tok</span><span>31m</span><span>ended 22 Dec</span></div>
+  
+</article><article class="card done rejected" tabindex="0">
+  <div class="card-top"><span class="num">155 · IMP-2-board-cache</span><span class="flag wait">rejected</span><button class="icon-btn " type="button" aria-label="Unarchive job 155" title="Unarchive job 155"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/><path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7"/></svg></button></div>
+  <p class="feature">IMP-2 Cache the board between polls</p>
+  <div class="links"><a href="#">issue #461</a></div>
+  
+  <div class="meta"><span>$0.18</span><span>41.2k tok</span><span>1m</span><span>ended 21 Dec</span></div>
+  
+</article></div></section></main></div><div class="screen phone"><div class="overlay"><aside class="drawer approved" role="dialog" aria-modal="true" aria-labelledby="d-title">
+  <div class="d-head">
+    <div class="num">160 · DSB-10-server-archive</div>
+    <div class="num">started 22 Dec 09:14 · ended 22 Dec 10:26</div>
+    <h3 id="d-title">DSB-10 The server serves the archive</h3>
+    <div class="links"><a href="#">issue #433</a><a href="#">PR #477</a><span class="chip pr-status PASS">Mergeable</span></div>
+    <button class="icon-btn close" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
+  </div>
+  <div class="d-body">
+    <nav class="files" aria-label="Job files"><div class="group">Job</div><button class="file " type="button"><span class="v good"></span>intake.md</button><button class="file " type="button"><span class="v "></span>spec.md</button><button class="file " type="button"><span class="v good"></span>build.md</button><button class="file " type="button"><span class="v good"></span>prose.md</button><div class="group">Round 3</div><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>decision-3.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>checks.md</button><button class="file on" type="button"><span class="v good"></span><span class="rn">R3 </span>review-code.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-spec.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-adversarial.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-security.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R3 </span>review-mutant.md</button><div class="group">Round 2</div><button class="file " type="button"><span class="v warn"></span><span class="rn">R2 </span>decision-2.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>checks.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>review-code.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>review-spec.md</button><button class="file " type="button"><span class="v warn"></span><span class="rn">R2 </span>review-adversarial.md</button><button class="file " type="button"><span class="v good"></span><span class="rn">R2 </span>review-security.md</button><button class="file " type="button"><span class="v stop"></span><span class="rn">R2 </span>review-mutant.md</button><div class="group">Round 1</div><button class="file " type="button"><span class="v stop"></span><span class="rn">R1 </span>checks.md</button><div class="group">Resolver</div><button class="file " type="button"><span class="v good"></span>resolver-1.md</button></nav>
+    <article class="doc"><div class="md">
+      <span class="verdict good">VERDICT: PASS</span>
+      <div class="summary"><h2>Summary</h2><ul><li>Both views and every status code are covered by server tests.</li><li>The id is matched against the folder names before anything runs.</li></ul></div>
+      <h2>Findings</h2>
+      <p>No blocking finding. The <code>Origin</code> check runs before the path is looked at, as the spec asks. See <a href="#">the server tests</a>.</p>
+      <table><tr><th>Check</th><th>Result</th></tr><tr><td>Standards</td><td>pass</td></tr><tr><td>Tests</td><td>pass</td></tr></table>
+      <pre><code>python3 tests/run.py tests/test_dashboard_server.py</code></pre>
+    </div></article>
+  </div>
+</aside></div></div></div>
+</section>
+</body>
+</html>
