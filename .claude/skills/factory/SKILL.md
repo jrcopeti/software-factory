@@ -291,20 +291,24 @@ and show the owner its output. Never start a job with a check failing.
 
 ## /factory run
 
-1. Run `factory/bin/job queue`. Each line is `action  issue  job  stage  note`:
+1. Run `factory/bin/job archive --auto` once, before anything else. It archives
+   the finished jobs older than `dashboard.archive_after_days` and prints a count,
+   or nothing when the key is missing or `0`. If it fails, stop and show the owner
+   its output.
+2. Run `factory/bin/job queue`. Each line is `action  issue  job  stage  note`:
    `resume` (pick it up from its stage), `new` (no job yet), `hold` (no free
    slot), `wait` (needs the author or the owner) or `skip`. The script enforces
    `concurrency`: every job in a running stage holds a slot, and only as many
    `new` and replied `needs-info` lines as there are free slots come out as
    `new` or `resume`; the rest are `hold`. `job create` and the
    `needs-info → intake` move refuse when no slot is free.
-2. Start every `resume` and `new` line, nothing else. Don't judge issues
+3. Start every `resume` and `new` line, nothing else. Don't judge issues
    yourself: every new issue goes to intake, which decides whether it gets
    built. For a new issue, `factory/bin/job create <n>` prints the job id;
    then run `factory/bin/job next <id>` and follow it (**Advancing a job**).
-3. Each time a job finishes, run `factory/bin/job queue` again and start its
+4. Each time a job finishes, run `factory/bin/job queue` again and start its
    `resume` lines you aren't already running and its `new` lines.
-4. When nothing is queued or running, print `factory/bin/job summary <ids>`
+5. When nothing is queued or running, print `factory/bin/job summary <ids>`
    for the jobs this run touched, then list the PRs the factory merged, and what
    waits on the owner: approved PRs that auto-merge is off for or that `job merge`
    didn't merge, escalated PRs to decide (merge, or give feedback with
