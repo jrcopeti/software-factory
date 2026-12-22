@@ -66,6 +66,22 @@ function resolverRow(res) {
 
 const FLAG_TONE = { approved: 'approved', 'needs-info': 'info', rejected: 'wait' }
 
+// A token count as one short figure: 870 tok, 12.3k tok, 1.2M tok.
+function tok(n) {
+  if (n < 1000) return `${n} tok`
+  if (n < 999950) return `${(n / 1000).toFixed(1)}k tok`
+  return `${(n / 1e6).toFixed(1)}M tok`
+}
+
+// The card's token figure, with the four counts in its tooltip, or '' for a job with no tokens.
+function tokenSpan(t) {
+  if (!t) return ''
+  const n = (x) => esc(x.toLocaleString('en-US'))
+  const title = `input ${n(t.input)} · output ${n(t.output)} · `
+    + `cache write ${n(t.cache_write)} · cache read ${n(t.cache_read)}`
+  return `<span title="${title}">${esc(tok(t.input + t.output + t.cache_write + t.cache_read))}</span>`
+}
+
 function card(job) {
   const done = job.column === 'Done'
   const [num, ...slug] = job.id.split('-')
@@ -74,6 +90,7 @@ function card(job) {
   const meta = [
     job.risk ? `<span class="risk-${esc(job.risk)}">${esc(job.risk)}</span>` : '',
     `<span>$${Number(job.cost).toFixed(2)}</span>`,
+    tokenSpan(job.tokens),
     `<span>${elapsed(job)}</span>`,
   ].join('')
   const stages = stageBadge(job.builder) + stageBadge(job.prose)
@@ -117,5 +134,5 @@ export function render(board) {
   }
   const running = board.jobs.filter((j) => j.live).length
   const cost = board.jobs.reduce((sum, j) => sum + Number(j.cost), 0)
-  $('totals').textContent = `${running} running · $${cost.toFixed(2)} API-equivalent`
+  $('totals').textContent = `${running} running · $${cost.toFixed(2)} API-equivalent · ${tok(board.tokens)}`
 }

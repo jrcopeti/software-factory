@@ -21,6 +21,9 @@ BADGES = ("JSON.stringify(Object.fromEntries([...document.querySelectorAll('[dat
           ".flatMap(r => [...r.querySelectorAll('.chip')]).map(ch => [ch.textContent,"
           " ['PASS', 'bad', 'stage-run'].find(k => ch.classList.contains(k)) || ''])])))")
 TOTALS = "JSON.stringify(document.getElementById('totals').textContent)"
+# Each card's meta spans as [text, title], keyed by job id.
+META = ("JSON.stringify(Object.fromEntries([...document.querySelectorAll('[data-job]')].map(c => [c.dataset.job,"
+        " [...c.querySelectorAll('.meta > span')].map(s => [s.textContent, s.title])])))")
 
 
 class DashboardBoardBrowserTest(Env):
@@ -75,10 +78,36 @@ class DashboardBoardBrowserTest(Env):
         self.assertEqual(badges["005-prose"], [["prose", "stage-run"]])
         self.assertEqual(badges["001-intake"], [])
 
+    def test_a_card_shows_its_tokens_after_the_cost_and_a_job_without_tokens_shows_none(self):
+        self.open_board()
+        meta = self.wait_for(META, lambda m: "010-merged" in m, "the card of 010-merged")
+        texts = [text for text, _ in meta["010-merged"]]
+        self.assertEqual(texts[texts.index("$5.00") + 1], "1.2M tok")
+        self.assertIn(["1.2M tok", "input 1,000 · output 33,567 · cache write 200,000 · cache read 1,000,000"],
+                      meta["010-merged"])
+        intake = [text for text, _ in meta["001-intake"]]
+        self.assertTrue(any(text.startswith("$") for text in intake), intake)
+        self.assertFalse(any("tok" in text for text in intake), intake)
+
+    def test_the_token_figure_switches_unit_at_1000_and_at_999950(self):
+        figures = {"090-zero": (0, "0 tok"), "091-999": (999, "999 tok"), "092-1000": (1000, "1.0k tok"),
+                   "093-999949": (999_949, "999.9k tok"), "094-999950": (999_950, "1.0M tok")}
+        for job_id, (total, _) in figures.items():
+            self.write_job(job_id, stage="merged", cost_usd=1.0,
+                           tokens={"input": total, "output": 0, "cache_write": 0, "cache_read": 0})
+        self.open_board()
+        meta = self.wait_for(META, lambda m: all(j in m for j in figures), "the token test cards")
+        for job_id, (_, figure) in figures.items():
+            with self.subTest(job=job_id):
+                texts = [text for text, _ in meta[job_id]]
+                self.assertEqual(texts[texts.index("$1.00") + 1], figure)
+
     def test_totals_count_the_live_jobs_and_sum_their_cost(self):
-        jobs = board(self.repo / "factory" / "jobs")["jobs"]
+        result = board(self.repo / "factory" / "jobs")
+        jobs = result["jobs"]
         running = sum(j["live"] for j in jobs)
         self.assertEqual(running, 7)  # the six live fixture jobs and 096-blocked
-        expected = f"{running} running · ${sum(j['cost'] for j in jobs):.2f} API-equivalent"
+        self.assertEqual(result["tokens"], 1_234_567)  # only 010-merged has tokens
+        expected = f"{running} running · ${sum(j['cost'] for j in jobs):.2f} API-equivalent · 1.2M tok"
         self.open_board()
         self.wait_for(TOTALS, lambda t: t == expected, f"the totals line {expected!r}")

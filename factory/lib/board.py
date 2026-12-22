@@ -25,6 +25,9 @@ OWNER = {"approved", "needs-human"}
 PICKED = {"review", "approve", "approved", "needs-human", "merged"}
 FLAGS = {"approved": "MERGE IT", "needs-human": "your call", "needs-info": "asked author", "rejected": "rejected"}
 FIELDS = ("id", "title", "stage", "issue", "issue_url", "pr", "pr_url", "started", "ended")
+TOKENS = ("input", "output", "cache_write", "cache_read")
+# The largest count the page reads exactly; a larger one could add up to a sum board.json can't carry.
+MAX_COUNT = 2 ** 53 - 1
 ISSUE_URL = re.compile(r"^https://[^/]+/([^/]+/[^/]+)/issues/")
 # The most rounds one card reads; a job.json with a higher round is a problem line, so a huge one can't hang a poll.
 MAX_ROUNDS = 100
@@ -34,7 +37,8 @@ ROUND_ORDER = ["checks", "review-code", "review-spec", "review-adversarial", "re
 
 
 def board(jobs_dir, answers=None):
-    """The repo line, the problems, the seven columns with their job ids newest first, and one entry per job.
+    """The repo line, the problems, the seven columns with their job ids newest first, one entry per job, and the
+    sum of the entries' token counts.
     A folder whose job.json can't be read, parsed or isn't an object, whose id an earlier folder has, or whose
     fields the card can't use, is one problem line and no entry. `answers` maps a PR number to its last
     `gh pr view` answer."""
@@ -62,7 +66,8 @@ def board(jobs_dir, answers=None):
         else:
             problems.append(f'Job {entry["id"]} has unknown stage "{entry["stage"]}"')
         jobs.append(entry)
-    return {"repo": repo(jobs_dir, jobs), "problems": problems, "columns": columns, "jobs": jobs}
+    total = sum(sum(j["tokens"].values()) for j in jobs if j["tokens"])
+    return {"repo": repo(jobs_dir, jobs), "problems": problems, "columns": columns, "jobs": jobs, "tokens": total}
 
 
 def job_folders(jobs_dir):
@@ -198,6 +203,7 @@ def card(folder, job, answers=None):
     cost = float(job.get("cost_usd") or 0)
     if not math.isfinite(cost):
         raise ValueError("cost_usd is not a finite number")
+    tokens = token_counts(job.get("tokens"))
     return {
         **{key: job.get(key) for key in FIELDS},
         "column": next((c["label"] for c in COLUMNS if stage in c["stages"]), None),
@@ -206,6 +212,7 @@ def card(folder, job, answers=None):
         "flag": FLAGS.get(stage),
         "risk": (job.get("intake") or {}).get("risk"),
         "cost": cost,
+        "tokens": tokens,
         "brain": brain_line(brain) if brain.get("commit") else None,
         "builder": stage_badge(folder, stage, "build", "builder"),
         "prose": stage_badge(folder, stage, "prose", "prose"),
@@ -213,6 +220,19 @@ def card(folder, job, answers=None):
         "resolvers": resolver_entries(folder, job),
         "pr_status": pr_status((answers or {}).get(pr)) if pr is not None else None,
     }
+
+
+def token_counts(value):
+    """A job.json tokens value as its four counts, or None for none; anything but four whole counts from 0 to
+    MAX_COUNT raises ValueError."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError("tokens is not an object")
+    for key in TOKENS:
+        if type(value.get(key)) is not int or not 0 <= value[key] <= MAX_COUNT:
+            raise ValueError(f"tokens {key} is not a whole number from 0 to {MAX_COUNT}")
+    return {key: value[key] for key in TOKENS}
 
 
 def brain_line(brain):
