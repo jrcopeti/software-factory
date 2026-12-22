@@ -88,7 +88,9 @@ the two match. The factory starts only when the owner says `/factory run`.
    ```
 
    Take the `--no-factory` list from the plan's Needs the owner section (a VPS touch, an email, a
-   merge); with no such step, leave the flag out, because the script refuses it without a number.
+   merge) and write it as step numbers joined by commas with no spaces, as in `--no-factory 6c,6d`:
+   the script takes a list with a space in it as a usage error. With no such step, leave the flag
+   out, because the script refuses it without a number.
    This dry run is a check, not a question for the owner. It is clean when it exits zero, prints
    every line the owner saw in step 7's message, and prints no other line. When it is clean, run
    the same command with `--yes` right away and report the issues it filed. Anything else stops the

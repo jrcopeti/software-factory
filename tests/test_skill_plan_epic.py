@@ -67,6 +67,7 @@ class PlanEpicSkillTest(unittest.TestCase):
         self.assertIn("gh pr create", steps["6"])
         self.assertNotIn("MERGED", body, "the owner's word is enough that the PR is merged")
         self.assertIn("sync-issues.py docs/<topic>/PLAN.md --no-factory", steps["8"])
+        self.assertIn("joined by commas with no spaces, as in `--no-factory 6c,6d`", " ".join(steps["8"].split()))
         self.assertIn("--yes", steps["8"])
         for number in "01234567":
             self.assertNotIn("--yes", steps[number])
