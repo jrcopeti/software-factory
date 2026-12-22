@@ -553,3 +553,7 @@ adds token counts to the same loop.
   folder. Nested reminders stay out: an inner close pairs with the inner opening tag, so the outer block's
   words are kept. Pairing outer blocks instead would drop a prompt's words after a mention of the tag, and no
   transcript here nests them.
+- **Round-9 review:** the check that a path is a regular file moved inside `job_usage`'s `try`, because on
+  Python 3.10 to 3.12 `Path.is_file` raises when the folder denies a stat. The code review's three points this
+  round are the trade-offs already written above: nested reminders, any `isMeta` line in the fallback, and
+  the first user line as the prompt.

@@ -258,5 +258,14 @@ class SummaryTranscriptShapeTest(TranscriptEnv):
         self.assertEqual(self.cost(OLD), "$1.50")
 
 
+    def test_a_transcript_that_cannot_be_checked_does_not_stop_the_others(self):
+        self.transcript("a", self.folder(OLD), 1_500_000)
+        locked = self.sessions / "locked" / "subagents"
+        locked.mkdir(parents=True)
+        (locked / "agent-b.jsonl").write_text("")
+        locked.chmod(0o444)
+        self.addCleanup(locked.chmod, 0o755)
+        self.assertEqual(self.cost(OLD), "$1.50")
+
 if __name__ == "__main__":
     unittest.main()

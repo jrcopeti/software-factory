@@ -126,6 +126,8 @@ def job_usage(path, needles):
     """
     usage_by_message = {}
     try:
+        if not path.is_file():  # a pipe would block the read, and so every `job next`
+            return {}
         with path.open(encoding="utf-8", errors="replace") as f:
             lines = entries(f)
             prompt, meta_texts = None, []
@@ -169,8 +171,6 @@ def cost_usd(job):
     prices = CONFIG["prices_usd_per_mtok"]
     total = 0.0
     for path in transcripts_dir().glob("*/subagents/agent-*.jsonl"):
-        if not path.is_file():  # a pipe would block the read, and so every `job next`
-            continue
         for model, c in job_usage(path, needles).values():
             if sum(c[k] for k in TOKEN_KEYS) == 0:
                 continue
