@@ -28,7 +28,7 @@ class FixtureBoardTest(unittest.TestCase):
         self.jobs = {j["id"]: j for j in self.result["jobs"]}
 
     def test_each_fixture_job_is_in_the_column_of_its_stage(self):
-        self.assertEqual(set(self.result), {"repo", "problems", "columns", "jobs"})
+        self.assertEqual(set(self.result), {"repo", "problems", "columns", "jobs", "tokens"})
         self.assertEqual(len(self.result["jobs"]), 11)
         self.assertEqual(self.result["problems"], [])
         self.assertEqual([c["label"] for c in self.result["columns"]],
@@ -349,6 +349,31 @@ class TempBoardTest(unittest.TestCase):
                 self.job("095-cost", cost_usd=cost)
                 self.assertTrue(self.bad_folder_problem("095-cost").startswith(
                     "Job 095-cost: job.json has a field the board can't use (ValueError: cost_usd "))
+                json.dumps(board(self.jobs_dir), allow_nan=False)
+
+    def test_the_board_sums_the_tokens_of_its_cards_and_a_job_without_tokens_adds_nothing(self):
+        self.job("001-a", tokens={"input": 1, "output": 20, "cache_write": 300, "cache_read": 4000})
+        self.job("002-b", tokens={"input": 50_000, "output": 600_000, "cache_write": 7, "cache_read": 0})
+        self.job("003-none")
+        result = board(self.jobs_dir)
+        self.assertEqual(result["problems"], [])
+        self.assertEqual(result["tokens"], 4321 + 650_007)
+        self.assertEqual(self.entry("001-a")["tokens"],
+                         {"input": 1, "output": 20, "cache_write": 300, "cache_read": 4000})
+        self.assertIsNone(self.entry("003-none")["tokens"])
+
+    def test_a_bad_tokens_value_is_a_problem_and_board_json_stays_strict(self):
+        good = {"input": 1, "output": 2, "cache_write": 3, "cache_read": 4}
+        for name, tokens in (("list", [1, 2, 3, 4]), ("string", "1234"), ("null count", {**good, "cache_read": None}),
+                             ("missing key", {"input": 1, "output": 2, "cache_write": 3}),
+                             ("float", {**good, "input": 5.0}),
+                             ("negative", {**good, "output": -1}), ("true", {**good, "cache_write": True})):
+            with self.subTest(tokens=name):
+                shutil.rmtree(self.jobs_dir)
+                self.jobs_dir.mkdir()
+                self.job("095-tokens", tokens=tokens)
+                self.assertTrue(self.bad_folder_problem("095-tokens").startswith(
+                    "Job 095-tokens: job.json has a field the board can't use (ValueError: tokens "))
                 json.dumps(board(self.jobs_dir), allow_nan=False)
 
     def test_a_round_at_the_cap_draws_every_round(self):
