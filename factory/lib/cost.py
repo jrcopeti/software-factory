@@ -31,8 +31,22 @@ def entries(f):
             yield entry
 
 
-# Either tag can carry attributes, such as an id; an unclosed block runs to the end of the text.
-REMINDER = re.compile(r"<system-reminder\b.*?(?:</system-reminder\b[^>]*>|\Z)", re.S)
+def drop_reminders(text):
+    """text without its closed `<system-reminder>` blocks, in one pass.
+
+    Either tag can carry attributes, such as an id, that hold no `>`. An opening tag with no close after
+    it is kept as text, so a prompt that only mentions the tag keeps the rest of its words.
+    """
+    kept, i = [], 0
+    while (start := text.find("<system-reminder", i)) >= 0:
+        close = text.find("</system-reminder", start)
+        end = text.find(">", close) if close >= 0 else -1
+        if end < 0:
+            break
+        kept.append(text[i:start])
+        i = end + 1
+    kept.append(text[i:])
+    return " ".join(kept)
 
 
 def prompt_text(entry):
@@ -43,7 +57,7 @@ def prompt_text(entry):
         content = " ".join(b["text"] for b in content if isinstance(b, dict) and isinstance(b.get("text"), str))
     if not isinstance(content, str):
         return None
-    content = REMINDER.sub(" ", content)
+    content = drop_reminders(content)
     return content if content.strip() else None
 
 
@@ -81,16 +95,16 @@ def job_usage(path, needles):
     """The counts of each reply in one transcript, by message id, or {} when it is not one of the job's.
 
     The prompt is the first user line before the first reply (an assistant line `reply_usage` reads)
-    that has text outside `<system-reminder>` blocks and is not `isMeta`. When there is none, it is the
-    first `isMeta` one with such text: a skill-run agent's prompt is `isMeta`. The transcript is the job's
-    when its prompt names one of the needles. Other lines before the prompt (attachments, reminders)
-    and lines that can't be read are passed over.
+    that has text outside `<system-reminder>` blocks and is not `isMeta`; the transcript is the job's
+    when it names one of the needles. When no such line comes before the first reply, the transcript is
+    the job's when any `isMeta` user line before it names one: a skill-run agent's prompt is `isMeta`,
+    and can follow another `isMeta` line. Attachments, reminders and lines that can't be read are passed over.
     """
     usage_by_message = {}
     try:
         with path.open(encoding="utf-8", errors="replace") as f:
             lines = entries(f)
-            prompt = meta_prompt = None
+            prompt, meta_texts = None, []
             for entry in lines:
                 if entry.get("type") == "assistant":
                     reply = reply_usage(entry)
@@ -104,10 +118,8 @@ def job_usage(path, needles):
                 if not entry.get("isMeta"):
                     prompt = text
                     break
-                if meta_prompt is None:
-                    meta_prompt = text
-            prompt = prompt if prompt is not None else meta_prompt
-            if prompt is None or not any(n in prompt for n in needles):
+                meta_texts.append(text)
+            if not any(n in t for t in ([prompt] if prompt is not None else meta_texts) for n in needles):
                 return {}
             for entry in lines:
                 if entry.get("type") == "assistant":

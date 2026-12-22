@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import time
 import unittest
 
 from tests.harness import Env
@@ -174,7 +175,7 @@ class SummaryTranscriptShapeTest(TranscriptEnv):
 
     def test_a_reminder_before_an_is_meta_prompt_is_not_the_prompt(self):
         reminder = {"type": "user", "isMeta": True,
-                    "message": {"content": "<system-reminder>\nthe owner said: Job folder: /elsewhere/other-job/."}}
+                    "message": {"content": "<system-reminder>\nthe owner said: Job folder: /elsewhere/other-job/.\n</system-reminder>"}}
         meta = {"type": "user", "isMeta": True, "message": {"content": self.folder(OLD)}}
         self.write("a", [reminder, meta, self.reply("msg-a", 1_500_000)])
         self.assertEqual(self.cost(OLD), "$1.50")
@@ -203,6 +204,24 @@ class SummaryTranscriptShapeTest(TranscriptEnv):
             with self.subTest(content=type(content).__name__):
                 self.write("a", [ATTACHMENT, {"type": "user", "message": {"content": content}}, self.reply("msg-a", 1_500_000)])
                 self.assertEqual(self.cost(OLD), "$1.50")
+
+    def test_an_unclosed_reminder_tag_in_the_prompt_is_kept_as_text(self):
+        prompt = "Context: the reader drops <system-reminder> text.\n" + self.folder(OLD)
+        self.write("a", [{"type": "user", "message": {"content": prompt}}, self.reply("msg-a", 1_500_000)])
+        self.assertEqual(self.cost(OLD), "$1.50")
+
+    def test_an_is_meta_prompt_after_another_is_meta_line_still_counts(self):
+        caveat = {"type": "user", "isMeta": True, "message": {"content": "Caveat: the messages below were generated"}}
+        meta = {"type": "user", "isMeta": True, "message": {"content": self.folder(OLD)}}
+        self.write("a", [caveat, meta, self.reply("msg-a", 1_500_000)])
+        self.assertEqual(self.cost(OLD), "$1.50")
+
+    def test_many_bare_closing_tags_are_read_in_linear_time(self):
+        prompt = self.folder(OLD) + " <system-reminder>" + "</system-reminder " * 200_000
+        self.write("a", [{"type": "user", "message": {"content": prompt}}, self.reply("msg-a", 1_500_000)])
+        started = time.monotonic()
+        self.assertEqual(self.cost(OLD), "$1.50")
+        self.assertLess(time.monotonic() - started, 10)
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "needs named pipes")
     def test_a_pipe_named_like_a_transcript_is_passed_over(self):

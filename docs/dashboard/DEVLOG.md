@@ -536,3 +536,9 @@ adds token counts to the same loop.
   read the block as unclosed and dropped the prompt after it. Task 2 also names the skip for more hour
   writes than cache writes. The prompt is still the first user line with text: a user line without `isMeta`
   that came before the real prompt would end the search, but no transcript here has one.
+- **Round-6 review:** `drop_reminders` replaces the `REMINDER` regex. It removes closed blocks in one pass
+  of `str.find`, where the regex took quadratic time on a line with many closing tags that never end in
+  `>`: 17 s for 860 KB. An opening tag with no close is now kept as text, so a prompt that mentions the tag
+  keeps its folder. When a transcript has no user line without `isMeta`, any `isMeta` line before the first
+  reply can name the job, so a caveat line ahead of a skill-run prompt no longer hides it. A `>` inside a
+  tag's attribute still ends the tag: every real id is hex.
