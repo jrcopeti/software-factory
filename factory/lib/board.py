@@ -26,6 +26,8 @@ PICKED = {"review", "approve", "approved", "needs-human", "merged"}
 FLAGS = {"approved": "MERGE IT", "needs-human": "your call", "needs-info": "asked author", "rejected": "rejected"}
 FIELDS = ("id", "title", "stage", "issue", "issue_url", "pr", "pr_url", "started", "ended")
 TOKENS = ("input", "output", "cache_write", "cache_read")
+# The largest count the page reads exactly; a larger one could add up to a sum board.json can't carry.
+MAX_COUNT = 2 ** 53 - 1
 ISSUE_URL = re.compile(r"^https://[^/]+/([^/]+/[^/]+)/issues/")
 # The most rounds one card reads; a job.json with a higher round is a problem line, so a huge one can't hang a poll.
 MAX_ROUNDS = 100
@@ -221,15 +223,15 @@ def card(folder, job, answers=None):
 
 
 def token_counts(value):
-    """A job.json tokens value as its four counts, or None for none; anything but four whole counts of 0 or more
-    raises ValueError."""
+    """A job.json tokens value as its four counts, or None for none; anything but four whole counts from 0 to
+    MAX_COUNT raises ValueError."""
     if value is None:
         return None
     if not isinstance(value, dict):
         raise ValueError("tokens is not an object")
     for key in TOKENS:
-        if type(value.get(key)) is not int or value[key] < 0:
-            raise ValueError(f"tokens {key} is not a whole number of 0 or more")
+        if type(value.get(key)) is not int or not 0 <= value[key] <= MAX_COUNT:
+            raise ValueError(f"tokens {key} is not a whole number from 0 to {MAX_COUNT}")
     return {key: value[key] for key in TOKENS}
 
 

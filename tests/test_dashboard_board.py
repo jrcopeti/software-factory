@@ -355,9 +355,10 @@ class TempBoardTest(unittest.TestCase):
         self.job("001-a", tokens={"input": 1, "output": 20, "cache_write": 300, "cache_read": 4000})
         self.job("002-b", tokens={"input": 50_000, "output": 600_000, "cache_write": 7, "cache_read": 0})
         self.job("003-none")
+        self.job("004-max", tokens={"input": 2 ** 53 - 1, "output": 0, "cache_write": 0, "cache_read": 0})
         result = board(self.jobs_dir)
         self.assertEqual(result["problems"], [])
-        self.assertEqual(result["tokens"], 4321 + 650_007)
+        self.assertEqual(result["tokens"], 4321 + 650_007 + 2 ** 53 - 1)
         self.assertEqual(self.entry("001-a")["tokens"],
                          {"input": 1, "output": 20, "cache_write": 300, "cache_read": 4000})
         self.assertIsNone(self.entry("003-none")["tokens"])
@@ -367,7 +368,10 @@ class TempBoardTest(unittest.TestCase):
         for name, tokens in (("list", [1, 2, 3, 4]), ("string", "1234"), ("null count", {**good, "cache_read": None}),
                              ("missing key", {"input": 1, "output": 2, "cache_write": 3}),
                              ("float", {**good, "input": 5.0}),
-                             ("negative", {**good, "output": -1}), ("true", {**good, "cache_write": True})):
+                             ("negative", {**good, "output": -1}), ("true", {**good, "cache_write": True}),
+                             ("empty object", {}), ("zero", 0), ("empty string", ""), ("false", False),
+                             ("above the page's exact range", {**good, "input": 2 ** 53}),
+                             ("beyond a float", {**good, "input": int(sys.float_info.max)})):
             with self.subTest(tokens=name):
                 shutil.rmtree(self.jobs_dir)
                 self.jobs_dir.mkdir()
