@@ -148,21 +148,25 @@ instead of a long grill one question at a time.
    Never merge yourself. Done when the owner says it is merged. Take their word: don't
    check with `gh pr view`.
 
-10. **File the issue, after the merge only.** `git checkout <base> && git pull`, then run
-    step 7's dry run again. Only when the new step needs the owner's hands (a VPS touch,
-    an email, a merge), add `--no-factory <n>` with its step number; never pass the flag
-    without a number. This dry run is a check, not a question for the owner. It is clean
-    when it exits zero, prints every line the owner saw in step 9's message, and prints no
-    other line. When it is clean, run the same command with `--yes` right away and report
-    the issue it filed. Anything else stops the filing: a non-zero exit, a missing line (no
-    `create` for the new step means the PR isn't on the base branch yet), or a new line
-    (another PR merged in between). Show the owner the output and wait, then run `--yes`
-    only on their word. If `--yes` exits non-zero, show its output and stop: some issues
-    may be filed and some not, and the script finds issues by their marker, so running it
-    again is safe. Done when `--yes` exits zero; no dry run after it.
+10. **File the issue, after the merge only.** `git checkout <base> && git pull`, then look
+    at the plan: `git diff <branch> -- docs/<topic>/PLAN.md` shows whether the base branch
+    has this PR's row (`<branch>` is step 4's). This is a local check, not a `gh` call. If
+    the row is missing, the PR isn't merged: tell the owner and wait. Then run step 7's dry
+    run again. Only when the new step needs the owner's hands (a VPS touch, an email, a
+    merge), add `--no-factory <n>` with its step number; never pass the flag without a
+    number. This dry run is a check, not a question for the owner. It is clean when it
+    exits zero, prints every line the owner saw in step 9's message, and prints no other
+    line. When it is clean, run the same command with `--yes` right away and report the
+    issue it filed. Anything else stops the filing: a non-zero exit, a missing line, or a
+    new line (another PR merged in between). Show the owner the output and wait. On their
+    word, start this step again from the pull: `--yes` runs only when the fresh dry run
+    prints what they approved, never on the old checkout. If `--yes` exits non-zero, show
+    its output and stop: some issues may be filed and some not, and the script finds
+    issues by their marker, so running it again is safe. Done when `--yes` exits zero; no
+    dry run after it.
 
-Then tell the owner the step is ready for `/factory run`, and stop. When nothing was filed,
-say that instead.
+Then tell the owner the step is ready for `/factory run`, and stop. When `--yes` did not
+run, say that instead.
 
 ## Gotchas
 
