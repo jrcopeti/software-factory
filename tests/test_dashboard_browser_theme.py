@@ -23,6 +23,14 @@ THEME = ("JSON.stringify((() => { const t = document.getElementById('theme-toggl
          " icon: [...t.querySelectorAll('svg')].filter(s => getComputedStyle(s).display !== 'none')"
          ".map(s => s.getAttribute('class')),"
          " logo: [logo.filter, logo.mixBlendMode] } })())")
+SCRIM = "JSON.stringify(getComputedStyle(document.querySelector('.scrim')).backgroundColor)"
+# The toggle's focus ring, read while it has keyboard focus.
+RING = ("JSON.stringify((() => { const t = document.getElementById('theme-toggle'); const s = getComputedStyle(t);"
+        " return {visible: t.matches(':focus-visible'), outline: [s.outlineStyle, s.outlineWidth, s.outlineColor],"
+        " offset: s.outlineOffset} })())")
+# Makes every use of localStorage throw, as blocked storage does.
+BLOCK_STORAGE = ("Object.defineProperty(window, 'localStorage',"
+                 " {get() { throw new DOMException('blocked', 'SecurityError') }})\n")
 DARK_BG = "rgb(20, 20, 20)"
 LIGHT_BG = "rgb(232, 230, 223)"
 TO_LIGHT = "Switch to light theme"
@@ -76,10 +84,10 @@ class DashboardThemeBrowserTest(Env):
         self.base = self.page.rsplit("/", 1)[0]
         return self.page
 
-    def open_board(self, system):
-        """Open the board with the system setting `system` and wait for its cards."""
+    def open_board(self, system, *launch):
+        """Open the board with the system setting `system` and wait for its cards; `launch` are browser flags."""
         self.serve()
-        self.browse("set", "media", system)
+        self.browse(*launch, "set", "media", system)
         self.browse("open", self.page)
         self.wait_for(CARDS, lambda c: "010-merged" in c, "the board's cards")
 
@@ -128,3 +136,39 @@ class DashboardThemeBrowserTest(Env):
         self.assertTheme(DARK_BG, TO_LIGHT, "moon")
         self.browse("click", "#theme-toggle")
         self.assertTheme(LIGHT_BG, TO_DARK, "sun")
+
+    def test_a_stored_value_that_is_not_light_or_dark_is_ignored(self):
+        self.open_board("light")
+        self.eval("(localStorage.setItem('factory-theme', 'blue'), JSON.stringify('stored'))")
+        self.reload()
+        self.assertTheme(LIGHT_BG, TO_DARK, "sun")
+
+    def test_blocked_storage_follows_the_system_and_the_toggle_still_switches(self):
+        script = self.repo / "block-storage.js"
+        script.write_text(BLOCK_STORAGE)
+        self.open_board("light", "--init-script", str(script))
+        self.assertTheme(LIGHT_BG, TO_DARK, "sun")
+        self.browse("click", "#theme-toggle")
+        self.assertTheme(DARK_BG, TO_LIGHT, "moon")
+        self.assertEqual("", self.browse("errors").strip())
+
+    def test_back_to_the_board_shows_the_choice_stored_on_the_archive(self):
+        self.open_board("light")
+        self.browse("click", "#view-link")
+        self.wait_for(VIEW, lambda v: v == "Board", "the archive's header link")
+        self.browse("click", "#theme-toggle")
+        self.browse("back")
+        self.wait_for(VIEW, lambda v: v.startswith("Archive"), "the board's header link")
+        self.assertTheme(DARK_BG, TO_LIGHT, "moon")
+
+    def test_the_scrim_takes_each_theme_s_scrim_colour(self):
+        self.open_board("dark")
+        self.assertEqual("rgba(0, 0, 0, 0.6)", self.eval(SCRIM))
+        self.browse("click", "#theme-toggle")
+        self.assertEqual("rgba(22, 21, 15, 0.35)", self.eval(SCRIM))
+
+    def test_keyboard_focus_on_the_toggle_shows_the_active_ring(self):
+        self.open_board("dark")
+        self.browse("focus", "#theme-toggle")
+        ring = self.eval(RING)
+        self.assertEqual(ring, {"visible": True, "outline": ["solid", "2px", "rgb(116, 180, 255)"], "offset": "2px"})

@@ -20,11 +20,22 @@
     button.title = text
   }
 
-  root.dataset.theme = stored() || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+  function choose() {
+    root.dataset.theme = stored() || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+  }
+
+  choose()
 
   document.addEventListener('DOMContentLoaded', () => {
     const button = document.getElementById('theme-toggle')
     name(button)
+    // A page restored by Back runs no script, so it takes the choice stored since it was left.
+    addEventListener('pageshow', (event) => {
+      if (event.persisted) {
+        choose()
+        name(button)
+      }
+    })
     button.addEventListener('click', () => {
       root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'
       name(button)

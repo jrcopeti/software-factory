@@ -372,7 +372,7 @@ def colour_literals(css):
     rest = re.sub(r"/\*.*?\*/", "", rest, flags=re.S)
     rest = re.sub(r"\"[^\"]*\"|'[^']*'", '""', rest)
     found = []
-    for value in re.findall(r"[{;]\s*[\w-]+\s*:\s*([^;{}]+)", rest):
+    for value in re.findall(r"[{};]\s*[\w-]+\s*:\s*([^;{}]+)", rest):
         found += HEX.findall(value) + COLOUR_FUNCTION.findall(value)
         found += [w for w in re.findall(r"[\w-]+", value) if w.lower() in NAMED]
     return found
@@ -407,6 +407,21 @@ class DashboardThemeTest(unittest.TestCase):
         self.assertEqual(["#fff"], colour_literals(added))
         named = self.css[:rule] + " color: White;" + self.css[rule:]
         self.assertEqual(["White"], colour_literals(named))
+        nested = self.css + ".x { &:hover { opacity: 1; } color: #abc; }\n"
+        self.assertEqual(["#abc"], colour_literals(nested))
+
+    def test_every_colour_token_has_its_design_value(self):
+        design = {}
+        for name, dark, light in re.findall(r"^\| `(--[\w-]+)` \| `([^`]+)` \| `([^`]+)` \|",
+                                            (SOURCE / "docs" / "dashboard" / "DESIGN.md").read_text(), re.M):
+            design[name] = (dark, light)
+        self.assertEqual(30, len(design))
+        blocks = TOKENS.match(self.css).groups()
+        for i, theme in enumerate(("dark", "light")):
+            values = dict(re.findall(r"(--[\w-]+): ([^;]+);", blocks[i]))
+            for name, pair in design.items():
+                with self.subTest(theme=theme, name=name):
+                    self.assertEqual(pair[i], values.get(name))
 
     def test_the_page_loads_the_theme_script_in_its_head_as_a_classic_script(self):
         page = (SOURCE / "factory" / "dashboard.html").read_text()
