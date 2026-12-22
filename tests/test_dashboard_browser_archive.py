@@ -1,0 +1,235 @@
+"""Open the real dashboard over the fixture jobs and archive and unarchive cards from the page: the buttons, the
+/archived-jobs view, the header link, the footer totals, a failed request and the archive's narrow layout."""
+
+import json
+import shutil
+import subprocess
+import sys
+import time
+
+from tests.git_env import clean_env
+from tests.harness import SOURCE, Env
+
+FIXTURES = SOURCE / "tests" / "fixtures" / "dashboard-jobs"
+MISSING = ("agent-browser is not on PATH. Install it with `npm install -g agent-browser`, "
+           "then run `agent-browser install`.")
+CARDS = "JSON.stringify([...document.querySelectorAll('[data-job]')].map(c => c.dataset.job))"
+# The aria-label of every button inside a card, keyed by card id.
+BUTTONS = ("JSON.stringify(Object.fromEntries([...document.querySelectorAll('[data-job]')].map(c => [c.dataset.job,"
+           " [...c.querySelectorAll('button')].map(b => b.getAttribute('aria-label'))])))")
+# The card ids in the Done column, by its heading.
+DONE = ("JSON.stringify([...document.querySelectorAll('.col')].filter(c => c.querySelector('h2').textContent === 'Done')"
+        ".flatMap(c => [...c.querySelectorAll('[data-job]')].map(j => j.dataset.job)))")
+TOTALS = "JSON.stringify(document.getElementById('totals').textContent)"
+LINK = ("JSON.stringify({text: document.getElementById('view-link').textContent,"
+        " href: document.getElementById('view-link').href, target: document.getElementById('view-link').target})")
+OPEN = "JSON.stringify(document.body.classList.contains('open'))"
+STATUS = ("JSON.stringify({cls: document.getElementById('status').className,"
+          " text: document.getElementById('status').textContent,"
+          " bold: document.querySelectorAll('#status b').length})")
+SECTIONS = ("JSON.stringify([...document.querySelectorAll('#board > section')].map(s =>"
+            " [s.querySelector('h2').textContent, s.querySelector('.count').textContent]))")
+ENDED = ("JSON.stringify(Object.fromEntries([...document.querySelectorAll('[data-job]')].map(c => [c.dataset.job,"
+         " c.querySelector('.ended')?.textContent ?? null])))")
+# Each archive card's top and width, and whether the page scrolls sideways.
+LAYOUT = ("JSON.stringify({cards: [...document.querySelectorAll('[data-job]')].map(c => {"
+          " const r = c.getBoundingClientRect(); return [Math.round(r.top), r.right <= window.innerWidth] }),"
+          " scroll: document.documentElement.scrollWidth <= window.innerWidth})")
+# The local date the page shows for the fixtures' ended time.
+FIXTURE_ENDED = "JSON.stringify(new Date('2026-01-01T01:00:00Z').toLocaleDateString())"
+# The server runs bin/job with Python: this one refuses every request with a message that holds HTML.
+FAIL_JOB = "import sys\nsys.exit('job: <b>nope</b>')\n"
+
+
+class DashboardArchiveBrowserTest(Env):
+    def setUp(self):
+        super().setUp()
+        if not shutil.which("agent-browser"):
+            self.fail(MISSING)
+        self.session = self.tmp.name
+        self.addCleanup(lambda: subprocess.run(["agent-browser", "--session", self.session, "close"],
+                                               capture_output=True, text=True, timeout=60))
+        shutil.copy2(SOURCE / "factory" / "dashboard.html", self.repo / "factory" / "dashboard.html")
+        shutil.copytree(SOURCE / "factory" / "dashboard", self.repo / "factory" / "dashboard")
+        shutil.copytree(FIXTURES, self.repo / "factory" / "jobs")
+
+    def browse(self, *args):
+        res = subprocess.run(["agent-browser", "--session", self.session, *args],
+                             env=clean_env(), capture_output=True, text=True, timeout=60)
+        self.assertEqual(res.returncode, 0, f"agent-browser {' '.join(args)} failed: {res.stdout}{res.stderr}")
+        return res.stdout
+
+    def eval(self, js):
+        return json.loads(json.loads(self.browse("eval", js)))
+
+    def wait_for(self, js, done, what):
+        deadline = time.time() + 20
+        while True:
+            value = self.eval(js)
+            if done(value):
+                return value
+            if time.time() > deadline:
+                self.fail(f"timed out waiting for {what}: {value}")
+            time.sleep(0.2)
+
+    def serve(self):
+        """Start the dashboard on the temp repo and return its page URL; only this server is stopped."""
+        proc = subprocess.Popen([sys.executable, str(self.repo / "factory" / "bin" / "dashboard"), str(self.repo)],
+                                env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+        def stop():
+            proc.terminate()
+            proc.wait()
+            proc.stdout.close()
+            proc.stderr.close()
+
+        self.addCleanup(stop)
+        self.page = proc.stdout.readline().strip()
+        self.base = self.page.rsplit("/", 1)[0]
+        return self.page
+
+    def open_board(self):
+        self.browse("open", self.page)
+        self.wait_for(CARDS, lambda c: "010-merged" in c, "the board's cards")
+
+    def open_archive(self, *ids):
+        self.browse("open", self.base + "/archived-jobs")
+        self.wait_for(CARDS, lambda c: set(c) == set(ids), f"the archive to show {ids}")
+
+    def job_state(self, job_id):
+        return json.loads((self.job_dir(job_id) / "job.json").read_text())
+
+    def click(self, label):
+        self.browse("click", f"button[aria-label='{label}']")
+
+    def press_on(self, label, key):
+        self.browse("focus", f"button[aria-label='{label}']")
+        self.browse("press", key)
+
+    def archive(self, job_id):
+        self.click(f"Archive {job_id}")
+        self.wait_for(CARDS, lambda c: job_id not in c, f"{job_id} to leave the board")
+
+    def test_a_card_archived_from_the_board_unarchives_from_the_archive_back_into_done(self):
+        self.serve()
+        self.open_board()
+        self.archive("010-merged")
+        self.assertIn("archived", self.job_state("010-merged"))
+        self.open_archive("010-merged")
+        self.click("Unarchive 010-merged")
+        self.wait_for(CARDS, lambda c: c == [], "010-merged to leave the archive")
+        self.assertNotIn("archived", self.job_state("010-merged"))
+        self.open_board()
+        self.assertIn("010-merged", self.eval(DONE))
+
+    def test_only_done_cards_have_an_archive_button_and_archive_cards_only_an_unarchive_one(self):
+        self.serve()
+        self.open_board()
+        buttons = self.eval(BUTTONS)
+        self.assertEqual({j: b for j, b in buttons.items() if b},
+                         {"010-merged": ["Archive 010-merged"], "011-rejected": ["Archive 011-rejected"]})
+        self.assertEqual(len(buttons), 11)
+        self.archive("011-rejected")
+        self.open_archive("011-rejected")
+        self.assertEqual(self.eval(BUTTONS), {"011-rejected": ["Unarchive 011-rejected"]})
+
+    def test_the_board_total_drops_by_the_archived_cost_and_the_archive_counts_only_its_jobs(self):
+        self.serve()
+        self.open_board()
+        before = self.wait_for(TOTALS, lambda t: "$" in t, "the totals line")
+        cost = lambda line: float(line.split("$")[1].split(" ")[0])
+        self.archive("010-merged")
+        after = self.wait_for(TOTALS, lambda t: t != before, "the totals to change")
+        self.assertAlmostEqual(cost(before) - cost(after), 5.00, places=2)
+        self.open_archive("010-merged")
+        self.wait_for(TOTALS, lambda t: t == "0 running · $5.00 API-equivalent · 1.2M tok", "the archive's totals")
+
+    def test_enter_archives_and_space_unarchives_and_neither_opens_the_drawer(self):
+        self.serve()
+        self.open_board()
+        self.press_on("Archive 010-merged", "Enter")
+        self.wait_for(CARDS, lambda c: "010-merged" not in c, "010-merged to leave the board")
+        self.assertFalse(self.eval(OPEN))
+        self.open_archive("010-merged")
+        self.press_on("Unarchive 010-merged", "Space")
+        self.wait_for(CARDS, lambda c: c == [], "010-merged to leave the archive")
+        self.assertFalse(self.eval(OPEN))
+        self.assertNotIn("archived", self.job_state("010-merged"))
+
+    def test_a_button_click_opens_no_drawer_and_a_title_click_does_in_both_views(self):
+        (self.repo / "factory" / "bin" / "job").write_text(FAIL_JOB)  # the click must not move the card
+        self.serve()
+        self.open_board()
+        self.click("Archive 011-rejected")
+        self.wait_for(STATUS, lambda s: "error" in s["cls"], "the failed request on the status line")
+        self.assertFalse(self.eval(OPEN))
+        self.browse("click", "[data-job='011-rejected'] .feature")
+        self.wait_for(OPEN, lambda o: o, "the drawer to open")
+        self.browse("press", "Escape")
+        for job_id in ("010-merged", "011-rejected"):
+            data = self.job_state(job_id)
+            data["archived"] = "2026-02-01T00:00:00Z"
+            (self.job_dir(job_id) / "job.json").write_text(json.dumps(data))
+        self.open_archive("010-merged", "011-rejected")
+        self.click("Unarchive 010-merged")
+        self.wait_for(STATUS, lambda s: "error" in s["cls"], "the failed request on the status line")
+        self.assertFalse(self.eval(OPEN))
+        self.browse("click", "[data-job='010-merged'] .feature")
+        self.wait_for(OPEN, lambda o: o, "the drawer to open")
+
+    def test_a_failed_request_shows_its_escaped_message_through_later_polls(self):
+        (self.repo / "factory" / "bin" / "job").write_text(FAIL_JOB)
+        self.serve()
+        self.open_board()
+        self.click("Archive 010-merged")
+        status = self.wait_for(STATUS, lambda s: "nope" in s["text"], "the server's message")
+        self.assertEqual((status["cls"], status["bold"]), ("status error", 0))
+        self.assertIn("<b>nope</b>", status["text"])
+        time.sleep(4.5)  # more than two polls
+        self.assertEqual(self.eval(STATUS), status)
+        self.assertIn("010-merged", self.eval(CARDS))
+        self.assertNotIn("archived", self.job_state("010-merged"))
+
+    def test_the_header_links_the_board_and_the_archive_with_the_archived_count(self):
+        self.serve()
+        self.open_board()
+        self.wait_for(LINK, lambda l: l["text"] == "Archive (0)", "the link with no archived job")
+        self.archive("010-merged")
+        link = self.wait_for(LINK, lambda l: l["text"] == "Archive (1)", "the link with one archived job")
+        self.assertEqual((link["href"], link["target"]), (self.base + "/archived-jobs", ""))
+        self.browse("click", "#view-link")
+        self.wait_for(CARDS, lambda c: c == ["010-merged"], "the archive's card")
+        link = self.wait_for(LINK, lambda l: l["text"] == "Board", "the link back to the board")
+        self.assertEqual(link["href"], self.page)
+        self.assertTrue(self.page.endswith("/dashboard.html"), self.page)
+
+    def test_the_archive_is_one_section_of_cards_with_their_end_date_and_the_drawer_opens_there(self):
+        self.serve()
+        self.open_archive()
+        self.assertEqual(self.eval(SECTIONS), [["Archived", ""]])
+        self.assertEqual(self.eval("JSON.stringify(document.querySelector('#board .empty').textContent)"), "—")
+        self.open_board()
+        self.archive("010-merged")
+        self.archive("011-rejected")
+        self.open_archive("010-merged", "011-rejected")
+        self.assertEqual(self.eval(SECTIONS), [["Archived", "2"]])
+        ended = f"ended {self.eval(FIXTURE_ENDED)}"
+        self.assertEqual(self.eval(ENDED), {"010-merged": ended, "011-rejected": ended})
+        self.browse("click", "[data-job='011-rejected'] .feature")
+        self.wait_for("JSON.stringify(document.getElementById('d-title').textContent)",
+                      lambda t: t == "Fixture job rejected", "the drawer title")
+        self.assertTrue(self.eval(OPEN))
+
+    def test_the_archive_shows_one_card_per_row_at_360px_and_more_at_1280px(self):
+        self.serve()
+        self.open_board()
+        self.archive("010-merged")
+        self.archive("011-rejected")
+        self.browse("set", "viewport", "1280", "800")
+        self.open_archive("010-merged", "011-rejected")
+        wide = self.eval(LAYOUT)
+        self.assertEqual(wide["cards"][0][0], wide["cards"][1][0], wide)
+        self.browse("set", "viewport", "360", "800")
+        narrow = self.wait_for(LAYOUT, lambda l: l["cards"][0][0] != l["cards"][1][0], "one card per row")
+        self.assertEqual([fits for _, fits in narrow["cards"]], [True, True])
+        self.assertTrue(narrow["scroll"], narrow)
