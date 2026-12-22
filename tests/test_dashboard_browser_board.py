@@ -21,6 +21,9 @@ BADGES = ("JSON.stringify(Object.fromEntries([...document.querySelectorAll('[dat
           ".flatMap(r => [...r.querySelectorAll('.chip')]).map(ch => [ch.textContent,"
           " ['PASS', 'bad', 'stage-run'].find(k => ch.classList.contains(k)) || ''])])))")
 TOTALS = "JSON.stringify(document.getElementById('totals').textContent)"
+# Each card's meta spans as [text, title], keyed by job id.
+META = ("JSON.stringify(Object.fromEntries([...document.querySelectorAll('[data-job]')].map(c => [c.dataset.job,"
+        " [...c.querySelectorAll('.meta > span')].map(s => [s.textContent, s.title])])))")
 
 
 class DashboardBoardBrowserTest(Env):
@@ -75,10 +78,23 @@ class DashboardBoardBrowserTest(Env):
         self.assertEqual(badges["005-prose"], [["prose", "stage-run"]])
         self.assertEqual(badges["001-intake"], [])
 
+    def test_a_card_shows_its_tokens_after_the_cost_and_a_job_without_tokens_shows_none(self):
+        self.open_board()
+        meta = self.wait_for(META, lambda m: "010-merged" in m, "the card of 010-merged")
+        texts = [text for text, _ in meta["010-merged"]]
+        self.assertEqual(texts[texts.index("$5.00") + 1], "1.2M tok")
+        self.assertIn(["1.2M tok", "input 1,000 · output 33,567 · cache write 200,000 · cache read 1,000,000"],
+                      meta["010-merged"])
+        intake = [text for text, _ in meta["001-intake"]]
+        self.assertTrue(any(text.startswith("$") for text in intake), intake)
+        self.assertFalse(any("tok" in text for text in intake), intake)
+
     def test_totals_count_the_live_jobs_and_sum_their_cost(self):
-        jobs = board(self.repo / "factory" / "jobs")["jobs"]
+        result = board(self.repo / "factory" / "jobs")
+        jobs = result["jobs"]
         running = sum(j["live"] for j in jobs)
         self.assertEqual(running, 7)  # the six live fixture jobs and 096-blocked
-        expected = f"{running} running · ${sum(j['cost'] for j in jobs):.2f} API-equivalent"
+        self.assertEqual(result["tokens"], 1_234_567)  # only 010-merged has tokens
+        expected = f"{running} running · ${sum(j['cost'] for j in jobs):.2f} API-equivalent · 1.2M tok"
         self.open_board()
         self.wait_for(TOTALS, lambda t: t == expected, f"the totals line {expected!r}")

@@ -20,6 +20,7 @@
   "gate": null,
   "reviews": {},
   "cost_usd": 5.0,
+  "tokens": {"input": 1000, "output": 33567, "cache_write": 200000, "cache_read": 1000000},
   "started": "2026-01-01T00:00:00Z",
   "ended": "2026-01-01T01:00:00Z"
 }
