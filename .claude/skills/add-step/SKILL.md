@@ -1,6 +1,6 @@
 ---
 name: add-step
-description: "Add one step to an existing epic plan with a one-round grill. Use when the owner says add a step, one more step, add a task to the epic, add this to the plan, /add-step, or hands over a single step-sized task, a follow-up or a fix for an epic that already has a PLAN.md, even when they don't say step. Looks up the facts itself, then asks one round of five to ten questions with a recommended answer each, so the row is as well planned as a plan-epic row without the long grill. Never guesses. Picks the number with next-number.py, adds one Steps row and one DEVLOG entry, runs /code-review, opens the plan PR, loops on the owner's review, and after the owner merges runs sync-issues.py (dry run, then --yes on approval). Never files an issue before the merge, never merges, never runs /factory run. For a new epic or several steps, use plan-epic."
+description: "Add one step to an existing epic plan with a one-round grill. Use when the owner says add a step, one more step, add a task to the epic, add this to the plan, /add-step, or hands over a single step-sized task, a follow-up or a fix for an epic that already has a PLAN.md, even when they don't say step. Looks up the facts itself, then asks one round of five to ten questions with a recommended answer each, so the row is as well planned as a plan-epic row without the long grill. Never guesses. Picks the number with next-number.py, adds one Steps row and one DEVLOG entry, runs /code-review, dry-runs sync-issues.py, opens the plan PR without asking, loops on the owner's review, and after the owner merges runs sync-issues.py again (dry run, then --yes when it is clean). Never files an issue before the merge, never merges, never runs /factory run. For a new epic or several steps, use plan-epic."
 model: fable
 ---
 
@@ -73,8 +73,8 @@ instead of a long grill one question at a time.
    answer to the first. Done when the owner has answered every question.
 
 3. **Confirm the row.** Show the exact Steps row you will add (Prefix, number, Step,
-   Summary, Tasks, Done when, Status `todo`), plus any Docs to update row and Needs the owner line. If an answer opened
-   a branch the round didn't cover, ask only that follow-up here, in the same message;
+   Summary, Tasks, Done when, Status `todo`), plus any Docs to update row and Needs the
+   owner line. If an answer opened a branch the round didn't cover, ask only that follow-up here, in the same message;
    never a second round. **Ask** the owner to confirm. Done when the owner says yes. If
    the request is still unclear, say what is missing and stop: never guess.
 
@@ -117,33 +117,49 @@ instead of a long grill one question at a time.
 
 6. **Fix** every finding. Done when each one is fixed, or says why not.
 
-7. **Commit and open the PR.** Commit with a one-line Conventional Commits message,
-   `docs(<topic>): add step <n>`, push, and
-   `gh pr create --base <base> --title "docs: <topic> add step <n>"`. Done when the PR
-   URL is in the conversation.
-
-8. **Ask** the owner to review the PR: approve, or propose fixes. Stop and wait. On
-   fixes, apply them, go back to step 5 and push to the same PR. On approval, the owner
-   merges; never merge yourself. Done when
-   `gh pr view <n> --json state --jq .state` prints `MERGED`.
-
-9. **File the issue, after the merge only.** `git checkout <base> && git pull`, then
-   dry-run:
+7. **Dry-run the issue.** Do this last before the commit, once every fix is in:
 
    ```bash
    .claude/skills/plan-epic/scripts/sync-issues.py docs/<topic>/PLAN.md
    ```
 
-   Only when the new step needs the owner's hands (a VPS touch, an email, a merge), add
-   `--no-factory <n>` with its step number; never pass the flag without a number. Show
-   the dry run, **Ask** the owner to approve it, then run the same command again with
-   `--yes`. Done when a second dry run prints `in sync: nothing to do`.
+   Add `--no-factory <n>` when step 10 will. With no apply flag it files nothing. It reads
+   the table the way the real run after the merge will, so a row it would refuse (a
+   Summary outside 15 to 30 words, an unescaped `|`, a wrong Prefix) fails here, where
+   the fix is one edit, and not after the merge, where it costs a fix PR. If it exits
+   non-zero, fix the row and run it again. A review fix can lengthen a Summary, so run it
+   again after any later edit to the row. Done when it exits zero and prints a `create`
+   line for the new step.
+
+8. **Commit and open the PR.** Don't ask first: the owner asked for this PR by starting
+   the skill, and their say comes at the review in step 9. Check that
+   `git branch --show-current` still prints the branch from step 4, because a review can
+   leave the checkout on another one. Commit with a one-line Conventional Commits message,
+   `docs(<topic>): add step <PREFIX>-<n>` (the Commits section of `factory/conventions.md`),
+   push, and `gh pr create --base <base> --title "docs: <topic> add step <PREFIX>-<n>"`: a
+   step's name is its prefix and number, as in `PRW-23`. Done when the PR URL is in the
+   conversation.
+
+9. **Ask** the owner to review the PR: give feedback, or merge it. Stop and wait. On
+   feedback, apply it, go back to step 5 and push to the same PR. Never merge yourself.
+   Done when the owner says it is merged. Take their word: don't check with `gh pr view`.
+
+10. **File the issue, after the merge only.** `git checkout <base> && git pull`, then run
+    step 7's dry run again. Only when the new step needs the owner's hands (a VPS touch,
+    an email, a merge), add `--no-factory <n>` with its step number; never pass the flag
+    without a number. This dry run is a check, not a question for the owner. It is clean
+    when it exits zero and prints what step 7's printed. When it is clean, run the same
+    command with `--yes` right away and report the issue it filed. When it fails, or
+    prints a line step 7's didn't (an `update`, a `close`, a `warn`, another `create`),
+    show the owner the output and stop without `--yes`. Done when the `--yes` output is in
+    the conversation; no dry run after it.
 
 Then tell the owner the step is ready for `/factory run`, and stop.
 
 ## Gotchas
 
-- Never file an issue before the merge, never merge, never run `/factory run`.
+- Never file an issue before the merge, never merge, never run `/factory run`. Before the
+  merge, `sync-issues.py` runs only as a dry run.
 - Never guess. One round of five to ten questions, not a long grill and not a second
   round; a follow-up goes in step 3's confirmation.
 - Don't spawn an agent to read the plan or a few files: read them yourself, it is faster.
@@ -152,3 +168,4 @@ Then tell the owner the step is ready for `/factory run`, and stop.
   Docs to update row and Needs the owner line.
 - `/code-review` with no effort level reuses the last one typed. If the owner typed
   `high` or `max` earlier, say so before step 5.
+- The dry run lists the repo's issues with `gh`, so it needs the network.

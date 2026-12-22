@@ -1,6 +1,6 @@
 ---
 name: plan-epic
-description: "Plan a whole epic, then file its steps as factory issues. Make sure to use this skill whenever the owner wants to plan an epic, a new feature, a rewrite or any multi-step project, or to be grilled on one, even when they never say epic: plan an epic, new epic, let's plan, plan this feature, break this into steps, write the plan and the issues, write PLAN.md and DEVLOG.md, or an epic's steps need to change. Grills the owner with docs, writes docs/<topic>/PLAN.md and DEVLOG.md, runs /code-review, opens the plan PR, and after the owner merges files one GitHub issue per step with the queue label. Adding one step to an existing plan is not this skill: use add-step. Never merges and never starts the factory: the owner does both."
+description: "Plan a whole epic, then file its steps as factory issues. Make sure to use this skill whenever the owner wants to plan an epic, a new feature, a rewrite or any multi-step project, or to be grilled on one, even when they never say epic: plan an epic, new epic, let's plan, plan this feature, break this into steps, write the plan and the issues, write PLAN.md and DEVLOG.md, or an epic's steps need to change. Grills the owner with docs, writes docs/<topic>/PLAN.md and DEVLOG.md, runs /code-review, dry-runs sync-issues.py, opens the plan PR without asking, and after the owner merges files one GitHub issue per step with the queue label. Adding one step to an existing plan is not this skill: use add-step. Never merges and never starts the factory: the owner does both."
 model: fable
 ---
 
@@ -15,16 +15,20 @@ the two match. The factory starts only when the owner says `/factory run`.
 0. **Preflight.** Run `factory/bin/preflight --planning`. If it prints FAIL, stop and show the
    owner its output. Done when it prints `preflight: ready`.
 
-1. **Grill with docs.** Read `factory/conventions.md` and the project's docs (for example
-   `AGENTS.md` and `docs/`), then call the Skill tool twice, for `mattpocock-skills:grilling` and
-   `mattpocock-skills:domain-modeling` (together they are `grill-with-docs`). Grill until the
-   design tree is empty. **Ask** the owner for the epic's prefix: three capital letters that no
-   other `docs/*/PLAN.md` uses. **Ask** the owner to confirm the shared understanding. Done when the
-   owner says yes and the glossary and ADRs from the grill are written.
+1. **Grill with docs.** Branch first, off a fresh base branch (`<base>` is `base_branch` in
+   `factory/config.json`), so the glossary and ADRs the grill writes land on the plan branch:
+   `git checkout <base> && git pull && git checkout -b docs/<topic>-plan`. Read
+   `factory/conventions.md` and the project's docs (for example `AGENTS.md` and `docs/`), then call
+   the Skill tool twice, for `mattpocock-skills:grilling` and `mattpocock-skills:domain-modeling`
+   (together they are `grill-with-docs`). Grill until the design tree is empty. A builder that
+   never talks to the owner guesses whatever a row leaves open, so before the grill ends it must
+   have settled, for every step: a check someone else can run, the docs and config the step makes
+   out of date, and anything only the owner's hands can do. **Ask** the owner for the epic's
+   prefix: three capital letters that no other `docs/*/PLAN.md` uses. **Ask** the owner to confirm
+   the shared understanding. Done when the owner says yes and the glossary and ADRs from the grill
+   are written.
 
-2. **Write PLAN.md and DEVLOG.md.** Branch off a fresh base branch (`<base>` is `base_branch` in
-   `factory/config.json`): `git checkout <base> && git pull && git checkout -b docs/<topic>-plan`.
-   Follow the Plan and devlog section of `factory/conventions.md`. Write the Steps table in
+2. **Write PLAN.md and DEVLOG.md.** On the branch from step 1, follow the Branches, Plan and devlog sections of `factory/conventions.md`. Write the Steps table in
    exactly this shape, one row per step, each step small enough for one PR, with the epic's prefix
    in every row. The Summary is one plain paragraph of 15 to 30 words, and the Tasks one `<ol>` of
    tasks, as in this filled example row:
@@ -35,44 +39,66 @@ the two match. The factory starts only when the owner says `/factory run`.
    | ABC | 4 | Retry a failed upload | Uploads that fail on a network error now retry three times with a growing wait, so a short outage no longer loses a user's file. | <ol><li>**retry**: in `upload.py`, retry a failed upload three times, waiting 1, 2 and 4 seconds</li><li>**tests**: a test where the first two tries fail and the third succeeds</li></ol> | <ol><li>`bash checks.sh` passes</li><li>the retry test passes</li></ol> | todo |
    ```
 
-   The DEVLOG starts with one dated entry: the grill and the decisions it made. Done when
-   `scripts/sync-issues.py docs/<topic>/PLAN.md` prints one `create` line per step that isn't done.
+   Write a `|` inside a cell as `\|`. Put in Docs to update and Needs the owner what the grill
+   confirmed, and nothing else. The DEVLOG starts with one dated entry: the grill and the
+   decisions it made. Done when the plan has every section the conventions name and one Steps row
+   per step.
 
-3. **Review.** Stage the plan, then call the Skill tool with `code-review` and args
-   `--max-findings all`, no effort level (the Code review section of `factory/conventions.md`).
-   Done when the review has run and its findings are in the conversation: severity, scenario, fix.
+3. **Review.** Stage the plan, the devlog and the glossary and ADRs the grill wrote, then call the
+   Skill tool with `code-review` and args `--max-findings all`, no effort level (the Code review
+   section of `factory/conventions.md`). Done when the review has run and its findings are in the
+   conversation: severity, scenario, fix.
 
 4. **Fix** every finding. Done when each one is fixed, or says why not.
 
-5. **Commit and open the PR.** Commit with a one-line Conventional Commits message
-   (`docs(<topic>): plan the epic`; the Commits section of `factory/conventions.md`), push, and
-   `gh pr create --base <base> --title "docs: <topic> plan"`. Done when the PR URL is in the
-   conversation.
+5. **Dry-run the issues.** Do this last before the commit, once every fix is in:
 
-6. **Ask** the owner to review the PR: approve, or propose fixes. Stop and wait. Done when the
-   owner answers.
+   ```bash
+   .claude/skills/plan-epic/scripts/sync-issues.py docs/<topic>/PLAN.md
+   ```
 
-7. **Loop or merge.** On proposed fixes: apply them, go back to step 3, and push to the same PR.
-   On approval: the owner merges. Never merge yourself. Done when
-   `gh pr view <n> --json state --jq .state` prints `MERGED`.
+   Add the `--no-factory` list when step 8 will. With no apply flag it files nothing. It reads the
+   table the way the real run after the merge will, so a row it would refuse (a Summary outside 15
+   to 30 words, an unescaped `|`, a prefix another plan uses) fails here, where the fix is one
+   edit, and not after the merge, where it costs a fix PR. If it exits non-zero, fix the row and
+   run it again. A review fix can lengthen a Summary, so run it again after any later edit to the
+   table. Done when it exits zero and prints one `create` line per step that isn't done.
 
-8. **File the issues.** `git checkout <base> && git pull`, then dry-run:
+6. **Commit and open the PR.** Don't ask first: the owner asked for this PR by starting the skill,
+   and their say comes at the review in step 7. Check that `git branch --show-current` still prints
+   the branch from step 1, because a review can leave the checkout on another one. Commit with a
+   one-line Conventional Commits message (`docs(<topic>): plan the epic`; the Commits section of
+   `factory/conventions.md`), push, and `gh pr create --base <base> --title "docs: <topic> plan"`.
+   Done when the PR URL is in the conversation.
+
+7. **Ask** the owner to review the PR: give feedback, or merge it. Stop and wait. On feedback,
+   apply it, go back to step 3 and push to the same PR. Never merge yourself. Done when the owner
+   says it is merged. Take their word: don't check with `gh pr view`.
+
+8. **File the issues, after the merge only.** `git checkout <base> && git pull`, then run step 5's
+   dry run again:
 
    ```bash
    .claude/skills/plan-epic/scripts/sync-issues.py docs/<topic>/PLAN.md --no-factory <steps only the owner can do>
    ```
 
    Take the `--no-factory` list from the plan's Needs the owner section (a VPS touch, an email, a
-   merge). Show the dry run. **Ask** the owner to approve it, then run it again with `--yes`. Done
-   when a second dry run prints `in sync: nothing to do`.
+   merge); with no such step, leave the flag out, because the script refuses it without a number.
+   This dry run is a check, not a question for the owner. It is clean when it exits zero and prints
+   what step 5's printed. When it is clean, run the same command with `--yes` right away and report
+   the issues it filed. When it fails, or prints a line step 5's didn't, show the owner the output
+   and stop. Done when the `--yes` output is in the conversation; no dry run after it.
 
 Then tell the owner the epic is ready for `/factory run`, and stop.
 
 ## When the steps change
 
 To add a single step, use `add-step`. For other changes, change `PLAN.md` and add a DEVLOG entry
-on a new branch, then run steps 3 to 7. After the merge, run step 8 again: the script retitles,
-relabels, reopens and closes issues to match. The docs and the issues never differ after a merge.
+on a new branch, then run steps 3 to 8. Change only the rows the owner named, and never renumber
+a row: an issue is tied to its step by the number in its marker, so a renumbered step closes one
+issue and files another. Here step 5's dry run prints an `update` or `close` line for each changed
+row in place of `create`: the script retitles, relabels and closes issues to match. The docs and
+the issues never differ once step 8 has run.
 
 ## Gotchas
 
@@ -80,6 +106,8 @@ relabels, reopens and closes issues to match. The docs and the issues never diff
   (`<!-- epic:<plan path> step:<n> -->`). Never edit that line on GitHub.
 - Every open issue with the queue label (`labels.queue` in `factory/config.json`) is built. A step
   that needs the owner's hands never gets the label: pass it to `--no-factory`.
+- Never file an issue before the merge: until then `sync-issues.py` runs only as a dry run. The dry
+  run lists the repo's issues with `gh`, so it needs the network.
 - The factory's builder sets the step's Status to `done <date> (#<pr>)` in its PR. Don't set it by
   hand for a factory step.
 - `grill-with-docs` can't be called by an agent; it is the two skills in step 1.
