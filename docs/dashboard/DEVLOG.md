@@ -547,3 +547,9 @@ adds token counts to the same loop.
   A tag counts only when its name ends at `>` or a space, so `<system-reminders>` is text, and in list
   content each text block loses its own reminders. It stays linear: 7 MB of tags takes under 0.1 s. A
   reminder that quotes a closing tag still ends there, and no factory prompt does that.
+- **Round-8 review:** a closing tag counts only when its own `>` comes before the next `<`, and the tag name is
+  checked before that search. Before, each look-alike `</system-reminders` searched ahead for a `>`, which took
+  36 s for a 7.6 MB line, and a closing tag with no `>` of its own took a later one, swallowing the prompt's
+  folder. Nested reminders stay out: an inner close pairs with the inner opening tag, so the outer block's
+  words are kept. Pairing outer blocks instead would drop a prompt's words after a mention of the tag, and no
+  transcript here nests them.

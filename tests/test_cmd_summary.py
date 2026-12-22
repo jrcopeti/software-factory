@@ -223,6 +223,21 @@ class SummaryTranscriptShapeTest(TranscriptEnv):
         self.write("a", [{"type": "user", "message": {"content": lines}}, self.reply("msg-a", 1_500_000)])
         self.assertEqual(self.cost(OLD), "$1.50")
 
+    def test_look_alike_closing_tags_are_read_in_linear_time(self):
+        prompt = self.folder(OLD) + " " + "</system-reminders " * 400_000 + ">"
+        self.write("a", [{"type": "user", "message": {"content": prompt}}, self.reply("msg-a", 1_500_000)])
+        started = time.monotonic()
+        self.assertEqual(self.cost(OLD), "$1.50")
+        self.assertLess(time.monotonic() - started, 10)
+
+    def test_a_closing_tag_with_no_angle_bracket_of_its_own_closes_nothing(self):
+        self.write_job(NEW)
+        content = ("<system-reminder>A</system-reminder\n" + self.folder(OLD)
+                   + "\n<system-reminder>" + self.folder(NEW) + "</system-reminder>")
+        self.write("a", [{"type": "user", "message": {"content": content}}, self.reply("msg-a", 1_500_000)])
+        self.assertEqual(self.cost(OLD), "$1.50")
+        self.assertEqual(self.cost(NEW), "$0.00")
+
     def test_an_is_meta_prompt_after_another_is_meta_line_still_counts(self):
         caveat = {"type": "user", "isMeta": True, "message": {"content": "Caveat: the messages below were generated"}}
         meta = {"type": "user", "isMeta": True, "message": {"content": self.folder(OLD)}}

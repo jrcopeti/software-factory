@@ -44,16 +44,18 @@ def drop_reminders(text):
     """text without its closed `<system-reminder>` blocks, in time linear in its length.
 
     Each closing tag closes the last opening tag before it, and either can carry attributes, such as an
-    id, that hold no `>`. Text outside a closed block stays, so a prompt that only mentions the tag keeps
+    id, that hold no `>`. A closing tag whose `>` does not come before the next `<` closes nothing. Text outside a closed block stays, so a prompt that only mentions the tag keeps
     the rest of its words. A reminder that quotes a closing tag ends there: no factory prompt does.
     """
     kept, i, pos, low = [], 0, 0, 0  # an opening tag before `low` is closed already, or has no close
     while (close := text.find(CLOSE, pos)) >= 0:
-        end = text.find(">", close)
-        if end < 0:
-            break
         pos = close + 1
         if not is_tag(text, close, CLOSE):
+            continue
+        # The tag's own `>` comes before the next `<`, so each search covers its own stretch of the text.
+        next_lt = text.find("<", pos)
+        end = text.find(">", close, next_lt if next_lt >= 0 else len(text))
+        if end < 0:
             continue
         start = text.rfind(OPEN, low, close)
         while start >= 0 and not is_tag(text, start, OPEN):
