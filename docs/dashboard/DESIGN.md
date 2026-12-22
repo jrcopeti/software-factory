@@ -145,9 +145,13 @@ On a window 640px wide or less the page's side padding drops to `--space-4`.
 
 ## Layout
 
-- **Top bar:** the logo and version, the view switch (Board, and Archive with the count of archived
-  jobs), then on the right the totals of the view, the status line and the theme toggle. The totals
-  move here from the footer. The footer keeps the three commands.
+- **Top bar:** the logo, the version and the repo name, the view switch (Board, and Archive with the
+  count of archived jobs), then on the right the totals of the view, the status line and the theme
+  toggle. The repo name stays after the version, so an owner with several projects' dashboards
+  open tells them apart. The switch's links are `#view-board` and `#view-archive`, and the view on
+  screen is marked with `aria-current="page"`. The totals move here from the footer: on the board
+  `<n> running`, and in the archive `<n> archived`, the number of archived jobs, each with the
+  view's cost and tokens. The footer keeps the three commands.
 - **Columns:** each column is a tray: `--panel`, a `--line` border, `--radius-panel`. Its heading
   row holds the name, the subtitle in `--faint` and the count as a pill. The arrows between columns
   go. A column is at least 376px wide, up from 360px, which pays for the tray's padding, and the
