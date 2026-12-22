@@ -269,6 +269,11 @@ def main(argv):
     check("dashboard.pr_state_cache_seconds a whole number from 30 to 300",
           isinstance(secs, int) and not isinstance(secs, bool) and 30 <= secs <= 300,
           "set dashboard.pr_state_cache_seconds to a whole number from 30 to 300 in factory/config.json")
+    days = dash["archive_after_days"] if isinstance(dash, dict) and "archive_after_days" in dash else 0
+    check("dashboard.archive_after_days a whole number, 0 or more",
+          isinstance(days, int) and not isinstance(days, bool) and days >= 0,
+          "set dashboard.archive_after_days to a whole number of days, 0 or more (0 turns auto-archive off), "
+          "in factory/config.json")
     routing = CONFIG["routing"]
     if any(isinstance(v, dict) and "mutant" in v for v in routing.values()):
         paths = CONFIG.get("test_paths")

@@ -60,7 +60,8 @@
     "model": "sonnet"
   },
   "dashboard": {
-    "pr_state_cache_seconds": 60
+    "pr_state_cache_seconds": 60,
+    "archive_after_days": 7
   },
   "pr_body": {
     "enabled": false,

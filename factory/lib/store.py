@@ -141,15 +141,18 @@ def require_finished(job):
 
 
 def set_archived(job, archived):
-    """Set archived to the current time, or remove it, on a merged or rejected job, and log an archive or
-    unarchive event with the same time. job.json and the event change together, and an unfinished job is refused."""
+    """Set archived to the current time and remove kept, or remove archived and set kept, on a merged or rejected
+    job, and log an archive or unarchive event with the same time. job.json and the event change together, and an
+    unfinished job is refused."""
     from lib.tools import now
     require_finished(job)
     at = now()
     if archived:
         job["archived"] = at
+        job.pop("kept", None)
     else:
         job.pop("archived", None)
+        job["kept"] = True
     save(job, {"at": at, "kind": "archive" if archived else "unarchive"})
 
 

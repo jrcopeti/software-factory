@@ -50,9 +50,20 @@ class OrchestratorMergeSkillTest(unittest.TestCase):
         )
 
     def test_end_of_run_list_names_merged_prs(self):
-        step4 = self.run_section[self.run_section.index("4. When nothing is queued") :]
-        self.assertIn("merged", step4[:600])
-        self.assertIn("frees the slot", step4)
+        step5 = self.run_section[self.run_section.index("5. When nothing is queued") :]
+        self.assertIn("merged", step5[:600])
+        self.assertIn("frees the slot", step5)
+
+    def test_run_archives_old_jobs_once_before_the_first_queue(self):
+        text = self.text
+        run = text[text.index("## /factory run\n") : text.index("## /factory run <n>")]
+        self.assertLess(run.index("1. Run `factory/bin/job archive --auto` once"), run.index("job queue"))
+        self.assertEqual(run.count("archive --auto"), 1)
+        self.assertRegex(run, r"(?s)archive --auto.{0,300}If it fails, stop and show the owner\s+its output")
+        one = text[text.index("## /factory run <n>") : text.index("## /factory <anything>")]
+        anything = text[text.index("## /factory <anything>") : text.index("## Guardrails")]
+        for section in (one, anything):
+            self.assertNotIn("archive --auto", section)
 
     def test_gate_with_no_verdict_runs_once_more_then_stops(self):
         start = self.text.index("## Advancing a job")
