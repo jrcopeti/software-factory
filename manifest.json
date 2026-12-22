@@ -29,6 +29,8 @@
     "factory/dashboard.html",
     "factory/dashboard/board.js",
     "factory/dashboard/dashboard.css",
+    "factory/dashboard/dm-sans-OFL.txt",
+    "factory/dashboard/dm-sans-latin.woff2",
     "factory/dashboard/drawer.js",
     "factory/dashboard/load.js",
     "factory/dashboard/main.js",
