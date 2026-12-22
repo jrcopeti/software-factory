@@ -10,6 +10,9 @@ import time
 from tests.git_env import clean_env
 from tests.harness import SOURCE, Env
 
+sys.path.insert(0, str(SOURCE / "factory"))
+from lib.board import board
+
 FIXTURES = SOURCE / "tests" / "fixtures" / "dashboard-jobs"
 MISSING = ("agent-browser is not on PATH. Install it with `npm install -g agent-browser`, "
            "then run `agent-browser install`.")
@@ -37,6 +40,13 @@ LAYOUT = ("JSON.stringify({cards: [...document.querySelectorAll('[data-job]')].m
           " scroll: document.documentElement.scrollWidth <= window.innerWidth})")
 # The local date the page shows for the fixtures' ended time.
 FIXTURE_ENDED = "JSON.stringify(new Date('2026-01-01T01:00:00Z').toLocaleDateString())"
+# Whether each header item's text sits on one line (its text boxes share one top; the 7px status dot is left out),
+# and whether the page scrolls sideways.
+HEADER = ("JSON.stringify({items: ['view-link', 'repo', 'status'].map(id => { const r = document.createRange();"
+          " r.selectNodeContents(document.getElementById(id));"
+          " return [id, new Set([...r.getClientRects()].filter(b => b.height > 8).map(b => Math.round(b.top))).size === 1] }),"
+          " text: document.getElementById('view-link').textContent,"
+          " scroll: document.documentElement.scrollWidth <= window.innerWidth})")
 # The server runs bin/job with Python: this one refuses every request with a message that holds HTML.
 FAIL_JOB = "import sys\nsys.exit('job: <b>nope</b>')\n"
 # Holds every later board.json fetch forever, so only an archive or unarchive request can change the status line.
@@ -294,3 +304,35 @@ class DashboardArchiveBrowserTest(Env):
         cards = self.eval(CARDS)
         self.assertLess(cards.index("021-newer"), cards.index("020-older"), cards)
         self.assertIsNone(self.eval(ENDED)["022-no-end"])
+
+    def test_the_status_line_names_every_board_problem(self):
+        for job_id in ("095-broken", "096-broken"):
+            (self.repo / "factory" / "jobs" / job_id).mkdir()
+            (self.repo / "factory" / "jobs" / job_id / "job.json").write_text("{")
+        problems = board(self.repo / "factory" / "jobs")["problems"]
+        self.assertEqual(len(problems), 2, problems)
+        self.serve()
+        self.open_board()
+        self.wait_for(STATUS, lambda s: s == {"cls": "status error", "text": " · ".join(problems), "bold": 0},
+                      "both problems on the status line")
+
+    def test_the_header_items_stay_on_one_line_each_on_a_phone(self):
+        self.serve()
+        for width in ("360", "390"):
+            with self.subTest(width=width):
+                self.browse("set", "viewport", width, "800")
+                self.open_board()
+                header = self.wait_for(HEADER, lambda h: h["text"] == "Archive (0)", "the header link")
+                self.assertEqual(header["items"], [["view-link", True], ["repo", True], ["status", True]], header)
+                self.assertTrue(header["scroll"], header)
+
+    def test_the_header_link_stays_on_one_line_beside_a_long_repo_name(self):
+        config = self.repo / "factory" / "config.json"
+        data = json.loads(config.read_text()) if config.exists() else {}
+        data["name"] = "an-owner/" + "-".join(["a-very-long-repository-name"] * 4)
+        config.write_text(json.dumps(data))
+        self.serve()
+        self.browse("set", "viewport", "800", "800")
+        self.open_board()
+        header = self.wait_for(HEADER, lambda h: h["text"] == "Archive (0)", "the header link")
+        self.assertEqual(header["items"][0], ["view-link", True], header)
