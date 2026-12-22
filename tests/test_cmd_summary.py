@@ -153,6 +153,24 @@ class SummaryTranscriptShapeTest(TranscriptEnv):
                          self.reply("msg-a", 1_500_000)])
         self.assertEqual(self.cost(OLD), "$1.50")
 
+    def test_a_user_line_with_no_text_is_not_the_prompt(self):
+        for content in ([{"type": "image", "source": {}}], "", "  \n", []):
+            with self.subTest(content=content):
+                self.write("a", [{"type": "user", "message": {"content": content}},
+                                 {"type": "user", "message": {"content": self.folder(OLD)}}, self.reply("msg-a", 1_500_000)])
+                self.assertEqual(self.cost(OLD), "$1.50")
+
+    def test_an_is_meta_prompt_counts_when_no_other_user_line_has_text(self):
+        meta = {"type": "user", "isMeta": True, "message": {"content": [{"type": "text", "text": self.folder(OLD)}]}}
+        later = {"type": "user", "isMeta": True, "message": {"content": "a reminder"}}
+        self.write("a", [ATTACHMENT, meta, later, self.reply("msg-a", 1_000_000), self.reply("msg-b", 500_000)])
+        self.assertEqual(self.cost(OLD), "$1.50")
+
+    def test_an_is_meta_prompt_for_another_job_adds_nothing(self):
+        meta = {"type": "user", "isMeta": True, "message": {"content": "Job folder: /elsewhere/other-job/."}}
+        self.write("a", [meta, self.reply("msg-a", 1_500_000)])
+        self.assertEqual(self.cost(OLD), "$0.00")
+
 
 if __name__ == "__main__":
     unittest.main()

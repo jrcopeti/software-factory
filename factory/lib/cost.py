@@ -1,5 +1,6 @@
 """A job's cost, from the Claude Code transcripts, and its elapsed time."""
 
+import itertools
 import json
 import os
 import re
@@ -32,14 +33,12 @@ def entries(f):
 
 
 def prompt_text(entry):
-    """The text of a user line, or None when its message has no string or list content."""
+    """The text of a user line, or None when its message has no text: no string or list content, or only blanks."""
     msg = entry.get("message")
     content = msg.get("content") if isinstance(msg, dict) else None
-    if isinstance(content, str):
-        return content
     if isinstance(content, list):
-        return " ".join(b["text"] for b in content if isinstance(b, dict) and isinstance(b.get("text"), str))
-    return None
+        content = " ".join(b["text"] for b in content if isinstance(b, dict) and isinstance(b.get("text"), str))
+    return content if isinstance(content, str) and content.strip() else None
 
 
 def count(value):
@@ -75,26 +74,32 @@ def reply_usage(entry):
 def job_usage(path, needles):
     """The counts of each reply in one transcript, by message id, or {} when it is not one of the job's.
 
-    The prompt is the first user line that is not an `isMeta` reminder and has text. Lines before it
-    (attachments, reminders) and lines that can't be read are passed over. The transcript is the job's
-    when the prompt names one of the needles and comes before the first assistant line.
+    The prompt is the first user line before the first assistant line that has text and is not an
+    `isMeta` reminder, or, when there is none, the first `isMeta` one with text: a skill-run agent's
+    prompt is `isMeta`. The transcript is the job's when its prompt names one of the needles. Other lines
+    before the prompt (attachments) and lines that can't be read are passed over.
     """
     usage_by_message = {}
     try:
         with path.open(encoding="utf-8", errors="replace") as f:
             lines = entries(f)
+            prompt = meta_prompt = first_reply = None
             for entry in lines:
                 if entry.get("type") == "assistant":
-                    return {}
-                if entry.get("type") == "user" and not entry.get("isMeta"):
-                    text = prompt_text(entry)
-                    if text is not None:
-                        if not any(n in text for n in needles):
-                            return {}
-                        break
-            else:
+                    first_reply = entry
+                    break
+                text = prompt_text(entry) if entry.get("type") == "user" else None
+                if text is None:
+                    continue
+                if not entry.get("isMeta"):
+                    prompt = text
+                    break
+                if meta_prompt is None:
+                    meta_prompt = text
+            prompt = prompt if prompt is not None else meta_prompt
+            if prompt is None or not any(n in prompt for n in needles):
                 return {}
-            for entry in lines:
+            for entry in itertools.chain([first_reply] if first_reply else [], lines):
                 if entry.get("type") == "assistant":
                     reply = reply_usage(entry)
                     if reply:

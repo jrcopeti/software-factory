@@ -497,7 +497,7 @@ adds token counts to the same loop.
 
 - **Reader:** `cost.py` splits the work into `entries` (the JSON objects of a file, one per line), `prompt_text`
   (a user line's text, or None), `reply_usage` (an assistant line's id, model and usage, or None) and
-  `job_usage` (one transcript's replies, or none when no user line before the first reply names the job).
+  `job_usage` (one transcript's replies, or none when its prompt does not name the job).
   `cost_usd` keeps its price sum.
 - **Skipped, never raised:** a line that is not a JSON object, a user line with no string or list `content`, an
   assistant line with no string `id` or `model`, a usage whose token counts are not whole numbers, a file that
@@ -516,3 +516,8 @@ adds token counts to the same loop.
   the same under both rules. A null token count reads as 0, so its reply still counts. A negative count, one
   above `MAX_TOKENS`, more hour writes than cache writes and a line nested too deep for `json` are skipped.
   `reply_usage` returns clean counts, so the price sum reads no raw usage.
+- **Round-2 review:** a user line with no text, such as one holding only an image, is no longer taken as the
+  prompt, so the scan goes on to the next one. In 105 transcripts here the prompt itself is `isMeta`: skill-run
+  agents, whose user lines before the first reply are all `isMeta`. So when no user line without `isMeta` has
+  text, the first `isMeta` one is the prompt, and such an agent keeps its cost. The PLAN row's Summary and
+  Task 1 now give this rule. A prompt that names two jobs' folders still counts toward both, as on `main`.
