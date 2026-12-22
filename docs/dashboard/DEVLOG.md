@@ -658,3 +658,7 @@ extra key that still loads. Each refusal test fails on `main`.
 - **Tests:** the new `tests/test_dashboard_browser_archive.py` covers the round trip, the buttons on Done
   cards only, the footer drop of $5.00, Enter and Space, the no-drawer rule, a 409 whose message holds HTML,
   the header link, the end date and the drawer in the archive, and the 360px and 1280px layouts.
+- **Review round 1:** a new request now clears the last error from the status line as soon as it starts,
+  showing `<archive|unarchive> <id>…` until its answer or the next poll. On a phone the header's link, repo
+  and status wrap as whole items. New tests cover the clearing, the `HTTP <status>` and network-error
+  messages, no end date on board cards or for a job without `ended`, and the archive's newest-first order.
