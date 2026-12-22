@@ -89,6 +89,19 @@ class DashboardBoardBrowserTest(Env):
         self.assertTrue(any(text.startswith("$") for text in intake), intake)
         self.assertFalse(any("tok" in text for text in intake), intake)
 
+    def test_the_token_figure_switches_unit_at_1000_and_at_999950(self):
+        figures = {"090-zero": (0, "0 tok"), "091-999": (999, "999 tok"), "092-1000": (1000, "1.0k tok"),
+                   "093-999949": (999_949, "999.9k tok"), "094-999950": (999_950, "1.0M tok")}
+        for job_id, (total, _) in figures.items():
+            self.write_job(job_id, stage="merged", cost_usd=1.0,
+                           tokens={"input": total, "output": 0, "cache_write": 0, "cache_read": 0})
+        self.open_board()
+        meta = self.wait_for(META, lambda m: all(j in m for j in figures), "the token test cards")
+        for job_id, (_, figure) in figures.items():
+            with self.subTest(job=job_id):
+                texts = [text for text, _ in meta[job_id]]
+                self.assertEqual(texts[texts.index("$1.00") + 1], figure)
+
     def test_totals_count_the_live_jobs_and_sum_their_cost(self):
         result = board(self.repo / "factory" / "jobs")
         jobs = result["jobs"]
