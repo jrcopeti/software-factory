@@ -4,8 +4,14 @@
 Usage: dashboard [<project-path>]
 
 Serves `factory/` with `http.server` on 127.0.0.1 only. `GET /board.json` answers with the board,
-every card worked out from `jobs/`. `GET /job/<id>.json` answers with one job's card and its `.md`
+every card worked out from `jobs/`, without the archived jobs and with their count;
+`GET /board.json?view=archive` lists only the archived jobs, newest first, and any other view gets 400.
+`GET /archived-jobs` serves the page. `GET /job/<id>.json` answers with one job's card and its `.md`
 files in the drawer's order, each with its group and tone; an id that is not a folder name in `jobs/` gets 404.
+`POST /archive/<id>` and `POST /unarchive/<id>` are the only writes: each runs `factory/bin/job archive` or
+`job unarchive` as a subprocess, for an id that is a folder name in `jobs/`, and answers with the job's new
+`archived` and `kept`, 409 with `job`'s message when it refuses, or 500 when it fails. A POST whose `Origin`
+header is not exactly this server's own `http://127.0.0.1:<port>` gets 403, and no GET changes a file.
 The board carries each open PR's status, refreshed from `gh pr view` in the background every
 `dashboard.pr_state_cache_seconds`, so no request waits on `gh`. Tour pages, `jobs/<id>/pr-tour/<name>.html`,
 are served with `Content-Security-Policy: sandbox allow-scripts`: their content comes from the PR's
