@@ -17,7 +17,7 @@ EXPECTED = {
     "doc-07.txt": [],
     "doc-08.txt": [],
     "doc-09.txt": ["Alpha", "Beta ##", "Gamma "],
-    "doc-10.txt": [],
+    "doc-10.txt": ["Inside"],
 }
 
 
