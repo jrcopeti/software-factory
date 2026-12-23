@@ -109,3 +109,8 @@ Decided along the way:
 
 Learned: git's fetch error runs over several lines, so the fetch warning joins them into one. The
 brain tests counted every `git fetch`, so they now leave out the base fetch in the test repo.
+
+Round 1 reviews changed three things. The branch line reads `symbolic-ref` without `--short`,
+because a tag named like the base turned `main` into `heads/main`. The fetch names its refspec, so
+`origin/<base>` moves even when `remote.origin.fetch` doesn't map the base. The skill now stops when
+the pull fails or the second run is still behind, and goes on with a warning after a failed fetch.
