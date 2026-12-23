@@ -67,12 +67,23 @@ class RecheckAgentTest(unittest.TestCase):
     def test_stage_first_and_the_ref_it_picks(self):
         self.assertIn("`stage` in the job folder's `job.json`, before anything else", self.read)
         merged = self.read[self.read.index("For `merged`") : self.read.index("For any other stage")]
-        self.assertIn("git fetch origin <base>", merged)
+        self.assertIn("`git -C <main checkout> fetch origin <base>`", merged)
         self.assertIn("judge against `origin/<base>`", merged)
         other = self.read[self.read.index("For any other stage") :]
         self.assertIn("judge against the job's branch", other)
         self.assertIn("When that branch is gone", other)
         self.assertIn("`git fetch origin <base>` too and judge against `origin/<base>`", other)
+
+    def test_base_from_the_header_loses_its_origin_prefix(self):
+        skill = flat((SOURCE / ".claude/skills/factory/SKILL.md").read_text())
+        self.assertIn("Base: origin/<base>.", skill)  # the header the skill sends
+        self.assertIn("Your prompt's `Base:` is the remote-tracking ref `origin/<base>`", self.read)
+        self.assertIn("`<base>` is that value with `origin/` removed (`main` for `Base: origin/main`)", self.read)
+        self.assertIn("`git -C <main checkout> fetch origin <base>`", self.read)
+
+    def test_judges_a_sha_that_survives_a_branch_deleted_mid_run(self):
+        self.assertIn("`git -C <main checkout> rev-parse <ref>`", self.read)
+        self.assertIn("judge every item against that sha, never the branch name", self.read)
 
     def test_reads_code_through_git_and_checks_nothing_out(self):
         for phrase in ("The worktree may no longer exist", "`git -C <main checkout>`", "`git show <ref>:<path>`",

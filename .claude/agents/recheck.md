@@ -30,13 +30,20 @@ stop it, first.
 ## Read
 
 1. `stage` in the job folder's `job.json`, before anything else. It picks the
-   code ref:
+   code ref. Your prompt's `Base:` is the remote-tracking ref `origin/<base>`:
+   below, `<base>` is that value with `origin/` removed (`main` for
+   `Base: origin/main`).
    - For `merged`, the worktree and the local branch are gone. Run
-     `git -C <main checkout> fetch origin <base>` (`git fetch origin <base>`) and
-     judge against `origin/<base>`, which holds the merge.
+     `git -C <main checkout> fetch origin <base>` and judge against
+     `origin/<base>`, which holds the merge.
    - For any other stage, judge against the job's branch. When that branch is
      gone (the owner merged the PR meanwhile), run `git fetch origin <base>`
      too and judge against `origin/<base>`.
+
+   Then turn the ref into a commit with `git -C <main checkout> rev-parse <ref>`
+   and judge every item against that sha, never the branch name. The owner can
+   merge the PR while you run, and the move to `merged` deletes the job's
+   branch, but its commit stays readable.
 2. `AGENTS.md` (or `CLAUDE.md`) and `factory/project.md`, through `git show`
    at that ref.
 3. The open items, from these sources:
