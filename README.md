@@ -73,7 +73,12 @@ Five steps, from an idea to a merged PR. Run them in Claude Code, in the target 
    Each step that isn't done becomes an issue with the queue label (`labels.queue`). A step only you can do goes
    in `--no-factory`, and gets no label.
 4. **Run the factory.** Run `/factory run`, or `/factory run <n>` for one issue. Each issue gets its
-   own job and one PR. Watch the dashboard.
+   own job and one PR. Watch the dashboard. Before any job, `preflight` fetches the base branch
+   (`base_branch`) and warns when the checkout is behind it, has diverged from it or is on another
+   branch. The warnings never make preflight fail. When the checkout is on the base branch with no
+   tracked changes and is only behind, the factory skill runs `git pull --ff-only` itself.
+   Otherwise it stops and shows you the warning. `--offline` skips the fetch and the behind check,
+   but still warns when the checkout is on another branch.
 5. **Get it merged.** By default you merge each approved PR, and the card shows the PR's status chip (for example
    `Mergeable` or `Conflict`), and the approved card's flag reads `MERGE IT`. If you set `auto_merge.enabled` to `true` in `factory/config.json`, the factory merges an
    approved PR itself when its checks are green and it touches no protected or escalate path. A PR
