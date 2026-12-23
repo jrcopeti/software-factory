@@ -11,6 +11,7 @@ exits 1 if any fails. With `frontend` true it also checks `agent-browser` is on 
 It warns, never fails, when `escalate_paths` has no `.github/*` entry, since `update` never edits config.json.
 When a risk under `routing` lists `mutant`, it also checks `test_paths`, `mutant.max_mutants`, and that no
 risk routes `mutant` alone.
+With `recheck.enabled` true, it checks `recheck.model` is a model name and `.claude/agents/recheck.md` exists.
 
 It fetches origin/<base> (the `base_branch` key) and compares the local base branch with it. It
 prints `warn base:` when the local base is behind (run git merge --ff-only
@@ -351,6 +352,14 @@ def main(argv):
               f"models.{name} in factory/config.json is {want!r} and the frontmatter's model: line is {have!r}; "
               "make them the same (Claude Code reads the frontmatter, never config.json)"
               if want is not None else f"add {name} to models in factory/config.json")
+    recheck = CONFIG.get("recheck")
+    if isinstance(recheck, dict) and recheck.get("enabled") is True:
+        model = recheck.get("model")
+        check("recheck.model a model name", isinstance(model, str) and bool(MODEL_NAME.fullmatch(model)),
+              "set recheck.model to a model name (an alias the Agent tool takes) in factory/config.json, "
+              "or set recheck.enabled to false")
+        check("recheck agent file", "recheck" in agents,
+              ".claude/agents/recheck.md is missing; run update, or set recheck.enabled to false in factory/config.json")
     check("factory/checks.sh", (FACTORY / "checks.sh").exists(), "write the repo's checks in factory/checks.sh")
     escalate = CONFIG.get("escalate_paths")
     if not isinstance(escalate, list) or ".github/*" not in escalate:

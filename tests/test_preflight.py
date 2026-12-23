@@ -521,5 +521,48 @@ class MutantPreflightTest(Env):
         self.assertNotIn("max_mutants", out)
 
 
+class RecheckPreflightTest(Env):
+    def setUp(self):
+        super().setUp()
+        self.agent = self.repo / ".claude" / "agents" / "recheck.md"
+        self.agent.parent.mkdir(parents=True, exist_ok=True)
+        self.agent.write_text((SOURCE / ".claude/agents/recheck.md").read_text())
+
+    def recheck_lines(self, block):
+        config = json.loads((self.repo / "factory" / "config.json").read_text())
+        config.pop("recheck", None)
+        if block is not None:
+            config["recheck"] = block
+        (self.repo / "factory" / "config.json").write_text(json.dumps(config))
+        res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight", "--offline"])
+        self.assertNotIn("Traceback", res.stderr)
+        return [l for l in res.stdout.splitlines() if "recheck" in l]
+
+    def test_no_block_or_off_prints_no_recheck_line(self):
+        self.assertEqual(self.recheck_lines(None), [])
+        self.assertEqual(self.recheck_lines({"enabled": False}), [])
+
+    def test_only_a_real_true_turns_it_on(self):
+        for enabled in ("true", 1):
+            self.assertEqual(self.recheck_lines({"enabled": enabled, "model": "two words"}), [], enabled)
+        self.agent.unlink()
+        self.assertEqual(self.recheck_lines({"enabled": 1, "model": "opus"}), [])
+
+    def test_enabled_without_a_model_fails(self):
+        for block in ({"enabled": True}, {"enabled": True, "model": 3}, {"enabled": True, "model": "two words"}):
+            [line] = [l for l in self.recheck_lines(block) if l.startswith("FAIL")]
+            self.assertIn("set recheck.model to a model name", line)
+
+    def test_enabled_without_the_agent_file_fails(self):
+        self.agent.unlink()
+        [line] = [l for l in self.recheck_lines({"enabled": True, "model": "opus"}) if l.startswith("FAIL")]
+        self.assertIn(".claude/agents/recheck.md is missing", line)
+
+    def test_enabled_with_a_model_and_the_file_passes(self):
+        lines = self.recheck_lines({"enabled": True, "model": "opus"})
+        self.assertEqual(len(lines), 2, lines)
+        self.assertTrue(all(l.startswith("ok") for l in lines), lines)
+
+
 if __name__ == "__main__":
     unittest.main()

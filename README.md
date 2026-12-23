@@ -134,6 +134,17 @@ Then `/factory run` takes the issues, `concurrency` at a time:
   When `pr_body.enabled` is on, an agent rewrites the PR body with the pr-body skill after the approver
   decides, and `job pr-body` posts it only after the brain leak check, gitleaks and the private-values
   check pass.
+- When `recheck.enabled` is on, a recheck agent runs last, after the PR body, the merge and the
+  tour, for a job that ends `merged`, `approved` or `needs-human`. The orchestrator spawns it only
+  after a spawned tour returns, fails or is stopped. It reads what the job's agents and the tour
+  left open (proposed follow-ups, review notes, findings a passing review didn't ask to fix, and
+  tour items that point at a `file:line`) and checks each item against the code. It writes
+  `recheck.md` in the job folder with `FOLLOW-UP`, `SKIP` or `DONE` per item, and a follow-up
+  carries a brief the owner can hand to `add-step`. It never blocks, moves or merges a job and
+  never files an issue. When it returns, the orchestrator gives the owner its first line and the
+  path of `recheck.md`, and the run summaries print only reports whose recheck returned in that
+  run. When it fails, the owner gets one line. It is the one agent still waited for after the
+  owner merges the PR, and only the owner's word to stop the job stops it.
 - When the base branch moves, `job sync-base` brings the PR up to date. Conflicts in `PLAN.md`,
   `DEVLOG.md` and `CHANGELOG.md` are resolved by script. A small conflict elsewhere goes to one
   resolver agent, and a bigger one goes back to the owner.

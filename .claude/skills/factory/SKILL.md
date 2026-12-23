@@ -42,6 +42,7 @@ approver (models.approver)      → APPROVE: PR ready, decision as PR comment, l
                        ESCALATE: PR ready, decision as PR comment, label labels.needs_human
 pr-body (pr_body.model)     → when pr_body.enabled is on, on APPROVE, ESCALATE and the escalate_paths refusal: the PR body from the pr-body skill, applied by `job pr-body`
 pr-tour (pr_tour.model)     → on ESCALATE, and on APPROVE unless the factory merged the PR, when the PR changes more than `pr_tour.when_files_over` files: a reading tour for the owner
+recheck (recheck.model)     → when recheck.enabled is on, last, after the PR body, the merge and the tour: a report for the owner on what the job left open
 owner                → merges the PR on GitHub, or gives feedback with /factory
 conflict-resolver (conflicts.model) → only on a SMALL-CONFLICT from sync-base or job merge: one merge commit;
                        resolve-check gates and pushes it, reviewers review the merge commit only
@@ -80,6 +81,7 @@ branch's `<slug>` is the id's slug in lowercase.
 <repo>/factory/jobs/<job-id>/decision-<N>.md            the approver's APPROVE or ESCALATE for round N
 <repo>/factory/jobs/<job-id>/pr-body.md                 the pr-body agent's PR body, posted by `job pr-body`
 <repo>/factory/jobs/<job-id>/pr-tour/                   the pr-tour agent's reading tour
+<repo>/factory/jobs/<job-id>/recheck.md                 the recheck agent's FOLLOW-UP, SKIP and DONE report for the owner
 <repo>/factory/jobs/<job-id>/resolver-<k>.md            the conflict-resolver's report on a small conflict
 <repo>/factory/jobs/<job-id>/feedback-<k>.md            the owner's feedback on a needs-human or approved job
 <repo>/factory/jobs/<job-id>/rejection.md               the owner's reason for rejecting or benching a job
@@ -139,8 +141,8 @@ task that is still running. So never call `TaskStop` on an agent that has return
 end or at any other time. The call finds nothing to stop and only costs a turn. (It can still be
 resumed with `SendMessage` while its job is moving, as **Spawning agents**, **Retries** and
 **Reviewers** say.) This holds for
-`builder-<id>`, the reviewers, the prose-writer, the approver, `resolver-<id>` and the pr-tour
-and pr-body agents.
+`builder-<id>`, the reviewers, the prose-writer, the approver, `resolver-<id>` and the pr-tour,
+pr-body and recheck agents.
 
 `TaskStop` is the safety net for an agent that is still running when its work no longer matters,
 so the owner never has to stop one by hand. Never stop an agent that hasn't returned yet, unless
@@ -150,7 +152,9 @@ the agent is already gone, that is the result you wanted: don't retry it. In eve
 wait for the agent's reply. (A job you stop yourself after a refusal has no agent still
 working.) A pr-tour or pr-body agent may still be running after its job is finished: wait for it
 too, unless one of those two cases applies. Then stop it with the others, because a merged or
-stopped job has no reader for it.
+stopped job has no reader for it. Recheck is the exception to the owner-merge case: its reader is
+the owner, so after the owner merges the job's PR a recheck not yet spawned is still spawned (step 4
+of **approve.**) and a running one is waited for. Only the owner's word to stop the job stops it.
 
 Stopping a resolver mid-merge leaves the worktree dirty and the job `approved` with
 `small_conflict` still recorded, so when the owner stops a job with a resolver running, tell
@@ -170,7 +174,7 @@ current state does better than an old one working from stale context.
 1. After any agent or script for a job returns, run `factory/bin/job next <id>`. It prints
    `stage:` (where the job goes next), `run:` (what runs there) and `prompt:` (the line to send),
    and changes nothing. Two returns don't start this step: a reviewer's while others of its round
-   still run (**Reviewers**), and a pr-tour or pr-body agent's (**approve.**).
+   still run (**Reviewers**), and a pr-tour, pr-body or recheck agent's (**approve.**).
 2. When `stage:` differs from the job's stage in `job.json`, run `factory/bin/job advance <id>`,
    with no stage. It makes that move with its side effects (comments, labels, the worktree, the PR
    number, `brief-add.md`) and logs it to `events.jsonl`. `advance` takes only the stage `job next`
@@ -227,7 +231,7 @@ job out of `approve`. The move marks the PR ready, posts the decision on it and 
    next step.
 2. **Merge**, only after `advance <id> approved`. When `auto_merge.enabled` is true in
    `config.json`, run `factory/bin/job merge <issue>` (see **Auto-merge** below) and read where the
-   job ended up. If it is `merged`, spawn no pr-tour and skip step 3. If it is still `approved`
+   job ended up. If it is `merged`, spawn no pr-tour, skip step 3 and go on to step 4. If it is still `approved`
    (checks not green, or the 3-call limit reached) or `needs-human`, go on to step 3. The same
    holds when it is off or absent: the job stays `approved`, the owner merges, and step 3 runs.
 3. **Tour.** Count the PR's files: `gh pr view <pr> --json changedFiles --jq .changedFiles`. When
@@ -235,12 +239,22 @@ job out of `approve`. The move marks the PR ready, posts the decision on it and 
    the background with `model` from `pr_tour.model` (or the model the owner named) and the
    pr-tour prompt below. When it returns, give the owner the path from the first line of its
    reply with the approval or the escalation.
+4. **Recheck.** When `recheck.enabled` is true in `config.json` and the job is `merged`, `approved`
+   or `needs-human`, spawn `recheck` in the background (`subagent_type` `recheck`) with `model` from
+   `recheck.model` (or the model the owner named) and the prompt `<header> PR: #<pr>.` When step 3
+   spawned a tour, spawn recheck only after the tour returns, fails or is stopped. A missing or
+   failed tour never cancels it. When step 2 merged the PR, step 3 is skipped but this step still
+   runs. When the job leaves `approve` again (after a resolver or the owner's feedback) and a recheck
+   for it is still running, wait for that one to return before spawning the new one, which
+   rewrites `recheck.md`. Its return doesn't start `job next`. When it returns, give the owner the
+   first line of its reply and the path of `recheck.md`. When it fails or writes no `recheck.md`,
+   tell the owner in one line and never retry it. It never blocks or moves the job.
 
 `advance <id> approved` is refused when the branch changes a file matching `protected_paths` or
 `escalate_paths` in `config.json`, so `job next` doesn't pick `approved` then: it names the
 `approver` with a prompt to rewrite the round's `decision-<N>.md` as `ESCALATE`, naming those files. Respawn the
 approver with it; once the job is `needs-human`, steps 1 and 3 run as for any escalation, with
-the pr-body prompt and the pr-tour prompt below.
+the pr-body prompt and the pr-tour prompt below, and step 4 runs for the escalation too.
 
 **pr-tour prompt.** The one prompt for every pr-tour spawn, with `<header>` as for other agents
 and `<pr>`, `<id>` filled in:
@@ -282,7 +296,8 @@ or `job merge`, a `job next` that names `conflict-resolver` or
 `resolver merge waiting for resolve-check`.
 
 If the owner merges a PR while its job is still running, stop the agents of that job that
-haven't returned, as **Stopping a job's agents** says; `factory/bin/job queue` moves the job to `merged`.
+haven't returned, as **Stopping a job's agents** says, except recheck, which that section exempts;
+`factory/bin/job queue` moves the job to `merged`.
 
 ## Before you start
 
@@ -330,7 +345,9 @@ Then read its `warn base:` lines, before any job starts or resumes:
    for the jobs this run touched, then list the PRs the factory merged, and what
    waits on the owner: approved PRs that auto-merge is off for or that `job merge`
    didn't merge, escalated PRs to decide (merge, or give feedback with
-   `/factory`), and questions waiting on authors.
+   `/factory`), and questions waiting on authors. A running recheck counts as running. For each
+   job this run touched whose recheck returned in this run, print its `recheck.md`'s first line
+   (`head -1`) and its path.
 
 A job whose PR the factory merged frees the slot. An approved job that isn't merged
 holds its slot until the owner merges its PR, so the next
@@ -353,7 +370,9 @@ where it is) and follow its last section.
 Run one issue with the same stages. `<n>` is an issue number or a step name
 (`PRW-23`, in either case), which `job` finds by the issue's current title. If
 `factory/bin/job queue` shows a job for it, resume that job; otherwise
-`factory/bin/job create <n>`. Finish with the summary line for that job.
+`factory/bin/job create <n>`. Finish with the summary line for that job. When step 4 of
+**approve.** spawned a recheck for it, finish only after it returns, and add its `recheck.md`'s
+first line (`head -1`) and its path.
 
 ## /factory <anything>
 

@@ -12,6 +12,7 @@ OTHERS = [
     "intake",
     "prose-writer",
     "approver",
+    "recheck",
     "reviewer-security",
     "reviewer-ui",
     "reviewer-ux",
