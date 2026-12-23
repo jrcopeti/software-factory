@@ -93,8 +93,8 @@ text both passed every check, so those runs show the text works, not that it bea
 base branch with it. It prints `warn base:` when the local base is behind, has diverged or can't be
 compared, when the fetch fails or times out, and when the checkout is on another branch. None of
 these lines fails preflight, and preflight never changes the checkout. The factory skill's Before
-you start runs `git pull --ff-only` and preflight again only in the safe case, and otherwise stops
-and shows the owner the line.
+you start runs `git merge --ff-only origin/<base>` and preflight again only in the safe case, and
+otherwise stops and shows the owner the line.
 
 Decided along the way:
 
@@ -120,3 +120,11 @@ reads as diverged, not as a failed fetch. And a pull that changes anything under
 the run, because the session already loaded the old skill and agents. The owner starts a new
 session. Left open: preflight runs once per session, so a PR merged later in a long session can
 leave the base behind again.
+
+Round 4 followed the owner's feedback on the last adversarial review. The skill ran a bare
+`git pull --ff-only`, which follows the branch's upstream, not the `origin/<base>` preflight
+compared. With no upstream set the pull always failed, and with another upstream it fast-forwarded
+unrelated work. The skill and the behind line now name `git merge --ff-only origin/<base>`, which
+needs no second fetch and still sets `ORIG_HEAD`. The new-session check now covers `CLAUDE.md` and
+`AGENTS.md` too, since the session loads them at start. `factory/project.md` stays out, because each
+agent reads it fresh.

@@ -80,10 +80,11 @@ under Upgrading. Each entry links to the pull request that made it.
 
 - `preflight` fetches the base branch and prints a `warn base:` line when the checkout is behind it, has diverged
   from it or is on another branch. The lines never fail preflight, and `--offline` skips the fetch. Before any job
-  starts or resumes, the factory skill runs `git pull --ff-only` when the checkout is on the base branch with no
-  tracked changes and is only behind. A diverged base, another branch, tracked changes or a failed pull stop the run
-  and show the owner the line. A pull that changes `.claude/` stops it too, so the owner starts a new session. A
-  failed fetch only warns ([#488](https://github.com/jrcopeti/software-factory/pull/488)).
+  starts or resumes, the factory skill runs `git merge --ff-only origin/<base>` when the checkout is on the base
+  branch with no tracked changes and is only behind. A diverged base, another branch, tracked changes or a failed
+  merge stop the run and show the owner the line. A merge that changes `.claude/`, `CLAUDE.md` or `AGENTS.md` stops
+  it too, so the owner starts a new session. A failed fetch only warns
+  ([#488](https://github.com/jrcopeti/software-factory/pull/488)).
 - `job archive --auto` archives the merged and rejected jobs that ended more than `dashboard.archive_after_days`
   days ago, and `/factory run` runs it once at the start of each run. It is off when the key is missing or `0`.
   `templates/config.json` ships `7`. `job unarchive` now marks a job as kept, so `--auto` leaves it on the board
