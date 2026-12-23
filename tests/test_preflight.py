@@ -150,6 +150,17 @@ class BaseBranchTest(Env):
         self.assertEqual(self.base_lines(res),
                          ["warn base: local main is 2 commits behind origin/main; run git pull --ff-only"], res.stdout)
 
+    def test_a_force_pushed_origin_is_diverged_not_a_failed_fetch(self):
+        self.push_from_other(1)
+        self.git("fetch", "-q", "origin")
+        self.git("merge", "-q", "--ff-only", "origin/main")
+        self.git("reset", "-q", "--hard", "HEAD~1", cwd=self.other)
+        self.commit(self.other, {"rewritten.txt": "x\n"}, "rewritten")  # in place of the one local main already has
+        self.git("push", "-q", "-f", "origin", "main", cwd=self.other)
+        res = self.preflight()
+        self.assertEqual(self.base_lines(res),
+                         ["warn base: local main has diverged from origin/main: 1 commits ahead and 1 behind"], res.stdout)
+
     def test_diverged_names_both_counts(self):
         self.push_from_other(2)
         self.commit(self.repo, {"local.txt": "x\n"}, "local")
