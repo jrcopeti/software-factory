@@ -289,6 +289,15 @@ haven't returned, as **Stopping a job's agents** says; `factory/bin/job queue` m
 Run `factory/bin/preflight` once per session, before any other command. If it prints FAIL, stop
 and show the owner its output. Never start a job with a check failing.
 
+Then read its `warn base:` lines, before any job starts or resumes:
+
+- On a line saying the local base is behind, when the checkout is on the base branch (the
+  `base_branch` key) and `git status --porcelain --untracked-files=no` prints nothing, run
+  `git pull --ff-only`, then run `factory/bin/preflight` again.
+- On a diverged line, a line saying the checkout is on another branch, or tracked changes (that
+  status command prints something), stop and show the owner the line.
+- Never switch branches.
+
 ## /factory run
 
 1. Run `factory/bin/job archive --auto` once, before anything else. It archives
