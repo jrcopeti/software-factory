@@ -61,6 +61,10 @@
     "enabled": true,
     "model": "sonnet"
   },
+  "recheck": {
+    "enabled": false,
+    "model": "opus"
+  },
   "routing": {
     "low": {
       "code": "sonnet",
