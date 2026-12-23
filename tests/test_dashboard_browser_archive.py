@@ -335,6 +335,20 @@ class DashboardArchiveBrowserTest(Env):
                                  header)
                 self.assertTrue(header["scroll"], header)
 
+    def test_a_long_archive_total_does_not_scroll_the_phone_page_sideways(self):
+        for n in range(30):
+            self.write_job(f"{100 + n}-old", stage="merged", ended="2026-01-01T00:00:00Z",
+                           archived="2026-04-01T00:00:00Z", cost_usd=41.5,
+                           tokens={"input": 1000, "output": 50000, "cache_write": 200000, "cache_read": 1500000})
+        self.serve()
+        for width in ("360", "390"):
+            with self.subTest(width=width):
+                self.browse("set", "viewport", width, "800")
+                self.browse("open", self.base + "/archived-jobs")
+                header = self.wait_for(HEADER, lambda h: "archived" in h["totals"], "the archive's totals")
+                self.assertEqual(header["totals"], "30 archived · $1245.00 API-equivalent · 52.5M tok")
+                self.assertTrue(header["scroll"], header)
+
     def test_the_view_switch_stays_on_one_line_beside_a_long_repo_name(self):
         config = self.repo / "factory" / "config.json"
         data = json.loads(config.read_text()) if config.exists() else {}

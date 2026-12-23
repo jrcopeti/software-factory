@@ -388,6 +388,8 @@
     header { padding: var(--space-3) var(--space-4); }
     /* The totals wrap under the switch, and the status line and the toggle under them. */
     .bar-end { margin-left: 0; justify-content: flex-start; }
+    /* A long total wraps at its spaces, so it never makes the page scroll sideways. */
+    .totals { white-space: normal; }
     .banner { margin: var(--space-3) var(--space-4) 0; }
     .board { grid-template-columns: minmax(0, 1fr); padding: var(--space-2) var(--space-4) var(--space-4); }
     .col, .card { min-width: 0; }
