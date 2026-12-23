@@ -129,8 +129,10 @@ Then `/factory run` takes the issues, `concurrency` at a time:
   tour items that point at a `file:line`) and checks each item against the code. It writes
   `recheck.md` in the job folder with `FOLLOW-UP`, `SKIP` or `DONE` per item, and a follow-up
   carries a brief the owner can hand to `add-step`. It never blocks, moves or merges a job and
-  never files an issue. When it fails, the owner gets one line. It is the one agent still waited
-  for after the owner merges the PR, and only the owner's word to stop the job stops it.
+  never files an issue. When it returns, the orchestrator gives the owner its first line and the
+  path of `recheck.md`, and the run summaries print only reports whose recheck returned in that
+  run. When it fails, the owner gets one line. It is the one agent still waited for after the
+  owner merges the PR, and only the owner's word to stop the job stops it.
 - When the base branch moves, `job sync-base` brings the PR up to date. Conflicts in `PLAN.md`,
   `DEVLOG.md` and `CHANGELOG.md` are resolved by script. A small conflict elsewhere goes to one
   resolver agent, and a bigger one goes back to the owner.
