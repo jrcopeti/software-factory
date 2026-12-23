@@ -78,6 +78,11 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Added
 
+- `preflight` fetches the base branch and prints a `warn base:` line when the checkout is behind it, has diverged
+  from it or is on another branch. The lines never fail preflight, and `--offline` skips the fetch. Before any job
+  starts or resumes, the factory skill runs `git pull --ff-only` when the checkout is on the base branch with no
+  tracked changes and is only behind. Anything else stops the run and shows the owner the line
+  ([#488](https://github.com/jrcopeti/software-factory/pull/488)).
 - `job archive --auto` archives the merged and rejected jobs that ended more than `dashboard.archive_after_days`
   days ago, and `/factory run` runs it once at the start of each run. It is off when the key is missing or `0`.
   `templates/config.json` ships `7`. `job unarchive` now marks a job as kept, so `--auto` leaves it on the board
