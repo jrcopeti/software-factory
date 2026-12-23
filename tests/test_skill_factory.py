@@ -149,6 +149,8 @@ class BeforeYouStartSkillTest(unittest.TestCase):
         for case in ("diverged line", "on another branch", "tracked changes"):
             self.assertIn(case, section)
         self.assertIn("stop and show the owner the line", section)
+        self.assertIn("If the pull fails, or the second run still prints a behind line, stop", section)
+        self.assertIn("fetch failed or timed out, or that the bases can't be compared, go on", section)
         self.assertIn("Never switch branches", section)
         self.assertIn("`base_branch` key", section)
 
