@@ -93,8 +93,8 @@ text both passed every check, so those runs show the text works, not that it bea
 base branch with it. It prints `warn base:` when the local base is behind, has diverged or can't be
 compared, when the fetch fails or times out, and when the checkout is on another branch. None of
 these lines fails preflight, and preflight never changes the checkout. The factory skill's Before
-you start runs `git merge --ff-only origin/<base>` and preflight again only in the safe case, and
-otherwise stops and shows the owner the line.
+you start runs `git merge --ff-only refs/remotes/origin/<base>` and preflight again only in the
+safe case, and otherwise stops and shows the owner the line.
 
 Decided along the way:
 
@@ -128,3 +128,8 @@ unrelated work. The skill and the behind line now name `git merge --ff-only orig
 needs no second fetch and still sets `ORIG_HEAD`. The new-session check now covers `CLAUDE.md` and
 `AGENTS.md` too, since the session loads them at start. `factory/project.md` stays out, because each
 agent reads it fresh.
+
+Round 4 reviews changed the command once more. With a local branch or tag called `origin/<base>`,
+git resolves the short name to it, so the merge did nothing or brought unmerged local work into the
+base. The skill and the behind line now name the full ref, `refs/remotes/origin/<base>`, and a test
+with `base_branch` set to another name checks that the line fills in the configured base.
