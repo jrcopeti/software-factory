@@ -122,14 +122,37 @@ class BaseBranchTest(Env):
         res = self.preflight()
         self.assertEqual(self.base_lines(res), self.warns(res))
         self.assertEqual(self.warns(res),
-                         ["warn base: local main is 2 commits behind origin/main; run git pull --ff-only"], res.stdout)
+                         ["warn base: local main is 2 commits behind origin/main; run git merge --ff-only origin/main"], res.stdout)
         self.assertEqual(res.returncode, level)
 
     def test_one_commit_behind_warns(self):
         self.push_from_other(1)
         res = self.preflight()
         self.assertEqual(self.base_lines(res),
-                         ["warn base: local main is 1 commits behind origin/main; run git pull --ff-only"], res.stdout)
+                         ["warn base: local main is 1 commits behind origin/main; run git merge --ff-only origin/main"], res.stdout)
+
+    def run_the_named_command(self):
+        """Run the command the behind line names, which the skill runs too."""
+        line = self.warns(self.preflight())[0]
+        res = self.run_cmd(line.split("; run ", 1)[1].split())
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_the_named_command_fast_forwards_a_base_with_no_upstream(self):
+        self.git("branch", "-q", "--set-upstream-to", "origin/main", "main")
+        self.git("branch", "--unset-upstream", "main")
+        self.push_from_other(2)
+        self.run_the_named_command()
+        self.assertEqual(self.base_lines(self.preflight()), ["ok   base: local main is up to date with origin/main"])
+
+    def test_the_named_command_lands_on_origin_base_whatever_the_upstream(self):
+        self.git("switch", "-q", "-c", "dev")
+        self.commit(self.repo, {"dev.txt": "x\n"}, "dev")
+        self.git("push", "-q", "origin", "dev")
+        self.git("switch", "-q", "main")
+        self.git("branch", "-q", "--set-upstream-to", "origin/dev", "main")
+        self.push_from_other(2)
+        self.run_the_named_command()
+        self.assertEqual(self.git("rev-parse", "main"), self.git("rev-parse", "refs/remotes/origin/main"))
 
     def test_one_ahead_and_one_behind_is_diverged(self):
         self.push_from_other(1)
@@ -148,7 +171,7 @@ class BaseBranchTest(Env):
         self.push_from_other(2)
         res = self.preflight()
         self.assertEqual(self.base_lines(res),
-                         ["warn base: local main is 2 commits behind origin/main; run git pull --ff-only"], res.stdout)
+                         ["warn base: local main is 2 commits behind origin/main; run git merge --ff-only origin/main"], res.stdout)
 
     def test_a_force_pushed_origin_is_diverged_not_a_failed_fetch(self):
         self.push_from_other(1)
@@ -213,7 +236,7 @@ class BaseBranchTest(Env):
         res = self.preflight("--planning")
         self.assertEqual(self.warns(res), [
             "warn base: the checkout is on feature/x, not main",
-            "warn base: local main is 2 commits behind origin/main; run git pull --ff-only"], res.stdout)
+            "warn base: local main is 2 commits behind origin/main; run git merge --ff-only origin/main"], res.stdout)
         self.git("switch", "-q", "main")
         self.commit(self.repo, {"local.txt": "x\n"}, "local")
         self.assertTrue([x for x in self.warns(self.preflight("--planning")) if "diverged" in x])

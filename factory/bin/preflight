@@ -13,10 +13,10 @@ When a risk under `routing` lists `mutant`, it also checks `test_paths`, `mutant
 risk routes `mutant` alone.
 
 It fetches origin/<base> (the `base_branch` key) and compares the local base branch with it. It
-prints `warn base:` when the local base is behind (run git pull --ff-only), has diverged, can't be
-compared, or the fetch fails or times out, and also when the checkout is on another branch. These
-lines never fail preflight, and preflight never changes the repo's checkout. --offline skips the
-base fetch and the behind check, and still prints the branch line.
+prints `warn base:` when the local base is behind (run git merge --ff-only origin/<base>), has
+diverged, can't be compared, or the fetch fails or times out, and also when the checkout is on
+another branch. These lines never fail preflight, and preflight never changes the repo's checkout.
+--offline skips the base fetch and the behind check, and still prints the branch line.
 
 When config.json `brain.path` is set (a `~/` path), it also checks the brain is a directory
 that every `rules` glob matches in, fetches it, and fast-forwards a checkout with no tracked
@@ -178,7 +178,7 @@ def base_check(offline):
     if ahead and behind:
         warn(f"base: local {base} has diverged from origin/{base}: {ahead} commits ahead and {behind} behind")
     elif behind:
-        warn(f"base: local {base} is {behind} commits behind origin/{base}; run git pull --ff-only")
+        warn(f"base: local {base} is {behind} commits behind origin/{base}; run git merge --ff-only origin/{base}")
     else:
         check(f"base: local {base} is up to date with origin/{base}", True, "")
 
