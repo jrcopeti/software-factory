@@ -773,3 +773,8 @@ The board, the cards, the chips, the drawer and the archive take the look of `DE
   buttons' names and icons, and the open card. The seven-reviewer fit runs in both themes. The
   archive and theme tests use the switch in place of the old `#view-link`.
 - **Still to do:** the owner retakes `docs/assets/dashboard.png`.
+- **Review, round 1:** the adversarial review showed that a long archive total (four-figure cost, tens
+  of millions of tokens) made the phone page scroll sideways, now that the totals sit in the top
+  bar. On a phone the totals now wrap at their spaces. New tests cover that case, the Merged PR
+  chip's tone, the drawer state for each card state and for a card without one, and the card
+  transition under reduced motion.
