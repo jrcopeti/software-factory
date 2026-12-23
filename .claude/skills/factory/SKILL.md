@@ -292,11 +292,14 @@ and show the owner its output. Never start a job with a check failing.
 Then read its `warn base:` lines, before any job starts or resumes:
 
 - On a line saying the local base is behind, when the checkout is on the base branch (the
-  `base_branch` key) and `git status --porcelain --untracked-files=no` prints nothing, run
-  `git pull --ff-only`, then run `factory/bin/preflight` again. If the pull fails, or the second
-  run still prints a behind line, stop and show the owner the output. Pull only once. If
-  `git diff --name-only ORIG_HEAD HEAD -- .claude` prints anything, the pull changed this skill or
-  an agent that this session loaded before the pull: stop and ask the owner to start a new session.
+  `base_branch` key, `<base>` here) and `git status --porcelain --untracked-files=no` prints
+  nothing, run `git merge --ff-only origin/<base>`, then run `factory/bin/preflight` again.
+  Preflight already fetched `origin/<base>`, so don't fetch again. If the merge fails, or the second
+  run still prints a behind line, stop and show the owner the output. Merge only once. If
+  `git diff --name-only ORIG_HEAD HEAD -- .claude CLAUDE.md AGENTS.md` prints anything, the merge
+  changed this skill, an agent or the project instructions that this session loaded before it: stop
+  and ask the owner to start a new session. `factory/project.md` needs no check, because each agent
+  reads it fresh when spawned.
 - On a diverged line, a line saying the checkout is on another branch, or tracked changes (that
   status command prints something), stop and show the owner the line.
 - On a line saying the fetch failed or timed out, or that the bases can't be compared, go on with
