@@ -78,14 +78,14 @@ Five steps, from an idea to a merged PR. Run them in Claude Code, in the target 
    branch. The fetch uses an explicit refspec, so `origin/<base>` moves even in a clone whose
    `remote.origin.fetch` doesn't map the base. The warnings never make preflight fail. When the
    checkout is on the base branch with no tracked changes and is only behind, the factory skill
-   runs `git merge --ff-only origin/<base>` itself, without fetching again, and runs preflight
-   again. It stops and shows you the warning when the base has diverged, the checkout is on another
+   runs `git merge --ff-only refs/remotes/origin/<base>` itself, without fetching again, and runs
+   preflight again. It stops and shows you the warning when the base has diverged, the checkout is on another
    branch or has tracked changes, the merge fails, or the second run still says behind. After a
    fast-forward that changed anything under `.claude`, `CLAUDE.md` or `AGENTS.md`, it also stops
    and asks you to start a new session, because this session loaded the old skill, agents and
-   project instructions. On a line saying the fetch failed or the bases can't
-   be compared, it goes on with the checkout as it is and shows you the line. `--offline` skips the
-   fetch and the behind check, but still warns when the checkout is on another branch.
+   project instructions. On a line saying the fetch failed or the bases can't be compared, it goes
+   on with the checkout as it is and shows you the line. `--offline` skips the fetch and the
+   behind check, but still warns when the checkout is on another branch.
 5. **Get it merged.** By default you merge each approved PR, and the card shows the PR's status chip (for example
    `Mergeable` or `Conflict`), and the approved card's flag reads `MERGE IT`. If you set `auto_merge.enabled` to `true` in `factory/config.json`, the factory merges an
    approved PR itself when its checks are green and it touches no protected or escalate path. A PR
