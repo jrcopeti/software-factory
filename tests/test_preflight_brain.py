@@ -60,7 +60,7 @@ class BrainTest(Env):
 
     def fetches(self):
         log = self.git_log.read_text().splitlines() if self.git_log.exists() else []
-        return [l for l in log if " fetch" in l or l.startswith("fetch")]
+        return [l for l in log if (" fetch" in l or l.startswith("fetch")) and str(self.repo) not in l]  # not the base fetch
 
     def push_remote_commit(self, name="more.md"):
         self.commit(self.other, name, "more\n")

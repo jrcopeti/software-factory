@@ -78,6 +78,13 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Added
 
+- `preflight` fetches the base branch and prints a `warn base:` line when the checkout is behind it, has diverged
+  from it or is on another branch. The lines never fail preflight, and `--offline` skips the fetch. Before any job
+  starts or resumes, the factory skill runs `git merge --ff-only refs/remotes/origin/<base>` when the checkout is on
+  the base branch with no tracked changes and is only behind. A diverged base, another branch, tracked changes or a
+  failed merge stop the run and show the owner the line. A merge that changes `.claude/`, `CLAUDE.md` or `AGENTS.md`
+  stops it too, so the owner starts a new session. A failed fetch only warns
+  ([#488](https://github.com/jrcopeti/software-factory/pull/488)).
 - A `recheck` agent reads what a finished job's agents and tour left open, checks each item against the code, and
   writes `recheck.md` in the job folder with `FOLLOW-UP`, `SKIP` or `DONE` per item. The factory skill runs it last,
   as approve step 4, and it never blocks or moves a job. The new `recheck` config block turns it on with `enabled`
