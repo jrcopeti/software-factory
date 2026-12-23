@@ -54,6 +54,12 @@ class RecheckSkillTest(unittest.TestCase):
         self.assertIn("It never blocks or moves the job", self.step4)
         self.assertIn("a pr-tour, pr-body or recheck agent's (**approve.**)", self.advancing)
 
+    def test_a_second_pass_waits_and_a_success_is_reported(self):
+        self.assertIn("a recheck for it is still running, wait for that one to return before spawning the new one",
+                      self.step4)
+        self.assertIn("When it returns, give the owner the first line of its reply and the path of `recheck.md`",
+                      self.step4)
+
     def test_runs_for_the_escalation_after_a_refusal(self):
         self.assertIn("step 4 runs for the escalation too", self.refused)
 
@@ -69,8 +75,11 @@ class RecheckSkillTest(unittest.TestCase):
         self.assertIn("<repo>/factory/jobs/<job-id>/recheck.md", self.text)
 
     def test_summaries_print_the_first_line_and_path(self):
-        self.assertIn("For each job with a `recheck.md`, print its first line (`head -1`) and its path", self.run_all)
-        self.assertIn("when it has a `recheck.md`, that file's first line (`head -1`) and its path", self.run_one)
+        self.assertIn("A running recheck counts as running", self.run_all)
+        self.assertIn("For each job this run touched whose recheck returned in this run, print its `recheck.md`'s "
+                      "first line (`head -1`) and its path", self.run_all)
+        self.assertIn("finish only after it returns, and add its `recheck.md`'s first line (`head -1`) and its path",
+                      self.run_one)
 
 
 if __name__ == "__main__":

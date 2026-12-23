@@ -244,8 +244,11 @@ job out of `approve`. The move marks the PR ready, posts the decision on it and 
    `recheck.model` (or the model the owner named) and the prompt `<header> PR: #<pr>.` When step 3
    spawned a tour, spawn recheck only after the tour returns, fails or is stopped. A missing or
    failed tour never cancels it. When step 2 merged the PR, step 3 is skipped but this step still
-   runs. Its return doesn't start `job next`. When it fails or writes no `recheck.md`, tell the
-   owner in one line and never retry it. It never blocks or moves the job.
+   runs. When the job leaves `approve` again (after a resolver or the owner's feedback) and a recheck
+   for it is still running, wait for that one to return before spawning the new one, which
+   rewrites `recheck.md`. Its return doesn't start `job next`. When it returns, give the owner the
+   first line of its reply and the path of `recheck.md`. When it fails or writes no `recheck.md`,
+   tell the owner in one line and never retry it. It never blocks or moves the job.
 
 `advance <id> approved` is refused when the branch changes a file matching `protected_paths` or
 `escalate_paths` in `config.json`, so `job next` doesn't pick `approved` then: it names the
@@ -324,8 +327,9 @@ and show the owner its output. Never start a job with a check failing.
    for the jobs this run touched, then list the PRs the factory merged, and what
    waits on the owner: approved PRs that auto-merge is off for or that `job merge`
    didn't merge, escalated PRs to decide (merge, or give feedback with
-   `/factory`), and questions waiting on authors. For each job with a `recheck.md`, print its
-   first line (`head -1`) and its path.
+   `/factory`), and questions waiting on authors. A running recheck counts as running. For each
+   job this run touched whose recheck returned in this run, print its `recheck.md`'s first line
+   (`head -1`) and its path.
 
 A job whose PR the factory merged frees the slot. An approved job that isn't merged
 holds its slot until the owner merges its PR, so the next
@@ -348,8 +352,9 @@ where it is) and follow its last section.
 Run one issue with the same stages. `<n>` is an issue number or a step name
 (`PRW-23`, in either case), which `job` finds by the issue's current title. If
 `factory/bin/job queue` shows a job for it, resume that job; otherwise
-`factory/bin/job create <n>`. Finish with the summary line for that job and, when it has a
-`recheck.md`, that file's first line (`head -1`) and its path.
+`factory/bin/job create <n>`. Finish with the summary line for that job. When step 4 of
+**approve.** spawned a recheck for it, finish only after it returns, and add its `recheck.md`'s
+first line (`head -1`) and its path.
 
 ## /factory <anything>
 
