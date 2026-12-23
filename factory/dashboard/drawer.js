@@ -11,6 +11,8 @@ let openTone = null
 let drawnJobId = null
 // Bumped by each refresh and by closing the drawer, so only the latest refresh may draw.
 let generation = 0
+// The card states whose gradient the drawer's top line repeats.
+const STATES = ['live', 'approved', 'needs-human', 'needs-info']
 
 function drawerLinks(job) {
   const tour = tours.get(job.id)
@@ -24,7 +26,20 @@ function drawHeader(card) {
   $('d-links').innerHTML = drawerLinks(card)
 }
 
+// Marks the drawer's card open and gives the drawer that card's state. The board redraws its cards, so each refresh
+// marks it again; a card that left the board leaves the drawer's state as it was.
+function markOpen() {
+  const cardEl = [...document.querySelectorAll('[data-job]')].find((c) => c.dataset.job === openJobId)
+  document.querySelectorAll('.card.open').forEach((c) => c !== cardEl && c.classList.remove('open'))
+  if (!cardEl) return
+  cardEl.classList.add('open')
+  const state = STATES.find((s) => cardEl.classList.contains(s))
+  if (state) document.querySelector('.drawer').dataset.state = state
+  else delete document.querySelector('.drawer').dataset.state
+}
+
 export async function refreshDrawer() {
+  markOpen()
   const gen = ++generation
   // False once a newer refresh started or the drawer closed: this one then draws and reports nothing.
   const current = () => gen === generation
@@ -98,6 +113,7 @@ async function openDrawer(id) {
 function closeDrawer() {
   openJobId = null
   generation++
+  markOpen()
   document.body.classList.remove('open')
 }
 

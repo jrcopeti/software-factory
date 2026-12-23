@@ -14,7 +14,8 @@ FIXTURES = SOURCE / "tests" / "fixtures" / "dashboard-jobs"
 MISSING = ("agent-browser is not on PATH. Install it with `npm install -g agent-browser`, "
            "then run `agent-browser install`.")
 CARDS = "JSON.stringify([...document.querySelectorAll('[data-job]')].map(c => c.dataset.job))"
-VIEW = "JSON.stringify(document.getElementById('view-link').textContent)"
+# The id of the view switch's link marked as the view on screen, or null before the first poll.
+VIEW = "JSON.stringify(document.querySelector('.views a[aria-current=\"page\"]')?.id ?? null)"
 # What the user sees of the theme: the page background, the toggle's name and visible icon, and the logo's style.
 THEME = ("JSON.stringify((() => { const t = document.getElementById('theme-toggle');"
          " const logo = getComputedStyle(document.querySelector('.logo')); return {"
@@ -132,7 +133,7 @@ class DashboardThemeBrowserTest(Env):
         self.open_board("light")
         self.browse("click", "#theme-toggle")
         self.browse("open", self.base + "/archived-jobs")
-        self.wait_for(VIEW, lambda v: v == "Board", "the archive's header link")
+        self.wait_for(VIEW, lambda v: v == "view-archive", "the switch to mark the archive")
         self.assertTheme(DARK_BG, TO_LIGHT, "moon")
         self.browse("click", "#theme-toggle")
         self.assertTheme(LIGHT_BG, TO_DARK, "sun")
@@ -154,11 +155,11 @@ class DashboardThemeBrowserTest(Env):
 
     def test_back_to_the_board_shows_the_choice_stored_on_the_archive(self):
         self.open_board("light")
-        self.browse("click", "#view-link")
-        self.wait_for(VIEW, lambda v: v == "Board", "the archive's header link")
+        self.browse("click", "#view-archive")
+        self.wait_for(VIEW, lambda v: v == "view-archive", "the switch to mark the archive")
         self.browse("click", "#theme-toggle")
         self.browse("back")
-        self.wait_for(VIEW, lambda v: v.startswith("Archive"), "the board's header link")
+        self.wait_for(VIEW, lambda v: v == "view-board", "the switch to mark the board")
         self.assertTheme(DARK_BG, TO_LIGHT, "moon")
 
     def test_the_scrim_takes_each_theme_s_scrim_colour(self):

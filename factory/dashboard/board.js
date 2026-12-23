@@ -38,7 +38,7 @@ export function links(job) {
   return out.join('')
 }
 
-const PR_STATUS_TONE = { Mergeable: 'PASS', Conflict: 'bad' }
+const PR_STATUS_TONE = { Mergeable: 'PASS', Conflict: 'bad', Merged: 'merged' }
 
 // The PR status chip from the board's pr_status, or '' when the board has none.
 export function prStatusChip(job) {
@@ -82,17 +82,16 @@ function tokenSpan(t) {
   return `<span title="${title}">${esc(tok(t.input + t.output + t.cache_write + t.cache_read))}</span>`
 }
 
-// An archive box icon in the text colour, with an arrow out of it when up.
-const ICON = (up) => `<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"
-  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="3" rx="1"/>
-  <path d="M2.5 5.5v8h11v-8"/>${up ? '<path d="M8 12V7.5M6 9.5l2-2 2 2"/>' : '<path d="M6.5 8.5h3"/>'}</svg>`
+// An archive box icon, drawn by .icon-btn svg, with an arrow out of it when up.
+const ICON = (up) => `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx=".8"/>
+  <path d="M2.5 6v6.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6${up ? 'M8 12V8.2M6.3 9.8 8 8.1l1.7 1.7' : 'M6.3 9h3.4'}"/></svg>`
 
 // The card's archive button on the board's Done column, its unarchive button in the archive, else ''.
 function actButton(job, done, archive) {
   if (!archive && !done) return ''
   const verb = archive ? 'Unarchive' : 'Archive'
   const name = `${verb} ${job.id}`
-  return `<button type="button" class="card-act" data-act="${verb.toLowerCase()}" aria-label="${esc(name)}" title="${esc(name)}">${ICON(archive)}</button>`
+  return `<button type="button" class="card-act icon-btn" data-act="${verb.toLowerCase()}" aria-label="${esc(name)}" title="${esc(name)}">${ICON(archive)}</button>`
 }
 
 function card(job, archive) {
@@ -115,7 +114,7 @@ function card(job, archive) {
     <article class="card ${job.live ? 'live' : ''} ${job.owner ? 'human' : ''} ${done ? 'done' : ''} ${esc(job.stage)}"
              data-job="${esc(job.id)}" tabindex="0">
       <div class="card-top">
-        ${job.live ? '<span class="pulse" aria-label="running"></span>' : ''}
+        ${job.live ? '<span class="pulse" role="img" aria-label="running"></span>' : ''}
         <span class="num">${esc(num)} · ${esc(slug.join('-'))}</span>
         ${flag}
         ${actButton(job, done, archive)}
@@ -156,7 +155,7 @@ export function render(board, archive) {
     $('board').innerHTML = html
     $('banner').innerHTML = banner
   }
-  const running = board.jobs.filter((j) => j.live).length
   const cost = board.jobs.reduce((sum, j) => sum + Number(j.cost), 0)
-  $('totals').textContent = `${running} running · $${cost.toFixed(2)} API-equivalent · ${tok(board.tokens)}`
+  const count = archive ? `${board.jobs.length} archived` : `${board.jobs.filter((j) => j.live).length} running`
+  $('totals').textContent = `${count} · $${cost.toFixed(2)} API-equivalent · ${tok(board.tokens)}`
 }

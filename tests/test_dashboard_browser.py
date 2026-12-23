@@ -218,6 +218,30 @@ class DashboardBrowserTest(Env):
         self.wait_for(DRAWER, lambda d: d["num"].startswith("008-approved"), "the drawer of 008-approved")
         self.assertEqual(self.wait_for(drawer, lambda chips: chips, "the PR status chip in the drawer"), ["Conflict"])
 
+    def test_a_merged_pr_chip_takes_the_merged_tone_and_an_open_one_the_plain_look(self):
+        if not shutil.which("agent-browser"):
+            self.fail(MISSING)
+        self.fixtures["prs"]["8"] = {"state": "OPEN", "mergeable": "UNKNOWN", "isDraft": False}
+        self.fixtures["prs"]["9"] = {"state": "MERGED", "mergeable": "UNKNOWN", "isDraft": False}
+        self.save_fixtures()
+        self.browse("open", self.serve())
+        # Each chip's text, class and colour, and the colours of --merged and --muted read the same way.
+        chips = ("JSON.stringify((() => { const tone = (v) => { const p = document.createElement('span');"
+                 " p.style.color = `var(${v})`; document.body.append(p); const c = getComputedStyle(p).color; p.remove();"
+                 " return c }; const chip = (sel) => { const c = document.querySelector(sel);"
+                 " return c && [c.textContent, c.className, getComputedStyle(c).color] };"
+                 " return {merged: chip('[data-job=\"009-needs-human\"] .links .pr-status'),"
+                 " open: chip('[data-job=\"008-approved\"] .links .pr-status'),"
+                 " drawer: chip('#d-links .pr-status'), tones: [tone('--merged'), tone('--muted')]} })())")
+        shown = self.wait_for(chips, lambda c: c["merged"] and c["open"], "the PR status chips")
+        merged, muted = shown["tones"]
+        self.assertNotEqual(merged, muted)
+        self.assertEqual(shown["merged"], ["Merged", "chip pr-status merged", merged])
+        self.assertEqual(shown["open"], ["Open", "chip pr-status", muted])
+        self.click('[data-job="009-needs-human"]')
+        drawer = self.wait_for(chips, lambda c: c["drawer"], "the PR status chip in the drawer")["drawer"]
+        self.assertEqual(drawer, ["Merged", "chip pr-status merged", merged])
+
     def test_a_capitalised_id_shows_a_card_and_opens_its_drawer(self):
         if not shutil.which("agent-browser"):
             self.fail(MISSING)
@@ -270,29 +294,36 @@ class DashboardBrowserTest(Env):
         self.assertNotEqual(shown["bg"], "", "the page has no --bg colour, so its stylesheet did not load")
         self.assertNotEqual(shown["body"], "rgba(0, 0, 0, 0)", "the page's background is not painted")
 
-    def test_seven_reviewers_fit_one_line_at_the_minimum_column_width(self):
+    def test_seven_reviewers_fit_one_line_at_the_minimum_column_width_in_both_themes(self):
         if not shutil.which("agent-browser"):
             self.fail(MISSING)
         self.browse("set", "viewport", "1280", "800")
-        self.browse("open", self.serve())
-        rows = self.wait_for(round_chips("007-approve"), lambda rows: len(rows) == 1, "the round row of 007-approve")
-        self.assertEqual(rows[0], ["R1", [["gate", "PASS"], ["code", "PASS"], ["spec", "PASS"], ["adv", "PASS"],
-                                          ["mut", "PASS"], ["sec", "PASS"], ["ux", "PASS"], ["ui", "PASS"]]])
-
-        # The row's rendered width, its chips' tops, and its max-content width from a hidden clone in the same card.
+        url = self.serve()
+        # The row's rendered width, its chips' tops, and its max-content width from a hidden clone in the same card,
+        # once the bundled font has loaded.
         fit = ("(() => { const row = [...document.querySelectorAll('[data-job=\"007-approve\"] .round')]"
                ".find(r => r.querySelector('.r').textContent === 'R1');"
                " const clone = row.cloneNode(true);"
                " clone.style.cssText = 'position: absolute; visibility: hidden; width: max-content';"
                " row.parentNode.appendChild(clone);"
                " const needed = clone.getBoundingClientRect().width; clone.remove();"
-               " return JSON.stringify({width: row.getBoundingClientRect().width, needed,"
+               " return JSON.stringify({theme: document.documentElement.dataset.theme,"
+               " font: document.fonts.check('14px \"DM Sans\"'), width: row.getBoundingClientRect().width, needed,"
                " tops: [...row.querySelectorAll('.chip')].map(c => c.getBoundingClientRect().top)}); })()")
-        shown = self.page(fit)
-        self.assertEqual(len(shown["tops"]), 8)
-        self.assertEqual(len(set(shown["tops"])), 1, f"the chips wrap: {shown['tops']}")
-        self.assertLessEqual(shown["needed"], shown["width"] - 16,
-                             f"the row needs {shown['needed']}px of its {shown['width']}px, less than 16px spare")
+        for theme in ("dark", "light"):
+            with self.subTest(theme=theme):
+                self.browse("set", "media", theme)
+                self.browse("open", url)
+                rows = self.wait_for(round_chips("007-approve"), lambda rows: len(rows) == 1,
+                                     "the round row of 007-approve")
+                self.assertEqual(rows[0], ["R1", [["gate", "PASS"], ["code", "PASS"], ["spec", "PASS"], ["adv", "PASS"],
+                                                  ["mut", "PASS"], ["sec", "PASS"], ["ux", "PASS"], ["ui", "PASS"]]])
+                shown = self.wait_for(fit, lambda f: f["font"], "the bundled font")
+                self.assertEqual(shown["theme"], theme)
+                self.assertEqual(len(shown["tops"]), 8)
+                self.assertEqual(len(set(shown["tops"])), 1, f"the chips wrap: {shown['tops']}")
+                self.assertLessEqual(shown["needed"], shown["width"] - 16,
+                                     f"the row needs {shown['needed']}px of its {shown['width']}px, less than 16px spare")
 
         self.click('[data-job="007-approve"]')
         md_files = sum(1 for _ in (FIXTURES / "007-approve").rglob("*.md"))
