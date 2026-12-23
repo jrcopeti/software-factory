@@ -1,0 +1,5 @@
+# Closed
+
+## Title ##
+
+The heading above has a closing run.
