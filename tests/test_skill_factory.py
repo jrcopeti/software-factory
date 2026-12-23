@@ -137,6 +137,26 @@ class OrchestratorSpecWriterSkillTest(unittest.TestCase):
         self.assertRegex(self.retries, r"(?s)second time with no\s+`spec.md`, stop the job and tell the owner")
 
 
+class BeforeYouStartSkillTest(unittest.TestCase):
+    def test_a_behind_base_is_pulled_only_when_safe(self):
+        text = (SOURCE / SKILL).read_text()
+        start = text.index("## Before you start")
+        section = " ".join(text[start : text.index("\n## ", start + 1)].split())
+        self.assertIn("If it prints FAIL, stop", section)
+        self.assertIn("`git merge --ff-only refs/remotes/origin/<base>`, then run `factory/bin/preflight` again", section)
+        self.assertIn("`git status --porcelain --untracked-files=no` prints nothing", section)
+        self.assertIn("before any job starts or resumes", section)
+        for case in ("diverged line", "on another branch", "tracked changes"):
+            self.assertIn(case, section)
+        self.assertIn("stop and show the owner the line", section)
+        self.assertIn("If the merge fails, or the second run still prints a behind line, stop", section)
+        self.assertIn("fetch failed or timed out, or that the bases can't be compared, go on", section)
+        self.assertIn("`git diff --name-only ORIG_HEAD HEAD -- .claude CLAUDE.md AGENTS.md` prints anything", section)
+        self.assertIn("stop and ask the owner to start a new session", section)
+        self.assertIn("Never switch branches", section)
+        self.assertIn("`base_branch` key", section)
+        self.assertNotIn("git pull", section)
+
 
 if __name__ == "__main__":
     unittest.main()

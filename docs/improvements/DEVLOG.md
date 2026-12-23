@@ -86,3 +86,50 @@ Decided along the way:
 Sandbox runs of both skills (a local remote and a stand-in `gh`) showed the first tail removing the
 merge poll, the approval question and the trailing dry run. On the second round the new and the old
 text both passed every check, so those runs show the text works, not that it beats #471's.
+
+## 2026-12-23: IMP-2 warn when the checkout is behind the base (#488)
+
+`factory/bin/preflight` now fetches `origin/<base>` (the `base_branch` key) and compares the local
+base branch with it. It prints `warn base:` when the local base is behind, has diverged or can't be
+compared, when the fetch fails or times out, and when the checkout is on another branch. None of
+these lines fails preflight, and preflight never changes the checkout. The factory skill's Before
+you start runs `git merge --ff-only refs/remotes/origin/<base>` and preflight again only in the
+safe case, and otherwise stops and shows the owner the line.
+
+Decided along the way:
+
+- **The local base branch is compared, whatever branch is checked out.** So a branch line and a
+  behind line can both print. The skill stops on the branch line anyway.
+- **A detached HEAD counts as another branch.** Its line says "a detached HEAD".
+- **A failed fetch and `--offline` both skip the comparison.** An old `origin/<base>` could ask
+  for a pull that isn't needed. The branch line still prints with `--offline`.
+- **A missing local or remote base ref only warns.** No base line fails preflight.
+- **One git helper.** The brain's `brain_git` is now `run_git` and serves both checks, with the same
+  30 second timeout and `GIT_TERMINAL_PROMPT=0`.
+
+Learned: git's fetch error runs over several lines, so the fetch warning joins them into one. The
+brain tests counted every `git fetch`, so they now leave out the base fetch in the test repo.
+
+Round 1 reviews changed three things. The branch line reads `symbolic-ref` without `--short`,
+because a tag named like the base turned `main` into `heads/main`. The fetch names its refspec, so
+`origin/<base>` moves even when `remote.origin.fetch` doesn't map the base. The skill now stops when
+the pull fails or the second run is still behind, and goes on with a warning after a failed fetch.
+
+Round 2 reviews added two more. The fetch's forced update is now tested: a force-pushed origin
+reads as diverged, not as a failed fetch. And a pull that changes anything under `.claude/` stops
+the run, because the session already loaded the old skill and agents. The owner starts a new
+session. Left open: preflight runs once per session, so a PR merged later in a long session can
+leave the base behind again.
+
+Round 4 followed the owner's feedback on the last adversarial review. The skill ran a bare
+`git pull --ff-only`, which follows the branch's upstream, not the `origin/<base>` preflight
+compared. With no upstream set the pull always failed, and with another upstream it fast-forwarded
+unrelated work. The skill and the behind line now name `git merge --ff-only origin/<base>`, which
+needs no second fetch and still sets `ORIG_HEAD`. The new-session check now covers `CLAUDE.md` and
+`AGENTS.md` too, since the session loads them at start. `factory/project.md` stays out, because each
+agent reads it fresh.
+
+Round 4 reviews changed the command once more. With a local branch or tag called `origin/<base>`,
+git resolves the short name to it, so the merge did nothing or brought unmerged local work into the
+base. The skill and the behind line now name the full ref, `refs/remotes/origin/<base>`, and a test
+with `base_branch` set to another name checks that the line fills in the configured base.
