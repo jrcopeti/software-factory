@@ -107,10 +107,13 @@ Go through the keys in this order:
 
 10. **`branch_types`**: the Conventional Commits types a job branch may have. Intake picks one per
     issue, and `job` refuses any other.
-11. **`models`, `pr_tour`, `routing`, `surface_reviewers`**: the model for each agent, as a model
+11. **`models`, `pr_tour`, `recheck`, `routing`, `surface_reviewers`**: the model for each agent, as a model
     alias the Agent tool accepts. `models` also holds `plan-epic` and `add-step`, the planning
     skills that run in your own session. `pr_tour.model` is the model for the reading tour, and
-    `pr_tour.when_files_over` is how many files a PR needs before it gets one. `routing` has one entry
+    `pr_tour.when_files_over` is how many files a PR needs before it gets one. `recheck.enabled`
+    turns the recheck agent on, and the template ships it off. `recheck.model` is the model it runs on.
+    A missing `recheck` block means off. With `recheck.enabled` true, `preflight` fails when
+    `recheck.model` is not a model name or `.claude/agents/recheck.md` doesn't exist. `routing` has one entry
     per risk level intake can give, and `surface_reviewers` one per surface. Each reviewer named in
     them must have a `.claude/agents/reviewer-<name>.md`. Read the next section before you change a model.
     `routing` may also list the `mutant` reviewer under a risk. [The mutant reviewer](#the-mutant-reviewer)
