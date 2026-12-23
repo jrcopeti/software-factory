@@ -122,14 +122,14 @@ class BaseBranchTest(Env):
         res = self.preflight()
         self.assertEqual(self.base_lines(res), self.warns(res))
         self.assertEqual(self.warns(res),
-                         ["warn base: local main is 2 commits behind origin/main; run git merge --ff-only origin/main"], res.stdout)
+                         ["warn base: local main is 2 commits behind origin/main; run git merge --ff-only refs/remotes/origin/main"], res.stdout)
         self.assertEqual(res.returncode, level)
 
     def test_one_commit_behind_warns(self):
         self.push_from_other(1)
         res = self.preflight()
         self.assertEqual(self.base_lines(res),
-                         ["warn base: local main is 1 commits behind origin/main; run git merge --ff-only origin/main"], res.stdout)
+                         ["warn base: local main is 1 commits behind origin/main; run git merge --ff-only refs/remotes/origin/main"], res.stdout)
 
     def run_the_named_command(self):
         """Run the command the behind line names, which the skill runs too."""
@@ -154,6 +154,29 @@ class BaseBranchTest(Env):
         self.run_the_named_command()
         self.assertEqual(self.git("rev-parse", "main"), self.git("rev-parse", "refs/remotes/origin/main"))
 
+    def test_the_named_command_skips_a_local_branch_named_origin_base(self):
+        self.git("switch", "-q", "-c", "origin/main")  # a slip that makes the short name origin/main ambiguous
+        self.commit(self.repo, {"stray.txt": "x\n"}, "stray")
+        self.git("switch", "-q", "main")
+        self.push_from_other(1)
+        self.run_the_named_command()
+        self.assertEqual(self.git("rev-parse", "main"), self.git("rev-parse", "refs/remotes/origin/main"))
+        self.assertFalse((self.repo / "stray.txt").exists())
+
+    def test_the_named_command_names_the_configured_base(self):
+        self.set_config(base_branch="trunk")
+        self.git("switch", "-q", "-c", "trunk")
+        self.git("push", "-q", "origin", "trunk")
+        self.git("fetch", "-q", "origin", cwd=self.other)
+        self.git("switch", "-q", "trunk", cwd=self.other)
+        for n in range(2):
+            self.commit(self.other, {f"trunk-{n}.txt": "x\n"}, f"trunk {n}")
+        self.git("push", "-q", "origin", "trunk", cwd=self.other)
+        self.assertEqual(self.warns(self.preflight()),
+                         ["warn base: local trunk is 2 commits behind origin/trunk; run git merge --ff-only refs/remotes/origin/trunk"])
+        self.run_the_named_command()
+        self.assertEqual(self.base_lines(self.preflight()), ["ok   base: local trunk is up to date with origin/trunk"])
+
     def test_one_ahead_and_one_behind_is_diverged(self):
         self.push_from_other(1)
         self.commit(self.repo, {"local.txt": "x\n"}, "local")
@@ -171,7 +194,7 @@ class BaseBranchTest(Env):
         self.push_from_other(2)
         res = self.preflight()
         self.assertEqual(self.base_lines(res),
-                         ["warn base: local main is 2 commits behind origin/main; run git merge --ff-only origin/main"], res.stdout)
+                         ["warn base: local main is 2 commits behind origin/main; run git merge --ff-only refs/remotes/origin/main"], res.stdout)
 
     def test_a_force_pushed_origin_is_diverged_not_a_failed_fetch(self):
         self.push_from_other(1)
@@ -236,7 +259,7 @@ class BaseBranchTest(Env):
         res = self.preflight("--planning")
         self.assertEqual(self.warns(res), [
             "warn base: the checkout is on feature/x, not main",
-            "warn base: local main is 2 commits behind origin/main; run git merge --ff-only origin/main"], res.stdout)
+            "warn base: local main is 2 commits behind origin/main; run git merge --ff-only refs/remotes/origin/main"], res.stdout)
         self.git("switch", "-q", "main")
         self.commit(self.repo, {"local.txt": "x\n"}, "local")
         self.assertTrue([x for x in self.warns(self.preflight("--planning")) if "diverged" in x])
