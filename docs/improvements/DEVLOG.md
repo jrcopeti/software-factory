@@ -110,3 +110,8 @@ Decided along the way:
   `templates/config.json` and the README config table in #489, so this step's template task was
   already done. The template keeps `opus` as its model.
 - **`docs/agents.md` is left to EXT-33.** The file is not on the base yet.
+
+Round 1 review changed it: the agent now strips `origin/` from the header's Base before it fetches
+and judges against a commit sha, so a branch deleted mid-run doesn't matter. A second approve pass
+waits for a running recheck, a finished one is reported to the owner, the run summaries print only
+reports from this run, and preflight treats only a real `true` as on.
