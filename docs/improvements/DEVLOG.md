@@ -86,3 +86,27 @@ Decided along the way:
 Sandbox runs of both skills (a local remote and a stand-in `gh`) showed the first tail removing the
 merge poll, the approval question and the trailing dry run. On the second round the new and the old
 text both passed every check, so those runs show the text works, not that it beats #471's.
+
+## 2026-12-23: IMP-3 the recheck agent (#490)
+
+Step 3 adds the recheck agent. `.claude/agents/recheck.md` has the approver's tool list and writes
+one file, `recheck.md` in the job folder. It reads the job's stage first and judges against the
+job's branch, or against `origin/<base>` after a fetch when the job is merged or the branch is gone.
+It reads code only through git against the main checkout. It reads follow-ups proposed in `build.md`
+and the PR body, every decision, the spec's Assumptions and Out of scope, every review's Notes, the
+findings a review marks as not caused by the change, `[REASONED]` findings in a passing review, and
+the tour's items. Each item gets `FOLLOW-UP`, `SKIP` or `DONE`, and a tour item with no `file:line`
+is counted as not judged.
+
+The factory skill runs it as approve step 4 when `recheck.enabled` is on, for a job that ends
+`merged`, `approved` or `needs-human`, after the tour returns or fails. It is the one agent still
+spawned and waited for after the owner merges the PR. The run summaries print the first line of
+each `recheck.md`. `preflight` fails when `recheck.enabled` is true and `recheck.model` is not a
+model name or the agent file is missing.
+
+Decided along the way:
+
+- **The config block landed first.** The owner added the `recheck` block to `factory/config.json`,
+  `templates/config.json` and the README config table in #489, so this step's template task was
+  already done. The template keeps `opus` as its model.
+- **`docs/agents.md` is left to EXT-33.** The file is not on the base yet.
