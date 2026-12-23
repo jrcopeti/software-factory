@@ -170,6 +170,8 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `dashboard.archive_after_days` | `7` | Days after a merged or rejected job ended before `/factory run` archives it; `0` or a missing key turns auto-archive off |
 | `pr_body.enabled` | `false` | When `true`, the PR body is rewritten with the pr skill before the owner sees the PR |
 | `pr_body.model` | `sonnet` | Model for the agent that writes the PR body |
+| `recheck.enabled` | `false` | When `true`, the recheck step runs |
+| `recheck.model` | `opus` | Model for the recheck agent |
 | `routing` | `code`, `spec` and `adversarial` reviewers on `sonnet` for low, medium and high risk, plus `mutant` on `sonnet` for medium and high | Reviewers and models per risk |
 | `surface_reviewers` | `ui`: `ux` and `ui`; `security`: `security`; all `sonnet` | Extra reviewers for the surfaces a PR touches |
 | `mutant.max_mutants` | `10` | Most new mutants the mutant reviewer plants in one round; replanted survivors and judged claims don't count |
