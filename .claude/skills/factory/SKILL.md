@@ -294,7 +294,9 @@ Then read its `warn base:` lines, before any job starts or resumes:
 - On a line saying the local base is behind, when the checkout is on the base branch (the
   `base_branch` key) and `git status --porcelain --untracked-files=no` prints nothing, run
   `git pull --ff-only`, then run `factory/bin/preflight` again. If the pull fails, or the second
-  run still prints a behind line, stop and show the owner the output. Pull only once.
+  run still prints a behind line, stop and show the owner the output. Pull only once. If
+  `git diff --name-only ORIG_HEAD HEAD -- .claude` prints anything, the pull changed this skill or
+  an agent that this session loaded before the pull: stop and ask the owner to start a new session.
 - On a diverged line, a line saying the checkout is on another branch, or tracked changes (that
   status command prints something), stop and show the owner the line.
 - On a line saying the fetch failed or timed out, or that the bases can't be compared, go on with
