@@ -343,6 +343,9 @@ class DashboardStatusBadgesTest(unittest.TestCase):
         for cls in pulsing:
             self.assertIn(cls, rule)
 
+    def test_reduced_motion_stops_the_card_transition(self):
+        self.assertRegex(self.src, r"@media \(prefers-reduced-motion: reduce\) \{[^\n]*\.card \{ transition: none; \}")
+
 
 class DashboardPollTest(unittest.TestCase):
     def test_polls_never_overlap(self):

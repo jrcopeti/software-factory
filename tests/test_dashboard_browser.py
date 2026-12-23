@@ -218,6 +218,30 @@ class DashboardBrowserTest(Env):
         self.wait_for(DRAWER, lambda d: d["num"].startswith("008-approved"), "the drawer of 008-approved")
         self.assertEqual(self.wait_for(drawer, lambda chips: chips, "the PR status chip in the drawer"), ["Conflict"])
 
+    def test_a_merged_pr_chip_takes_the_merged_tone_and_an_open_one_the_plain_look(self):
+        if not shutil.which("agent-browser"):
+            self.fail(MISSING)
+        self.fixtures["prs"]["8"] = {"state": "OPEN", "mergeable": "UNKNOWN", "isDraft": False}
+        self.fixtures["prs"]["9"] = {"state": "MERGED", "mergeable": "UNKNOWN", "isDraft": False}
+        self.save_fixtures()
+        self.browse("open", self.serve())
+        # Each chip's text, class and colour, and the colours of --merged and --muted read the same way.
+        chips = ("JSON.stringify((() => { const tone = (v) => { const p = document.createElement('span');"
+                 " p.style.color = `var(${v})`; document.body.append(p); const c = getComputedStyle(p).color; p.remove();"
+                 " return c }; const chip = (sel) => { const c = document.querySelector(sel);"
+                 " return c && [c.textContent, c.className, getComputedStyle(c).color] };"
+                 " return {merged: chip('[data-job=\"009-needs-human\"] .links .pr-status'),"
+                 " open: chip('[data-job=\"008-approved\"] .links .pr-status'),"
+                 " drawer: chip('#d-links .pr-status'), tones: [tone('--merged'), tone('--muted')]} })())")
+        shown = self.wait_for(chips, lambda c: c["merged"] and c["open"], "the PR status chips")
+        merged, muted = shown["tones"]
+        self.assertNotEqual(merged, muted)
+        self.assertEqual(shown["merged"], ["Merged", "chip pr-status merged", merged])
+        self.assertEqual(shown["open"], ["Open", "chip pr-status", muted])
+        self.click('[data-job="009-needs-human"]')
+        drawer = self.wait_for(chips, lambda c: c["drawer"], "the PR status chip in the drawer")["drawer"]
+        self.assertEqual(drawer, ["Merged", "chip pr-status merged", merged])
+
     def test_a_capitalised_id_shows_a_card_and_opens_its_drawer(self):
         if not shutil.which("agent-browser"):
             self.fail(MISSING)

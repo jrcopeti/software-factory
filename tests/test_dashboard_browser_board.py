@@ -45,6 +45,10 @@ ICONS = ("JSON.stringify([...document.querySelectorAll('.icon-btn')].map(b => ({
 OPEN = ("JSON.stringify({cards: [...document.querySelectorAll('.card.open')].map(c => c.dataset.job),"
         " state: document.querySelector('.drawer').dataset.state ?? null,"
         " title: document.getElementById('d-title').textContent})")
+# The drawer's state and whether its top line is a gradient.
+DRAWER_STATE = ("JSON.stringify({state: document.querySelector('.drawer').dataset.state ?? null,"
+                " title: document.getElementById('d-title').textContent,"
+                " line: getComputedStyle(document.querySelector('.drawer'), '::before').backgroundImage})")
 # The fixture card of each state.
 STATES = ("001-intake", "008-approved", "009-needs-human", "002-needs-info", "010-merged", "011-rejected")
 
@@ -191,3 +195,22 @@ class DashboardBoardBrowserTest(Env):
         self.assertEqual(self.eval(OPEN)["cards"], ["008-approved"])
         self.browse("press", "Escape")
         self.assertEqual(self.eval(OPEN)["cards"], [])
+
+    def test_the_drawer_takes_the_state_of_each_card_it_opens_and_none_from_a_card_without_one(self):
+        self.open_board()
+        self.wait_for(CARDS, lambda c: "010-merged" in c, "the board's cards")
+        # Enter on a focused card opens its drawer even while another card's drawer covers the board.
+        for job_id, title, state in (("001-intake", "Fixture job intake", "live"),
+                                     ("009-needs-human", "Fixture job needs-human", "needs-human"),
+                                     ("002-needs-info", "Fixture job needs-info", "needs-info"),
+                                     ("008-approved", "Fixture job approved", "approved"),
+                                     ("010-merged", "Fixture job merged", None)):
+            with self.subTest(job=job_id):
+                self.browse("focus", f"[data-job='{job_id}']")
+                self.browse("press", "Enter")
+                shown = self.wait_for(DRAWER_STATE, lambda d: d["title"] == title, f"the drawer of {job_id}")
+                self.assertEqual(shown["state"], state)
+                if state:
+                    self.assertTrue(shown["line"].startswith("linear-gradient("), shown)
+                else:
+                    self.assertEqual(shown["line"], "none", shown)
