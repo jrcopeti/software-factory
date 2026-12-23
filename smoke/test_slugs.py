@@ -12,6 +12,9 @@ class SlugTest(unittest.TestCase):
     def test_punctuation_removed(self):
         self.assertEqual(slug("  Hello, World  "), "hello-world")
 
+    def test_underscore_removed(self):
+        self.assertEqual(slug("snake_case"), "snakecase")
+
     def test_runs_of_spaces_tabs_and_hyphens_become_one_hyphen(self):
         self.assertEqual(slug("a \t- b--c"), "a-b-c")
 
