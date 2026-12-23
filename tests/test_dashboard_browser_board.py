@@ -176,8 +176,10 @@ class DashboardBoardBrowserTest(Env):
         self.wait_for(OPEN, lambda o: o["title"] == "Fixture job merged", "the drawer of 010-merged")
         buttons = self.eval(ICONS)
         names = [b["name"] for b in buttons]
-        for name in ("Archive 010-merged", "Archive 011-rejected", "Close", "Switch to light theme"):
+        for name in ("Archive 010-merged", "Archive 011-rejected", "Close"):
             self.assertIn(name, names)
+        # The toggle's name depends on the browser's colour scheme, which differs between machines.
+        self.assertEqual(len({"Switch to light theme", "Switch to dark theme"} & set(names)), 1, names)
         for button in buttons:
             with self.subTest(name=button["name"]):
                 self.assertEqual(button["name"], button["title"])
