@@ -358,6 +358,12 @@ class RecheckPreflightTest(Env):
         self.assertEqual(self.recheck_lines(None), [])
         self.assertEqual(self.recheck_lines({"enabled": False}), [])
 
+    def test_only_a_real_true_turns_it_on(self):
+        for enabled in ("true", 1):
+            self.assertEqual(self.recheck_lines({"enabled": enabled, "model": "two words"}), [], enabled)
+        self.agent.unlink()
+        self.assertEqual(self.recheck_lines({"enabled": 1, "model": "opus"}), [])
+
     def test_enabled_without_a_model_fails(self):
         for block in ({"enabled": True}, {"enabled": True, "model": 3}, {"enabled": True, "model": "two words"}):
             [line] = [l for l in self.recheck_lines(block) if l.startswith("FAIL")]
