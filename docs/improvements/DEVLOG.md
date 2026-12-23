@@ -86,3 +86,26 @@ Decided along the way:
 Sandbox runs of both skills (a local remote and a stand-in `gh`) showed the first tail removing the
 merge poll, the approval question and the trailing dry run. On the second round the new and the old
 text both passed every check, so those runs show the text works, not that it beats #471's.
+
+## 2026-12-23: IMP-2 warn when the checkout is behind the base (#488)
+
+`factory/bin/preflight` now fetches `origin/<base>` (the `base_branch` key) and compares the local
+base branch with it. It prints `warn base:` when the local base is behind, has diverged or can't be
+compared, when the fetch fails or times out, and when the checkout is on another branch. None of
+these lines fails preflight, and preflight never changes the checkout. The factory skill's Before
+you start runs `git pull --ff-only` and preflight again only in the safe case, and otherwise stops
+and shows the owner the line.
+
+Decided along the way:
+
+- **The local base branch is compared, whatever branch is checked out.** So a branch line and a
+  behind line can both print. The skill stops on the branch line anyway.
+- **A detached HEAD counts as another branch.** Its line says "a detached HEAD".
+- **A failed fetch and `--offline` both skip the comparison.** An old `origin/<base>` could ask
+  for a pull that isn't needed. The branch line still prints with `--offline`.
+- **A missing local or remote base ref only warns.** No base line fails preflight.
+- **One git helper.** The brain's `brain_git` is now `run_git` and serves both checks, with the same
+  30 second timeout and `GIT_TERMINAL_PROMPT=0`.
+
+Learned: git's fetch error runs over several lines, so the fetch warning joins them into one. The
+brain tests counted every `git fetch`, so they now leave out the base fetch in the test repo.
