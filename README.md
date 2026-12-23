@@ -75,10 +75,14 @@ Five steps, from an idea to a merged PR. Run them in Claude Code, in the target 
 4. **Run the factory.** Run `/factory run`, or `/factory run <n>` for one issue. Each issue gets its
    own job and one PR. Watch the dashboard. Before any job, `preflight` fetches the base branch
    (`base_branch`) and warns when the checkout is behind it, has diverged from it or is on another
-   branch. The warnings never make preflight fail. When the checkout is on the base branch with no
-   tracked changes and is only behind, the factory skill runs `git pull --ff-only` itself.
-   Otherwise it stops and shows you the warning. `--offline` skips the fetch and the behind check,
-   but still warns when the checkout is on another branch.
+   branch. The fetch uses an explicit refspec, so `origin/<base>` moves even in a clone whose
+   `remote.origin.fetch` doesn't map the base. The warnings never make preflight fail. When the
+   checkout is on the base branch with no tracked changes and is only behind, the factory skill
+   runs `git pull --ff-only` itself and runs preflight again. It stops and shows you the warning
+   when the base has diverged, the checkout is on another branch or has tracked changes, the pull
+   fails, or the second run still says behind. On a line saying the fetch failed or the bases can't
+   be compared, it goes on with the checkout as it is and shows you the line. `--offline` skips the
+   fetch and the behind check, but still warns when the checkout is on another branch.
 5. **Get it merged.** By default you merge each approved PR, and the card shows the PR's status chip (for example
    `Mergeable` or `Conflict`), and the approved card's flag reads `MERGE IT`. If you set `auto_merge.enabled` to `true` in `factory/config.json`, the factory merges an
    approved PR itself when its checks are green and it touches no protected or escalate path. A PR
