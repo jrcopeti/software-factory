@@ -78,6 +78,11 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Added
 
+- A `recheck` agent reads what a finished job's agents and tour left open, checks each item against the code, and
+  writes `recheck.md` in the job folder with `FOLLOW-UP`, `SKIP` or `DONE` per item. The factory skill runs it last,
+  as approve step 4, and it never blocks or moves a job. The new `recheck` config block turns it on with `enabled`
+  and picks its model with `model`. It is off by default, and a missing block means off. `.claude/agents/recheck.md`
+  is a new core file that `update` installs ([#490](https://github.com/jrcopeti/software-factory/pull/490)).
 - `job archive --auto` archives the merged and rejected jobs that ended more than `dashboard.archive_after_days`
   days ago, and `/factory run` runs it once at the start of each run. It is off when the key is missing or `0`.
   `templates/config.json` ships `7`. `job unarchive` now marks a job as kept, so `--auto` leaves it on the board
