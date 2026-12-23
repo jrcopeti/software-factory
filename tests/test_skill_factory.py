@@ -97,7 +97,7 @@ class OrchestratorSpecWriterSkillTest(unittest.TestCase):
 
     def test_two_returns_do_not_start_the_loop(self):
         self.assertIn("Two returns don't start this step: a reviewer's while others of its round still run "
-                      "(**Reviewers**), and a pr-tour or pr-body agent's (**approve.**).", self.advancing)
+                      "(**Reviewers**), and a pr-tour, pr-body or recheck agent's (**approve.**).", self.advancing)
         self.assertIn("a job specced before `owners` existed", self.advancing)
 
     def test_owner_text_goes_in_on_stdin(self):
