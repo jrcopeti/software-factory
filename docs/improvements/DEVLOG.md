@@ -114,3 +114,9 @@ Round 1 reviews changed three things. The branch line reads `symbolic-ref` witho
 because a tag named like the base turned `main` into `heads/main`. The fetch names its refspec, so
 `origin/<base>` moves even when `remote.origin.fetch` doesn't map the base. The skill now stops when
 the pull fails or the second run is still behind, and goes on with a warning after a failed fetch.
+
+Round 2 reviews added two more. The fetch's forced update is now tested: a force-pushed origin
+reads as diverged, not as a failed fetch. And a pull that changes anything under `.claude/` stops
+the run, because the session already loaded the old skill and agents. The owner starts a new
+session. Left open: preflight runs once per session, so a PR merged later in a long session can
+leave the base behind again.
