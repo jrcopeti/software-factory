@@ -154,21 +154,21 @@ def brain_refresh(brain):
 def base_check(offline):
     """Warn, never fail, when the checkout is on another branch or local base is behind origin/<base>."""
     base = CONFIG["base_branch"]
-    head = run_git(REPO, "symbolic-ref", "-q", "--short", "HEAD")
-    branch = head.stdout.strip() if head.returncode == 0 else "a detached HEAD"
+    head = run_git(REPO, "symbolic-ref", "-q", "HEAD")  # not --short: a tag named like the base makes it heads/<base>
+    branch = head.stdout.strip().removeprefix("refs/heads/") if head.returncode == 0 else "a detached HEAD"
     if branch != base:
         warn(f"base: the checkout is on {branch}, not {base}")
     if offline:
         return
     try:
-        fetch = run_git(REPO, "fetch", "origin", base)
+        # an explicit refspec, so origin/<base> moves even when remote.origin.fetch doesn't map it
+        fetch = run_git(REPO, "fetch", "origin", f"+refs/heads/{base}:refs/remotes/origin/{base}")
     except subprocess.TimeoutExpired:
         warn(f"base: git fetch origin {base} timed out; using the checkout as it is")
         return
     if fetch.returncode != 0:
         reason = " ".join(fetch.stderr.split()) or "no output"  # one line, however many git printed
-        warn(f"base: git fetch origin {base} failed ({reason}); "
-             "using the checkout as it is")
+        warn(f"base: git fetch origin {base} failed ({reason}); using the checkout as it is")
         return
     counts = run_git(REPO, "rev-list", "--left-right", "--count", f"refs/heads/{base}...refs/remotes/origin/{base}")
     if counts.returncode != 0:

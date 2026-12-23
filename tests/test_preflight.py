@@ -125,6 +125,31 @@ class BaseBranchTest(Env):
                          ["warn base: local main is 2 commits behind origin/main; run git pull --ff-only"], res.stdout)
         self.assertEqual(res.returncode, level)
 
+    def test_one_commit_behind_warns(self):
+        self.push_from_other(1)
+        res = self.preflight()
+        self.assertEqual(self.base_lines(res),
+                         ["warn base: local main is 1 commits behind origin/main; run git pull --ff-only"], res.stdout)
+
+    def test_one_ahead_and_one_behind_is_diverged(self):
+        self.push_from_other(1)
+        self.commit(self.repo, {"local.txt": "x\n"}, "local")
+        res = self.preflight()
+        self.assertEqual(self.base_lines(res),
+                         ["warn base: local main has diverged from origin/main: 1 commits ahead and 1 behind"], res.stdout)
+
+    def test_a_tag_named_like_the_base_is_not_another_branch(self):
+        self.git("tag", "main")
+        res = self.preflight("--offline")
+        self.assertEqual([x for x in self.warns(res) if "checkout is on" in x], [], res.stdout)
+
+    def test_behind_is_found_when_the_fetch_refspec_skips_the_base(self):
+        self.git("config", "remote.origin.fetch", "+refs/heads/dev:refs/remotes/origin/dev")
+        self.push_from_other(2)
+        res = self.preflight()
+        self.assertEqual(self.base_lines(res),
+                         ["warn base: local main is 2 commits behind origin/main; run git pull --ff-only"], res.stdout)
+
     def test_diverged_names_both_counts(self):
         self.push_from_other(2)
         self.commit(self.repo, {"local.txt": "x\n"}, "local")
@@ -183,6 +208,7 @@ class BaseBranchTest(Env):
         self.assertTrue([x for x in self.warns(self.preflight("--planning")) if "diverged" in x])
         self.git("remote", "set-url", "origin", str(self.tmp / "missing.git"))
         self.assertTrue([x for x in self.warns(self.preflight("--planning")) if "fetch" in x])
+
 
 class ObjectFormatTest(Env):
     def line(self):
