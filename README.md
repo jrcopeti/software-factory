@@ -80,7 +80,9 @@ Five steps, from an idea to a merged PR. Run them in Claude Code, in the target 
    checkout is on the base branch with no tracked changes and is only behind, the factory skill
    runs `git pull --ff-only` itself and runs preflight again. It stops and shows you the warning
    when the base has diverged, the checkout is on another branch or has tracked changes, the pull
-   fails, or the second run still says behind. On a line saying the fetch failed or the bases can't
+   fails, or the second run still says behind. After a pull that changed anything under `.claude`,
+   it also stops and asks you to start a new session, because this session loaded the old skill and
+   agents. On a line saying the fetch failed or the bases can't
    be compared, it goes on with the checkout as it is and shows you the line. `--offline` skips the
    fetch and the behind check, but still warns when the checkout is on another branch.
 5. **Get it merged.** By default you merge each approved PR, and the card shows the PR's status chip (for example
