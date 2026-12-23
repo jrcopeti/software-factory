@@ -293,7 +293,8 @@ Then read its `warn base:` lines, before any job starts or resumes:
 
 - On a line saying the local base is behind, when the checkout is on the base branch (the
   `base_branch` key, `<base>` here) and `git status --porcelain --untracked-files=no` prints
-  nothing, run `git merge --ff-only origin/<base>`, then run `factory/bin/preflight` again.
+  nothing, run `git merge --ff-only refs/remotes/origin/<base>`, then run `factory/bin/preflight`
+  again. Name the full ref, so a local branch or tag called `origin/<base>` can't stand in for it.
   Preflight already fetched `origin/<base>`, so don't fetch again. If the merge fails, or the second
   run still prints a behind line, stop and show the owner the output. Merge only once. If
   `git diff --name-only ORIG_HEAD HEAD -- .claude CLAUDE.md AGENTS.md` prints anything, the merge

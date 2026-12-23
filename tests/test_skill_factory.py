@@ -143,7 +143,7 @@ class BeforeYouStartSkillTest(unittest.TestCase):
         start = text.index("## Before you start")
         section = " ".join(text[start : text.index("\n## ", start + 1)].split())
         self.assertIn("If it prints FAIL, stop", section)
-        self.assertIn("`git merge --ff-only origin/<base>`, then run `factory/bin/preflight` again", section)
+        self.assertIn("`git merge --ff-only refs/remotes/origin/<base>`, then run `factory/bin/preflight` again", section)
         self.assertIn("`git status --porcelain --untracked-files=no` prints nothing", section)
         self.assertIn("before any job starts or resumes", section)
         for case in ("diverged line", "on another branch", "tracked changes"):
