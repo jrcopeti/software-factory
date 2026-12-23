@@ -1,0 +1,7 @@
+# Other heading
+
+## Items
+- kept
+
+## Notes
+- not an item
