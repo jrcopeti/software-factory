@@ -75,8 +75,21 @@ under Upgrading. Each entry links to the pull request that made it.
 - After updating, an adversarial or mutant review whose `## Where I ran` has only bare lines, from any round, counts
   as malformed. In `review` that reviewer gets a rewrite prompt, and in a later round it runs again, so finish or
   reject jobs in flight before you update ([#454](https://github.com/jrcopeti/software-factory/pull/454)).
+- To show dashboard costs in euro, add `eur_per_usd` to the `dashboard` block of `factory/config.json`, as in
+  `templates/config.json`. Without it nothing changes, and the dashboard shows dollars
+  ([#502](https://github.com/jrcopeti/software-factory/issues/502)).
 
 ### Added
+
+- The dashboard has a currency toggle just before the theme toggle. It shows `€` or `$`, the currency on screen,
+  and is named for the one it switches to. It converts the card costs, the drawer header's cost and the top bar's
+  total with the new `dashboard.eur_per_usd` key, which the server reads on each refresh. Euro shows until the owner
+  picks dollars, and the browser keeps the choice under `factory-currency`. Without the key, or with a value that
+  isn't a number above 0, every cost shows in dollars and the toggle is hidden. `job.json` and the reports stay in
+  dollars ([#502](https://github.com/jrcopeti/software-factory/issues/502)).
+- A card links its job's PR tour as `PR Tour` whenever the job folder has `pr-tour/tour-<pr>.html` for its PR, in any
+  stage, archived cards included. The path comes from `board.json`, so the page no longer sends a `HEAD` request to
+  look for it ([#502](https://github.com/jrcopeti/software-factory/issues/502)).
 
 - `preflight` fetches the base branch and prints a `warn base:` line when the checkout is behind it, has diverged
   from it or is on another branch. The lines never fail preflight, and `--offline` skips the fetch. Before any job
@@ -137,6 +150,15 @@ under Upgrading. Each entry links to the pull request that made it.
   `Content-Security-Policy: sandbox allow-scripts` ([#378](https://github.com/jrcopeti/software-factory/pull/378)).
 
 ### Changed
+
+- The card and drawer link row reads `Issue #<n>`, `PR #<n>`, `PR Tour`, then the PR status chip, and wraps on a
+  narrow card ([#502](https://github.com/jrcopeti/software-factory/issues/502)).
+- A card's token figure is the bare compact number, such as `870`, `12.3k` or `1.2M`, and the top bar's total ends
+  with `<n> tokens` ([#502](https://github.com/jrcopeti/software-factory/issues/502)).
+- The drawer shows its Started and Ended times as `DD/MM/YYYY HH:MM:SS` on a 24-hour clock in local time, whatever
+  the browser's language ([#502](https://github.com/jrcopeti/software-factory/issues/502)).
+- A gate or reviewer chip whose stage is running has the builder badge's solid border and pulse. A dashed chip means
+  not started and never moves, and the breathe animation is gone ([#502](https://github.com/jrcopeti/software-factory/issues/502)).
 
 - The `add-step` and `plan-epic` skills dry-run `sync-issues.py` before they open the plan PR, so a row the script
   would refuse is fixed before the merge. They open the PR without asking, take the owner's word that it is merged,

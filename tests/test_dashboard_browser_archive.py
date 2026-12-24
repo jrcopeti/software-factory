@@ -170,7 +170,31 @@ class DashboardArchiveBrowserTest(Env):
         after = self.wait_for(TOTALS, lambda t: t != before, "the totals to change")
         self.assertAlmostEqual(cost(before) - cost(after), 5.00, places=2)
         self.open_archive("010-merged")
-        self.wait_for(TOTALS, lambda t: t == "1 archived · $5.00 API-equivalent · 1.2M tok", "the archive's totals")
+        self.wait_for(TOTALS, lambda t: t == "1 archived · $5.00 API-equivalent · 1.2M tokens", "the archive's totals")
+
+    def test_an_archive_card_links_its_pr_tour_and_a_card_without_one_does_not(self):
+        self.write_job("096-no-tour", stage="merged", pr=96, ended="2026-01-02T00:00:00Z",
+                       archived="2026-02-01T00:00:00Z")
+        self.serve()
+        self.open_board()
+        self.archive("010-merged")
+        self.open_archive("010-merged", "096-no-tour")
+        tours = ("JSON.stringify(Object.fromEntries([...document.querySelectorAll('[data-job]')].map(c => [c.dataset.job,"
+                 " [...c.querySelectorAll('.links a')].filter(a => a.textContent === 'PR Tour')"
+                 ".map(a => a.getAttribute('href'))])))")
+        self.assertEqual(self.eval(tours), {"010-merged": ["jobs/010-merged/pr-tour/tour-10.html"], "096-no-tour": []})
+
+    def test_an_archive_card_and_the_archive_totals_show_euro_with_a_rate(self):
+        path = self.repo / "factory" / "config.json"
+        self.set_config(dashboard={**json.loads(path.read_text()).get("dashboard", {}), "eur_per_usd": 0.8})
+        self.serve()
+        self.open_board()
+        self.archive("010-merged")
+        self.open_archive("010-merged")
+        self.wait_for(TOTALS, lambda t: t == "1 archived · €4.00 API-equivalent · 1.2M tokens", "the archive's totals")
+        cost = ("JSON.stringify([...document.querySelectorAll('[data-job=\"010-merged\"] .meta > span')]"
+                ".map(s => s.textContent).filter(t => /^[€$]/.test(t)))")
+        self.assertEqual(self.eval(cost), ["€4.00"])
 
     def test_enter_archives_and_space_unarchives_and_neither_opens_the_drawer(self):
         self.serve()
@@ -331,8 +355,9 @@ class DashboardArchiveBrowserTest(Env):
                 self.browse("set", "viewport", width, "800")
                 self.open_board()
                 header = self.wait_for(HEADER, lambda h: "running" in h["totals"], "the board's totals")
-                self.assertEqual(header["items"], [["views", True], ["repo", True], ["totals", True], ["status", True]],
-                                 header)
+                # At 360px the total, which ends in "tokens", wraps at its spaces as the phone layout lets it.
+                self.assertEqual(header["items"], [["views", True], ["repo", True], ["totals", width != "360"],
+                                                   ["status", True]], header)
                 self.assertTrue(header["scroll"], header)
 
     def test_a_long_archive_total_does_not_scroll_the_phone_page_sideways(self):
@@ -346,7 +371,7 @@ class DashboardArchiveBrowserTest(Env):
                 self.browse("set", "viewport", width, "800")
                 self.browse("open", self.base + "/archived-jobs")
                 header = self.wait_for(HEADER, lambda h: "archived" in h["totals"], "the archive's totals")
-                self.assertEqual(header["totals"], "30 archived · $1245.00 API-equivalent · 52.5M tok")
+                self.assertEqual(header["totals"], "30 archived · $1245.00 API-equivalent · 52.5M tokens")
                 self.assertTrue(header["scroll"], header)
 
     def test_the_view_switch_stays_on_one_line_beside_a_long_repo_name(self):

@@ -61,7 +61,8 @@
   },
   "dashboard": {
     "pr_state_cache_seconds": 60,
-    "archive_after_days": 7
+    "archive_after_days": 7,
+    "eur_per_usd": 0.92
   },
   "pr_body": {
     "enabled": false,

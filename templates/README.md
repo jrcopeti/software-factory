@@ -163,6 +163,9 @@ Go through the keys in this order:
     - `leak_allow` lists phrases the leak check lets through. Only the owner edits it.
 18. **`dashboard`**: how the dashboard and `/factory run` treat finished jobs.
     - `pr_state_cache_seconds` is how often the dashboard asks `gh` for PR status.
+    - `eur_per_usd` is the euros per US dollar that the dashboard uses to show costs in euro, with a
+      toggle back to dollars. Leave it out, or set something that isn't a number above 0, and the
+      dashboard shows dollars with no toggle. Costs in `job.json` and the reports stay in dollars.
     - `archive_after_days` is how many days after a job is merged or rejected `/factory run`
       archives it with `job archive --auto`. A missing key or `0` turns auto-archive off, so an
       existing install sees no change until you set it. A job you unarchive is kept on the board.

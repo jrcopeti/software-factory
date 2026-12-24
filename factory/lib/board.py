@@ -237,7 +237,17 @@ def card(folder, job, answers=None):
         "rounds": [round_entry(folder, job, n) for n in range(1, last + 1)],
         "resolvers": resolver_entries(folder, job),
         "pr_status": pr_status((answers or {}).get(pr)) if pr is not None else None,
+        "tour": tour(folder, job),
     }
+
+
+def tour(folder, job):
+    """The PR tour page's path under the dashboard's root when its file exists for the job's PR, in any stage, else
+    None."""
+    pr = job.get("pr")
+    if type(pr) is int and pr > 0 and (folder / "pr-tour" / f"tour-{pr}.html").is_file():
+        return f"jobs/{folder.name}/pr-tour/tour-{pr}.html"
+    return None
 
 
 def token_counts(value):

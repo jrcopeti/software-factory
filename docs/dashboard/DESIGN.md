@@ -4,6 +4,8 @@ How the dashboard looks from step 13 on: the tokens, the rules for each part, an
 picture is `mockup.html` in this folder, a static page with both themes. Step 13 puts the tokens in
 `factory/dashboard/dashboard.css`, and step 14 builds the layout and the parts.
 
+`mockup.html` is step 12's record and predates step 14a, so its links, token figures and chips differ from the page.
+
 ## Direction
 
 Agreed with the owner on 2026-12-22, from two reference designs and three rounds of options.
@@ -215,14 +217,16 @@ On a window 640px wide or less the page's side padding drops to `--space-4`.
   test that pins 38px.
 - **Fit:** eight chips, the gate and seven reviewers, fit one line in a 376px column with about
   29px spare: the row needs 297px of the 326px inside a card. The browser test asks for 16px.
-- **Pending:** a dashed `--faint` border and `--faint` text. While its stage runs it breathes.
+- **Pending:** a dashed `--faint` border and `--faint` text. Dashed means not started, and it never moves.
 - **PASS, CHANGES, FAIL:** `--pass`, `--changes` or `--human` text on that colour's tint, no border.
 - **Unreadable report:** a solid `--human` border and `--human` text, no fill.
-- **Running stage or resolver:** a solid `--active` border and `--active` text, pulsing.
+- **Running stage or resolver:** a solid `--active` border and `--active` text, pulsing. That covers the builder and
+  prose badges, a resolver chip, and a gate or reviewer chip whose stage is working, which takes the badge's class.
 - **Resolver chip:** drawn in lower case like every other chip, with `text-transform: lowercase` on
   the chip of a resolver row: `resolved 1a2b3c4` on the PASS tint, `resolve: blocked` with the red
   outline. The board's label and the chip's tooltip keep the report's own line.
-- **Motion:** the pulse and the breathe stop under `prefers-reduced-motion`, as today.
+- **Motion:** the pulse stops under `prefers-reduced-motion`. Step 14a removed the breathe, so the pulse is the one
+  working look.
 
 ## PR status chip
 
