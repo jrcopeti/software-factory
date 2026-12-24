@@ -45,3 +45,20 @@ The review of the plan added these before the PR:
   cost and tokens stay, and its start time is shifted against a fixed clock, since neither can be
   read back. The `brain` and `worktree` fields are dropped from every copy.
 - The README's sixteen `##` headings are named exactly, and the shape test also checks line length.
+
+## 2026-12-24: PBP-1, the config reference moves to templates (#513)
+
+The configuration table and its intro move from the root README to a `## Configuration` section of
+`templates/README.md`, right before `## factory/config.json`. The root README keeps the heading, one
+short paragraph and a link.
+
+- `tests/test_config_readme.py` reads the table from `templates/README.md`, and the table's 38 entries
+  in `tests/config_literals.allow` name that file. The entry for the README's first sentence stays.
+- New `tests/test_repo_links.py` checks every Markdown file `prose_paths` matches. It reads inline
+  links, images, reference definitions and HTML `src` and `href`, and skips code and `http` links.
+  It found no dead link in the prose as it was.
+- The step's tests can't all pass between the build and the prose stage, because the builder changes
+  the tests and the prose-writer then moves the table. The builder checked them in a copy with the
+  table moved by hand.
+- Proposed follow-up: `INSTALL.md` says item 16 of `templates/README.md` covers the brain keys, but
+  it is item 17.
