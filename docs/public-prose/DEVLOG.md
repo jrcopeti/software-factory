@@ -184,3 +184,21 @@ line from the brief, since both files are in `prose_paths`.
   The Contents check now drops comments and code spans first, as the link test does. New cases
   check that a link outside Contents doesn't count, that a heading with closing `#`s is the same
   section, and that a line indented four spaces is not a heading.
+
+## 2026-12-24: PBP-5a added, README follow-ups from recheck
+
+The recheck on PBP-5 (#509, PR #521) left four follow-ups. PBP-5a fixes them in one step, as a
+follow-up to PBP 5.
+
+- The done rows for PBP 2, 3, 3a and 5 cite their issue, where `factory/conventions.md` asks for the
+  PR. The step fixes every such row, not only PBP 5's, so the plan follows the convention everywhere.
+- Each `install.sh …` mention in the README links to the `INSTALL.md` step that holds the full
+  command, rather than writing it inline, so README lines stay under 100 characters and the command
+  lives in one place.
+- Follow one issue says "waiting on you" and "You merged it" about the owner's merge of PR #515, and
+  counts the 57 minutes "from the label" when they run from the job's start. The step names the owner
+  and fixes the count.
+- The renamed and moved heading cases in `tests/test_repo_readme.py` assert exact problem lists
+  through `added()`, so a mutant that compares `sorted(sections)` fails.
+- It is a new step and not feedback on #521, at the owner's call. It is filed with `--no-factory 5a`, and
+  the owner labels it once #521 merges. It escalates like PBP 5, because it changes `README.md`.
