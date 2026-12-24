@@ -123,11 +123,11 @@ empties the Done column, `factory/bin/dashboard` holds no function but `main`, a
 - **Step 12** is done by hand in the owner's session, not by the factory: its issue never gets the
   queue label. It starts after step 11 is merged, so the design covers the PR status chip, the token
   figure and the archive.
-- **Step 14:** the screenshot `docs/assets/dashboard.png` is the owner's to retake after the merge.
-  The pre-commit hook checks its metadata.
+- **Step 14:** the screenshots in `docs/assets/screens/` are redrawn by running
+  `python3 docs/assets/screens/capture.py` after the merge. The pre-commit hook checks their metadata.
 - **Step 14a** changes `factory/lib/board.py` and `factory/lib/dashboard_server.py`, on `escalate_paths`,
-  with `factory/project.md`, so its job stops at `needs-human`. After the merge, retake
-  `docs/assets/dashboard.png`.
+  with `factory/project.md`, so its job stops at `needs-human`. After the merge, redraw the
+  screenshots with `python3 docs/assets/screens/capture.py`.
 - **Step 14b** changes `factory/lib/dashboard_server.py`, on `escalate_paths`, with `factory/project.md`,
   so its job stops at `needs-human`.
 - **After step 8:** run `job archive --older-than <days>` or `job archive --all` once to clear the
@@ -161,7 +161,7 @@ empties the Done column, `factory/bin/dashboard` holds no function but `main`, a
 | 10 | `docs/threat-model.md` | The dashboard server can now archive and unarchive a finished job, which changes `archived` and `kept` in its `job.json` and nothing else, and how the `Origin` check limits who can ask. |
 | 11 | `README.md` | The archive button and the `/archived-jobs` view. |
 | 13 | `README.md` | Light mode and the toggle. |
-| 14 | `README.md`, `docs/assets/dashboard.png` | The new screenshot, retaken by the owner. |
+| 14 | `README.md`, `docs/assets/screens/` | The screenshots, redrawn with `docs/assets/screens/capture.py`. |
 | 14a | `README.md`, `templates/README.md` | The currency toggle, the `dashboard.eur_per_usd` key and that dollars show without it, and the PR Tour link on the card. |
 | 14a | `CHANGELOG.md` | The link names and order, the tour link on the card, `tokens` in the header, the drawer's date format, the one working pulse, and the currency toggle with its key. |
 | 14a | `docs/dashboard/DESIGN.md` | The Pending and Motion lines: dashed means not started, a working chip takes the builder's pulse, and breathe is gone. A note that `mockup.html` is step 12's record and predates 14a. |

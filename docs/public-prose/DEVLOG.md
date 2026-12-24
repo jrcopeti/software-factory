@@ -230,3 +230,9 @@ from this repo's own job folders, by `docs/assets/screens/capture.py`.
 - Proposals (follow-up): compare the dashboard's CSS hash with one `capture.py` records, so a stale
   screenshot fails a check, and test the README legends' length against `CALLOUTS` once the README
   is written in the same round as the test.
+- Round 1 reviews: `capture.py` now runs in a browser session named for its process, so two runs no
+  longer close each other's browser, and it draws every shot in its temp folder before it replaces
+  the committed ones. Callouts 1, 4 and 5 on the board moved or shrank so they cover nothing. The
+  test now finds a `## Brain context` heading with more on its line, a brain file named by its path,
+  a `/home/` path, a round that differs from the last move, and a rejected job's start. The
+  dashboard plan's retake notes point at `capture.py` now that `docs/assets/dashboard.png` is gone.
