@@ -165,3 +165,7 @@ line from the brief, since both files are in `prose_paths`.
   headings the way GitHub does. The mutant reviewer found no case for a six-line paragraph, a long
   HTML `<img>` or `<a>` line, or a table ending a paragraph, and each now has one. The stdin form of
   `job feedback` in Troubleshooting and the preflight sub-list's wording went to the prose-writer.
+- Round 2 reviews: a Contents entry inside an HTML comment or a code span still counted as a link.
+  The Contents check now drops comments and code spans first, as the link test does. New cases
+  check that a link outside Contents doesn't count, that a heading with closing `#`s is the same
+  section, and that a line indented four spaces is not a heading.
