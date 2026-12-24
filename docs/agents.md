@@ -180,7 +180,7 @@ The owner runs these:
 The orchestrator runs these:
 
 - `job queue`: tells `/factory run` what to do with each labeled issue.
-- `job create`: makes a new job for an open `factory` issue and prints the job id.
+- `job create`: makes a new job for an open issue with the queue label and prints the job id.
 - `job advance`: moves a job to the stage `job next` picks. A stage that `next` didn't pick is refused, unless the move is exempt.
 - `job next`: prints the stage a job should be in next, what runs there and the prompt line. It changes nothing.
 - `job route`: records the job's agent set from intake's risk and surfaces.
