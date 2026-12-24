@@ -45,3 +45,24 @@ The review of the plan added these before the PR:
   cost and tokens stay, and its start time is shifted against a fixed clock, since neither can be
   read back. The `brain` and `worktree` fields are dropped from every copy.
 - The README's sixteen `##` headings are named exactly, and the shape test also checks line length.
+
+## 2026-12-24: PBP-4, the workflow diagram
+
+The owner picked the diagram from three layouts drawn with `diagram-viz`: a two-row flow, a list of
+stages in one box, and the round drawn as a loop. The loop won, with the left side split into two
+groups, What to build (planning, the issue queue) and Scope (intake, spec).
+
+- `docs/assets/workflow.png` is the new picture and `workflow.html` beside it is its source. The
+  old `workflow.html`, `pipeline.png` and `pipeline.html` are gone.
+- The fix pass and the new round are two separate arrows back to build, and the review box names
+  each lens, mutant included. UX and UI share one chip to fit the row.
+- The frame is the skill's 1280×720, so the parked states and `sync-base` sit in one row under the
+  round with no arrows to them. The README's alt text and the bullets under the image say who
+  parks where.
+- Every box has a coloured border, taken from the dashboard's dark colour tokens in
+  `factory/dashboard/dashboard.css` and not from the `diagram-viz` palette. A state keeps its
+  dashboard colour: `needs-info`, `needs-human`, merged, and the gate in the FAIL colour.
+  `rejected` is orange, the owner's pick, the same as review. With eleven colours many pairs fail the
+  skill's `check_palette.py` for colour-blind readers, so every box keeps its name in text.
+- The PNG had no metadata to strip: `exiftool` found no writable tags and `.githooks/image-metadata`
+  passes.
