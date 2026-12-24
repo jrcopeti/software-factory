@@ -34,7 +34,7 @@ def round_chips(job_id):
     return ("JSON.stringify([...document.querySelectorAll('[data-job=\"%s\"] .round')]"
             ".map(row => [row.querySelector('.r').textContent,"
             " [...row.querySelectorAll('.chip')].map(c => [c.textContent,"
-            " ['PASS', 'CHANGES', 'FAIL', 'wait', 'bad'].find(k => c.classList.contains(k)) || ''])])"
+            " ['PASS', 'CHANGES', 'FAIL', 'stage-run', 'bad'].find(k => c.classList.contains(k)) || ''])])"
             ".filter(([r]) => /^R\\d+$/.test(r)))" % job_id)
 
 
@@ -117,7 +117,7 @@ class DashboardBrowserTest(Env):
 
         for job_id in ids:
             md_files = sum(1 for _ in (FIXTURES / job_id).rglob("*.md"))
-            self.click(f'[data-job="{job_id}"]')
+            self.click(f'[data-job="{job_id}"] .feature')  # the card's middle can be a link, which opens no drawer
             shown = self.wait_for(DRAWER, lambda d: d["num"].startswith(job_id) and (d["files"] == md_files or d["note"]),
                                   f"the drawer of {job_id}")
             self.assertEqual(shown["note"], "", f"{job_id}: the drawer shows an error: {shown['note']}")
@@ -152,7 +152,7 @@ class DashboardBrowserTest(Env):
         js = round_chips("090-picked")
         rows = self.wait_for(js, lambda rows: len(rows) == 2, "both round rows of 090-picked")
         self.assertEqual(rows[0], ["R1", [["gate", "PASS"], ["code", "CHANGES"], ["spec", "PASS"], ["adv", "PASS"]]])
-        self.assertEqual(rows[1], ["R2", [["gate", "PASS"], ["spec", "wait"]]])
+        self.assertEqual(rows[1], ["R2", [["gate", "PASS"], ["spec", "stage-run"]]])
 
         (self.repo / "factory" / "jobs" / "090-picked" / "round-2" / "review-spec.md").write_text("VERDICT: PASS\n")
         rows = self.wait_for(js, lambda rows: rows[1][1][-1][1] == "PASS", "round 2's spec verdict")
@@ -170,7 +170,7 @@ class DashboardBrowserTest(Env):
         self.write_job("091-missing", "review", 1, {r: "pending" for r in ROUTED}, files)
         self.browse("open", self.serve())
         rows = self.wait_for(round_chips("091-missing"), lambda rows: len(rows) == 1, "the round row of 091-missing")
-        self.assertEqual(rows[0], ["R1", [["gate", "PASS"], ["code", "PASS"], ["spec", "CHANGES"], ["adv", "wait"]]])
+        self.assertEqual(rows[0], ["R1", [["gate", "PASS"], ["code", "PASS"], ["spec", "CHANGES"], ["adv", "stage-run"]]])
 
     def test_the_drawer_links_the_pr_tour_only_when_it_exists(self):
         if not shutil.which("agent-browser"):
@@ -180,7 +180,7 @@ class DashboardBrowserTest(Env):
         self.browse("open", self.serve())
         self.wait_for(CARDS, lambda cards: "093-no-tour" in cards, "the cards of the tour jobs")
         tour = ("JSON.stringify([...document.querySelectorAll('#d-links a')]"
-                ".filter(a => a.textContent === 'PR tour').map(a => a.getAttribute('href')))")
+                ".filter(a => a.textContent === 'PR Tour').map(a => a.getAttribute('href')))")
 
         self.click('[data-job="092-tour"]')
         self.wait_for(DRAWER, lambda d: d["num"].startswith("092-tour") and d["files"] == 1, "the drawer of 092-tour")

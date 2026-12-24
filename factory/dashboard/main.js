@@ -1,14 +1,17 @@
 import { fetchText } from './load.js'
-import { $, esc, render } from './board.js'
+import { $, esc, render, currency, setCurrency, hasRate } from './board.js'
 import { openJobId, refreshDrawer } from './drawer.js'
 
 const POLL_MS = 2000
 // The server serves this same page at /archived-jobs, the archive view.
 const ARCHIVE = location.pathname === '/archived-jobs'
+const CURRENCY_KEY = 'factory-currency'
 
 export let jobs = []
 // The last failed archive or unarchive request's message, kept on the status line until the next request starts.
 let actError = null
+// The latest board.json, so the currency toggle redraws without waiting for the next poll.
+let lastBoard = null
 
 function showError(text) {
   const status = $('status')
@@ -28,9 +31,11 @@ async function poll() {
   try {
     const board = JSON.parse(await fetchText(ARCHIVE ? 'board.json?view=archive' : 'board.json'))
     jobs = board.jobs
+    lastBoard = board
     $('repo').textContent = board.repo
     viewSwitch(board)
     render(board, ARCHIVE)
+    currencyButton()
     if (openJobId) await refreshDrawer()
     if (actError !== null) {
       showError(actError)
@@ -46,6 +51,40 @@ async function poll() {
     setTimeout(poll, POLL_MS)
   }
 }
+
+// The stored currency, or null when there is none or storage is blocked.
+function storedCurrency() {
+  try {
+    const value = localStorage.getItem(CURRENCY_KEY)
+    return value === 'eur' || value === 'usd' ? value : null
+  } catch {
+    return null
+  }
+}
+
+// The toggle shows the currency on screen and is named for the one it switches to. Hidden with no rate.
+function currencyButton() {
+  const button = $('currency-toggle')
+  const eur = currency === 'eur'
+  const text = eur ? 'Switch to dollars' : 'Switch to euro'
+  button.hidden = !hasRate()
+  button.textContent = eur ? '€' : '$'
+  button.setAttribute('aria-label', text)
+  button.title = text
+}
+
+setCurrency(storedCurrency() || 'eur')
+$('currency-toggle').addEventListener('click', () => {
+  setCurrency(currency === 'eur' ? 'usd' : 'eur')
+  try {
+    localStorage.setItem(CURRENCY_KEY, currency)
+  } catch {
+    // Blocked storage: the choice lasts until the page reloads.
+  }
+  currencyButton()
+  if (lastBoard) render(lastBoard, ARCHIVE)
+  if (openJobId) refreshDrawer()
+})
 
 // POSTs archive/<id> or unarchive/<id>. A 2xx answer waits for the next poll to redraw; any other shows its error.
 // The status line drops an earlier request's error as soon as this one starts.

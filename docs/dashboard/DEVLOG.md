@@ -808,3 +808,32 @@ The board, the cards, the chips, the drawer and the archive take the look of `DE
 - **Second review of the row:** the test harness copies the real config, so it now drops the rate
   key and each currency test writes its own. The drawer-times check names its two times in the test
   machine's timezone and forbids `toLocale` in `drawer.js`, so it passes on any machine.
+
+## 2026-12-24: Step 14a, card links, one working pulse and a currency toggle
+
+- **Built:** the card and the drawer draw one link row, `Issue #<n>`, `PR #<n>`, `PR Tour`, then the
+  PR status chip, and the row wraps on a narrow card. `board.py` gives each card a `tour` path when
+  the job folder has `pr-tour/tour-<pr>.html` for a `pr` that is a positive int, in any stage, so
+  `findTour`, `tours` and the page's `HEAD` request are gone. The card's token figure is bare and
+  the header total ends `tokens`. A working gate or reviewer chip takes the `stage-run` class, and
+  `.chip.wait` and `breathe` are deleted. The drawer formats its times by hand as
+  `DD/MM/YYYY HH:MM:SS`.
+- **Rate and toggle:** `dashboard_server.py` reads `dashboard.eur_per_usd` from the config on each
+  `GET /board.json` and adds it to both views, `null` when it is unusable. The toggle's logic lives
+  in `board.js` (the formatting) and `main.js` (the button and storage), with no new module. A click
+  redraws the board from the last `board.json` and refreshes an open drawer.
+- **Calls made:** the toggle starts `hidden` in the HTML and shows once a `board.json` with a rate
+  arrives, and `.icon-btn[hidden]` keeps it hidden, as `.icon-btn` sets its own `display`. The icon
+  button test now expects text, not an svg, on the currency toggle. At 360px the board's total,
+  longer with `tokens`, wraps at its spaces as the phone layout already lets it, so the phone header
+  test expects one line for it only at 390px. The every-card browser test clicks each card's title,
+  since the middle of a Done card can now be its `PR Tour` link.
+- **Checks:** the board, server and source-text tests and every dashboard browser test pass.
+- **Still to do:** the owner adds `eur_per_usd` to the `dashboard` block of the protected
+  `factory/config.json` and retakes `docs/assets/dashboard.png`.
+- **Review, round 1:** the adversarial review showed that a whole-number `eur_per_usd` too big
+  for a float raised `OverflowError` and stopped every `GET /board.json`. It now counts as no rate.
+  The mutant review asked for a test of a config removed while the server runs. New tests also
+  cover a stored currency other than `eur` or `usd` and the toggle's redraw before the next poll.
+- **Review, round 2:** the adversarial review showed that a config nested too deep for Python's
+  json parser raised `RecursionError` and stopped `GET /board.json`. That error now gives no rate too.

@@ -5,6 +5,7 @@ It reads config.json itself, not through lib.config, so it starts on a broken on
 import errno
 import hashlib
 import json
+import math
 import os
 import re
 import subprocess
@@ -64,6 +65,26 @@ def read_cache_seconds():
         return cache_seconds(json.loads((FACTORY / "config.json").read_text()))
     except (OSError, ValueError):
         return 60
+
+
+def eur_per_usd(config):
+    """dashboard.eur_per_usd from a parsed config when it is a finite number above 0, else None."""
+    block = config.get("dashboard") if isinstance(config, dict) else None
+    value = block.get("eur_per_usd") if isinstance(block, dict) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        usable = math.isfinite(value) and value > 0
+    except OverflowError:  # a whole number too big for a float
+        return None
+    return value if usable else None
+
+
+def read_eur_per_usd():
+    try:
+        return eur_per_usd(json.loads((FACTORY / "config.json").read_text()))
+    except (OSError, ValueError, RecursionError):
+        return None
 
 
 class PrRefresh:
@@ -140,7 +161,8 @@ class Handler(SimpleHTTPRequestHandler):
             view = parse_qs(query, keep_blank_values=True).get("view")
             if view not in (None, ["archive"]):
                 return self.send_error(400, "view must be archive")
-            return self.send_json(board(Path(self.directory) / "jobs", self.prs.snapshot(), archive=view is not None))
+            data = board(Path(self.directory) / "jobs", self.prs.snapshot(), archive=view is not None)
+            return self.send_json({**data, "eur_per_usd": read_eur_per_usd()})
         if path == "/archived-jobs":
             self.path = "/dashboard.html"
         if path.startswith("/job/"):

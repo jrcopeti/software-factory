@@ -268,7 +268,7 @@ class DashboardChipsTest(unittest.TestCase):
         self.assertIn("mutant: 'mut'", short)
 
     def test_chip_classes_for_every_verdict(self):
-        for cls in ("PASS", "CHANGES", "FAIL", "wait"):
+        for cls in ("PASS", "CHANGES", "FAIL", "stage-run"):
             self.assertIn(f".chip.{cls}", self.HTML)
 
 
@@ -338,10 +338,11 @@ class DashboardStatusBadgesTest(unittest.TestCase):
 
     def test_every_pulsing_class_stops_under_reduced_motion(self):
         rule = re.search(r"@media \(prefers-reduced-motion: reduce\) \{(.*?)\}", self.src).group(1)
-        pulsing = re.findall(r"(\.[\w.-]+) \{ animation: (?:pulse|breathe)", self.src)
+        pulsing = re.findall(r"(\.[\w.-]+) \{ animation: pulse", self.src)
         self.assertIn(".chip.stage-run", pulsing)
         for cls in pulsing:
             self.assertIn(cls, rule)
+        self.assertNotIn("breathe", self.src)
 
     def test_reduced_motion_stops_the_card_transition(self):
         self.assertRegex(self.src, r"@media \(prefers-reduced-motion: reduce\) \{[^\n]*\.card \{ transition: none; \}")

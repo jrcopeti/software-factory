@@ -1,5 +1,5 @@
-import { fetchText, tours, findTour } from './load.js'
-import { $, esc, elapsed, link, links } from './board.js'
+import { fetchText } from './load.js'
+import { $, esc, elapsed, links, money } from './board.js'
 import { markdown } from './markdown.js'
 import { jobs } from './main.js'
 
@@ -14,16 +14,18 @@ let generation = 0
 // The card states whose gradient the drawer's top line repeats.
 const STATES = ['live', 'approved', 'needs-human', 'needs-info']
 
-function drawerLinks(job) {
-  const tour = tours.get(job.id)
-  return links(job) + (tour ? link(tour, 'PR tour') : '')
+// A time as DD/MM/YYYY HH:MM:SS on a 24-hour clock in local time, whatever the browser's language.
+function stamp(iso) {
+  const d = new Date(iso)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
 }
 
 function drawHeader(card) {
-  $('d-num').textContent = `${card.id} · ${card.stage}${card.rounds.length ? ` · round ${card.rounds.length}` : ''} · $${Number(card.cost).toFixed(2)} · ${elapsed(card)}`
-  $('d-times').textContent = `Started ${new Date(card.started).toLocaleString()}${card.ended ? ` · Ended ${new Date(card.ended).toLocaleString()}` : ''}`
+  $('d-num').textContent = `${card.id} · ${card.stage}${card.rounds.length ? ` · round ${card.rounds.length}` : ''} · ${money(card.cost)} · ${elapsed(card)}`
+  $('d-times').textContent = `Started ${stamp(card.started)}${card.ended ? ` · Ended ${stamp(card.ended)}` : ''}`
   $('d-title').textContent = card.title
-  $('d-links').innerHTML = drawerLinks(card)
+  $('d-links').innerHTML = links(card)
 }
 
 // Marks the drawer's card open and gives the drawer that card's state. The board redraws its cards, so each refresh
@@ -45,11 +47,6 @@ export async function refreshDrawer() {
   const current = () => gen === generation
   const id = openJobId
   const asked = openPath
-  // The board's entry names the PR, so its tour is looked for before the file list is awaited.
-  const job = jobs.find((j) => j.id === id) || {}
-  if (job.id) findTour(job).then(() => {
-    if (openJobId === job.id) $('d-links').innerHTML = drawerLinks(job)
-  })
 
   try {
     const res = await fetch(`job/${encodeURIComponent(id)}.json`, { cache: 'no-store' })
