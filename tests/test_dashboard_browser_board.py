@@ -69,6 +69,9 @@ WORKING = ("JSON.stringify(Object.fromEntries([...document.querySelectorAll('[da
 BLOCK_STORAGE = ("Object.defineProperty(window, 'localStorage',"
                  " {get() { throw new DOMException('blocked', 'SecurityError') }})\n")
 RATE = 0.8
+# Whether the drawer is open or still sliding.
+SLIDING = ("JSON.stringify(document.body.classList.contains('open')"
+           " || document.querySelector('.drawer').getAnimations().length > 0)")
 # The fixture card of each state.
 STATES = ("001-intake", "008-approved", "009-needs-human", "002-needs-info", "010-merged", "011-rejected")
 
@@ -307,6 +310,8 @@ class DashboardBoardBrowserTest(Env):
         self.open_drawer("010-merged", "Fixture job merged")
         self.assertIn(" · €4.00 · ", self.eval(MONEY)["drawer"])
         self.browse("press", "Escape")
+        # The closing drawer covers the header until it has slid away.
+        self.wait_for(SLIDING, lambda moving: not moving, "the drawer to close")
 
         self.browse("click", "#currency-toggle")
         shown = self.wait_for(MONEY, lambda m: m["totals"] == dollars, f"the totals line {dollars!r}")
