@@ -155,6 +155,36 @@ The agents guide now names every model key in `factory/config.json`, and its tes
   and the tests would stay green. A new case removes each key from a full page in turn, the seven
   under `models` read from the config and the four section keys named, and expects that key reported.
 
+## 2026-12-24: PBP-5, the root README in sixteen short sections
+
+The root README is rewritten into the sixteen `##` sections the Decisions list, from Why use it to
+More, in short blocks that link to `docs/agents.md`, `docs/dashboard.md` and
+`templates/README.md#configuration`. The prose-writer writes it and the `docs/agents.md` preflight
+line from the brief, since both files are in `prose_paths`.
+
+- The preflight fast-forward detail leaves README step 4 for the `factory/bin/preflight` line of
+  `docs/agents.md`.
+- New `tests/test_repo_readme.py` holds the README to the section order, paragraphs of at most six
+  source lines, lines of at most 100 characters (table rows, code and lines with a link or image
+  aside) and a Contents link to every other section. Its cases change the real README text and check
+  only the problem they add.
+- The fence and heading-anchor code moves from `tests/test_repo_links.py` to a new helper module,
+  `tests/markdown_text.py`, which both tests import.
+- The builder passed these facts with `job brief-add`: 320 merged PRs in this repo, and over the 161
+  merged jobs a lowest cost of $0.53, a median of $2.82 and a highest of $26.98. Follow one issue
+  tells job 170 (PBP-2, issue #506, PR #515): two rounds, the second for one surviving mutant, $4.76.
+- Proposal (follow-up): the same shape test could later cover `INSTALL.md` and
+  `docs/threat-model.md`, matching the plan's open item.
+- Round 1 reviews: the adversarial reviewer showed that an extra `##` heading indented by up to three
+  spaces, or with a tab after `##`, got past the section and Contents checks. `problems()` now reads
+  headings the way GitHub does. The mutant reviewer found no case for a six-line paragraph, a long
+  HTML `<img>` or `<a>` line, or a table ending a paragraph, and each now has one. The stdin form of
+  `job feedback` in Troubleshooting and the preflight sub-list's wording went to the prose-writer.
+- Round 2 reviews: a Contents entry inside an HTML comment or a code span still counted as a link.
+  The Contents check now drops comments and code spans first, as the link test does. New cases
+  check that a link outside Contents doesn't count, that a heading with closing `#`s is the same
+  section, and that a line indented four spaces is not a heading.
+
 ## 2026-12-24: PBP-5a added, README follow-ups from recheck
 
 The recheck on PBP-5 (#509, PR #521) left four follow-ups. PBP-5a fixes them in one step, as a
