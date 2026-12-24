@@ -5,7 +5,7 @@ install starts from), never hard-coded: model names, the
 label values, the first port, the path-list entries that are globs or dotfiles, the test_paths
 globs, and the small numbers only in phrases ("more than N files", "default N",
 "concurrency ... is N", "max_rounds N", "max_mutants N", "N mutants"). Scanned: skill bodies, agent prompts, AGENTS.md, INSTALL.md, factory/conventions.md,
-factory/project.md, GLOSSARY.md, README.md, docs/dashboard.md and templates/*.md, without a
+factory/project.md, GLOSSARY.md, README.md, docs/dashboard.md, docs/agents.md and templates/*.md, without a
 leading YAML frontmatter block.
 
 Kept defaults live in tests/config_literals.allow, one entry per line, "#" starts a comment:
@@ -50,6 +50,7 @@ GLOBS = [
     "GLOSSARY.md",
     "README.md",
     "docs/dashboard.md",
+    "docs/agents.md",
     "templates/*.md",
 ]
 
@@ -203,6 +204,9 @@ class ConfigLiteralsTest(unittest.TestCase):
 
     def test_the_dashboard_guide_is_scanned(self):
         self.assertIn(ROOT / "docs" / "dashboard.md", files())
+
+    def test_the_agents_guide_is_scanned(self):
+        self.assertIn(ROOT / "docs/agents.md", files())
 
     def test_frontmatter_is_skipped(self):
         text = "---\nmodel: opus\n---\nbody\n"

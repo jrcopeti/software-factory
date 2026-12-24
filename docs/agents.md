@@ -1,0 +1,224 @@
+# Agents and skills
+
+This page is the reference behind the stages in the README. It covers what each agent does, the
+skills, what a job folder holds, every command and how the tests are laid out. It names config keys
+and never their values: `factory/config.json` is the one place the values live. The owner is you,
+the person who runs the factory.
+
+A job moves through the stages below in order. `factory/bin/job` is the only writer of a job's state,
+and each stage leaves one file in the job folder that the next stage reads.
+
+## Intake
+
+- **Runs:** `.claude/agents/intake.md`, on the model set by `models.intake`.
+- **Reads:** `issue.md`, `factory/project.md` and the code.
+- **Writes:** `intake.md`. Its first line is `DECISION: ACCEPT`, `DECISION: NEEDS-INFO` or
+  `DECISION: REJECT`. The file also holds the job's risk and surfaces.
+- **After it:** the decision is posted as an issue comment. On ACCEPT, `job route` turns the risk and
+  the surfaces into the job's reviewers, through `routing` and `surface_reviewers`.
+
+## Spec
+
+- **Runs:** `.claude/agents/spec-writer.md`, on the model set by `models.spec-writer`.
+- **Reads:** `issue.md`, `intake.md` (its Scope binds), the project docs and the code.
+- **Writes:** `spec.md`. It starts with its title and holds `## Files`, `## Docs brief` and
+  acceptance criteria, each tagged `[prose]` or `[build]`.
+- **After it:** `job owners` sorts the files of `## Files` into prose and build owners.
+
+## Build
+
+- **Runs:** `.claude/agents/builder.md`, on the model set by `models.builder`.
+- **Reads:** `spec.md`. It works in the job's worktree.
+- **Writes:** commits, and `build.md`. Its first line is `STATUS: READY` or `STATUS: BLOCKED`. The
+  first push opens a draft PR.
+- **Notes:** the builder never edits a file in `prose_paths`. It passes the facts a prose file needs
+  to the prose-writer with `job brief-add`.
+
+## Prose
+
+- **Runs:** `.claude/agents/prose-writer.md`, on the model set by `models.prose-writer`. It runs only
+  in a round with prose work.
+- **Reads:** the spec's Docs brief and `brief-add.md`.
+- **Writes:** the prose files, with the humanizer skill, and `prose.md`. Its first line is
+  `STATUS: READY` or `STATUS: BLOCKED`.
+
+## Gate
+
+- **Runs:** `factory/bin/gate`, a script with no agent and no model.
+- **Does:** runs `factory/checks.sh` in the job's worktree and writes `round-<N>/checks.md`. Its first
+  line is `GATE: PASS` or `GATE: FAIL`.
+- **After a FAIL:** a fix pass in the same round, by the builder or the prose-writer. After
+  `max_fix_passes` passes the job goes to `needs-human`.
+
+## Review
+
+The reviewers run in parallel, and the orchestrator waits for all of them. Each one writes
+`round-<N>/review-<r>.md`, whose first line is `VERDICT: PASS` or `VERDICT: CHANGES`. The model of
+each reviewer comes from `routing`, by the job's risk, and from `surface_reviewers`, by its surface.
+`job next` names each round's reviewers: all of them in round 1, and fewer in a later round that
+changed only prose.
+
+A finding tagged `[build]` goes back to the builder. Only a `[prose]` finding goes to the
+prose-writer.
+
+- **Code**, `.claude/agents/reviewer-code.md`: always runs. It checks the branch against the repo's
+  documented standards.
+- **Spec**, `.claude/agents/reviewer-spec.md`: always runs. It checks the branch against the spec.
+- **Adversarial**, `.claude/agents/reviewer-adversarial.md`: always runs. It starts with a clean
+  context and tries to break the branch, proving each finding with a failing test where it can.
+- **Mutant**, `.claude/agents/reviewer-mutant.md`: runs when `routing` lists it for the job's risk,
+  and only in a job with tests. It plants mutants in the code the branch changed to see whether the
+  tests notice.
+- **Security**, `.claude/agents/reviewer-security.md`: runs when intake marks the security surface.
+  It looks for security problems in the change.
+- **UX**, `.claude/agents/reviewer-ux.md`: runs only with a frontend and the ui surface. It checks
+  flows, states, copy and accessibility, using the page like a visitor.
+- **UI**, `.claude/agents/reviewer-ui.md`: runs under the same condition as UX. It checks that the
+  change matches the existing visual design.
+
+## Approve
+
+- **Runs:** `.claude/agents/approver.md`, on the model set by `models.approver`.
+- **Reads:** the spec, the gate result and the reviews.
+- **Writes:** `decision-<N>.md`. Its first line is `APPROVE` or `ESCALATE`, and the factory posts
+  the whole file as a PR comment.
+- **After it:** APPROVE marks the PR ready and adds the approved label. ESCALATE marks it ready and
+  parks the job in `needs-human`. A branch that touches `protected_paths` or `escalate_paths` is
+  always escalated.
+
+## PR extras
+
+Three more steps run after the decision. None of them blocks the job.
+
+- **PR body** runs on a general-purpose agent with the `pr-body` skill, on the model set by
+  `pr_body.model`, when `pr_body.enabled` is on. It writes `pr-body.md`, and `job pr-body` posts it
+  once the leak, secret and private-value checks pass.
+- **Tour** runs on a general-purpose agent with the outside `pr-tour` skill, on the model set by
+  `pr_tour.model`, when the PR changes more than `pr_tour.when_files_over` files. It writes the
+  `pr-tour/` folder.
+- **Recheck** is `.claude/agents/recheck.md`, on the model set by `recheck.model`, when
+  `recheck.enabled` is on. It runs last and writes `recheck.md`, a report of FOLLOW-UP, SKIP and DONE
+  items for the owner. It never decides or moves the job. [ADR 15](adr/0015-recheck-reports-and-never-decides.md)
+  gives the reasons.
+
+## Merge
+
+No agent and no model. By default the owner merges the PR on GitHub, and `job queue` then moves the
+job to `merged`. When `auto_merge.enabled` is on, only `job merge` merges, and only a safe PR. See
+[ADR 4](adr/0004-only-the-owner-merges.md) and [ADR 6](adr/0006-auto-merge-is-opt-in.md).
+
+## Sync-base
+
+`job sync-base` merges the base branch into an approved or needs-human job's branch, gates it and
+pushes it. It never merges the PR. `job merge` starts with the same base merge.
+
+On a small conflict the command exits with a `SMALL-CONFLICT` line. Then `.claude/agents/conflict-resolver.md`,
+on the model set by `conflicts.model`, makes one merge commit and writes `resolver-<k>.md`.
+`job resolve-check` checks that commit, gates it, pushes it and sends it to review. When the
+resolver fixed a public prose file, the job goes to prose instead.
+
+## Skills
+
+The skills live in `.claude/skills/`.
+
+| Skill | Who runs it | When |
+| --- | --- | --- |
+| `factory` | The owner, with `/factory run`, `/factory run <n>` or `/factory <anything>` | It is the orchestrator: the session that runs it drives every job |
+| `plan-epic` | The owner | To plan a whole epic and file its steps as issues. It uses `sync-issues.py` |
+| `add-step` | The owner | To add one step to an epic's plan. It uses `next-number.py` |
+| `pr-body` | A general-purpose agent the orchestrator spawns | At approve, to write the PR body |
+
+Skills from outside this repo:
+
+- `humanizer`: the prose-writer uses it to write each prose file.
+- `pr-tour`: the tour agent uses it to write the reading tour.
+- `mattpocock-skills:grilling` and `mattpocock-skills:domain-modeling`: `plan-epic` calls both when
+  it grills the owner about a plan.
+
+## The job folder
+
+`factory/jobs/` is gitignored runtime state, with one folder per job id. These are the entries of a
+job's folder:
+
+- `job.json`: the job's state. Only `factory/bin/job` writes it, and the dashboard reads it.
+- `issue.md`: the issue, quoted as data.
+- `intake.md`: the intake agent's decision, scope, risk and surfaces.
+- `spec.md`: the spec-writer's spec.
+- `build.md`: the builder's `STATUS: READY` or `STATUS: BLOCKED`, with its account of the build.
+- `brief-add.md`: the facts for the prose-writer. `job advance` writes it when a job moves from build
+  or review to prose, and `job feedback` writes it too.
+- `prose.md`: the prose-writer's `STATUS: READY` or `STATUS: BLOCKED`, with a log.
+- `round-<N>/checks.md`: the gate's verdict for round N.
+- `round-<N>/review-<r>.md`: one review per reviewer that `job next` names for round N.
+- `decision-<N>.md`: the approver's APPROVE or ESCALATE for round N.
+- `pr-body.md`: the PR body the pr-body agent wrote, posted by `job pr-body`.
+- `pr-tour/`: the reading tour the tour agent wrote.
+- `recheck.md`: the recheck agent's report for the owner.
+- `resolver-<k>.md`: the conflict-resolver's report on a small conflict.
+- `feedback-<k>.md`: the owner's feedback on a needs-human or approved job.
+- `rejection.md`: the owner's reason for rejecting or benching a job.
+- `events.jsonl`: one line for each move `job advance` made, with the time, kind, from, to and round.
+
+The job's worktree is `.worktrees/<job-id>/`, on the branch `<type>/issue-<n>-<slug>`.
+
+## Commands
+
+The `job` commands come from the usage text at the top of `factory/bin/job`. Where a command takes a
+`<job>`, you can give a job id, an issue number or a step name.
+
+The owner runs these:
+
+- `job feedback`: sends a needs-human or approved job back to build or prose, with your feedback as `feedback-<k>.md`.
+- `job reject`: moves a needs-info or needs-human job to rejected, with your reason as `rejection.md`.
+- `job archive <job>...`: marks each named merged or rejected job as archived. An unfinished job refuses the run.
+- `job archive --all`: archives every merged or rejected job not archived yet.
+- `job archive --older-than <days>`: archives the merged or rejected jobs that ended more than that many days ago.
+- `job archive --auto`: archives the merged or rejected jobs that ended more than `dashboard.archive_after_days` days ago, and prints the count. A missing key or 0 does nothing.
+- `job unarchive`: clears archived on each named job and marks it kept, so `job archive --auto` leaves it.
+- `job summary`: prints a table of jobs with issue, stage, PR, cost and time. The orchestrator also runs it at the end of a run, when nothing is queued or running.
+
+The orchestrator runs these:
+
+- `job queue`: tells `/factory run` what to do with each labeled issue.
+- `job create`: makes a new job for an open issue with the queue label and prints the job id.
+- `job advance`: moves a job to the stage `job next` picks. A stage that `next` didn't pick is refused, unless the move is exempt.
+- `job next`: prints the stage a job should be in next, what runs there and the prompt line. It changes nothing.
+- `job route`: records the job's agent set from intake's risk and surfaces.
+- `job sync`: refreshes reviews, gate and cost from the job's files.
+- `job pr-body`: posts `pr-body.md` as the PR body, after the leak, secret and private-value checks.
+- `job merge`: merges an approved PR, only when `auto_merge.enabled` is on and the PR is safe. It first merges the base the way `job sync-base` does, so it can also exit with a `SMALL-CONFLICT` line.
+- `job sync-base`: merges the base into an approved or needs-human job's branch, gates it and pushes it.
+- `job resolve-check`: checks the resolver's merge commit, gates and pushes it, then sends it to review or to prose.
+
+Agents run these:
+
+- `job brain-add`: the spec-writer records one more brain note in the job's `job.json`.
+- `job owners`: runs in the spec stage and sorts the spec's `## Files` into prose and build owners.
+- `job brief-add`: the builder adds one fact for a prose file, for the prose-writer.
+
+The other scripts:
+
+- `factory/bin/gate`: the orchestrator runs it, through `job next`. See [Gate](#gate).
+- `factory/bin/preflight`: the owner and the factory skill run it before a run, to check the machine can run the factory.
+- `factory/bin/dashboard`: the owner runs it to open the board. See [the dashboard](dashboard.md).
+- `sync-issues.py`: the owner or `plan-epic` runs it to file and sync the issues of a plan.
+- `next-number.py`: `add-step` runs it to pick the number of the next step.
+
+## The tests
+
+Run every check with `bash factory/checks.sh`. The gate and CI run the same checks. The unit tests go
+through `tests/run.py`, one worker per CPU, and `FACTORY_TEST_JOBS` changes the count. They use a
+fake `gh` from `tests/harness.py` and never touch `factory/jobs/`. The dashboard browser tests need
+`agent-browser` on PATH. Install it with `npm install -g agent-browser`, then `agent-browser install`.
+
+A new test goes in the file whose prefix says what it runs, as [ADR 12](adr/0012-tests-are-grouped-by-what-they-run.md) sets out:
+
+- `test_stage_<stage>`: `job next` and `job advance` on a job in that stage.
+- `test_cmd_<command>`: any other `job` command.
+- `test_gate`, `test_preflight`, `test_install` and `test_dashboard`: the other scripts.
+- `test_config_<key>`: one `factory/config.json` key that several scripts read.
+- `test_agent_<agent>` and `test_skill_<skill>`: the text of a prompt, and the scripts a skill ships.
+- `test_repo_<what>`: the shape of the repo itself.
+
+Helpers go outside test files, and no test file imports another. `tests/test_repo_agents_doc.py`
+fails when this page misses an agent, a skill, a `job` command or a job-folder file.

@@ -108,3 +108,20 @@ paragraph goes too, since `AGENTS.md` covers the hook setup.
   paragraph had. A later change could add them.
 - The mutant review found that nothing failed when `docs/dashboard.md` left `GLOBS`. A test now
   checks that the scan reads the guide.
+
+## 2026-12-24: PBP-3, the agents and skills guide
+
+A new reference guide, `docs/agents.md`, covers each stage and its agent, the skills, every file in a
+job folder, every `job` command and the other scripts, and how the tests are laid out. The prose-writer
+wrote it from the spec's brief and the builder's facts.
+
+- New `tests/test_repo_agents_doc.py` reads four lists from the sources: the files in `.claude/agents/`,
+  the folders in `.claude/skills/`, the subcommands in the usage text of `factory/bin/job`, and the
+  job-folder entries in the `## Files` block of the factory skill. It fails when the guide's code spans
+  miss one, so a new agent, skill, command or job file needs a line in the guide.
+- `tests/test_config_literals.py` scans `docs/agents.md`, with a test that the scan reads it.
+- The builder found that `job merge` also merges the base first and can exit with a SMALL-CONFLICT line
+  for the conflict-resolver, which its usage line doesn't say, and that the orchestrator runs
+  `job summary` at the end of a run as well as the owner. Both went to the prose-writer.
+- The mutant review found that nothing proved a missing skill or job-folder file is reported, only a
+  missing agent or `job archive`. Two cases now remove the `factory` skill and `spec.md` from a full page.
