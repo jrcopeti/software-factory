@@ -831,3 +831,7 @@ The board, the cards, the chips, the drawer and the archive take the look of `DE
 - **Checks:** the board, server and source-text tests and every dashboard browser test pass.
 - **Still to do:** the owner adds `eur_per_usd` to the `dashboard` block of the protected
   `factory/config.json` and retakes `docs/assets/dashboard.png`.
+- **Review, round 1:** the adversarial review showed that a whole-number `eur_per_usd` too big
+  for a float raised `OverflowError` and stopped every `GET /board.json`. It now counts as no rate.
+  The mutant review asked for a test of a config removed while the server runs. New tests also
+  cover a stored currency other than `eur` or `usd` and the toggle's redraw before the next poll.
