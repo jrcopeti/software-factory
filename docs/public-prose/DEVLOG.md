@@ -236,3 +236,7 @@ from this repo's own job folders, by `docs/assets/screens/capture.py`.
   test now finds a `## Brain context` heading with more on its line, a brain file named by its path,
   a Linux home path, a round that differs from the last move, and a rejected job's start. The
   dashboard plan's retake notes point at `capture.py` now that `docs/assets/dashboard.png` is gone.
+- Round 2 reviews: the brain-file check now covers every brain folder of notes, nested paths
+  included, a `## Brain context` heading counts in any report, and a home path in `job.json` or
+  `events.jsonl` has its own case. Board callout 4 moved below the MERGE IT flag, where it covers
+  nothing.
