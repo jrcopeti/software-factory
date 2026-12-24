@@ -10,10 +10,18 @@ that describes your project. The core (agents, skills, scripts) is the same in e
 | `config.json` | `factory/config.json` | the factory skill, the scripts in `factory/bin/` and the agents |
 | `checks.sh` | `factory/checks.sh` | the gate, on every build round |
 
-`install` copies each one into the target only when the target doesn't have it yet. This README
-stays here: it is not copied. Read it from the release you installed. It is written for you or
-for the agent that installs the factory for you ([INSTALL.md](../INSTALL.md) walks an agent
-through the whole install).
+`install` copies each one into the target only when the target doesn't have it yet.
+[INSTALL.md](../INSTALL.md) walks an agent through the whole install, and this README is written for
+you or for the agent that does it for you.
+
+- `project.md` holds the project's own rules, which every agent reads next to `AGENTS.md`. Edit it
+  before the first run, and when the project's rules, risks or users change.
+- `config.json` holds every setting the factory has. Edit it before the first run, and when you want
+  to change a setting. Only the owner edits it after the first commit.
+- `checks.sh` holds the project's tests, lint and build, which the gate runs. Edit it before the
+  first run, and when the commands that prove a branch is good change.
+- This README is the guide to the other three and the reference for every setting. You read it and
+  don't edit it. It is not copied into your repo, so read it from the release you installed.
 
 Fill in all three before the first `/factory run`. When you're done, `doctor` must print
 `preflight: ready` and `doctor: ok`.
@@ -68,11 +76,50 @@ runs it again.
 - It must pass on the base branch today. Run `bash factory/checks.sh` from the repo root before
   the first job. A gate that fails on the base fails every job.
 
+## Configuration
+
+`factory/config.json` holds the settings. Only you edit it, and the gate fails a branch that changes
+it. These are the defaults the installer copies from `templates/config.json`.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `name` | empty | The `owner/name` shown on the dashboard; empty uses the repo of the jobs' issues |
+| `concurrency` | `1` | Jobs that run at the same time |
+| `auto_merge.enabled` | `false` | The factory merges approved PRs itself ([ADR 6](../docs/adr/0006-auto-merge-is-opt-in.md)) |
+| `max_rounds` | `3` | Build rounds per job before it goes to `needs-human` |
+| `max_fix_passes` | `2` | Fix passes after a gate failure within one round before the job goes to `needs-human` |
+| `conflicts.small_lines` | `20` | Optional `conflicts` block: largest conflict (in lines) `job sync-base` hands to a resolver agent |
+| `conflicts.model` | `sonnet` | Model for that resolver |
+| `base_branch` | `main` | The branch PRs target |
+| `prose_paths` | empty | Globs, relative to the repo root, of public prose files such as the README; the builder never edits them, and the prose-writer writes the files in `owners.prose` (the spec's Docs brief plus any the builder adds with `job brief-add`) before the gate; a missing key means an empty list |
+| `test_paths` | `tests/*`, `test/*`, `*/tests/*`, `*/test/*`, `spec/*`, `*/spec/*`, `__tests__/*`, `*/__tests__/*`, `*Tests/*`, `test_*`, `*/test_*`, `*_test.*`, `*.test.*`, `*.spec.*`, `*_spec.*`, `*Test.*` | Globs of test files, matched as `protected_paths` is, so `*` also matches `/`; a routed `mutant` reviewer runs only in a job whose spec's files or branch diff match one, and a missing or empty list means no job has tests |
+| `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
+| `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
+| `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |
+| `models` | `intake`, `spec-writer` and `approver`: `opus`; `plan-epic` and `add-step`: `fable`; `builder` and `prose-writer`: `sonnet` | Model per agent, and for the two planning skills |
+| `pr_tour.when_files_over` | `5` | A PR for the owner with more files than this gets a pr-tour |
+| `pr_tour.model` | `sonnet` | Model for the pr-tour |
+| `dashboard.pr_state_cache_seconds` | `60` | How often the dashboard asks `gh` for each open PR's status, from 30 to 300 seconds |
+| `dashboard.eur_per_usd` | `0.92` | Euros per US dollar, for the dashboard's currency toggle; a missing key shows dollars and no toggle |
+| `dashboard.archive_after_days` | `7` | Days after a merged or rejected job ended before `/factory run` archives it; `0` or a missing key turns auto-archive off |
+| `pr_body.enabled` | `false` | When `true`, the PR body is rewritten with the pr skill before the owner sees the PR |
+| `pr_body.model` | `sonnet` | Model for the agent that writes the PR body |
+| `recheck.enabled` | `false` | When `true`, the recheck step runs |
+| `recheck.model` | `opus` | Model for the recheck agent |
+| `routing` | `code`, `spec` and `adversarial` reviewers on `sonnet` for low, medium and high risk, plus `mutant` on `sonnet` for medium and high | Reviewers and models per risk |
+| `surface_reviewers` | `ui`: `ux` and `ui`; `security`: `security`; all `sonnet` | Extra reviewers for the surfaces a PR touches |
+| `mutant.max_mutants` | `10` | Most new mutants the mutant reviewer plants in one round; replanted survivors and judged claims don't count |
+| `protected_paths` | `factory/checks.sh`, `factory/config.json`, `.github/*` | Paths no job may change, or the gate fails |
+| `escalate_paths` | `.claude/*`, `factory/project.md`, `CLAUDE.md`, `factory/bin/*`, `factory/lib/*`, `docs/adr/*`, `GLOSSARY.md`, `README.md`, `docs/threat-model.md`, `.github/*`, `AGENTS.md` | A PR that touches one goes to you |
+| `ports.base`, `ports.step` | `5100`, `10` | Port for a job's builder is `base + step * job number` |
+| `prices_usd_per_mtok` | a price per model | Per million tokens, used for job costs |
+| `prices_checked` | `2026-12-24` | When the prices above were last checked against Anthropic's published pricing |
+| `brain` | `path` `null`; `rules`: `taste.md`, `guidelines/*.md`; `index`: `index.md`; `context`: `notes/*.md`, `sources/*.md`, `decisions/*.md`, `projects/*.md`; `leak_extra`: `intents/*.md`, `inbox/*`; `max_context`: `5`; `leak_words`: `12`; `leak_allow`: `[]` | Optional, off while `path` is `null`: a `~/` path to your private brain, which `preflight` checks, fetches and fast-forwards (read-only otherwise). The leak check scans only the files `rules`, `index`, `context` and `leak_extra` match |
+
 ## factory/config.json
 
 Every setting the factory has. Skills, agents and docs name these keys and read the values from
-this file, so this is the one place to change one. The README's
-[Configuration](../README.md#configuration) table lists every key and its default.
+this file, so this is the one place to change one.
 
 After your first commit, **only you edit it**. It is on `protected_paths`, so the gate fails any
 job branch that changes it. A job that needs a change to it says so in its PR, for you to make.

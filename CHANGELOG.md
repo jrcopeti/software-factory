@@ -78,6 +78,10 @@ under Upgrading. Each entry links to the pull request that made it.
 - To show dashboard costs in euro, add `eur_per_usd` to the `dashboard` block of `factory/config.json`, as in
   `templates/config.json`. Without it nothing changes, and the dashboard shows dollars
   ([#502](https://github.com/jrcopeti/software-factory/issues/502)).
+- Model prices were checked on 2026-12-24. The `opus` alias now runs `claude-opus-5-6`, and `job` refuses a job that used
+  a model with no price. Copy `claude-opus-5-6` and `claude-sonnet-5-6` from the template into `prices_usd_per_mtok` of
+  your `factory/config.json`, and keep the 5.5 entries for jobs that used them. `software-factory update` never edits
+  that file ([#512](https://github.com/jrcopeti/software-factory/pull/512)).
 
 ### Added
 
@@ -151,6 +155,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The table of every `factory/config.json` setting and its default is now in `templates/README.md`, and the root README
+  links to it. A new test fails on a dead relative link or anchor in the files `prose_paths` matches
+  ([#513](https://github.com/jrcopeti/software-factory/pull/513)).
 - The card and drawer link row reads `Issue #<n>`, `PR #<n>`, `PR Tour`, then the PR status chip, and wraps on a
   narrow card ([#502](https://github.com/jrcopeti/software-factory/issues/502)).
 - A card's token figure is the bare compact number, such as `870`, `12.3k` or `1.2M`, and the top bar's total ends
