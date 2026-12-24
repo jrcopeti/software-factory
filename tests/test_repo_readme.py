@@ -4,7 +4,7 @@ import re
 import unittest
 from pathlib import Path
 
-from tests.markdown_text import anchors, without_fences
+from tests.markdown_text import CODE_OR_COMMENT, anchors, without_fences
 
 SOURCE = Path(__file__).resolve().parents[1]
 SECTIONS = ["Why use it", "Contents", "What it is", "Getting started", "How to use it",
@@ -39,7 +39,7 @@ def problems(text):
     ends = [n for n, _ in heads[1:]] + [len(lines)]
     contents = "\n".join(line for (n, section), end in zip(heads, ends) if section == "Contents"
                          for line in lines[n:end])
-    linked = set(re.findall(r"\]\(#([^)\s]+)\)", contents))
+    linked = set(re.findall(r"\]\(#([^)\s]+)\)", CODE_OR_COMMENT.sub("", contents)))
     for section in sections:
         anchor = next(iter(anchors(f"## {section}")))
         if section != "Contents" and anchor not in linked:
@@ -83,6 +83,27 @@ class RepoReadmeTest(unittest.TestCase):
         anchor = re.search(r"\]\(#([^)\s]+)\)", entry)[1]
         text = self.readme.replace(entry + "\n", "", 1)
         self.assertEqual(self.added(text), [f"Contents has no link to #{anchor}"])
+
+    def test_a_contents_entry_in_a_comment_or_code_is_reported(self):
+        contents = self.readme.split("\n## Contents\n", 1)[1].split("\n## ", 1)[0]
+        entry = next(line for line in contents.splitlines() if "](#more)" in line)
+        for hidden in ("<!-- " + entry + " -->", "- `[More](#more)`"):
+            text = self.readme.replace(entry + "\n", hidden + "\n", 1)
+            self.assertEqual(self.added(text), ["Contents has no link to #more"], hidden)
+
+    def test_a_link_outside_contents_does_not_count(self):
+        contents = self.readme.split("\n## Contents\n", 1)[1].split("\n## ", 1)[0]
+        entry = next(line for line in contents.splitlines() if "](#commands)" in line)
+        for section in ("Why use it", "What it is", "More"):
+            text = self.readme.replace(entry + "\n", "", 1).replace(
+                f"\n## {section}\n", f"\n## {section}\n\nSee [Commands](#commands).\n", 1)
+            self.assertEqual(self.added(text), ["Contents has no link to #commands"], section)
+
+    def test_a_heading_with_closing_hashes_is_the_same_section(self):
+        self.assertEqual(self.added(self.readme.replace("\n## Commands\n", "\n## Commands ##\n", 1)), [])
+
+    def test_a_line_indented_four_spaces_is_not_a_heading(self):
+        self.assertEqual(self.added(self.readme + "\nExample:\n\n    ## Not a heading\n"), [])
 
     def test_a_renamed_heading_is_reported(self):
         text = self.readme.replace("\n## Commands\n", "\n## Commandz\n", 1)
