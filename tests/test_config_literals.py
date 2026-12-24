@@ -5,8 +5,8 @@ install starts from), never hard-coded: model names, the
 label values, the first port, the path-list entries that are globs or dotfiles, the test_paths
 globs, and the small numbers only in phrases ("more than N files", "default N",
 "concurrency ... is N", "max_rounds N", "max_mutants N", "N mutants"). Scanned: skill bodies, agent prompts, AGENTS.md, INSTALL.md, factory/conventions.md,
-factory/project.md, GLOSSARY.md, README.md and templates/*.md, without a leading YAML
-frontmatter block.
+factory/project.md, GLOSSARY.md, README.md, docs/dashboard.md and templates/*.md, without a
+leading YAML frontmatter block.
 
 Kept defaults live in tests/config_literals.allow, one entry per line, "#" starts a comment:
 
@@ -49,6 +49,7 @@ GLOBS = [
     "factory/project.md",
     "GLOSSARY.md",
     "README.md",
+    "docs/dashboard.md",
     "templates/*.md",
 ]
 
