@@ -106,3 +106,5 @@ paragraph goes too, since `AGENTS.md` covers the hook setup.
   refusals, the server's Origin check, when the currency button shows, and the theme on a Back restore.
 - `AGENTS.md` names `core.hooksPath` but not the `gitleaks` and `exiftool` installs the README
   paragraph had. A later change could add them.
+- The mutant review found that nothing failed when `docs/dashboard.md` left `GLOBS`. A test now
+  checks that the scan reads the guide.
