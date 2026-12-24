@@ -14,12 +14,14 @@ sys.path.insert(0, str(SOURCE / "factory"))
 from lib.paths import matching
 
 FENCE = re.compile(r"[\s>]*(`{3,}(?!.*`)|~{3,})")
-CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\n\s*\n).)+?(?<!`)\1(?!`)", re.DOTALL)
+# A code span (the `code` group) or an HTML comment, whichever starts first, so neither is read inside the other.
+CODE_OR_COMMENT = re.compile(r"(?P<code>(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n\s*\n).)+?(?<!`)(?P=ticks)(?!`))|<!--.*?-->",
+                             re.DOTALL)
 HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
 LINKS = [
     re.compile(r"\]\(\s*<?((?:[^\s()<>]|\([^\s()]*\))+)"),  # inline links and images
     re.compile(r"^ {0,3}\[[^\]^][^\]]*\]:\s*<?([^\s>]+)", re.MULTILINE),  # reference definitions, not footnotes
-    re.compile(r"<[a-zA-Z][^>]*?\s(?:src|href)\s*=\s*[\"']([^\"']+)"),
+    re.compile(r"<[a-zA-Z][^>]*?\s(?:src|href)\s*=\s*[\"']?((?<=[\"'])[^\"']+|[^\s\"'>]+)"),  # quoted or not
 ]
 
 
@@ -41,7 +43,7 @@ def without_fences(text):
 def anchors(text):
     """The anchor GitHub gives each heading."""
     found = set()
-    for heading in HEADING.findall(without_fences(text)):
+    for heading in HEADING.findall(CODE_OR_COMMENT.sub(r"\g<code>", without_fences(text))):
         visible = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)
         slug = re.sub(r"[^\w\- ]", "", visible.lower()).replace(" ", "-")
         name, repeat = slug, 0
@@ -57,7 +59,7 @@ def link_problems(root, names):
     problems = []
     for name in names:
         path = Path(root) / name
-        text = CODE_SPAN.sub("", without_fences(path.read_text()))
+        text = CODE_OR_COMMENT.sub("", without_fences(path.read_text()))
         for link in [link for pattern in LINKS for link in pattern.findall(text)]:
             parts = urlsplit(link)
             if parts.scheme or parts.netloc:
@@ -148,10 +150,24 @@ class RepoLinksTest(unittest.TestCase):
             f"docs/page.md: {link}: no such file"
             for link in ("badge.png", "gone.md", "logo.png", "missing.md", "shot.png")])
 
+    def test_an_unquoted_html_target_is_checked(self):
+        page = "<a class=x href=page.md>a</a> <a href=gone.md>b</a> <img src=gone.png>\n"
+        self.assertEqual(self.problems(page), [
+            "docs/page.md: gone.md: no such file", "docs/page.md: gone.png: no such file"])
+
+    def test_a_link_or_heading_in_an_html_comment_is_skipped(self):
+        page = "<!-- [a](gone.md)\n\n# Draft\n-->\n\n[b](#draft) [c](lost.md)\n"
+        self.assertEqual(self.problems(page), [
+            "docs/page.md: #draft: no such heading", "docs/page.md: lost.md: no such file"])
+
+    def test_comment_marks_in_code_hide_nothing(self):
+        page = "## The `<!--` mark\n\n[a](#the----mark) [b](gone.md) and `-->`\n"
+        self.assertEqual(self.problems(page), ["docs/page.md: gone.md: no such file"])
+
     def test_a_valid_html_image_is_not_reported(self):
         (self.tmp / "docs").mkdir()
-        (self.tmp / "docs" / "logo.png").write_bytes(b"\x89PNG")
-        self.assertEqual(self.problems('<img src="logo.png">\n'), [])
+        (self.tmp / "docs" / "the logo.png").write_bytes(b"\x89PNG")
+        self.assertEqual(self.problems('<img src="the logo.png">\n'), [])
 
     def test_the_real_public_prose_has_no_dead_link(self):
         names = prose_files()
