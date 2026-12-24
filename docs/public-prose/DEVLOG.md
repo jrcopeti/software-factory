@@ -125,3 +125,17 @@ wrote it from the spec's brief and the builder's facts.
   `job summary` at the end of a run as well as the owner. Both went to the prose-writer.
 - The mutant review found that nothing proved a missing skill or job-folder file is reported, only a
   missing agent or `job archive`. Two cases now remove the `factory` skill and `spec.md` from a full page.
+
+## 2026-12-24: PBP-3a added, the guide names every model key
+
+The recheck after PBP-3 found that `docs/agents.md` never names `models.plan-epic` or
+`models.add-step`, though both are keys under `models` in `factory/config.json`, and that no test
+checks the guide's model keys. PBP-3a closes the gap as a follow-up to PBP 3.
+
+- The `plan-epic` and `add-step` rows of the skills table name the key that sets each skill's model,
+  never the value. The prose-writer writes them, since `docs/agents.md` is in `prose_paths`.
+- `tests/test_repo_agents_doc.py` gets a "model keys" kind. It reads every key under `models` and
+  every config section with a `model` field (`conflicts`, `pr_tour`, `pr_body`, `recheck` today) from
+  `factory/config.json`, with no hard-coded list, so a new agent or a new model setting needs a line
+  in the guide.
+- The issue gets the queue label. It needs no config edit and no protected path.
