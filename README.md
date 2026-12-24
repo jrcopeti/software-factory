@@ -101,7 +101,7 @@ the queue label. The `add-step` skill does the same for a single new step, with 
 
 Then `/factory run` takes the issues, `concurrency` at a time:
 
-![The pipeline: planning files issues, which run through intake, spec, build, gate, review, approve and approved to merged. A failed gate or review goes through a fix round back to build. Intake, build, gate, review, approve and approved can park at needs-human, intake at needs-info, and intake, needs-info, needs-human and approved can end at rejected. The owner merges an approved PR, or the factory does when auto_merge is on](docs/assets/pipeline.png)
+![The workflow: planning files one issue per step in the issue queue, and each issue runs through intake, spec, build, prose, gate, review and approve, then the PR extras (PR body, tour and recheck) and the merge, by the owner or by auto-merge. A gate FAIL goes back to build as a fix pass, and a failed review starts a new round. The review lenses are code, spec, adversarial, mutant, security, UX and UI. Intake, build, gate, review, approve and approved can park at needs-human, intake at needs-info, and intake, needs-info, needs-human and approved can end at rejected. sync-base runs if the base moves](docs/assets/workflow.png)
 
 - One script decides every move. After each agent or script, the orchestrator runs `job next`, which prints
   the next stage, what runs there and the prompt, and does what it prints. `job advance` takes only that pick
