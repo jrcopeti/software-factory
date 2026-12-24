@@ -73,6 +73,14 @@ class AgentsDocTest(unittest.TestCase):
         page = full_page().replace(f"`{agent}`", "")
         self.assertEqual({"agents": [agent]}, missing(page))
 
+    def test_a_removed_skill_is_reported(self):
+        page = full_page().replace("`factory`", "")
+        self.assertEqual({"skills": ["factory"]}, missing(page))
+
+    def test_a_removed_job_file_is_reported(self):
+        page = full_page().replace("`spec.md`", "")
+        self.assertEqual({"job files": ["spec.md"]}, missing(page))
+
     def test_removed_job_archive_spans_report_archive(self):
         page = re.sub(r"`job archive(?: [^`]*)?`", "", full_page())
         self.assertEqual({"subcommands": ["archive"]}, missing(page))
