@@ -335,6 +335,25 @@ class DashboardBoardBrowserTest(Env):
         shown = self.wait_for(MONEY, lambda m: " · $5.00 · " in m["drawer"], "the dollar cost in the drawer")
         self.assertEqual(shown["card"], "$5.00")
 
+    def test_a_click_redraws_the_costs_at_once_without_waiting_for_a_poll(self):
+        self.set_rate()
+        self.open_board()
+        self.wait_for(MONEY, lambda m: m["card"] == "€4.00", "the euro cost of 010-merged")
+        # The click and the read run in one script, so no poll can redraw between them.
+        shown = self.eval(f"(document.getElementById('currency-toggle').click(), {MONEY})")
+        self.assertEqual((shown["card"], shown["text"]), ("$5.00", "$"))
+        self.assertTrue(shown["totals"].startswith("7 running · $"), shown["totals"])
+
+    def test_a_stored_value_that_is_not_eur_or_usd_shows_euro(self):
+        self.set_rate()
+        self.open_board()
+        self.wait_for(MONEY, lambda m: m["card"] == "€4.00", "the euro cost of 010-merged")
+        self.eval("(localStorage.setItem('factory-currency', 'gbp'), JSON.stringify('stored'))")
+        self.browse("reload")
+        shown = self.wait_for(MONEY, lambda m: m["card"] == "€4.00", "the euro cost after a reload")
+        self.assertEqual((shown["text"], shown["name"]), ("€", "Switch to dollars"))
+        self.assertIn("€", shown["totals"])
+
     def test_with_storage_blocked_euro_shows_and_a_click_shows_dollars(self):
         self.set_rate()
         script = self.repo / "block-storage.js"
