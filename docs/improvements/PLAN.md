@@ -62,8 +62,8 @@
 
 `README.md` and `templates/README.md` are on `prose_paths`, so the spec gives them a Docs brief and
 the prose-writer writes them. `GLOSSARY.md` already has the Recheck term, from this plan's PR.
-`docs/agents.md` doesn't exist yet: EXT-33 writes it. IMP-3 doesn't create it. If it is on the base
-when IMP-3 is specced, the spec adds a section for recheck to its Docs brief; otherwise EXT-33
+`docs/agents.md` doesn't exist yet: PBP-3 writes it. IMP-3 doesn't create it. If it is on the base
+when IMP-3 is specced, the spec adds a section for recheck to its Docs brief; otherwise PBP-3
 covers recheck with the other agents.
 
 ## Open

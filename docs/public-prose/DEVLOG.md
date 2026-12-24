@@ -1,0 +1,47 @@
+# Public prose: devlog
+
+## 2026-12-24: Epic planned (PBP-1 to PBP-6)
+
+The owner asked for a new epic for the README work, with the prefix `PBP`. Steps 33, 33a, 33b and
+33c of the extraction plan were written on 13 December and never built. Since then the factory got
+the dashboard redesign, the archive, token counts, the mutant reviewer and recheck, so the rows are
+rewritten here, and the old ones are deleted and their issues (#234 to #237) closed.
+
+What the grill found first:
+
+- The root README is 226 lines, and about 40 of them are very long lines of dashboard detail.
+- `docs/assets/workflow.png` shows neither recheck nor the mutant reviewer.
+- `factory/jobs/` is gitignored and holds 164 jobs, nearly all merged, so a live board never has a
+  card in every column. Four jobs ran all seven reviewers; one is job 159.
+- `.claude/agents/builder.md` no longer names the README's Configuration table, so moving the table
+  touches no file on `escalate_paths`.
+- The test of that table is `tests/test_config_readme.py`. The old row called it
+  `test_readme_config.py`.
+- #236 and #237 carry the queue label.
+
+The grill settled these:
+
+- **Six steps.** The old four, plus a dashboard guide (without it the README's dashboard detail has
+  no home) and the diagram as its own step.
+- **The README's sections and order,** as the plan's Decisions list them. The owner's list, plus
+  four the grill proposed: Follow one issue, What it costs, Troubleshooting, and the count of merged
+  PRs in Why use it. A comparison with other tools and a FAQ were left out.
+- **Configuration in the README is prose with a link.** The first proposal kept a table of five
+  keys. The owner wanted no keys there at all.
+- **No length cap.** The first proposal was a 250-line limit. The owner said the problem is the
+  stacked blocks of detail, not the length, so the test checks paragraph length and section order.
+- **Screenshots use real data.** The first proposal drew them from the test fixtures. The owner
+  wanted real prefixes, ids and every reviewer, so the plan commits Demo jobs: real job folders,
+  some set back to a state they were really in. The term is in `GLOSSARY.md`.
+- **The run picture is redrawn** from a real run's lines, for the same reason.
+- **The owner draws the diagram** with `diagram-viz`, outside the factory. The first proposal had
+  the builder draw it.
+- **No ADR.** Nothing here is hard to reverse.
+
+The review of the plan added these before the PR:
+
+- PBP-5 and PBP-6 are filed without the queue label, and no step starts before DSB-14a merges.
+- A set-back demo job leaves out the files and fields written after the move it shows. Its final
+  cost and tokens stay, and its start time is shifted against a fixed clock, since neither can be
+  read back. The `brain` and `worktree` fields are dropped from every copy.
+- The README's sixteen `##` headings are named exactly, and the shape test also checks line length.
