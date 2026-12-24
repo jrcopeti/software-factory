@@ -155,6 +155,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The table of every `factory/config.json` setting and its default is now in `templates/README.md`, and the root README
+  links to it. A new test fails on a dead relative link or anchor in the files `prose_paths` matches
+  ([#513](https://github.com/jrcopeti/software-factory/pull/513)).
 - The card and drawer link row reads `Issue #<n>`, `PR #<n>`, `PR Tour`, then the PR status chip, and wraps on a
   narrow card ([#502](https://github.com/jrcopeti/software-factory/issues/502)).
 - A card's token figure is the bare compact number, such as `870`, `12.3k` or `1.2M`, and the top bar's total ends

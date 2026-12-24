@@ -128,8 +128,8 @@ Then edit `brain` in `factory/config.json`:
   when a `rules` glob matches nothing.
 - Leave the other `brain` keys at the template's values unless the user asks.
 
-Item 16 in `templates/README.md` says what each key does. Step 4 confirms the setup: `preflight`
-passes, and the brain line from `doctor` shows a commit, not `missing`.
+The `brain` item in `templates/README.md` says what each key does. Step 4 confirms the setup:
+`preflight` passes, and the brain line from `doctor` shows a commit, not `missing`.
 
 ## 3. Labels and the project's docs
 

@@ -162,7 +162,7 @@ see what a job was told. A leak check stops brain text from reaching the public 
 it on the branch, the PR body and the commit messages, and the factory runs it before every comment
 it posts. The factory only reads the brain, apart from `preflight` fast-forwarding a clean checkout.
 
-The brain is off until `brain.path` is set. The [Configuration](#configuration) table lists its
+The brain is off until `brain.path` is set. The [Configuration](templates/README.md#configuration) table lists its
 settings, [INSTALL.md](INSTALL.md) has an optional step to turn it on, and item 17 in
 [templates/README.md](templates/README.md) says what each setting does. `doctor` reports its state
 (see the [Quick start](#quick-start)). What the brain does not protect against is in the
@@ -170,43 +170,10 @@ settings, [INSTALL.md](INSTALL.md) has an optional step to turn it on, and item 
 
 ## Configuration
 
-`factory/config.json` holds the settings. Only you edit it, and the gate fails a branch that changes
-it. These are the defaults the installer copies from `templates/config.json`.
-
-| Setting | Default | What it does |
-|---|---|---|
-| `name` | empty | The `owner/name` shown on the dashboard; empty uses the repo of the jobs' issues |
-| `concurrency` | `1` | Jobs that run at the same time |
-| `auto_merge.enabled` | `false` | The factory merges approved PRs itself ([ADR 6](docs/adr/0006-auto-merge-is-opt-in.md)) |
-| `max_rounds` | `3` | Build rounds per job before it goes to `needs-human` |
-| `max_fix_passes` | `2` | Fix passes after a gate failure within one round before the job goes to `needs-human` |
-| `conflicts.small_lines` | `20` | Optional `conflicts` block: largest conflict (in lines) `job sync-base` hands to a resolver agent |
-| `conflicts.model` | `sonnet` | Model for that resolver |
-| `base_branch` | `main` | The branch PRs target |
-| `prose_paths` | empty | Globs, relative to the repo root, of public prose files such as the README; the builder never edits them, and the prose-writer writes the files in `owners.prose` (the spec's Docs brief plus any the builder adds with `job brief-add`) before the gate; a missing key means an empty list |
-| `test_paths` | `tests/*`, `test/*`, `*/tests/*`, `*/test/*`, `spec/*`, `*/spec/*`, `__tests__/*`, `*/__tests__/*`, `*Tests/*`, `test_*`, `*/test_*`, `*_test.*`, `*.test.*`, `*.spec.*`, `*_spec.*`, `*Test.*` | Globs of test files, matched as `protected_paths` is, so `*` also matches `/`; a routed `mutant` reviewer runs only in a job whose spec's files or branch diff match one, and a missing or empty list means no job has tests |
-| `frontend` | `false` | Adds the UX and UI reviewers and gives agents ports to open pages |
-| `labels` | `factory`, `factory:needs-info`, `factory:needs-human`, `factory:approved` | The `queue`, `needs_info`, `needs_human` and `approved` labels |
-| `branch_types` | `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci` | Types allowed in branch names |
-| `models` | `intake`, `spec-writer` and `approver`: `opus`; `plan-epic` and `add-step`: `fable`; `builder` and `prose-writer`: `sonnet` | Model per agent, and for the two planning skills |
-| `pr_tour.when_files_over` | `5` | A PR for the owner with more files than this gets a pr-tour |
-| `pr_tour.model` | `sonnet` | Model for the pr-tour |
-| `dashboard.pr_state_cache_seconds` | `60` | How often the dashboard asks `gh` for each open PR's status, from 30 to 300 seconds |
-| `dashboard.eur_per_usd` | `0.92` | Euros per US dollar, for the dashboard's currency toggle; a missing key shows dollars and no toggle |
-| `dashboard.archive_after_days` | `7` | Days after a merged or rejected job ended before `/factory run` archives it; `0` or a missing key turns auto-archive off |
-| `pr_body.enabled` | `false` | When `true`, the PR body is rewritten with the pr skill before the owner sees the PR |
-| `pr_body.model` | `sonnet` | Model for the agent that writes the PR body |
-| `recheck.enabled` | `false` | When `true`, the recheck step runs |
-| `recheck.model` | `opus` | Model for the recheck agent |
-| `routing` | `code`, `spec` and `adversarial` reviewers on `sonnet` for low, medium and high risk, plus `mutant` on `sonnet` for medium and high | Reviewers and models per risk |
-| `surface_reviewers` | `ui`: `ux` and `ui`; `security`: `security`; all `sonnet` | Extra reviewers for the surfaces a PR touches |
-| `mutant.max_mutants` | `10` | Most new mutants the mutant reviewer plants in one round; replanted survivors and judged claims don't count |
-| `protected_paths` | `factory/checks.sh`, `factory/config.json`, `.github/*` | Paths no job may change, or the gate fails |
-| `escalate_paths` | `.claude/*`, `factory/project.md`, `CLAUDE.md`, `factory/bin/*`, `factory/lib/*`, `docs/adr/*`, `GLOSSARY.md`, `README.md`, `docs/threat-model.md`, `.github/*`, `AGENTS.md` | A PR that touches one goes to you |
-| `ports.base`, `ports.step` | `5100`, `10` | Port for a job's builder is `base + step * job number` |
-| `prices_usd_per_mtok` | a price per model | Per million tokens, used for job costs |
-| `prices_checked` | `2026-12-24` | When the prices above were last checked against Anthropic's published pricing |
-| `brain` | `path` `null`; `rules`: `taste.md`, `guidelines/*.md`; `index`: `index.md`; `context`: `notes/*.md`, `sources/*.md`, `decisions/*.md`, `projects/*.md`; `leak_extra`: `intents/*.md`, `inbox/*`; `max_context`: `5`; `leak_words`: `12`; `leak_allow`: `[]` | Optional, off while `path` is `null`: a `~/` path to your private brain, which `preflight` checks, fetches and fast-forwards (read-only otherwise). The leak check scans only the files `rules`, `index`, `context` and `leak_extra` match |
+`factory/config.json` holds the factory's settings, and only the owner edits it: the gate fails a branch
+that changes it. It controls how many jobs run at once, who merges, which model each reviewer runs on
+and which paths a job may never change. [templates/README.md](templates/README.md#configuration) lists
+every setting and its default.
 
 ## Guardrails
 
