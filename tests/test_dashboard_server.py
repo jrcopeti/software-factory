@@ -535,6 +535,12 @@ class BoardJsonRateTest(Env):
             self.assertEqual((status, body["eur_per_usd"]), (200, None), path)
         self.assertEqual([j["id"] for j in get(base, "/board.json")[2]["jobs"]], ["001-a"])
 
+    def test_both_views_carry_null_with_a_config_that_nests_too_deep_to_parse(self):
+        self.write_job("001-a")
+        base = serve(self)
+        (self.repo / "factory" / "config.json").write_text('{"x": ' + "[" * 200000 + "]" * 200000 + "}")
+        self.assertEqual(self.rates(base), [None, None])
+
     def test_both_views_carry_null_with_a_config_that_is_not_json(self):
         (self.repo / "factory" / "config.json").write_text("{not json")
         self.assertEqual(self.rates(serve(self)), [None, None])

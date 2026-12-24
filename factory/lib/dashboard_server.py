@@ -83,7 +83,7 @@ def eur_per_usd(config):
 def read_eur_per_usd():
     try:
         return eur_per_usd(json.loads((FACTORY / "config.json").read_text()))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
 
 
