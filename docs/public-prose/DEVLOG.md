@@ -160,3 +160,8 @@ line from the brief, since both files are in `prose_paths`.
   tells job 170 (PBP-2, issue #506, PR #515): two rounds, the second for one surviving mutant, $4.76.
 - Proposal (follow-up): the same shape test could later cover `INSTALL.md` and
   `docs/threat-model.md`, matching the plan's open item.
+- Round 1 reviews: the adversarial reviewer showed that an extra `##` heading indented by up to three
+  spaces, or with a tab after `##`, got past the section and Contents checks. `problems()` now reads
+  headings the way GitHub does. The mutant reviewer found no case for a six-line paragraph, a long
+  HTML `<img>` or `<a>` line, or a table ending a paragraph, and each now has one. The stdin form of
+  `job feedback` in Troubleshooting and the preflight sub-list's wording went to the prose-writer.
