@@ -157,6 +157,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 - The agents guide, `docs/agents.md`, names every model key in `factory/config.json`, and its test fails when the
   guide leaves one out ([#519](https://github.com/jrcopeti/software-factory/issues/519)).
+- The root README is rewritten into sixteen short sections that link to the guides. A shape test fails on a
+  section out of order, a long paragraph or line, or a missing Contents entry
+  ([#509](https://github.com/jrcopeti/software-factory/issues/509)).
 - A new guide, `docs/agents.md`, covers the stages and their agents, the skills, the job folder, every
   command and the tests. A test fails when it misses an agent, a skill, a `job` command or a job-folder file
   ([#507](https://github.com/jrcopeti/software-factory/issues/507)).

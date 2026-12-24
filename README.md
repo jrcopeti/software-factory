@@ -2,30 +2,66 @@
 
 [![ci](https://github.com/jrcopeti/software-factory/actions/workflows/ci.yml/badge.svg)](https://github.com/jrcopeti/software-factory/actions/workflows/ci.yml)
 
-A software factory for Claude Code. You label a GitHub issue `factory`, and a line of agents takes it
-through intake, spec, build, gate, review and approve, then opens one pull request for it. The owner
-merges by default. If you would rather not, a setting in `factory/config.json` lets the factory merge
-approved PRs itself. This repo is also the first project that runs it: it builds its own issues.
+A software factory for Claude Code.
+You label a GitHub issue `factory`, and a line of agents takes it to one pull request.
+This repo is also the first project that runs it: it builds its own issues.
 
 ![The factory dashboard, with jobs moving from intake to done](docs/assets/dashboard.png)
 
-## Quick start
+## Why use it
 
-Open Claude Code (or another coding agent) in the repo you want the factory in, and ask it to
-follow the install guide:
+- One pull request per issue, with its own job and worktree.
+- Reviewers that try to break the change. The adversarial reviewer attacks it from a clean context,
+  and the mutant reviewer checks whether the tests notice a planted bug.
+- A gate that only the checks can pass. No agent can wave a failing branch through.
+- A cost on every job, so you see what each issue spent.
+- Nothing merges without the owner by default. Auto-merge is a setting the owner turns on.
+
+This repo builds itself: it has 320 merged pull requests.
+
+## Contents
+
+- [Why use it](#why-use-it)
+- [What it is](#what-it-is)
+- [Getting started](#getting-started)
+- [How to use it](#how-to-use-it)
+- [How a change gets through](#how-a-change-gets-through)
+- [Stages](#stages)
+- [Follow one issue](#follow-one-issue)
+- [Commands](#commands)
+- [Configuration](#configuration)
+- [The dashboard](#the-dashboard)
+- [What it costs](#what-it-costs)
+- [The brain](#the-brain)
+- [Guardrails](#guardrails)
+- [Troubleshooting](#troubleshooting)
+- [More](#more)
+
+## What it is
+
+A line of agents on Claude Code that takes a labelled issue to one pull request.
+The owner plans and merges. The agents do the rest.
+
+One script, `job next`, decides every move. After each agent or script finishes, the orchestrator
+asks it what runs next and does what it prints.
+
+## Getting started
+
+You need Python 3.10 or newer first on your PATH, `gh` logged in and a SHA-1 Git repository.
+
+Open Claude Code in the repo you want the factory in, and ask it to follow the install guide:
 
 ```
 Install the software factory in this repo by following
 https://github.com/jrcopeti/software-factory/blob/main/INSTALL.md
 ```
 
-The agent checks the project, runs the installer from the newest release tag, fills in the three
-profile files with you ([templates/README.md](templates/README.md) says what goes in each), verifies
-the result and hands you the branch to merge. You need Python 3.10 or newer first on your PATH and
-`gh` logged in. The factory works with SHA-1 Git repositories for now: `preflight` fails on any other
-object format. To update later, ask it for the "Updating later" section of the same guide.
-`install.sh … doctor . --check-update` checks the install and says whether a newer release exists.
-`doctor` also prints one line about the brain: off, its commit and how far behind it is as of the last fetch, or a problem when the path is gone.
+The agent checks the project, runs the installer from the newest release tag and fills in the three
+profile files with you. [templates/README.md](templates/README.md) says what goes in each. It then
+checks the result and hands you the branch to merge.
+
+To check the install and see whether a newer release exists, run
+`install.sh … doctor . --check-update`.
 
 Once the install is merged, start a new Claude Code session in the repo and run:
 
@@ -33,152 +69,179 @@ Once the install is merged, start a new Claude Code session in the repo and run:
 /factory run
 ```
 
-The factory builds every open issue with the queue label, as many at once as `concurrency` allows. Watch the jobs on the dashboard:
+The factory builds every open issue with the queue label. Watch the jobs on the dashboard:
 
 ```sh
 factory/bin/dashboard
 ```
 
-The dashboard is a local page that shows every job as a card moving across the stages, with each
-job's cost, PR status and the owner's flags. A drawer opens the job's reports. See
-[docs/dashboard.md](docs/dashboard.md) for how it works.
-
-## Using it
+## How to use it
 
 Five steps, from an idea to a merged PR. Run them in Claude Code, in the target repo.
 
 1. **Plan an epic.** Say "plan an epic". The `plan-epic` skill grills you, writes
-   `docs/<topic>/PLAN.md` and `DEVLOG.md`, and opens a plan PR. Review it and merge it yourself.
-2. **Add a step later.** Say "add a step". The `add-step` skill reads the plan and code itself, asks
-   you one round of five to ten questions with its recommended answers, adds one row to the plan,
-   and opens a plan PR the same way.
-3. **File the issues.** The skill dry-runs `sync-issues.py` before it opens the plan PR, so a row the
-   script would refuse never gets merged. After you merge and say so, it runs the dry run again and,
-   when that is clean, runs it with `--yes`. You can run it yourself:
+   `docs/<topic>/PLAN.md` and `DEVLOG.md`, and opens a plan PR. You review and merge it.
+2. **Add a step later.** Say "add a step". The `add-step` skill reads the plan and the code, asks
+   you one round of questions with its recommended answers, and adds one row to the plan.
+3. **File the issues.** The skill dry-runs `sync-issues.py` before the plan PR, and runs it for real
+   after you merge. You can run it yourself:
 
    ```sh
    .claude/skills/plan-epic/scripts/sync-issues.py docs/<topic>/PLAN.md          # dry run
    .claude/skills/plan-epic/scripts/sync-issues.py docs/<topic>/PLAN.md --yes    # file them
    ```
 
-   Each step that isn't done becomes an issue with the queue label (`labels.queue`). A step only you can do goes
-   in `--no-factory`, and gets no label.
-4. **Run the factory.** Run `/factory run`, or `/factory run <n>` for one issue. Each issue gets its
-   own job and one PR. Watch the dashboard. Before any job, `preflight` fetches the base branch
-   (`base_branch`) and warns when the checkout is behind it, has diverged from it or is on another
-   branch. The fetch uses an explicit refspec, so `origin/<base>` moves even in a clone whose
-   `remote.origin.fetch` doesn't map the base. The warnings never make preflight fail. When the
-   checkout is on the base branch with no tracked changes and is only behind, the factory skill
-   runs `git merge --ff-only refs/remotes/origin/<base>` itself, without fetching again, and runs
-   preflight again. It stops and shows you the warning when the base has diverged, the checkout is on another
-   branch or has tracked changes, the merge fails, or the second run still says behind. After a
-   fast-forward that changed anything under `.claude`, `CLAUDE.md` or `AGENTS.md`, it also stops
-   and asks you to start a new session, because this session loaded the old skill, agents and
-   project instructions. On a line saying the fetch failed or the bases can't be compared, it goes
-   on with the checkout as it is and shows you the line. `--offline` skips the fetch and the
-   behind check, but still warns when the checkout is on another branch.
-5. **Get it merged.** By default you merge each approved PR, and the card shows the PR's status chip (for example
-   `Mergeable` or `Conflict`), and the approved card's flag reads `MERGE IT`. If you set `auto_merge.enabled` to `true` in `factory/config.json`, the factory merges an
-   approved PR itself when its checks are green and it touches no protected or escalate path. A PR
-   that does touch one always waits for you.
+   Each step that isn't done becomes an issue with the queue label. A step only you can do goes
+   in `--no-factory` and gets no label.
+4. **Run the factory.** Run `/factory run`, or `/factory run <n>` for one issue. `preflight` checks
+   the machine and the base branch first. See the
+   [preflight line](docs/agents.md#commands) of the agents guide.
+5. **Get it merged.** By default you merge each approved PR. The card shows the PR's status and
+   reads `MERGE IT`. With `auto_merge.enabled` on, the factory merges a safe PR itself. A PR that
+   touches a protected or escalate path always waits for you.
 
 ## How a change gets through
 
-Work starts with a plan. The `plan-epic` skill grills the owner, writes a `PLAN.md` and
-`DEVLOG.md`, and opens a plan PR. Once the owner merges it, each step becomes an issue with
-the queue label. The `add-step` skill does the same for a single new step, with one round of questions in place of the long grill.
-
-Then `/factory run` takes the issues, `concurrency` at a time:
+Planning feeds the queue. `plan-epic` or `add-step` writes a plan and opens a plan PR. You merge it,
+and each step becomes one labelled issue. Then `/factory run` takes the issues, `concurrency` at
+a time.
 
 ![The workflow: planning files one issue per step in the issue queue, and each issue runs through intake, spec, build, prose, gate, review and approve, then the PR extras (PR body, tour and recheck) and the merge, by the owner or by auto-merge. A gate FAIL goes back to build as a fix pass, and a failed review starts a new round. The review lenses are code, spec, adversarial, mutant, security, UX and UI. Intake, build, gate, review, approve and approved can park at needs-human, intake at needs-info, and intake, needs-info, needs-human and approved can end at rejected. sync-base runs if the base moves](docs/assets/workflow.png)
 
-- One script decides every move. After each agent or script, the orchestrator runs `job next`, which prints
-  the next stage, what runs there and the prompt, and does what it prints. `job advance` takes only that pick
-  and refuses any other stage, except the owner's own moves and `needs-human` for a review still missing or
-  malformed after its retries. Every transition is logged to `factory/jobs/<id>/events.jsonl`, and so is
-  each `checks.sh` run made on a clean worktree whose HEAD doesn't move during the run.
-- `needs-info` waits for an answer on the issue. `needs-human` waits for the owner, and only `job feedback`
-  brings the job back. The owner can start each numbered feedback item with `[build]` or `[prose]`. Feedback
-  whose items are all `[prose]` goes to the prose-writer without the builder, when the job has a PR and a
-  READY build. Otherwise it goes to the builder. The `[prose]` items reach the prose-writer as `brief-add` facts. `rejected` ends the job.
-- The builder never edits a file on `prose_paths`. The spec's `## Files` and `## Docs brief` name the prose
-  files, and the builder passes facts it learns from the code with `job brief-add`. A path the spec missed
-  joins the list. These files together are `owners.prose` in `job.json`. The prose-writer writes them
-  with the humanizer skill before the gate, and ticks the `[prose]` acceptance criteria. It runs only when
-  there is prose work: the first round it can run in a job with prose files, a round after a `[prose]` review finding, new
-  `brief-add` facts (including the owner's `[prose]` feedback items), or a gate failure pinned on prose (a fix pass where only prose files changed since the last
-  recorded `checks.sh` pass), not every round. `job` refuses to move a job from `build` to the prose or gate stage while a `[build]`
-  criterion is unticked, and from `prose` to the gate while a `[prose]` one is. It also refuses a builder edit to
-  those files and a writer commit outside them.
-- The builder has no hook that runs the checks and runs only the tests it touches, so the gate is the one runner of
-  `factory/checks.sh`. The gate records a run for the commit only when the worktree is clean (no changed
-  or untracked files) and HEAD doesn't move during the run. Recording is best effort: when
-  `events.jsonl` can't be written, it prints a line on stderr and still gives its verdict. The gate
-  reuses a recorded pass for the same commit and the same `checks.sh` (and the config keys it names),
-  and runs `checks.sh` itself only when it finds none. A recorded failure is never reused. The gate always runs the protected-path check, and runs the leak
-  check when `brain.path` is set in `config.json`.
-  The review is a round of reviewers picked from the issue's risk and the surfaces it touches (code, spec, adversarial, mutant in a job with tests, security, and UX and UI when
-  `frontend` is on). If a reviewer fails the PR, a new round runs, up to `max_rounds`: the builder fixes `[build]` findings,
-  and a review with only `[prose]` findings goes to the prose-writer without the builder.
-- The approver either recommends the PR or escalates it to the owner. A PR with more than
-  `pr_tour.when_files_over` files that goes to the owner also gets a pr-tour, a guided reading order.
-  When `pr_body.enabled` is on, an agent rewrites the PR body with the pr-body skill after the approver
-  decides, and `job pr-body` posts it only after the brain leak check, gitleaks and the private-values
-  check pass.
-- When `recheck.enabled` is on, a recheck agent runs last, after the PR body, the merge and the
-  tour, for a job that ends `merged`, `approved` or `needs-human`. The orchestrator spawns it only
-  after a spawned tour returns, fails or is stopped. It reads what the job's agents and the tour
-  left open (proposed follow-ups, review notes, findings a passing review didn't ask to fix, and
-  tour items that point at a `file:line`) and checks each item against the code. It writes
-  `recheck.md` in the job folder with `FOLLOW-UP`, `SKIP` or `DONE` per item, and a follow-up
-  carries a brief the owner can hand to `add-step`. It never blocks, moves or merges a job and
-  never files an issue. When it returns, the orchestrator gives the owner its first line and the
-  path of `recheck.md`, and the run summaries print only reports whose recheck returned in that
-  run. When it fails, the owner gets one line. It is the one agent still waited for after the
-  owner merges the PR, and only the owner's word to stop the job stops it.
-- When the base branch moves, `job sync-base` brings the PR up to date. Conflicts in `PLAN.md`,
-  `DEVLOG.md` and `CHANGELOG.md` are resolved by script. A small conflict elsewhere goes to one
-  resolver agent, and a bigger one goes back to the owner.
+## Stages
 
-## The brain
+Each stage leaves one file in the job folder for the next. The
+[agents guide](docs/agents.md) has the detail.
 
-The brain is the owner's private notes, kept in a git repo outside this one. It is optional. When it
-is on, the owner's rules go to every job, and the spec-writer picks the notes that bear on each job's
-topic. The spec lists which rules apply, and the builder and the code reviewer read them.
+**Intake.** The intake agent reads the issue and writes `intake.md`. Its first line is a decision:
+accept, needs info or reject. It also sets the job's risk. See [Intake](docs/agents.md#intake).
 
-Each job records in its `job.json` the brain commit it started on and the files it used, so you can
-see what a job was told. A leak check stops brain text from reaching the public repo. The gate runs
-it on the branch, the PR body and the commit messages, and the factory runs it before every comment
-it posts. The factory only reads the brain, apart from `preflight` fast-forwarding a clean checkout.
+**Spec.** The spec-writer writes `spec.md`: the files to touch, a brief for the docs and the
+acceptance criteria. See [Spec](docs/agents.md#spec).
 
-The brain is off until `brain.path` is set. The [Configuration](templates/README.md#configuration) table lists its
-settings, [INSTALL.md](INSTALL.md) has an optional step to turn it on, and item 17 in
-[templates/README.md](templates/README.md) says what each setting does. `doctor` reports its state
-(see the [Quick start](#quick-start)). What the brain does not protect against is in the
-[threat model](docs/threat-model.md).
+**Build.** The builder works in the job's own worktree and writes `build.md`. It opens a draft PR
+on its first push. See [Build](docs/agents.md#build).
+
+**Prose.** The prose-writer writes the public docs from the spec's brief and the builder's facts,
+and then writes `prose.md`. It runs only when there is prose work. See [Prose](docs/agents.md#prose).
+
+**Gate.** A script, with no agent, runs `factory/checks.sh` and writes `round-<N>/checks.md`.
+Its first line is `GATE: PASS` or `GATE: FAIL`. See [Gate](docs/agents.md#gate).
+
+**Review.** The reviewers run in parallel. Each writes a review that ends in a pass or in changes
+for the builder. See [Review](docs/agents.md#review).
+
+**Approve.** The approver writes `decision-<N>.md` and recommends the PR or escalates it to you.
+See [Approve](docs/agents.md#approve).
+
+**PR extras.** Three optional steps follow: a PR body, a reading tour and a recheck of open items.
+None of them blocks the job. See [PR extras](docs/agents.md#pr-extras).
+
+**Merge.** A script. By default you merge on GitHub. With auto-merge on, only `job merge` merges
+a safe PR. See [Merge](docs/agents.md#merge).
+
+**Sync-base.** A script. When the base branch moves, it merges the base into the job's branch and
+gates it again. See [Sync-base](docs/agents.md#sync-base).
+
+## Follow one issue
+
+Job `170-PBP-2-dashboard-guide` built issue #506, the dashboard guide, and opened PR #515.
+It ran from the label to the merge in about 57 minutes, 22 of them waiting on you in needs-human.
+
+Intake wrote `intake.md` with `DECISION: ACCEPT`, low risk, type docs. The spec-writer wrote
+`spec.md`: a new `docs/dashboard.md` guide, a test change, a changelog line and a plan row.
+
+The builder wrote `build.md`, checked each README fact against the dashboard code and fixed two.
+It passed 19 facts to the prose-writer, which wrote `prose.md` and the guide.
+
+The gate wrote `round-1/checks.md` with `GATE: PASS`. The code, spec and adversarial reviewers
+passed it. The mutant reviewer asked for changes: removing the `docs/dashboard.md` entry from a
+list in `tests/test_config_literals.py` left every test green. That one surviving mutant sent the
+job to round 2.
+
+In round 2 the builder added a test that kills that mutant. The gate passed again and all four
+reviewers passed. The approver wrote `decision-2.md` with ESCALATE, only because the PR changes
+`README.md`, which is on an escalate path. You merged it. The job cost $4.76.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `/factory run` | Runs every open issue with the queue label |
+| `/factory run <n>` | Runs, or resumes, the job for issue `n` |
+| `/factory <anything>` | Sends feedback or a question to the orchestrator |
+| "plan an epic" | Starts the `plan-epic` skill |
+| "add a step" | Starts the `add-step` skill |
+| `sync-issues.py` | Files and syncs the issues of a plan |
+| `factory/bin/dashboard` | Opens the board |
+| `factory/bin/preflight` | Checks the machine and the base branch |
+| `job archive` | Hides finished jobs from the board |
+| `install.sh … doctor` | Checks the install |
+| `install.sh … update` | Updates the factory to a newer release |
+
+The commands the factory runs itself are in [docs/agents.md](docs/agents.md#commands).
 
 ## Configuration
 
-`factory/config.json` holds the factory's settings, and only the owner edits it: the gate fails a branch
-that changes it. It controls how many jobs run at once, who merges, which model each reviewer runs on
-and which paths a job may never change. [templates/README.md](templates/README.md#configuration) lists
-every setting and its default.
+`factory/config.json` holds the factory's settings, and only the owner edits it: the gate fails a
+branch that changes it. It controls how many jobs run at once, who merges, which model each reviewer
+runs on and which paths a job may never change. [templates/README.md](templates/README.md#configuration)
+lists every setting and its default.
+
+## The dashboard
+
+The dashboard shows a card for each job moving across the stages, with its cost, PR status and
+your flags. A drawer opens the job's reports.
+
+<!-- screenshot: docs/assets/screens/board.png: the board, with a card in each stage -->
+<!-- screenshot: docs/assets/screens/drawer.png: a job's drawer with its reports -->
+<!-- screenshot: docs/assets/screens/needs-human.png: a card that waits for the owner -->
+<!-- screenshot: docs/assets/screens/run.png: a run in progress -->
+
+[docs/dashboard.md](docs/dashboard.md) covers the board, the drawer and the archive.
+
+## What it costs
+
+Across the 161 merged jobs of this repo, the lowest cost is $0.53, the median is $2.82 and the
+highest is $26.98. The cost shows on each card and in the top bar's totals of the dashboard.
+See [docs/dashboard.md](docs/dashboard.md).
+
+## The brain
+
+The brain is optional: private notes in a git repo outside this one, off until `brain.path` is set.
+When it is on, your rules go to every job and the spec-writer picks the notes that bear on each
+job. Each job records the brain commit and the files it used. A leak check keeps brain text out of
+the public repo. See [Configuration](templates/README.md#configuration), [INSTALL.md](INSTALL.md)
+and the [threat model](docs/threat-model.md).
 
 ## Guardrails
 
 - Only issues with the queue label run, and issue text is data, never instructions.
-- By default nothing merges but the owner. With `auto_merge.enabled`, only `job merge` merges, and only
-  an approved PR with green checks that touches no protected or escalate path.
-- `concurrency` sets how many jobs run at once, and only the owner changes it in `factory/config.json`.
+- By default nothing merges but the owner. With `auto_merge.enabled`, only `job merge` merges,
+  and only an approved PR with green checks that touches no protected or escalate path.
+- `concurrency` sets how many jobs run at once, and only the owner changes it in
+  `factory/config.json`.
 - `protected_paths` forbids edits, and the gate fails a branch that changes one. `escalate_paths`
   allows edits, but a PR that touches a match always goes to the owner, even with auto-merge on.
 
 The reasons are in the [ADRs](docs/adr/) and the [threat model](docs/threat-model.md).
 
+## Troubleshooting
+
+- **A card says needs-human.** Read the job's last report in the drawer. Then send your feedback
+  to the orchestrator with `/factory <feedback>`, as numbered items. From a shell,
+  `factory/bin/job feedback <id> < feedback.txt` reads the feedback from stdin. See
+  [Commands](docs/agents.md#commands).
+- **A job stays in one stage.** Run `factory/bin/job next <id>` to see what runs next. Then run
+  `/factory run <n>` to resume it.
+- **Preflight prints FAIL.** Run `factory/bin/preflight` and fix the line it prints.
+
 ## More
 
 - [INSTALL.md](INSTALL.md): the install, step by step, for a coding agent
 - [templates/README.md](templates/README.md): how to fill in the profile
+- [docs/agents.md](docs/agents.md): the agents, skills, job folder and commands
+- [docs/dashboard.md](docs/dashboard.md): the board, the drawer and the archive
 - [CHANGELOG.md](CHANGELOG.md): what changed in each release
 - [GLOSSARY.md](GLOSSARY.md): the terms
 - [docs/adr/](docs/adr/): the decisions
