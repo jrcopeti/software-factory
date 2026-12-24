@@ -109,6 +109,8 @@
     "factory/project.md",
     "CLAUDE.md",
     "AGENTS.md",
+    "README.md",
+    "templates/README.md",
     "factory/bin/*",
     "factory/lib/*",
     "tests/run.py",
