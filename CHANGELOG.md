@@ -78,6 +78,10 @@ under Upgrading. Each entry links to the pull request that made it.
 - To show dashboard costs in euro, add `eur_per_usd` to the `dashboard` block of `factory/config.json`, as in
   `templates/config.json`. Without it nothing changes, and the dashboard shows dollars
   ([#502](https://github.com/jrcopeti/software-factory/issues/502)).
+- Model prices were checked on 2026-12-24. The `opus` alias now runs `claude-opus-5-6`, and `job` refuses a job that used
+  a model with no price. Copy `claude-opus-5-6` and `claude-sonnet-5-6` from the template into `prices_usd_per_mtok` of
+  your `factory/config.json`, and keep the 5.5 entries for jobs that used them. `software-factory update` never edits
+  that file ([#512](https://github.com/jrcopeti/software-factory/pull/512)).
 
 ### Added
 
