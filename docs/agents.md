@@ -124,8 +124,8 @@ The skills live in `.claude/skills/`.
 | Skill | Who runs it | When |
 | --- | --- | --- |
 | `factory` | The owner, with `/factory run`, `/factory run <n>` or `/factory <anything>` | It is the orchestrator: the session that runs it drives every job |
-| `plan-epic` | The owner | To plan a whole epic and file its steps as issues. It uses `sync-issues.py` |
-| `add-step` | The owner | To add one step to an epic's plan. It uses `next-number.py` |
+| `plan-epic` | The owner | To plan a whole epic and file its steps as issues. It uses `sync-issues.py` and runs on the model set by `models.plan-epic` |
+| `add-step` | The owner | To add one step to an epic's plan. It uses `next-number.py` and runs on the model set by `models.add-step` |
 | `pr-body` | A general-purpose agent the orchestrator spawns | At approve, to write the PR body |
 
 Skills from outside this repo:

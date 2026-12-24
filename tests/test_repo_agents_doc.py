@@ -1,6 +1,7 @@
-"""docs/agents.md names every agent, skill, `job` subcommand and job-folder file, read from the sources."""
+"""docs/agents.md names every agent, skill, `job` subcommand, job-folder file and model key, read from the sources."""
 
 import ast
+import json
 import re
 import unittest
 from pathlib import Path
@@ -35,6 +36,14 @@ def job_files():
     return [line[len(JOB_DIR):].split()[0] for line in block.splitlines() if line.startswith(JOB_DIR)]
 
 
+def model_keys():
+    """`models.<key>` per key under `models` in factory/config.json, and `<section>.model` per section with one."""
+    config = json.loads((ROOT / "factory" / "config.json").read_text())
+    keys = [f"models.{k}" for k in config["models"]]
+    keys += [f"{name}.model" for name, value in config.items() if isinstance(value, dict) and "model" in value]
+    return sorted(keys)
+
+
 def missing(page):
     """What the page doesn't name, by kind; empty when it names everything."""
     spans = [m[2].strip() for m in SPAN.finditer(page)]
@@ -45,13 +54,14 @@ def missing(page):
         "subcommands": [c for c in subcommands()
                         if not any(s == f"job {c}" or s.startswith(f"job {c} ") for s in spans)],
         "job files": [f for f in job_files() if f not in named],
+        "model keys": [k for k in model_keys() if k not in named],
     }
     return {kind: names for kind, names in gaps.items() if names}
 
 
 def full_page():
     """A page that names every source entry once."""
-    names = agents() + skills() + [f"job {c}" for c in subcommands()] + job_files()
+    names = agents() + skills() + [f"job {c}" for c in subcommands()] + job_files() + model_keys()
     return "\n".join(f"- `{n}`" for n in names) + "\n- `job archive --all`\n"
 
 
@@ -60,7 +70,7 @@ class AgentsDocTest(unittest.TestCase):
         self.assertEqual({}, missing(PAGE.read_text()))
 
     def test_each_source_list_is_read(self):
-        for read in (agents, skills, subcommands, job_files):
+        for read in (agents, skills, subcommands, job_files, model_keys):
             self.assertNotEqual([], read(), read.__name__)
         self.assertIn("archive", subcommands())
         self.assertIn("unarchive", subcommands())
@@ -80,6 +90,19 @@ class AgentsDocTest(unittest.TestCase):
     def test_a_removed_job_file_is_reported(self):
         page = full_page().replace("`spec.md`", "")
         self.assertEqual({"job files": ["spec.md"]}, missing(page))
+
+    def test_a_removed_model_key_is_reported(self):
+        page = full_page().replace("`models.add-step`", "")
+        self.assertEqual({"model keys": ["models.add-step"]}, missing(page))
+
+    def test_each_model_key_in_the_config_is_reported_when_removed(self):
+        config = json.loads((ROOT / "factory" / "config.json").read_text())
+        keys = [f"models.{k}" for k in config["models"]]
+        keys += ["conflicts.model", "pr_tour.model", "pr_body.model", "recheck.model"]
+        for key in keys:
+            with self.subTest(key=key):
+                page = full_page().replace(f"`{key}`", "")
+                self.assertEqual({"model keys": [key]}, missing(page))
 
     def test_removed_job_archive_spans_report_archive(self):
         page = re.sub(r"`job archive(?: [^`]*)?`", "", full_page())
