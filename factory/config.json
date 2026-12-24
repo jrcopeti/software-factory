@@ -56,7 +56,8 @@
     "model": "sonnet"
   },
   "dashboard": {
-    "pr_state_cache_seconds": 60
+    "pr_state_cache_seconds": 60,
+    "eur_per_usd": 0.94
   },
   "pr_body": {
     "enabled": true,
