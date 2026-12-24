@@ -205,7 +205,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `escalate_paths` | `.claude/*`, `factory/project.md`, `CLAUDE.md`, `factory/bin/*`, `factory/lib/*`, `docs/adr/*`, `GLOSSARY.md`, `README.md`, `docs/threat-model.md`, `.github/*`, `AGENTS.md` | A PR that touches one goes to you |
 | `ports.base`, `ports.step` | `5100`, `10` | Port for a job's builder is `base + step * job number` |
 | `prices_usd_per_mtok` | a price per model | Per million tokens, used for job costs |
-| `prices_checked` | `2026-12-17` | When the prices above were last checked against Anthropic's published pricing |
+| `prices_checked` | `2026-12-24` | When the prices above were last checked against Anthropic's published pricing |
 | `brain` | `path` `null`; `rules`: `taste.md`, `guidelines/*.md`; `index`: `index.md`; `context`: `notes/*.md`, `sources/*.md`, `decisions/*.md`, `projects/*.md`; `leak_extra`: `intents/*.md`, `inbox/*`; `max_context`: `5`; `leak_words`: `12`; `leak_allow`: `[]` | Optional, off while `path` is `null`: a `~/` path to your private brain, which `preflight` checks, fetches and fast-forwards (read-only otherwise). The leak check scans only the files `rules`, `index`, `context` and `leak_extra` match |
 
 ## Guardrails
