@@ -36,13 +36,13 @@ PR_CHIPS = {
     "172-PBP-3a-guide-names-every": "Mergeable",
 }
 # The numbered callouts of each shot, in order: what each points at, its CSS selector, and the side of it the
-# number sits on.
+# number sits on (left, right or below).
 CALLOUTS = {
     "board": [
         ("the Build column's header", "#board > section:nth-child(3) .col-head .count", "left"),
         ("the running card of 168", '[data-job="168-DSB-14a-card-links-one"] .card-top', "left"),
         ("the round chips on 162's card", '[data-job="162-IMP-2-warn-when-the"] .rounds', "left"),
-        ("the MERGE IT flag on 172", '[data-job="172-PBP-3a-guide-names-every"] .flag', "left"),
+        ("the MERGE IT flag on 172", '[data-job="172-PBP-3a-guide-names-every"] .flag', "below"),
         ("the Mergeable PR chip on 172", '[data-job="172-PBP-3a-guide-names-every"] .pr-status', "right"),
         ("the cost and tokens on 172", '[data-job="172-PBP-3a-guide-names-every"] .meta', "left"),
         ("the top bar's totals", "#totals", "left"),
@@ -67,13 +67,16 @@ DRAW = """(() => {
     const el = document.querySelector(sel)
     if (!el) throw new Error('no element for callout ' + n + ': ' + sel)
     const r = el.getBoundingClientRect()
-    const x = side === 'left' ? r.left - size - size / 6 : r.right + size / 6
+    const gap = size / 6
+    const x = side === 'left' ? r.left - size - gap
+      : side === 'right' ? r.right + gap : r.left + r.width / 2 - size / 2
+    const y = side === 'below' ? r.bottom + gap : r.top + r.height / 2 - size / 2
     const dot = document.createElement('div')
     dot.className = 'screens-callout'
     dot.textContent = n
     Object.assign(dot.style, {position: 'absolute', zIndex: 10000, boxSizing: 'border-box',
       width: size + 'px', height: size + 'px', left: Math.max(1, x + scrollX) + 'px',
-      top: r.top + scrollY + r.height / 2 - size / 2 + 'px', borderRadius: '50%%', background: '#e8590c',
+      top: y + scrollY + 'px', borderRadius: '50%%', background: '#e8590c',
       color: '#fff', border: size / 11 + 'px solid #fff', textAlign: 'center',
       font: `700 ${size * 0.55}px/${size * 0.82}px system-ui, sans-serif`, boxShadow: '0 1px 3px rgba(0,0,0,.5)'})
     document.body.appendChild(dot)
