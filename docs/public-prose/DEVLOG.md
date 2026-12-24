@@ -139,3 +139,15 @@ checks the guide's model keys. PBP-3a closes the gap as a follow-up to PBP 3.
   `factory/config.json`, with no hard-coded list, so a new agent or a new model setting needs a line
   in the guide.
 - The issue gets the queue label. It needs no config edit and no protected path.
+
+## 2026-12-24: PBP-3a, the guide names every model key
+
+The agents guide now names every model key in `factory/config.json`, and its test checks that it does.
+
+- The `plan-epic` and `add-step` rows of the skills table in `docs/agents.md` name `models.plan-epic`
+  and `models.add-step`, the keys that set each skill's model. The prose-writer wrote them.
+- `tests/test_repo_agents_doc.py` has a fifth reader, `model_keys()`. It returns `models.<key>` for
+  every key under `models` and `<section>.model` for every top-level section with a `model` field,
+  all read from the config. Eleven keys today. A "model keys" kind in `missing()` reports each one the
+  guide's code spans leave out.
+- A new case removes `models.add-step` from a full page and expects exactly that key reported.
