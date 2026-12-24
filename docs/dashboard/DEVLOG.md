@@ -854,7 +854,6 @@ The board, the cards, the chips, the drawer and the archive take the look of `DE
   chip, keeping the board's only CHANGES chip; no one job can show both. The owner has added `eur_per_usd` to `factory/config.json`, so the 14a Needs the
   owner line keeps only the screenshot, which public-prose step 6 retakes anyway.
 
-
 ## 2026-12-24: Step 14b, one config reader and working-chip fixtures
 
 - **Built:** `dashboard_server.py` reads `config.json` in one place, `read_config()`, which returns
