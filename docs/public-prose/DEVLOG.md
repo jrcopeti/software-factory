@@ -62,5 +62,5 @@ short paragraph and a link.
   table moved by hand.
 - The adversarial review found that the link test missed an unquoted HTML `src` or `href` and read links
   inside HTML comments. It now checks the first and skips the second.
-- Proposed follow-up: `INSTALL.md` says item 16 of `templates/README.md` covers the brain keys, but
-  it is item 17.
+- `INSTALL.md` said item 16 of `templates/README.md` covers the brain keys, but it is item 17. Fixed in this
+  PR at the owner's request, outside the job: it now names the `brain` item, so a new item can't make it stale.
