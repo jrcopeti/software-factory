@@ -200,6 +200,13 @@ The other scripts:
 
 - `factory/bin/gate`: the orchestrator runs it, through `job next`. See [Gate](#gate).
 - `factory/bin/preflight`: the owner and the factory skill run it before a run, to check the machine can run the factory.
+  - It fetches the base branch (`base_branch`) with an explicit refspec, so `origin/<base>` moves even when `remote.origin.fetch` doesn't map it.
+  - It warns when the checkout is behind, has diverged or is on another branch. The warnings never fail it.
+  - On the base branch with no tracked changes and only behind, the factory skill runs `git merge --ff-only refs/remotes/origin/<base>` without fetching again, then runs preflight again.
+  - It stops and shows the warning when the base diverged, the checkout is on another branch or has tracked changes, the merge fails, or the second run still says behind.
+  - After a fast-forward that changed anything under `.claude`, `CLAUDE.md` or `AGENTS.md`, it stops and asks for a new session.
+  - On a fetch-failed or can't-compare line it goes on and shows the line.
+  - `--offline` skips the fetch and the behind check but still warns on another branch.
 - `factory/bin/dashboard`: the owner runs it to open the board. See [the dashboard](dashboard.md).
 - `sync-issues.py`: the owner or `plan-epic` runs it to file and sync the issues of a plan.
 - `next-number.py`: `add-step` runs it to pick the number of the next step.
