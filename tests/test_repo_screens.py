@@ -7,14 +7,18 @@ import re
 import shutil
 import tempfile
 import unittest
-from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 SOURCE = Path(__file__).resolve().parents[1]
 SCREENS = SOURCE / "docs" / "assets" / "screens"
 DONE = ("merged", "rejected")
 HOME = re.compile(r"/(?:Users|home)/")
 NUMBERED = re.compile(r"(?:round|decision)-([0-9]+)(?:\.md)?")
+# A heading as criterion 4's `grep '^## Brain context'` finds it, whatever follows on the line.
+BRAIN_CONTEXT = re.compile(r"^## Brain context", re.M)
+# A brain file named by its path: taste.md, or a .md file in one of the brain's folders.
+BRAIN_FILE = re.compile(r"\b(?:taste\.md|(?:guidelines|notes|decisions|sources|projects|intents)/[\w.-]+\.md)")
 
 
 def load_capture():
@@ -24,16 +28,9 @@ def load_capture():
     return module
 
 
-def ts(iso):
-    return datetime.fromisoformat(iso.replace("Z", "+00:00"))
-
-
-def events_of(folder):
-    return [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines() if line.strip()]
-
-
-def job_problems(folder, shifted_started, clock):
-    """One line per way the demo job in folder breaks requirement 12 of the screenshots spec."""
+def job_problems(folder, capture):
+    """One line per way the demo job in folder breaks requirement 12 of the screenshots spec, with the card's start
+    worked out by capture.py (`capture`, the loaded module) at its CLOCK."""
     name = folder.name
     problems = []
     for path in sorted(folder.rglob("*")):
@@ -42,12 +39,15 @@ def job_problems(folder, shifted_started, clock):
             problems.append(f"{name}: has a pr-tour/ folder")
         elif path.is_file() and rel not in ("job.json", "events.jsonl") and path.suffix != ".md":
             problems.append(f"{name}: {rel} is not job.json, events.jsonl or a .md file")
-        if path.is_file() and HOME.search(path.read_text(errors="replace")):
+        text = path.read_text(errors="replace") if path.is_file() else ""
+        if HOME.search(text):
             problems.append(f"{name}: {rel} holds a home path")
-        if path.name == "spec.md" and "## Brain context" in path.read_text().splitlines():
+        if path.name == "spec.md" and BRAIN_CONTEXT.search(text):
             problems.append(f"{name}: {rel} has a Brain context section")
+        if m := BRAIN_FILE.search(text):
+            problems.append(f"{name}: {rel} names the brain file {m.group(0)}")
     job = json.loads((folder / "job.json").read_text())
-    events = events_of(folder)
+    events = capture.read_events(folder)
     problems += [f"{name}: job.json has the {key} field" for key in ("brain", "worktree") if key in job]
     problems += [f"{name}: events.jsonl line {n} has the key field" for n, e in enumerate(events, 1) if "key" in e]
     advances = [e for e in events if e.get("kind") == "advance"]
@@ -64,16 +64,15 @@ def job_problems(folder, shifted_started, clock):
             problems.append(f"{name}: ended is set in {job['stage']}")
         problems += [f"{name}: job.json has the {key} field in {job['stage']}" for key in ("merged_by", "archived")
                      if key in job]
-        shown = ts(clock) - ts(shifted_started(job, events, clock))
-        real = ts(last["at"]) - ts(job["started"])
+        shown = capture.ts(capture.CLOCK) - capture.ts(capture.shifted_started(job, events, capture.CLOCK))
+        real = capture.ts(last["at"]) - capture.ts(job["started"])
         if shown != real:
             problems.append(f"{name}: the card shows {shown} at the clock, the job took {real} to its cut")
     return problems
 
 
-def problems(jobs_dir, shifted_started, clock):
-    return [p for folder in sorted(jobs_dir.iterdir()) if folder.is_dir()
-            for p in job_problems(folder, shifted_started, clock)]
+def problems(jobs_dir, capture):
+    return [p for folder in sorted(jobs_dir.iterdir()) if folder.is_dir() for p in job_problems(folder, capture)]
 
 
 class DemoJobsTest(unittest.TestCase):
@@ -87,8 +86,12 @@ class DemoJobsTest(unittest.TestCase):
         self.jobs = Path(tmp.name) / "jobs"
         shutil.copytree(SCREENS / "jobs", self.jobs)
 
-    def check(self, jobs=None, shifted=None):
-        return problems(jobs or self.jobs, shifted or self.capture.shifted_started, self.capture.CLOCK)
+    def check(self):
+        return problems(self.jobs, self.capture)
+
+    def append(self, rel, text):
+        path = self.jobs / rel
+        path.write_text(path.read_text() + text)
 
     def edit_job(self, job_id, **fields):
         path = self.jobs / job_id / "job.json"
@@ -97,10 +100,7 @@ class DemoJobsTest(unittest.TestCase):
         path.write_text(json.dumps(job))
 
     def test_the_demo_jobs_have_no_problem(self):
-        self.assertEqual(problems(SCREENS / "jobs", self.capture.shifted_started, self.capture.CLOCK), [])
-
-    def test_the_copy_starts_clean(self):
-        self.assertEqual(self.check(), [])
+        self.assertEqual(problems(SCREENS / "jobs", self.capture), [])
 
     def test_a_file_that_is_not_a_report(self):
         (self.jobs / "159-DSB-11-archive-and-unarchive" / "checks.log").write_text("ok\n")
@@ -116,15 +116,30 @@ class DemoJobsTest(unittest.TestCase):
         self.assertEqual(self.check(), ["161-DSB-14-the-redesign: job.json has the brain field",
                                         "161-DSB-14-the-redesign: job.json has the worktree field"])
 
-    def test_a_home_path(self):
-        path = self.jobs / "155-MUT-7a-remove-a-reviewer" / "round-1" / "review-code.md"
-        path.write_text(path.read_text() + "\nSee /" + "Users/demo/notes.\n")
+    def test_a_mac_home_path(self):
+        self.append("155-MUT-7a-remove-a-reviewer/round-1/review-code.md", "\nSee /" + "Users/demo/x.\n")
+        self.assertEqual(self.check(), ["155-MUT-7a-remove-a-reviewer: round-1/review-code.md holds a home path"])
+
+    def test_a_linux_home_path(self):
+        self.append("155-MUT-7a-remove-a-reviewer/round-1/review-code.md", "\nSee /" + "home/demo/x.\n")
         self.assertEqual(self.check(), ["155-MUT-7a-remove-a-reviewer: round-1/review-code.md holds a home path"])
 
     def test_a_brain_context_section(self):
-        path = self.jobs / "160-DSB-13-light-mode" / "spec.md"
-        path.write_text(path.read_text() + "\n## Brain context\n- a note\n")
+        self.append("160-DSB-13-light-mode/spec.md", "\n## Brain context\n- a line\n")
         self.assertEqual(self.check(), ["160-DSB-13-light-mode: spec.md has a Brain context section"])
+
+    def test_a_brain_context_heading_with_more_on_its_line(self):
+        self.append("160-DSB-13-light-mode/spec.md", "\n## Brain context \r\n- a line\n")
+        self.assertEqual(self.check(), ["160-DSB-13-light-mode: spec.md has a Brain context section"])
+
+    def test_a_brain_file_named(self):
+        self.append("155-MUT-7a-remove-a-reviewer/build.md", "\nSee notes/some-private-note.md.\n")
+        self.assertEqual(self.check(), ["155-MUT-7a-remove-a-reviewer: build.md names the brain file "
+                                        "notes/some-private-note.md"])
+
+    def test_taste_named(self):
+        self.append("161-DSB-14-the-redesign/spec.md", "\nAs taste.md says.\n")
+        self.assertEqual(self.check(), ["161-DSB-14-the-redesign: spec.md names the brain file taste.md"])
 
     def test_a_checks_key(self):
         path = self.jobs / "170-PBP-2-dashboard-guide" / "events.jsonl"
@@ -136,6 +151,11 @@ class DemoJobsTest(unittest.TestCase):
     def test_a_stage_the_events_dont_end_in(self):
         self.edit_job("172-PBP-3a-guide-names-every", stage="merged")
         self.assertEqual(self.check(), ["172-PBP-3a-guide-names-every: job.json is merged round 2, its last "
+                                        "advance is approved round 2"])
+
+    def test_a_round_the_events_dont_end_in(self):
+        self.edit_job("172-PBP-3a-guide-names-every", round=3)
+        self.assertEqual(self.check(), ["172-PBP-3a-guide-names-every: job.json is approved round 3, its last "
                                         "advance is approved round 2"])
 
     def test_a_round_past_the_jobs_round(self):
@@ -152,15 +172,23 @@ class DemoJobsTest(unittest.TestCase):
                                         "162-IMP-2-warn-when-the: job.json has the archived field in review"])
 
     def test_a_start_that_shows_the_wrong_time(self):
-        def unshifted(job, events, clock):
-            return job["started"]
-        found = self.check(shifted=unshifted)
-        self.assertEqual(len(found), 8, found)
+        set_back = sorted(f.name for f in self.jobs.iterdir()
+                          if json.loads((f / "job.json").read_text())["stage"] not in DONE)
+        with mock.patch.object(self.capture, "shifted_started", lambda job, events, clock: job["started"]):
+            found = self.check()
+        self.assertEqual([p.split(":")[0] for p in found], set_back)
         self.assertTrue(all("the card shows" in p for p in found), found)
 
-    def test_shifted_started_leaves_a_finished_job(self):
-        job = json.loads((SCREENS / "jobs" / "159-DSB-11-archive-and-unarchive" / "job.json").read_text())
-        events = events_of(SCREENS / "jobs" / "159-DSB-11-archive-and-unarchive")
+    def test_shifted_started_leaves_a_merged_job(self):
+        self.assert_unshifted("159-DSB-11-archive-and-unarchive")
+
+    def test_shifted_started_leaves_a_rejected_job(self):
+        self.assert_unshifted("114-PRW-18-smoke-runs")
+
+    def assert_unshifted(self, job_id):
+        folder = SCREENS / "jobs" / job_id
+        job = json.loads((folder / "job.json").read_text())
+        events = self.capture.read_events(folder)
         self.assertEqual(self.capture.shifted_started(job, events, self.capture.CLOCK), job["started"])
 
     def test_shifted_started_gives_the_time_to_the_cut(self):
