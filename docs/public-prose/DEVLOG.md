@@ -60,5 +60,7 @@ short paragraph and a link.
 - The step's tests can't all pass between the build and the prose stage, because the builder changes
   the tests and the prose-writer then moves the table. The builder checked them in a copy with the
   table moved by hand.
+- The adversarial review found that the link test missed an unquoted HTML `src` or `href` and read links
+  inside HTML comments. It now checks the first and skips the second.
 - Proposed follow-up: `INSTALL.md` says item 16 of `templates/README.md` covers the brain keys, but
   it is item 17.
