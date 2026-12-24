@@ -495,7 +495,7 @@ class EurPerUsdTest(unittest.TestCase):
         rate = load().eur_per_usd
         self.assertEqual(rate({"dashboard": {"eur_per_usd": 0.92}}), 0.92)
         self.assertEqual(rate({"dashboard": {"eur_per_usd": 1}}), 1)
-        for value in (True, 0, -1, "0.92", float("nan"), float("inf")):
+        for value in (True, 0, -1, "0.92", float("nan"), float("inf"), 10 ** 400):
             with self.subTest(value=value):
                 self.assertIsNone(rate({"dashboard": {"eur_per_usd": value}}))
         for config in ({"dashboard": {}}, {}, {"dashboard": []}, {"dashboard": None}, []):
@@ -519,12 +519,21 @@ class BoardJsonRateTest(Env):
         base = serve(self)
         self.assertEqual(self.rates(base), [None, None])
         path = self.repo / "factory" / "config.json"
-        for raw in ("true", "0", "-1", '"0.92"', "NaN", "Infinity"):
+        for raw in ("true", "0", "-1", '"0.92"', "NaN", "Infinity", "1" + "0" * 400):
             with self.subTest(value=raw):
                 config = json.loads(path.read_text())
                 config["dashboard"] = {"eur_per_usd": "__RATE__"}
                 path.write_text(json.dumps(config).replace('"__RATE__"', raw))
                 self.assertEqual(self.rates(base), [None, None])
+
+    def test_both_views_carry_null_and_the_jobs_when_the_config_is_removed_after_the_start(self):
+        self.write_job("001-a")
+        base = serve(self)
+        (self.repo / "factory" / "config.json").unlink()
+        for path in ("/board.json", "/board.json?view=archive"):
+            status, _, body = get(base, path)
+            self.assertEqual((status, body["eur_per_usd"]), (200, None), path)
+        self.assertEqual([j["id"] for j in get(base, "/board.json")[2]["jobs"]], ["001-a"])
 
     def test_both_views_carry_null_with_a_config_that_is_not_json(self):
         (self.repo / "factory" / "config.json").write_text("{not json")

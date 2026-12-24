@@ -71,9 +71,13 @@ def eur_per_usd(config):
     """dashboard.eur_per_usd from a parsed config when it is a finite number above 0, else None."""
     block = config.get("dashboard") if isinstance(config, dict) else None
     value = block.get("eur_per_usd") if isinstance(block, dict) else None
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return value
+    try:
+        usable = math.isfinite(value) and value > 0
+    except OverflowError:  # a whole number too big for a float
+        return None
+    return value if usable else None
 
 
 def read_eur_per_usd():
