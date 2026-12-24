@@ -155,6 +155,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The dashboard and archive detail moved from the root README to a new guide, `docs/dashboard.md`. The README
+  keeps one short paragraph and a link ([#506](https://github.com/jrcopeti/software-factory/issues/506)).
 - The table of every `factory/config.json` setting and its default is now in `templates/README.md`, and the root README
   links to it. A new test fails on a dead relative link or anchor in the files `prose_paths` matches
   ([#513](https://github.com/jrcopeti/software-factory/pull/513)).
