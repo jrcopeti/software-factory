@@ -155,6 +155,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The README shows the board, a job's drawer, a card waiting for the owner and a run, drawn from this repo's
+  own jobs. The capture script and the demo jobs it draws them from are in `docs/assets/screens/`
+  ([#528](https://github.com/jrcopeti/software-factory/pull/528)).
 - The agents guide, `docs/agents.md`, names every model key in `factory/config.json`, and its test fails when the
   guide leaves one out ([#519](https://github.com/jrcopeti/software-factory/issues/519)).
 - The root README is rewritten into sixteen short sections that link to the guides. A shape test fails on a

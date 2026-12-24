@@ -202,3 +202,31 @@ follow-up to PBP 5.
   through `added()`, so a mutant that compares `sorted(sections)` fails.
 - It is a new step and not feedback on #521, at the owner's call. It is filed with `--no-factory 5a`, and
   the owner labels it once #521 merges. It escalates like PBP 5, because it changes `README.md`.
+
+## 2026-12-24: PBP-6, README screenshots from this repo's own jobs (#528)
+
+The README's pictures are now drawn from twelve demo jobs in `docs/assets/screens/jobs/`, copied
+from this repo's own job folders, by `docs/assets/screens/capture.py`.
+
+- The jobs: 163 (IMP-3) shows `needs-info`, 173 (PBP-5) `spec`, 168 (DSB-14a) `build` with its third
+  round running, 171 (PBP-3) `gate`, 162 (IMP-2) `review` in round 5, 160 (DSB-13) `approve`, 170
+  (PBP-2) `needs-human` and 172 (PBP-3a) `approved`. 159 (DSB-11, the drawer job), 161 (DSB-14), 155
+  (MUT-7a) and 114 (PRW-18, a real rejection) are kept whole. That is five prefixes and a card in
+  every column, with recent jobs that carry tokens.
+- Each set-back job ends at a real `advance` line of its `events.jsonl` and keeps only the reports
+  written at or before it. Its `job.json` takes that move's stage and round, with no end time, no
+  merge fields and no later-round fields. It keeps its final cost and tokens. `capture.py` shifts its
+  `started` in the temp copy so the card shows the real time from the start to the cut.
+- The scrub goes three steps past the plan row: each `spec.md` loses its `## Brain context` section,
+  each `checks` event loses its `key` field (gitleaks flags it), and the browser runs in UTC so no
+  time zone shows. `job.json` also loses `brain` and `worktree`, and home paths become `~`.
+- The board is wider than 1440px at its least column width, so the board shots are taken at the
+  board's full width and scaled down to 1440px.
+- `job summary` reads cost from Claude Code transcripts, which the demo jobs don't carry, so the run
+  page's summary shows `$0.00`.
+- `tests/test_repo_screens.py` checks the demo folders: report files only, the scrub, stage and
+  round against the last move, no round past the job's, no end or merge fields before Done, and each
+  set-back card's elapsed time.
+- Proposals (follow-up): compare the dashboard's CSS hash with one `capture.py` records, so a stale
+  screenshot fails a check, and test the README legends' length against `CALLOUTS` once the README
+  is written in the same round as the test.
