@@ -24,6 +24,8 @@ from lib.board import board
 
 FIXTURES = SOURCE / "tests" / "fixtures" / "dashboard-jobs"
 URL_RE = re.compile(r"^(http://127\.0\.0\.1:\d+)/dashboard\.html$")
+# A config nested too deep for the json parser.
+DEEP_CONFIG = '{"x": ' + "[" * 200000 + "]" * 200000 + "}"
 
 
 def serve(test, **config):
@@ -497,7 +499,7 @@ class ReadConfigTest(unittest.TestCase):
         mod = load()
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp)
-        (tmp / "config.json").write_text('{"x": ' + "[" * 200000 + "]" * 200000 + "}")
+        (tmp / "config.json").write_text(DEEP_CONFIG)
         with mock.patch.object(mod, "FACTORY", tmp):
             self.assertIsNone(mod.read_config())
             self.assertEqual(mod.read_cache_seconds(), 60)
@@ -551,12 +553,12 @@ class BoardJsonRateTest(Env):
     def test_both_views_carry_null_with_a_config_that_nests_too_deep_to_parse(self):
         self.write_job("001-a")
         base = serve(self)
-        (self.repo / "factory" / "config.json").write_text('{"x": ' + "[" * 200000 + "]" * 200000 + "}")
+        (self.repo / "factory" / "config.json").write_text(DEEP_CONFIG)
         self.assertEqual(self.rates(base), [None, None])
 
     def test_the_server_starts_and_both_views_carry_null_with_a_config_that_nests_too_deep_from_the_start(self):
         self.write_job("001-a")
-        (self.repo / "factory" / "config.json").write_text('{"x": ' + "[" * 200000 + "]" * 200000 + "}")
+        (self.repo / "factory" / "config.json").write_text(DEEP_CONFIG)
         base = serve(self)
         for path in ("/board.json", "/board.json?view=archive"):
             status, _, body = get(base, path)
