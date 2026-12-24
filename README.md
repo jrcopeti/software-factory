@@ -6,7 +6,7 @@ A software factory for Claude Code.
 You label a GitHub issue `factory`, and a line of agents takes it to one pull request.
 This repo is also the first project that runs it: it builds its own issues.
 
-![The factory dashboard, with jobs moving from intake to done](docs/assets/dashboard.png)
+![The factory dashboard showing this repo's own jobs, one card in each column](docs/assets/screens/dashboard.png)
 
 ## Why use it
 
@@ -193,10 +193,37 @@ lists every setting and its default.
 The dashboard shows a card for each job moving across the stages, with its cost, PR status and
 your flags. A drawer opens the job's reports.
 
-<!-- screenshot: docs/assets/screens/board.png: the board, with a card in each stage -->
-<!-- screenshot: docs/assets/screens/drawer.png: a job's drawer with its reports -->
-<!-- screenshot: docs/assets/screens/needs-human.png: a card that waits for the owner -->
-<!-- screenshot: docs/assets/screens/run.png: a run in progress -->
+![The board in the dark theme, with a card in every column](docs/assets/screens/board.png)
+
+*The board, drawn from this repo's own jobs.*
+
+1. The Build column: the builder, the prose-writer and the gate share it.
+2. A running card, here job 168 building its third round.
+3. The round chips: the gate first, then each reviewer's verdict, shown on job 162.
+4. A flag, `MERGE IT` on job 172, which waits for the owner's merge.
+5. The PR status chip, `Mergeable`.
+6. The job's cost and tokens.
+7. The top bar's totals across the board.
+8. The Board / Archive switch.
+
+![Job 159's drawer in the light theme, open on its decision](docs/assets/screens/drawer.png)
+
+*A job's drawer, from this repo's own job 159 (DSB-11), which went through three rounds with
+seven reviewers.*
+
+1. The file list, grouped by job and round.
+2. A tone marker, the colour of a file's first line.
+3. The round groups.
+4. The start and end times in the header.
+5. The decision's first line.
+
+![A card that waits for the owner's call](docs/assets/screens/needs-human.png)
+
+*A card waiting for the owner's call, from this repo's own job 170 (PBP-2).*
+
+![A Claude Code session running /factory run](docs/assets/screens/run.png)
+
+*One run of this repo, redrawn from job 159's event log, not a capture of a terminal.*
 
 [docs/dashboard.md](docs/dashboard.md) covers the board, the drawer and the archive.
 
