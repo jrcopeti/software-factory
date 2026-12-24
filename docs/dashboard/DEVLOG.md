@@ -835,3 +835,5 @@ The board, the cards, the chips, the drawer and the archive take the look of `DE
   for a float raised `OverflowError` and stopped every `GET /board.json`. It now counts as no rate.
   The mutant review asked for a test of a config removed while the server runs. New tests also
   cover a stored currency other than `eur` or `usd` and the toggle's redraw before the next poll.
+- **Review, round 2:** the adversarial review showed that a config nested too deep for Python's
+  json parser raised `RecursionError` and stopped `GET /board.json`. That error now gives no rate too.
