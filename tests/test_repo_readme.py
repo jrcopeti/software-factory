@@ -14,13 +14,15 @@ MAX_PARAGRAPH = 6
 MAX_LINE = 100
 STARTS_PARAGRAPH = re.compile(r"^ {0,3}#{1,6}[ \t]|^\s*(?:[-*+]|\d+\.)[ \t]")
 HOLDS_LINK = ("](", "<img", "<a ")
+SECTION = re.compile(r"^ {0,3}##[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
 
 
 def problems(text):
     """One line per shape problem in the README text."""
     found = []
     lines = without_fences(text).splitlines()
-    sections = [line[3:].strip() for line in lines if line.startswith("## ")]
+    heads = [(n, SECTION.match(line)[1]) for n, line in enumerate(lines) if SECTION.match(line)]
+    sections = [section for _, section in heads]
     if sections != SECTIONS:
         found.append(f"sections are {sections}, not {SECTIONS}")
     start, size = 0, 0
@@ -34,8 +36,10 @@ def problems(text):
             start, size = (number, 1) if size == 0 else (start, size + 1)
             if len(line) > MAX_LINE and not any(mark in line for mark in HOLDS_LINK):
                 found.append(f"line {number}: {len(line)} characters, more than {MAX_LINE}")
-    contents = re.search(r"^## Contents\n(.*?)(?=^## |\Z)", "\n".join(lines) + "\n", re.MULTILINE | re.DOTALL)
-    linked = set(re.findall(r"\]\(#([^)\s]+)\)", contents[1])) if contents else set()
+    ends = [n for n, _ in heads[1:]] + [len(lines)]
+    contents = "\n".join(line for (n, section), end in zip(heads, ends) if section == "Contents"
+                         for line in lines[n:end])
+    linked = set(re.findall(r"\]\(#([^)\s]+)\)", contents))
     for section in sections:
         anchor = next(iter(anchors(f"## {section}")))
         if section != "Contents" and anchor not in linked:
@@ -61,6 +65,13 @@ class RepoReadmeTest(unittest.TestCase):
         self.assertEqual(self.added(before), [])
         self.assertEqual(self.added(joined), [f"line {start}: paragraph of 7 lines, more than 6"])
 
+    def test_a_paragraph_of_six_lines_is_not_reported(self):
+        self.assertEqual(self.added(self.readme + "\none\ntwo\nthree\nfour\nfive\nsix\n"), [])
+
+    def test_a_table_ends_the_paragraph_above_it(self):
+        text = self.readme + "\none\ntwo\nthree\nfour\n| x | y |\n| - | - |\nfive\nsix\nseven\n"
+        self.assertEqual(self.added(text), [])
+
     def test_a_prose_line_of_101_characters_is_reported(self):
         text = self.readme + "\n" + "x" * 101 + "\n"
         line = len(self.readme.splitlines()) + 2
@@ -82,6 +93,15 @@ class RepoReadmeTest(unittest.TestCase):
                 .replace("\n## The brain\n", "\n## Guardrails\n", 1).replace("\n## @@\n", "\n## The brain\n", 1))
         self.assertTrue(any(p.startswith("sections are ") for p in problems(text)))
 
+    def test_an_extra_indented_heading_is_reported(self):
+        for heading in (" ## Extra", "   ## Extra", "##\tExtra"):
+            text = self.readme.replace("\n## More\n", f"\n{heading}\n\nText.\n\n## More\n", 1)
+            self.assertIn("Contents has no link to #extra", self.added(text), heading)
+            self.assertTrue(any(p.startswith("sections are ") for p in self.added(text)), heading)
+
+    def test_an_indented_real_heading_is_not_reported(self):
+        self.assertEqual(self.added(self.readme.replace("\n## Guardrails\n", "\n ## Guardrails\n", 1)), [])
+
     def test_a_long_table_row_is_not_reported(self):
         text = self.readme + "\n| Command | What it does |\n| --- | --- |\n| `x` | " + "y" * 120 + " |\n"
         self.assertEqual(self.added(text), [])
@@ -93,6 +113,11 @@ class RepoReadmeTest(unittest.TestCase):
     def test_a_long_line_with_a_link_is_not_reported(self):
         text = self.readme + "\nSee [the guide](https://example.com/" + "y" * 120 + ").\n"
         self.assertEqual(self.added(text), [])
+
+    def test_a_long_line_with_an_html_image_or_link_is_not_reported(self):
+        for line in ('<img src="docs/assets/x.png" alt="' + "y" * 120 + '">',
+                     '<a href="docs/agents.md">' + "y" * 120 + "</a>"):
+            self.assertEqual(self.added(self.readme + "\n" + line + "\n"), [], line)
 
 
 if __name__ == "__main__":
