@@ -39,10 +39,10 @@ PR_CHIPS = {
 # number sits on.
 CALLOUTS = {
     "board": [
-        ("the Build column's header", "#board > section:nth-child(3) .col-head h2", "left"),
+        ("the Build column's header", "#board > section:nth-child(3) .col-head .count", "left"),
         ("the running card of 168", '[data-job="168-DSB-14a-card-links-one"] .card-top', "left"),
         ("the round chips on 162's card", '[data-job="162-IMP-2-warn-when-the"] .rounds', "left"),
-        ("the MERGE IT flag on 172", '[data-job="172-PBP-3a-guide-names-every"] .flag', "right"),
+        ("the MERGE IT flag on 172", '[data-job="172-PBP-3a-guide-names-every"] .flag', "left"),
         ("the Mergeable PR chip on 172", '[data-job="172-PBP-3a-guide-names-every"] .pr-status', "right"),
         ("the cost and tokens on 172", '[data-job="172-PBP-3a-guide-names-every"] .meta', "left"),
         ("the top bar's totals", "#totals", "left"),
@@ -59,11 +59,10 @@ CALLOUTS = {
 SUMMARY_JOB = "159-DSB-11-archive-and-unarchive"
 DRAWER_JOB = "159-DSB-11-archive-and-unarchive"
 CLOSE_UP_JOB = "170-PBP-2-dashboard-guide"
-SESSION = "screens-capture"
 
-# Draws a circled number beside each [number, selector, side] target, 22 screen pixels across at any page scale.
+# Draws a circled number beside each [number, selector, side] target, 18 screen pixels across at any page scale.
 DRAW = """(() => {
-  const size = 22 / devicePixelRatio
+  const size = 18 / devicePixelRatio
   for (const [n, sel, side] of %s) {
     const el = document.querySelector(sel)
     if (!el) throw new Error('no element for callout ' + n + ': ' + sel)
@@ -167,11 +166,14 @@ def build_root(tmp):
 
 
 class Browser:
+    """One agent-browser session of this run's own, named for its process, so two runs never share one."""
+
     def __init__(self, env):
         self.env = env
+        self.session = f"screens-capture-{os.getpid()}"
 
     def run(self, *args):
-        res = subprocess.run(["agent-browser", "--session", SESSION, *args], env=self.env,
+        res = subprocess.run(["agent-browser", "--session", self.session, *args], env=self.env,
                              capture_output=True, text=True, timeout=120)
         if res.returncode != 0:
             raise SystemExit(f"agent-browser {' '.join(args[:2])} failed: {res.stdout}{res.stderr}")
@@ -223,7 +225,8 @@ def check_summary(env, tmp):
         raise SystemExit("run.html lacks these lines of job summary:\n" + "\n".join(missing))
 
 
-def capture(tmp, browser, env):
+def capture(tmp, browser, env, out):
+    """Draw the five shots into out."""
     ids = sorted(p.name for p in JOBS.iterdir() if p.is_dir())
     check_summary(env, tmp)
     server = subprocess.Popen([sys.executable, str(tmp / "factory" / "bin" / "dashboard"), str(tmp)],
@@ -240,15 +243,15 @@ def capture(tmp, browser, env):
         for job_id, text in sorted(browser.eval(ELAPSED)):
             print(job_id, text)
         browser.fit_board()
-        browser.shot(HERE / "dashboard.png", "--full")
+        browser.shot(out / "dashboard.png", "--full")
         browser.eval(callouts("board"))
-        browser.shot(HERE / "board.png", "--full")
+        browser.shot(out / "board.png", "--full")
         browser.eval(UNDRAW)
 
         browser.viewport(WIDTH, 900)
         height = browser.eval(CLOSE_UP % (CLOSE_UP_JOB, WIDTH))
         browser.viewport(WIDTH, height)
-        browser.shot(HERE / "needs-human.png")
+        browser.shot(out / "needs-human.png")
         browser.viewport(WIDTH, 900)
 
         browser.board(url, "light", ids)
@@ -260,21 +263,24 @@ def capture(tmp, browser, env):
         browser.viewport(WIDTH, max(900, browser.eval(FILES_HEIGHT) + 40))
         browser.wait(DRAWER_READY, lambda d: not d["moving"], "the drawer to settle")
         browser.eval(callouts("drawer"))
-        browser.shot(HERE / "drawer.png")
+        browser.shot(out / "drawer.png")
 
         browser.viewport(WIDTH, 900)
         browser.run("open", url.replace("dashboard.html", "run.html"))
-        browser.shot(HERE / "run.png", "--full")
+        browser.shot(out / "run.png", "--full")
     finally:
         server.terminate()
         server.wait()
         server.stdout.close()
 
 
-def strip_metadata():
-    for name in ("board", "drawer", "needs-human", "dashboard", "run"):
+SHOTS = ("board", "drawer", "needs-human", "dashboard", "run")
+
+
+def strip_metadata(out):
+    for name in SHOTS:
         subprocess.run(["exiftool", "-all=", "-tagsfromfile", "@", "-icc_profile", "-overwrite_original",
-                        str(HERE / f"{name}.png")], capture_output=True, check=True)
+                        str(out / f"{name}.png")], capture_output=True, check=True)
 
 
 def main():
@@ -288,12 +294,17 @@ def main():
                "SCREENS_PR_STATES": str(tmp / "pr-states.json"), "CLAUDE_CONFIG_DIR": str(tmp / "claude"),
                "TZ": "UTC"}
         browser = Browser(env)
+        out = tmp / "shots"
+        out.mkdir()
         try:
-            capture(tmp, browser, env)
+            capture(tmp, browser, env, out)
         finally:
-            subprocess.run(["agent-browser", "--session", SESSION, "close"], env=env, capture_output=True,
-                           timeout=60)
-    strip_metadata()
+            subprocess.run(["agent-browser", "--session", browser.session, "close"], env=env,
+                           capture_output=True, timeout=60)
+        strip_metadata(out)
+        # Only a run that drew every shot replaces the committed ones, so a failed run leaves them as they were.
+        for name in SHOTS:
+            shutil.copy2(out / f"{name}.png", HERE / f"{name}.png")
 
 
 if __name__ == "__main__":
