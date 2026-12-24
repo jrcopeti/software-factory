@@ -17,8 +17,10 @@ HOME = re.compile(r"/(?:Users|home)/")
 NUMBERED = re.compile(r"(?:round|decision)-([0-9]+)(?:\.md)?")
 # A heading as criterion 4's `grep '^## Brain context'` finds it, whatever follows on the line.
 BRAIN_CONTEXT = re.compile(r"^## Brain context", re.M)
-# A brain file named by its path: taste.md, or a .md file in one of the brain's folders.
-BRAIN_FILE = re.compile(r"\b(?:taste\.md|(?:guidelines|notes|decisions|sources|projects|intents)/[\w.-]+\.md)")
+# The brain's folders of notes. Its skills/ is left out: this repo's own .claude/skills/<name>/SKILL.md paths match it.
+BRAIN_FOLDERS = ("archive", "decisions", "guidelines", "inbox", "intents", "notes", "projects", "sources")
+# A brain file named by its path: taste.md, or a .md file anywhere under one of BRAIN_FOLDERS.
+BRAIN_FILE = re.compile(r"\b(?:taste\.md|(?:%s)/(?:[\w.-]+/)*[\w.-]+\.md)" % "|".join(BRAIN_FOLDERS))
 
 
 def load_capture():
@@ -42,7 +44,7 @@ def job_problems(folder, capture):
         text = path.read_text(errors="replace") if path.is_file() else ""
         if HOME.search(text):
             problems.append(f"{name}: {rel} holds a home path")
-        if path.name == "spec.md" and BRAIN_CONTEXT.search(text):
+        if BRAIN_CONTEXT.search(text):
             problems.append(f"{name}: {rel} has a Brain context section")
         if m := BRAIN_FILE.search(text):
             problems.append(f"{name}: {rel} names the brain file {m.group(0)}")
@@ -124,6 +126,15 @@ class DemoJobsTest(unittest.TestCase):
         self.append("155-MUT-7a-remove-a-reviewer/round-1/review-code.md", "\nSee /" + "home/demo/x.\n")
         self.assertEqual(self.check(), ["155-MUT-7a-remove-a-reviewer: round-1/review-code.md holds a home path"])
 
+    def test_a_home_path_in_job_json(self):
+        self.edit_job("170-PBP-2-dashboard-guide", note="/" + "Users/demo/x")
+        self.assertEqual(self.check(), ["170-PBP-2-dashboard-guide: job.json holds a home path"])
+
+    def test_a_home_path_in_events(self):
+        line = json.dumps({"kind": "note", "out": "/" + "home/demo/x"})
+        self.append("162-IMP-2-warn-when-the/events.jsonl", line + "\n")
+        self.assertEqual(self.check(), ["162-IMP-2-warn-when-the: events.jsonl holds a home path"])
+
     def test_a_brain_context_section(self):
         self.append("160-DSB-13-light-mode/spec.md", "\n## Brain context\n- a line\n")
         self.assertEqual(self.check(), ["160-DSB-13-light-mode: spec.md has a Brain context section"])
@@ -132,10 +143,22 @@ class DemoJobsTest(unittest.TestCase):
         self.append("160-DSB-13-light-mode/spec.md", "\n## Brain context \r\n- a line\n")
         self.assertEqual(self.check(), ["160-DSB-13-light-mode: spec.md has a Brain context section"])
 
-    def test_a_brain_file_named(self):
-        self.append("155-MUT-7a-remove-a-reviewer/build.md", "\nSee notes/some-private-note.md.\n")
+    def test_a_brain_context_section_in_another_report(self):
+        self.append("155-MUT-7a-remove-a-reviewer/build.md", "\n## Brain context\n- a line\n")
+        self.assertEqual(self.check(), ["155-MUT-7a-remove-a-reviewer: build.md has a Brain context section"])
+
+    def test_a_brain_file_named_in_each_brain_folder(self):
+        for folder in ("archive", "decisions", "guidelines", "inbox", "intents", "notes", "projects", "sources"):
+            with self.subTest(folder=folder):
+                self.setUp()
+                self.append("155-MUT-7a-remove-a-reviewer/build.md", f"\nSee {folder}/a-private-note.md.\n")
+                self.assertEqual(self.check(), ["155-MUT-7a-remove-a-reviewer: build.md names the brain file "
+                                                f"{folder}/a-private-note.md"])
+
+    def test_a_brain_file_in_a_nested_folder(self):
+        self.append("155-MUT-7a-remove-a-reviewer/build.md", "\nSee notes/sub/a-private-note.md.\n")
         self.assertEqual(self.check(), ["155-MUT-7a-remove-a-reviewer: build.md names the brain file "
-                                        "notes/some-private-note.md"])
+                                        "notes/sub/a-private-note.md"])
 
     def test_taste_named(self):
         self.append("161-DSB-14-the-redesign/spec.md", "\nAs taste.md says.\n")

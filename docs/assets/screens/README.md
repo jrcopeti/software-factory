@@ -41,10 +41,12 @@ Every copy went through these steps:
 4. Every home path becomes `~`.
 5. No file names a brain note or quotes brain text.
 
-`tests/test_repo_screens.py` fails when a demo job breaks one of steps 1 to 4, names a brain file by
-its path (`taste.md`, or a `.md` file in `notes/`, `guidelines/` or another brain folder), or holds a
-file that is not `job.json`, `events.jsonl` or a `.md` report. No test can tell quoted brain text, so
-that half of step 5 is checked by reading.
+`tests/test_repo_screens.py` fails when a demo job breaks one of steps 1 to 4 (a `## Brain context`
+heading in any file counts), names a brain file by its path (`taste.md`, or a `.md` file under
+`archive/`, `decisions/`, `guidelines/`, `inbox/`, `intents/`, `notes/`, `projects/` or `sources/`),
+or holds a file that is not `job.json`, `events.jsonl` or a `.md` report. The brain's `skills/` is
+left out, because this repo's own `.claude/skills/` paths would match it. No test can tell quoted
+brain text, so that half of step 5 is checked by reading.
 
 ## Drawing the pictures again
 
