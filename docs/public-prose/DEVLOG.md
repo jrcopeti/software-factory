@@ -85,3 +85,24 @@ short paragraph and a link.
   inside HTML comments. It now checks the first and skips the second.
 - `INSTALL.md` said item 16 of `templates/README.md` covers the brain keys, but it is item 17. Fixed in this
   PR at the owner's request, outside the job: it now names the `brain` item, so a new item can't make it stale.
+
+## 2026-12-24: PBP-2, the dashboard guide
+
+The dashboard and archive paragraphs leave the root README for a new guide, `docs/dashboard.md`, with
+six sections: Starting it, The board, The drawer, Problems, The archive, Themes and font. The README
+keeps the `factory/bin/dashboard` block and one short paragraph with a link. The contributor hooks
+paragraph goes too, since `AGENTS.md` covers the hook setup.
+
+- `tests/test_config_literals.py` scans `docs/dashboard.md`, so the guide names config keys and
+  never copies their values.
+- The builder checked each README fact against `factory/lib/board.py`, `factory/lib/dashboard_server.py`,
+  `factory/dashboard/*.js`, `factory/bin/job` and `factory/lib/commands.py`. No fact was dropped.
+- Two corrections went to the prose-writer: the Build column also holds jobs in `gate`, and the
+  dashboard's port comes from a hash of the main worktree's path, not from the `ports` key.
+- New facts passed with `brief-add`: the stages each column holds and its who line, the repo name in
+  the top bar, when each link in the link row shows, the card's risk, run time, brain line, badge and
+  round rows and owner hint, how the drawer opens and closes and what its header holds, the status
+  line's problem text, the clamp on `dashboard.pr_state_cache_seconds`, the archive commands'
+  refusals, the server's Origin check, when the currency button shows, and the theme on a Back restore.
+- `AGENTS.md` names `core.hooksPath` but not the `gitleaks` and `exiftool` installs the README
+  paragraph had. A later change could add them.
