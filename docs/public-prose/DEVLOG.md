@@ -234,5 +234,5 @@ from this repo's own job folders, by `docs/assets/screens/capture.py`.
   longer close each other's browser, and it draws every shot in its temp folder before it replaces
   the committed ones. Callouts 1, 4 and 5 on the board moved or shrank so they cover nothing. The
   test now finds a `## Brain context` heading with more on its line, a brain file named by its path,
-  a `/home/` path, a round that differs from the last move, and a rejected job's start. The
+  a Linux home path, a round that differs from the last move, and a rejected job's start. The
   dashboard plan's retake notes point at `capture.py` now that `docs/assets/dashboard.png` is gone.
