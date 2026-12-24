@@ -1,0 +1,7 @@
+# Example
+
+```
+## Not a heading
+  ```
+
+## After the fence

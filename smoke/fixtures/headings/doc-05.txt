@@ -1,0 +1,5 @@
+# Trailing
+
+## Spaced out  
+
+The heading above ends in two spaces.
