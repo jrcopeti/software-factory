@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>/factory run</title>
+<!-- One run of this repo, laid out from the demo job 159's events.jsonl and job summary. Times are UTC. -->
+<style>
+  body { margin: 0; background: #1b1b1f; color: #d8d8dc; font: 15px/1.55 ui-monospace, Menlo, Consolas, monospace; }
+  .term { margin: 32px; border: 1px solid #3a3a42; border-radius: 10px; overflow: hidden; background: #111114; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #26262c; color: #9a9aa3; }
+  .bar i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .bar i:nth-child(1) { background: #ff5f57; } .bar i:nth-child(2) { background: #febc2e; }
+  .bar i:nth-child(3) { background: #28c840; }
+  .bar span { margin-left: 12px; }
+  .body { padding: 18px 24px 24px; }
+  .prompt { border: 1px solid #4a4a55; border-radius: 6px; padding: 6px 12px; margin-bottom: 18px; color: #fff; }
+  .prompt b { color: #d97757; }
+  p { margin: 0; white-space: pre; }
+  .step { margin-top: 12px; }
+  .dot { color: #4ec97b; }
+  .agent { color: #d97757; }
+  .tool { color: #fff; font-weight: 600; }
+  .out { color: #9a9aa3; }
+  .t { color: #6f6f78; }
+  .pass { color: #4ec97b; } .changes { color: #e5b450; }
+  pre { margin: 6px 0 0; color: #d8d8dc; font: inherit; }
+  .muted { color: #9a9aa3; }
+</style>
+</head>
+<body>
+<div class="term">
+<div class="bar"><i></i><i></i><i></i><span>software-factory · claude</span></div>
+<div class="body">
+<div class="prompt"><b>&gt;</b> /factory run</div>
+
+<p class="step"><span class="dot">⏺</span> <span class="tool">Bash</span>(factory/bin/job queue)</p>
+<p class="out">  ⎿  new     434  -  -  DSB-11-Archive and unarchive on the page</p>
+<p class="step"><span class="dot">⏺</span> <span class="tool">Bash</span>(factory/bin/job create 434)</p>
+<p class="out">  ⎿  159-DSB-11-archive-and-unarchive                                        <span class="t">20:51:29</span></p>
+
+<p class="step"><span class="dot">⏺</span> <span class="agent">intake</span>(Intake 159-DSB-11-archive-and-unarchive)</p>
+<p class="out">  ⎿  DECISION: ACCEPT · risk medium · surfaces ui, security      <span class="t">20:52:42 → spec</span></p>
+<p class="step"><span class="dot">⏺</span> <span class="agent">spec-writer</span>(Spec 159-DSB-11-archive-and-unarchive)</p>
+<p class="out">  ⎿  # Archive and unarchive on the dashboard page               <span class="t">20:56:14 → build, round 1</span></p>
+
+<p class="step"><span class="muted">── Round 1 ─────────────────────────────────────────────────────────────────</span></p>
+<p class="step"><span class="dot">⏺</span> <span class="agent">builder</span>(Build 159-DSB-11-archive-and-unarchive, round 1)</p>
+<p class="out">  ⎿  STATUS: READY                                               <span class="t">21:05:20 → prose</span></p>
+<p class="step"><span class="dot">⏺</span> <span class="agent">prose-writer</span>(Prose 159-DSB-11-archive-and-unarchive, round 1)</p>
+<p class="out">  ⎿  STATUS: READY · draft PR #482                               <span class="t">21:06:03 → gate</span></p>
+<p class="step"><span class="dot">⏺</span> <span class="tool">Bash</span>(factory/bin/gate 159-DSB-11-archive-and-unarchive)</p>
+<p class="out">  ⎿  GATE: PASS · checks.sh exit 0                               <span class="t">21:09:17 → review</span></p>
+<p class="step"><span class="dot">⏺</span> 7 reviewers (code, spec, adversarial, mutant, security, ux, ui)</p>
+<p class="out">  ⎿  code <span class="pass">PASS</span> · spec <span class="pass">PASS</span> · adversarial <span class="changes">CHANGES</span> · mutant <span class="changes">CHANGES</span> · security <span class="pass">PASS</span> · ux <span class="pass">PASS</span> · ui <span class="changes">CHANGES</span></p>
+<p class="out">                                                                 <span class="t">21:21:54 → build, round 2</span></p>
+
+<p class="step"><span class="muted">── Round 2 ─────────────────────────────────────────────────────────────────</span></p>
+<p class="step"><span class="dot">⏺</span> <span class="agent">builder</span>(Build 159-DSB-11-archive-and-unarchive, round 2)</p>
+<p class="out">  ⎿  STATUS: READY                                               <span class="t">21:28:44 → prose</span></p>
+<p class="step"><span class="dot">⏺</span> <span class="agent">prose-writer</span>(Prose 159-DSB-11-archive-and-unarchive, round 2)</p>
+<p class="out">  ⎿  STATUS: READY                                               <span class="t">21:29:23 → gate</span></p>
+<p class="step"><span class="dot">⏺</span> <span class="tool">Bash</span>(factory/bin/gate 159-DSB-11-archive-and-unarchive)</p>
+<p class="out">  ⎿  GATE: PASS · checks.sh exit 0                               <span class="t">21:32:23 → review</span></p>
+<p class="step"><span class="dot">⏺</span> 7 reviewers (code, spec, adversarial, mutant, security, ux, ui)</p>
+<p class="out">  ⎿  code <span class="pass">PASS</span> · spec <span class="pass">PASS</span> · adversarial <span class="pass">PASS</span> · mutant <span class="changes">CHANGES</span> · security <span class="pass">PASS</span> · ux <span class="pass">PASS</span> · ui <span class="pass">PASS</span></p>
+<p class="out">                                                                 <span class="t">21:51:46 → build, round 3</span></p>
+
+<p class="step"><span class="muted">── Round 3 ─────────────────────────────────────────────────────────────────</span></p>
+<p class="step"><span class="dot">⏺</span> <span class="agent">builder</span>(Build 159-DSB-11-archive-and-unarchive, round 3)</p>
+<p class="out">  ⎿  STATUS: READY                                               <span class="t">21:57:32 → gate</span></p>
+<p class="step"><span class="dot">⏺</span> <span class="tool">Bash</span>(factory/bin/gate 159-DSB-11-archive-and-unarchive)</p>
+<p class="out">  ⎿  GATE: PASS · checks.sh exit 0                               <span class="t">22:01:06 → review</span></p>
+<p class="step"><span class="dot">⏺</span> 7 reviewers (code, spec, adversarial, mutant, security, ux, ui)</p>
+<p class="out">  ⎿  code <span class="pass">PASS</span> · spec <span class="pass">PASS</span> · adversarial <span class="pass">PASS</span> · mutant <span class="pass">PASS</span> · security <span class="pass">PASS</span> · ux <span class="pass">PASS</span> · ui <span class="pass">PASS</span></p>
+<p class="out">                                                                 <span class="t">22:12:31 → approve</span></p>
+<p class="step"><span class="dot">⏺</span> <span class="agent">approver</span>(Approve 159-DSB-11-archive-and-unarchive, round 3)</p>
+<p class="out">  ⎿  APPROVE · PR #482 marked ready                              <span class="t">22:14:21 → approved</span></p>
+<p class="step"><span class="dot">⏺</span> <span class="agent">pr-body</span>(PR #482)</p>
+<p class="out">  ⎿  pr-body.md written · Closes #434</p>
+<p class="step"><span class="dot">⏺</span> <span class="tool">Bash</span>(factory/bin/job merge 434)</p>
+<p class="out">  ⎿  checks green · PR #482 merged by the factory                <span class="t">22:18:45 → merged</span></p>
+
+<p class="step"><span class="dot">⏺</span> <span class="tool">Bash</span>(factory/bin/job summary 159-DSB-11-archive-and-unarchive)</p>
+<pre class="out">job                               issue  stage   round  pr    merged_by  cost   time
+159-DSB-11-archive-and-unarchive  #434   merged  3      #482  factory    $0.00  1h27m
+total $0.00 (API-equivalent, factory agents only)</pre>
+<p class="step"><span class="dot">⏺</span> Run done. Merged by the factory: PR #482 (DSB-11). Nothing waits on the owner.</p>
+</div>
+</div>
+</body>
+</html>
