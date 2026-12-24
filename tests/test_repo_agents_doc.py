@@ -95,6 +95,15 @@ class AgentsDocTest(unittest.TestCase):
         page = full_page().replace("`models.add-step`", "")
         self.assertEqual({"model keys": ["models.add-step"]}, missing(page))
 
+    def test_each_model_key_in_the_config_is_reported_when_removed(self):
+        config = json.loads((ROOT / "factory" / "config.json").read_text())
+        keys = [f"models.{k}" for k in config["models"]]
+        keys += ["conflicts.model", "pr_tour.model", "pr_body.model", "recheck.model"]
+        for key in keys:
+            with self.subTest(key=key):
+                page = full_page().replace(f"`{key}`", "")
+                self.assertEqual({"model keys": [key]}, missing(page))
+
     def test_removed_job_archive_spans_report_archive(self):
         page = re.sub(r"`job archive(?: [^`]*)?`", "", full_page())
         self.assertEqual({"subcommands": ["archive"]}, missing(page))
