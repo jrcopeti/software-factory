@@ -151,3 +151,6 @@ The agents guide now names every model key in `factory/config.json`, and its tes
   all read from the config. Eleven keys today. A "model keys" kind in `missing()` reports each one the
   guide's code spans leave out.
 - A new case removes `models.add-step` from a full page and expects exactly that key reported.
+- The mutant review found that the reader could skip a `models.*` key or every `<section>.model` key
+  and the tests would stay green. A new case removes each key from a full page in turn, the seven
+  under `models` read from the config and the four section keys named, and expects that key reported.
