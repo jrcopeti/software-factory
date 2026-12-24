@@ -240,7 +240,7 @@ class BoardJsonTest(Env):
         status, ctype, body = get(serve(self), "/board.json?t=1")
         self.assertEqual((status, ctype), (200, "application/json"))
         self.assertEqual([j["id"] for j in body["jobs"]], sorted(p.name for p in FIXTURES.iterdir() if p.is_dir()))
-        self.assertEqual(len(body["jobs"]), 11)
+        self.assertEqual(len(body["jobs"]), 12)
         self.assertEqual(body["problems"], [])
 
     def test_head_gets_the_json_headers_and_no_body(self):
