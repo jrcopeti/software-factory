@@ -201,6 +201,9 @@ class ConfigLiteralsTest(unittest.TestCase):
         hits = scan(skill + "\nintake (opus)\n", self.config)
         self.assertIn("opus", [h[1] for h in hits if h[2] == "intake (opus)"])
 
+    def test_the_dashboard_guide_is_scanned(self):
+        self.assertIn(ROOT / "docs" / "dashboard.md", files())
+
     def test_frontmatter_is_skipped(self):
         text = "---\nmodel: opus\n---\nbody\n"
         self.assertEqual([], scan(text, self.config))
