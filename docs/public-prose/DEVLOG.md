@@ -123,3 +123,5 @@ wrote it from the spec's brief and the builder's facts.
 - The builder found that `job merge` also merges the base first and can exit with a SMALL-CONFLICT line
   for the conflict-resolver, which its usage line doesn't say, and that the orchestrator runs
   `job summary` at the end of a run as well as the owner. Both went to the prose-writer.
+- The mutant review found that nothing proved a missing skill or job-folder file is reported, only a
+  missing agent or `job archive`. Two cases now remove the `factory` skill and `spec.md` from a full page.
