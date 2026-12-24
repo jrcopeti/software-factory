@@ -798,3 +798,13 @@ The board, the cards, the chips, the drawer and the archive take the look of `DE
   a project that updates sees no change. `templates/config.json` ships `0.92`.
 - **The toggle** sits beside the theme toggle, is remembered by the browser and is euro until the
   owner chooses. `job.json` and the reports stay in dollars.
+- **Drawer times, added on the owner's review of the plan PR:** Started and Ended read
+  `DD/MM/YYYY HH:MM:SS` on a 24-hour clock, in local time, whatever the browser's locale. The
+  archive card's `ended` date was not asked for and stays as it is.
+- **Review of the row:** the fixture board gets a tour file and a rate, so the reviewers see the
+  tour link and the toggle. The tour path is built only from a `pr` that is a positive int, in any
+  stage. The mockup stays step 12's record. A working chip and a `bad` chip differ by colour and
+  tooltip under reduced motion, as the builder badge already does.
+- **Second review of the row:** the test harness copies the real config, so it now drops the rate
+  key and each currency test writes its own. The drawer-times check names its two times in the test
+  machine's timezone and forbids `toLocale` in `drawer.js`, so it passes on any machine.
