@@ -155,6 +155,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The root README links each `install.sh` command to the `INSTALL.md` step that holds it, and the README shape
+  test checks exact problems for a renamed or moved section
+  ([#526](https://github.com/jrcopeti/software-factory/pull/526)).
 - The agents guide, `docs/agents.md`, names every model key in `factory/config.json`, and its test fails when the
   guide leaves one out ([#519](https://github.com/jrcopeti/software-factory/issues/519)).
 - The root README is rewritten into sixteen short sections that link to the guides. A shape test fails on a
