@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import time
+from datetime import datetime
 
 from tests.git_env import clean_env
 from tests.harness import SOURCE, Env
@@ -133,9 +134,6 @@ class DashboardDrawerBrowserTest(Env):
         self.wait_for(SETTLED, lambda moving: not moving, "the drawer to stop sliding")  # a click mid-slide misses
         return shown
 
-    def local_time(self, value):
-        return self.page(f"JSON.stringify(new Date({json.dumps(value)}).toLocaleString())")
-
     def test_a_closed_files_dot_follows_its_first_line(self):
         self.write_job("097-dot", stage="review", round=1)
         review = self.job_dir("097-dot") / "round-1" / "review-code.md"
@@ -152,17 +150,38 @@ class DashboardDrawerBrowserTest(Env):
         self.assertNotIn("error", shown["status"].split(), shown["statusText"])
         self.assertEqual(shown["on"], ["spec.md"])
 
-    def test_the_header_shows_the_start_and_once_ended_the_end_time(self):
-        merged = json.loads((FIXTURES / "010-merged" / "job.json").read_text())
-        live = json.loads((FIXTURES / "001-intake" / "job.json").read_text())
+    def test_the_header_shows_the_start_and_once_ended_the_end_time_as_dd_mm_yyyy_hh_mm_ss(self):
+        # ISO strings with this machine's own UTC offset, so the local times read the same in any timezone.
+        started = datetime(2026, 12, 24, 15, 4, 5).astimezone().isoformat()
+        ended = datetime(2026, 12, 24, 16, 7, 8).astimezone().isoformat()
+        self.write_job("096-ended", stage="merged", started=started, ended=ended)
+        (self.job_dir("096-ended") / "issue.md").write_text("# Ended\n")
+        self.write_job("097-running", stage="build", started=started)
+        (self.job_dir("097-running") / "issue.md").write_text("# Running\n")
         self.open_board()
-        started, ended = self.local_time(merged["started"]), self.local_time(merged["ended"])
-        shown = self.open_drawer("010-merged", lambda d: d["times"].startswith("Started"))
-        self.assertEqual(shown["times"], f"Started {started} · Ended {ended}")
+        both = "Started 24/12/2026 15:04:05 · Ended 24/12/2026 16:07:08"
+        shown = self.open_drawer("096-ended", lambda d: d["times"] == both)
+        self.assertNotRegex(shown["times"], "AM|PM")
         self.browse("press", "Escape")
-        shown = self.open_drawer("001-intake", lambda d: d["times"] != f"Started {started} · Ended {ended}")
-        self.assertEqual(shown["times"], f"Started {self.local_time(live['started'])}")
-        self.assertNotIn("Ended", shown["times"])
+        shown = self.open_drawer("097-running", lambda d: d["times"] != both)
+        self.assertEqual(shown["times"], "Started 24/12/2026 15:04:05")
+
+    def test_the_drawer_links_read_issue_pr_pr_tour_then_the_status_chip(self):
+        self.write_job("098-links", stage="review", pr=12, pr_url="https://example.invalid/pull/12")
+        (self.job_dir("098-links") / "issue.md").write_text("# Links\n")
+        (self.job_dir("098-links") / "pr-tour").mkdir()
+        (self.job_dir("098-links") / "pr-tour" / "tour-12.html").write_text("<p>tour</p>\n")
+        self.fixtures["prs"]["12"] = {"state": "OPEN", "mergeable": "MERGEABLE", "isDraft": False}
+        self.save_fixtures()
+        self.open_board()
+        self.open_drawer("098-links")
+        links = ("JSON.stringify([...document.getElementById('d-links').children]"
+                 ".map(e => [e.tagName, e.textContent, e.getAttribute('href')]))")
+        shown = self.wait_for(links, lambda l: len(l) == 4, "the drawer's link row")
+        self.assertEqual(shown, [["A", "Issue #1", "https://example.invalid/issues/1"],
+                                 ["A", "PR #12", "https://example.invalid/pull/12"],
+                                 ["A", "PR Tour", "jobs/098-links/pr-tour/tour-12.html"],
+                                 ["SPAN", "Mergeable", None]])
 
     def test_the_banner_takes_its_tone_from_the_server(self):
         self.open_board()

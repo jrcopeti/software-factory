@@ -5,9 +5,20 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
 let lastRender = ''
+// The euros per dollar from the latest board.json, or null when it has none.
+let rate = null
+// The currency the owner chose, 'eur' or 'usd'. main.js sets it from storage and the toggle.
+export let currency = 'eur'
+export const setCurrency = (c) => { currency = c }
+export const hasRate = () => rate !== null
 
-function chip(label, v, waiting, title, extra = '') {
-  const cls = ['PASS', 'CHANGES', 'FAIL'].includes(v) ? v : v === 'pending' ? (waiting ? 'wait' : '') : 'bad'
+// A dollar amount in the currency on screen: euro when there is a rate and it is chosen, else dollars.
+export function money(usd) {
+  return rate !== null && currency === 'eur' ? `€${(Number(usd) * rate).toFixed(2)}` : `$${Number(usd).toFixed(2)}`
+}
+
+function chip(label, v, working, title, extra = '') {
+  const cls = ['PASS', 'CHANGES', 'FAIL'].includes(v) ? v : v === 'pending' ? (working ? 'stage-run' : '') : 'bad'
   return `<span class="chip ${extra} ${cls}" title="${esc(title)}: ${esc(v)}">${esc(label)}</span>`
 }
 
@@ -32,8 +43,9 @@ export const link = (url, text) =>
   url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${text}</a>` : `<span>${text}</span>`
 
 export function links(job) {
-  const out = [link(job.issue_url, `issue #${esc(job.issue)}`)]
+  const out = [link(job.issue_url, `Issue #${esc(job.issue)}`)]
   if (job.pr) out.push(link(job.pr_url, `PR #${esc(job.pr)}`))
+  if (job.tour) out.push(link(job.tour, 'PR Tour'))
   out.push(prStatusChip(job))
   return out.join('')
 }
@@ -66,11 +78,11 @@ function resolverRow(res) {
 
 const FLAG_TONE = { approved: 'approved', 'needs-info': 'info', rejected: 'wait' }
 
-// A token count as one short figure: 870 tok, 12.3k tok, 1.2M tok.
+// A token count as one short figure: 870, 12.3k, 1.2M.
 function tok(n) {
-  if (n < 1000) return `${n} tok`
-  if (n < 999950) return `${(n / 1000).toFixed(1)}k tok`
-  return `${(n / 1e6).toFixed(1)}M tok`
+  if (n < 1000) return `${n}`
+  if (n < 999950) return `${(n / 1000).toFixed(1)}k`
+  return `${(n / 1e6).toFixed(1)}M`
 }
 
 // The card's token figure, with the four counts in its tooltip, or '' for a job with no tokens.
@@ -101,7 +113,7 @@ function card(job, archive) {
     : `<span class="flag${FLAG_TONE[job.stage] ? ` ${FLAG_TONE[job.stage]}` : ''}">${esc(job.flag)}</span>`
   const meta = [
     job.risk ? `<span class="risk-${esc(job.risk)}">${esc(job.risk)}</span>` : '',
-    `<span>$${Number(job.cost).toFixed(2)}</span>`,
+    `<span>${money(job.cost)}</span>`,
     tokenSpan(job.tokens),
     `<span>${elapsed(job)}</span>`,
     archive && job.ended ? `<span class="ended">ended ${esc(new Date(job.ended).toLocaleDateString())}</span>` : '',
@@ -131,6 +143,7 @@ function card(job, archive) {
 // Draws the board's columns, or in the archive one Archived section, with cards, banner and totals;
 // each column's ids come newest first.
 export function render(board, archive) {
+  rate = typeof board.eur_per_usd === 'number' ? board.eur_per_usd : null
   const byId = new Map(board.jobs.map((j) => [j.id, j]))
   const cards = (c) => c.jobs.map((id) => byId.get(id)).map((j) => card(j))
   const html = archive ? `
@@ -157,5 +170,5 @@ export function render(board, archive) {
   }
   const cost = board.jobs.reduce((sum, j) => sum + Number(j.cost), 0)
   const count = archive ? `${board.jobs.length} archived` : `${board.jobs.filter((j) => j.live).length} running`
-  $('totals').textContent = `${count} · $${cost.toFixed(2)} API-equivalent · ${tok(board.tokens)}`
+  $('totals').textContent = `${count} · ${money(cost)} API-equivalent · ${tok(board.tokens)} tokens`
 }

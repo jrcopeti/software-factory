@@ -516,6 +516,32 @@ class TempBoardTest(unittest.TestCase):
         self.assertEqual(len(result["problems"]), 1)
 
 
+    def test_a_done_job_with_a_tour_file_for_its_pr_gets_its_path(self):
+        self.done("001-merged", "2026-01-01T00:00:00Z", archived=False, pr=7,
+                  files={"pr-tour/tour-7.html": "<p>tour</p>"})
+        self.assertEqual(self.entry("001-merged")["tour"], "jobs/001-merged/pr-tour/tour-7.html")
+        self.assertEqual(job_files(self.jobs_dir, "001-merged")["card"]["tour"], "jobs/001-merged/pr-tour/tour-7.html")
+
+    def test_an_archived_job_with_a_tour_file_gets_its_path_in_the_archive_view(self):
+        self.done("001-old", "2026-01-01T00:00:00Z", pr=3, files={"pr-tour/tour-3.html": "<p>tour</p>"})
+        result = board(self.jobs_dir, archive=True)
+        self.assertEqual([j["tour"] for j in result["jobs"]], ["jobs/001-old/pr-tour/tour-3.html"])
+
+    def test_a_tour_file_for_another_pr_or_a_pr_that_is_not_a_positive_int_gets_none(self):
+        self.job("001-other", stage="review", pr=8, files={"pr-tour/tour-7.html": "<p>tour</p>"})
+        self.job("002-none", stage="review", pr=None)
+        for n, pr, name in ((3, True, "tour-True.html"), (4, "7", "tour-7.html"), (5, 7.0, "tour-7.0.html"),
+                            (6, 0, "tour-0.html"), (7, -3, "tour--3.html")):
+            self.job(f"00{n}-pr", stage="review", pr=pr,
+                     files={f"pr-tour/{name}": "<p>tour</p>", "pr-tour/tour-7.html": "<p>tour</p>",
+                            "pr-tour/tour-1.html": "<p>tour</p>"})
+        result = board(self.jobs_dir)
+        self.assertEqual(result["problems"], [])
+        self.assertEqual({j["id"]: j["tour"] for j in result["jobs"]},
+                         {"001-other": None, "002-none": None, "003-pr": None, "004-pr": None, "005-pr": None,
+                          "006-pr": None, "007-pr": None})
+
+
 class PrStatusTest(unittest.TestCase):
     """pr_status() and pr_numbers(), and the pr_status board() puts on each card."""
 

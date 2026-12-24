@@ -149,12 +149,14 @@
     border-radius: var(--radius-card); color: var(--human); font: var(--text-sm) var(--mono);
   }
 
-  /* Icon buttons: the theme toggle, the drawer's close button and a card's archive button */
+  /* Icon buttons: the currency and theme toggles, the drawer's close button and a card's archive button */
   .icon-btn {
     flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0;
     border: 1px solid var(--line); border-radius: var(--radius-pill); background: none; color: var(--muted);
     cursor: pointer;
   }
+  .icon-btn[hidden] { display: none; }
+  .currency-toggle { font: 500 var(--text-sm) var(--mono); }
   .icon-btn:hover { color: var(--text); border-color: var(--muted); background: var(--card-hover); }
   .icon-btn svg {
     width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4;
@@ -239,7 +241,7 @@
   .card-top .icon-btn { width: 28px; height: 28px; margin-left: auto; }
   .card-top .flag + .icon-btn { margin-left: 0; }
   .feature { margin: 0 0 7px; font-size: var(--text-md); font-weight: 500; line-height: 1.35; }
-  .links { display: flex; gap: 10px; align-items: center; font: var(--text-xs) var(--mono); }
+  .links { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font: var(--text-xs) var(--mono); }
   .links a { color: var(--active); text-decoration: none; }
   .links a:hover { text-decoration: underline; }
   .meta { display: flex; gap: 10px; margin-top: 9px; font: var(--text-xs) var(--mono); color: var(--muted); }
@@ -261,7 +263,6 @@
   .chip.gate { flex: 0 0 38px; }
   /* A resolver chip shows a report line of any length, so it alone shrinks and clips to its card. */
   .round.res .chip { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-transform: lowercase; }
-  .chip.wait { animation: breathe 1.6s ease-in-out infinite; }
   .chip.PASS, .chip.CHANGES, .chip.FAIL, .chip.merged, .chip.pr-status.bad {
     border: 1px solid transparent; background: color-mix(in srgb, currentColor var(--tint), var(--card));
   }
@@ -282,8 +283,7 @@
   }
 
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-  @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
-  @media (prefers-reduced-motion: reduce) { .pulse, .chip.wait, .chip.resolver-run, .chip.stage-run { animation: none; } .card { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .pulse, .chip.resolver-run, .chip.stage-run { animation: none; } .card { transition: none; } }
 
   /* Drawer */
   .scrim {
