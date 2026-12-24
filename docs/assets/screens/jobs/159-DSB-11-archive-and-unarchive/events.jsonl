@@ -1,0 +1,21 @@
+{"at": "2026-12-22T20:52:42.224400Z", "kind": "advance", "from": "intake", "to": "spec", "round": 0}
+{"at": "2026-12-22T20:56:14.131762Z", "kind": "advance", "from": "spec", "to": "build", "round": 1}
+{"at": "2026-12-22T21:05:20.741625Z", "kind": "advance", "from": "build", "to": "prose", "round": 1}
+{"at": "2026-12-22T21:06:03.213547Z", "kind": "advance", "from": "prose", "to": "gate", "round": 1}
+{"at": "2026-12-22T21:09:10.128648Z", "kind": "checks", "sha": "2bd435e7d8e1813c8e2c0b9c111248fa09878109", "exit": 0, "source": "gate"}
+{"at": "2026-12-22T21:09:17.009825Z", "kind": "advance", "from": "gate", "to": "review", "round": 1}
+{"at": "2026-12-22T21:21:54.251455Z", "kind": "advance", "from": "review", "to": "build", "round": 2}
+{"at": "2026-12-22T21:28:44.694260Z", "kind": "advance", "from": "build", "to": "prose", "round": 2}
+{"at": "2026-12-22T21:29:23.181386Z", "kind": "advance", "from": "prose", "to": "gate", "round": 2}
+{"at": "2026-12-22T21:32:17.788907Z", "kind": "checks", "sha": "43830bf44b0c956910a4297406b4760a35377eca", "exit": 0, "source": "gate"}
+{"at": "2026-12-22T21:32:23.709733Z", "kind": "advance", "from": "gate", "to": "review", "round": 2}
+{"at": "2026-12-22T21:51:46.971555Z", "kind": "advance", "from": "review", "to": "build", "round": 3}
+{"at": "2026-12-22T21:57:32.992215Z", "kind": "advance", "from": "build", "to": "gate", "round": 3}
+{"at": "2026-12-22T22:01:02.705308Z", "kind": "checks", "sha": "5fc8f0ab57c9312825d38d30234badcd9ded8ca2", "exit": 0, "source": "gate"}
+{"at": "2026-12-22T22:01:06.299227Z", "kind": "advance", "from": "gate", "to": "review", "round": 3}
+{"at": "2026-12-22T22:12:31.791447Z", "kind": "advance", "from": "review", "to": "approve", "round": 3}
+{"at": "2026-12-22T22:14:21.375244Z", "kind": "advance", "from": "approve", "to": "approved", "round": 3}
+{"at": "2026-12-22T22:18:29.840320Z", "kind": "checks", "sha": "7f0ae0cdb7b30e91d1a193bacb06ebb138b2bbaa", "exit": 0, "source": "gate"}
+{"at": "2026-12-22T22:18:45.408835Z", "kind": "advance", "from": "approved", "to": "merged", "round": 3}
+{"at": "2026-12-22T22:39:36Z", "kind": "archive"}
+{"at": "2026-12-22T22:39:42Z", "kind": "unarchive"}

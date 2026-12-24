@@ -1,0 +1,54 @@
+{
+  "id": "172-PBP-3a-guide-names-every",
+  "issue": 519,
+  "title": "PBP-3a-Guide names every model key",
+  "issue_url": "https://github.com/jrcopeti/software-factory/issues/519",
+  "pr": 520,
+  "pr_url": "https://github.com/jrcopeti/software-factory/pull/520",
+  "branch": "docs/issue-519-pbp-3a-guide-names-every",
+  "stage": "approved",
+  "round": 2,
+  "round_limit": 3,
+  "intake": {
+    "decision": "ACCEPT",
+    "rescoped": false,
+    "type": "docs",
+    "risk": "low",
+    "surfaces": []
+  },
+  "agents": {
+    "reviewers": {
+      "code": "sonnet",
+      "spec": "sonnet",
+      "adversarial": "sonnet",
+      "mutant": "sonnet"
+    }
+  },
+  "gate": "PASS",
+  "reviews": {
+    "code": "PASS",
+    "spec": "PASS",
+    "adversarial": "PASS",
+    "mutant": "PASS"
+  },
+  "cost_usd": 2.87,
+  "started": "2026-12-24T13:47:25Z",
+  "ended": null,
+  "tokens": {
+    "input": 206,
+    "output": 44907,
+    "cache_write": 503318,
+    "cache_read": 2469254
+  },
+  "owners": {
+    "prose": [
+      "docs/agents.md"
+    ],
+    "build": [
+      "tests/test_repo_agents_doc.py",
+      "CHANGELOG.md",
+      "docs/public-prose/PLAN.md",
+      "docs/public-prose/DEVLOG.md"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "114-PRW-18-smoke-runs",
+  "issue": 336,
+  "title": "PRW-18-Smoke runs",
+  "issue_url": "https://github.com/jrcopeti/software-factory/issues/336",
+  "pr": null,
+  "pr_url": null,
+  "branch": null,
+  "stage": "rejected",
+  "round": 0,
+  "round_limit": 3,
+  "intake": {
+    "decision": "REJECT",
+    "rescoped": false,
+    "type": "chore",
+    "risk": "low",
+    "surfaces": []
+  },
+  "agents": null,
+  "gate": null,
+  "reviews": {},
+  "cost_usd": 0.25,
+  "started": "2026-12-19T02:01:53Z",
+  "ended": "2026-12-19T02:02:34Z",
+  "former_ids": [
+    "114-18-smoke-runs"
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "id": "171-PBP-3-agents-and-skills",
+  "issue": 507,
+  "title": "PBP-3-Agents and skills guide",
+  "issue_url": "https://github.com/jrcopeti/software-factory/issues/507",
+  "pr": 517,
+  "pr_url": "https://github.com/jrcopeti/software-factory/pull/517",
+  "branch": "docs/issue-507-pbp-3-agents-and-skills",
+  "stage": "gate",
+  "round": 3,
+  "round_limit": 4,
+  "intake": {
+    "decision": "ACCEPT",
+    "rescoped": false,
+    "type": "docs",
+    "risk": "low",
+    "surfaces": []
+  },
+  "agents": {
+    "reviewers": {
+      "code": "sonnet",
+      "spec": "sonnet",
+      "adversarial": "sonnet",
+      "mutant": "sonnet"
+    }
+  },
+  "gate": null,
+  "reviews": {},
+  "cost_usd": 4.07,
+  "started": "2026-12-24T13:04:20Z",
+  "ended": null,
+  "tokens": {
+    "input": 276,
+    "output": 73721,
+    "cache_write": 587682,
+    "cache_read": 4324432
+  },
+  "owners": {
+    "prose": [
+      "docs/agents.md"
+    ],
+    "build": [
+      "tests/test_repo_agents_doc.py",
+      "tests/test_config_literals.py",
+      "tests/config_literals.allow",
+      "CHANGELOG.md",
+      "docs/public-prose/PLAN.md",
+      "docs/public-prose/DEVLOG.md"
+    ]
+  }
+}

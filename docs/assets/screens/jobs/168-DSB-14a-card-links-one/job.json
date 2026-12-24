@@ -1,0 +1,73 @@
+{
+  "id": "168-DSB-14a-card-links-one",
+  "issue": 502,
+  "title": "DSB-14a-Card links, one working pulse and a currency toggle",
+  "issue_url": "https://github.com/jrcopeti/software-factory/issues/502",
+  "pr": 503,
+  "pr_url": "https://github.com/jrcopeti/software-factory/pull/503",
+  "branch": "feat/issue-502-dsb-14a-card-links-one",
+  "stage": "build",
+  "round": 3,
+  "round_limit": 3,
+  "intake": {
+    "decision": "ACCEPT",
+    "rescoped": false,
+    "type": "feat",
+    "risk": "medium",
+    "surfaces": [
+      "ui"
+    ]
+  },
+  "agents": {
+    "reviewers": {
+      "code": "opus",
+      "spec": "opus",
+      "adversarial": "opus",
+      "mutant": "opus",
+      "ux": "opus",
+      "ui": "opus"
+    }
+  },
+  "gate": null,
+  "reviews": {},
+  "cost_usd": 19.83,
+  "started": "2026-12-24T01:04:17Z",
+  "ended": null,
+  "tokens": {
+    "input": 794,
+    "output": 222796,
+    "cache_write": 2113317,
+    "cache_read": 27030267
+  },
+  "owners": {
+    "prose": [
+      "README.md",
+      "templates/README.md"
+    ],
+    "build": [
+      "factory/dashboard/board.js",
+      "factory/dashboard/drawer.js",
+      "factory/dashboard/load.js",
+      "factory/dashboard/main.js",
+      "factory/dashboard/dashboard.css",
+      "factory/dashboard.html",
+      "factory/lib/board.py",
+      "factory/lib/dashboard_server.py",
+      "templates/config.json",
+      "factory/project.md",
+      "tests/fixtures/dashboard-jobs/010-merged/pr-tour/tour-10.html",
+      "tests/harness.py",
+      "tests/test_dashboard.py",
+      "tests/test_dashboard_board.py",
+      "tests/test_dashboard_server.py",
+      "tests/test_dashboard_browser.py",
+      "tests/test_dashboard_browser_board.py",
+      "tests/test_dashboard_browser_drawer.py",
+      "tests/test_dashboard_browser_archive.py",
+      "CHANGELOG.md",
+      "docs/dashboard/DESIGN.md",
+      "docs/dashboard/PLAN.md",
+      "docs/dashboard/DEVLOG.md"
+    ]
+  }
+}

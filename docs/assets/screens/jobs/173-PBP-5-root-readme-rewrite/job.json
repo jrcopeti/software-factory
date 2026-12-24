@@ -1,0 +1,42 @@
+{
+  "id": "173-PBP-5-root-readme-rewrite",
+  "issue": 509,
+  "title": "PBP-5-Root README rewrite",
+  "issue_url": "https://github.com/jrcopeti/software-factory/issues/509",
+  "pr": null,
+  "pr_url": null,
+  "branch": "docs/issue-509-pbp-5-root-readme-rewrite",
+  "stage": "spec",
+  "round": 0,
+  "round_limit": 3,
+  "intake": {
+    "decision": "ACCEPT",
+    "rescoped": false,
+    "type": "docs",
+    "risk": "medium",
+    "surfaces": [
+      "ui"
+    ]
+  },
+  "agents": {
+    "reviewers": {
+      "code": "opus",
+      "spec": "opus",
+      "adversarial": "opus",
+      "mutant": "opus",
+      "ux": "opus",
+      "ui": "opus"
+    }
+  },
+  "gate": null,
+  "reviews": {},
+  "cost_usd": 11.62,
+  "started": "2026-12-24T13:48:46Z",
+  "ended": null,
+  "tokens": {
+    "input": 586,
+    "output": 180566,
+    "cache_write": 1315014,
+    "cache_read": 9945668
+  }
+}

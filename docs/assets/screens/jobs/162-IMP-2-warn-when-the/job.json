@@ -1,0 +1,55 @@
+{
+  "id": "162-IMP-2-warn-when-the",
+  "issue": 479,
+  "title": "IMP-2-Warn when the checkout is behind the base",
+  "issue_url": "https://github.com/jrcopeti/software-factory/issues/479",
+  "pr": 488,
+  "pr_url": "https://github.com/jrcopeti/software-factory/pull/488",
+  "branch": "feat/issue-479-imp-2-warn-when-the",
+  "stage": "review",
+  "round": 5,
+  "round_limit": 6,
+  "intake": {
+    "decision": "ACCEPT",
+    "rescoped": false,
+    "type": "feat",
+    "risk": "medium",
+    "surfaces": [
+      "security"
+    ]
+  },
+  "agents": {
+    "reviewers": {
+      "code": "opus",
+      "spec": "opus",
+      "adversarial": "opus",
+      "mutant": "opus",
+      "security": "opus"
+    }
+  },
+  "gate": "PASS",
+  "reviews": {},
+  "cost_usd": 14.93,
+  "started": "2026-12-23T00:50:03Z",
+  "ended": null,
+  "tokens": {
+    "input": 736,
+    "output": 209908,
+    "cache_write": 1787285,
+    "cache_read": 13198477
+  },
+  "owners": {
+    "prose": [
+      "README.md"
+    ],
+    "build": [
+      "factory/bin/preflight",
+      ".claude/skills/factory/SKILL.md",
+      "tests/test_preflight.py",
+      "tests/test_skill_factory.py",
+      "CHANGELOG.md",
+      "docs/improvements/PLAN.md",
+      "docs/improvements/DEVLOG.md"
+    ]
+  }
+}

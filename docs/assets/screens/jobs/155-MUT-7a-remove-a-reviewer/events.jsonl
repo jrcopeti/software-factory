@@ -1,0 +1,17 @@
+{"at": "2026-12-22T13:32:22.756317Z", "kind": "advance", "from": "intake", "to": "spec", "round": 0}
+{"at": "2026-12-22T13:35:14.517998Z", "kind": "advance", "from": "spec", "to": "build", "round": 1}
+{"at": "2026-12-22T13:46:57.455773Z", "kind": "advance", "from": "build", "to": "gate", "round": 1}
+{"at": "2026-12-22T13:52:08.087724Z", "kind": "checks", "sha": "fe808ee0a3b4788f649145d03a959e4b52aaba92", "exit": 0, "source": "gate"}
+{"at": "2026-12-22T13:52:13.184569Z", "kind": "advance", "from": "gate", "to": "review", "round": 1}
+{"at": "2026-12-22T13:59:03.811714Z", "kind": "advance", "from": "review", "to": "build", "round": 2}
+{"at": "2026-12-22T14:02:05.741741Z", "kind": "advance", "from": "build", "to": "gate", "round": 2}
+{"at": "2026-12-22T14:05:30.924796Z", "kind": "checks", "sha": "b65c51dd03001e3dcf870921bcc95591a087ed65", "exit": 0, "source": "gate"}
+{"at": "2026-12-22T14:05:36.530950Z", "kind": "advance", "from": "gate", "to": "review", "round": 2}
+{"at": "2026-12-22T14:09:03.997544Z", "kind": "advance", "from": "review", "to": "build", "round": 3}
+{"at": "2026-12-22T14:10:53.853516Z", "kind": "advance", "from": "build", "to": "gate", "round": 3}
+{"at": "2026-12-22T14:13:41.792292Z", "kind": "checks", "sha": "ce3b9e6cc27c18ca76022a42fd5449bd1b5dc86c", "exit": 0, "source": "gate"}
+{"at": "2026-12-22T14:13:47.743445Z", "kind": "advance", "from": "gate", "to": "review", "round": 3}
+{"at": "2026-12-22T14:27:25.615405Z", "kind": "advance", "from": "review", "to": "approve", "round": 3}
+{"at": "2026-12-22T14:28:59.521838Z", "kind": "advance", "from": "approve", "to": "needs-human", "round": 3}
+{"at": "2026-12-22T19:56:57.424182Z", "kind": "checks", "sha": "e744e9168108113e8ccc5c56616cc1e9a0633c3b", "exit": 0, "source": "gate"}
+{"at": "2026-12-22T20:11:50.937510Z", "kind": "advance", "from": "needs-human", "to": "merged", "round": 3}

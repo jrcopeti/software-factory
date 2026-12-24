@@ -1,0 +1,12 @@
+{"at": "2026-12-24T13:48:18.566589Z", "kind": "advance", "from": "intake", "to": "spec", "round": 0}
+{"at": "2026-12-24T13:49:52.294660Z", "kind": "advance", "from": "spec", "to": "build", "round": 1}
+{"at": "2026-12-24T13:51:54.786937Z", "kind": "advance", "from": "build", "to": "prose", "round": 1}
+{"at": "2026-12-24T13:52:35.711286Z", "kind": "advance", "from": "prose", "to": "gate", "round": 1}
+{"at": "2026-12-24T13:56:09.965552Z", "kind": "checks", "sha": "4b4375dc9a310c776e2468f238591e6ed84ff785", "exit": 0, "source": "gate"}
+{"at": "2026-12-24T13:56:16.166971Z", "kind": "advance", "from": "gate", "to": "review", "round": 1}
+{"at": "2026-12-24T14:10:56.668049Z", "kind": "advance", "from": "review", "to": "build", "round": 2}
+{"at": "2026-12-24T14:12:32.737007Z", "kind": "advance", "from": "build", "to": "gate", "round": 2}
+{"at": "2026-12-24T14:17:41.247856Z", "kind": "checks", "sha": "76fa48a2fb8494a74d0a48a3a8cb35998b93da1c", "exit": 0, "source": "gate"}
+{"at": "2026-12-24T14:17:47.827824Z", "kind": "advance", "from": "gate", "to": "review", "round": 2}
+{"at": "2026-12-24T14:18:33.220999Z", "kind": "advance", "from": "review", "to": "approve", "round": 2}
+{"at": "2026-12-24T14:19:14.308951Z", "kind": "advance", "from": "approve", "to": "approved", "round": 2}
