@@ -837,3 +837,20 @@ The board, the cards, the chips, the drawer and the archive take the look of `DE
   cover a stored currency other than `eur` or `usd` and the toggle's redraw before the next poll.
 - **Review, round 2:** the adversarial review showed that a config nested too deep for Python's
   json parser raised `RecursionError` and stopped `GET /board.json`. That error now gives no rate too.
+
+## 2026-12-24: Step 14b added, one config reader and working-chip fixtures
+
+- **Added:** step 14b, from the follow-up report on job 168 (step 14a, PR #503). It puts the
+  server's two config readers behind one `read_config()` that returns `None` on `OSError`,
+  `ValueError` or `RecursionError`, adds fixtures that show a working gate chip and a working
+  reviewer chip, and gives the 14a row its PR number.
+- **Why:** `read_cache_seconds()` still let a `RecursionError` through, so a config nested too deep
+  stopped the dashboard at startup, while `read_eur_per_usd()` caught it. One reader keeps the two
+  error lists from drifting apart. Every UX and UI review of 14a had to edit a temp copy of the
+  fixtures to see the new pulse on a gate or reviewer chip.
+- **Decisions:** the shared reader lives in `dashboard_server.py` only; `repo()` in `board.py`
+  already catches these errors and reads another path. A new `012-gate` job shows the working gate
+  chip, and `006-review` gets a third reviewer with no review file to show a working reviewer
+  chip, keeping the board's only CHANGES chip; no one job can show both. The owner has added `eur_per_usd` to `factory/config.json`, so the 14a Needs the
+  owner line keeps only the screenshot, which public-prose step 6 retakes anyway.
+
