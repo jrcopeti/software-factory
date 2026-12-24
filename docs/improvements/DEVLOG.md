@@ -162,3 +162,46 @@ Round 1 review changed it: the agent now strips `origin/` from the header's Base
 and judges against a commit sha, so a branch deleted mid-run doesn't matter. A second approve pass
 waits for a running recheck, a finished one is reported to the owner, the run summaries print only
 reports from this run, and preflight treats only a real `true` as on.
+
+## 2026-12-23: smoke runs for IMP-2 and IMP-3 (#491 to #494)
+
+Four smoke issues covered both of recheck's axes: with a tour and without one, and with a follow-up
+and without one. The first run also covered preflight's base warning. Before the run the owner
+fast-forwarded to #490, then merged #495 on GitHub without pulling. #495 turns `recheck.enabled` on.
+That left the local base behind by commits that change only `factory/config.json`, so recheck
+would run only if the skill's merge worked. To get a tour while auto-merge is on, (h) and (i) each
+add a one-line file under `.claude/smoke/`, which escalates the job, and change 12 files, over
+`pr_tour.when_files_over`. The jobs' issues forbade them to edit this devlog, so the owner records
+the result here.
+
+| Run | Job | PR | End | Tour | First line of `recheck.md` | Cost, time |
+|---|---|---|---|---|---|---|
+| (f) preflight, follow-up | 164 | #496 | merged by the factory | no | `1 follow-up, 10 skip, 4 done, 0 not judged` | $1.81, 12m |
+| (g) skip | 165 | #497 | merged by the factory | no | `0 follow-up, 8 skip, 1 done, 0 not judged` | $1.32, 9m |
+| (h) tour, follow-up | 166 | #498 | needs-human | 1 item | `2 follow-up, 9 skip, 6 done, 0 not judged` | $2.55, 23m |
+| (i) tour, skip | 167 | #499 | needs-human | 0 items | `0 follow-up, 11 skip, 6 done, 0 not judged` | $2.50, 20m |
+
+- **Preflight pulled the stale checkout (IMP-2).** The reflog shows
+  `merge refs/remotes/origin/main: Fast-forward` to #495's merge at the start of the run, and job
+  164's intake started a minute later, with no new session. The second session, for (g) to (i),
+  pulled #496 the same way. Neither merge touched `.claude`, `CLAUDE.md` or `AGENTS.md`.
+- **Recheck on a merged job.** (f) and (g) fetched and judged `origin/main` at the PR's merge commit.
+  (f)'s one follow-up is the non-ASCII case the issue planted (`slug("Café")` gives `"caf"`), with a
+  brief for `add-step`. (g)'s planted punctuation item is a SKIP with its reason. Both say in one
+  line that the job has no tour.
+- **Recheck on an escalated job.** (h) and (i) judged the job's branch at a fixed sha. Each recheck
+  started after its tour was written: (h)'s tour was written at 21:06 and its `recheck.md` at 21:08,
+  (i)'s at 21:03 and 21:04. In (h) the planted closing `##` case is a follow-up, sourced from
+  `build.md`, the PR body, the decision, the spec, two reviews and the tour's one item. Recheck merged
+  those sources into one item. It also found a second follow-up of its own: no test covers the rule
+  that only a fence at least as long as the opening one closes it. (i)'s planted list-marker item is
+  a SKIP.
+- **One path is still untested: judging a tour item without a follow-up.** (i)'s tour has no items,
+  so recheck had nothing from the tour to SKIP or mark DONE. It reported that correctly as
+  `pr-tour/tour-499.json exists, but its items list is empty`.
+- **Recheck changed nothing else.** Each job's `events.jsonl` ends at its `merged` or `needs-human`
+  move, and the main checkout was clean after the run.
+- **Other findings.** The mutant lens sent (f), (h) and (i) to round 2. In (f) it caught that no test
+  showed underscores being removed. Recheck's SKIP 1 in (f) notes that `slug("a - , - b")` gives
+  `"a--b"`, even though the docstring at `smoke/slugs.py:1` promises single hyphens.
+- **Left for the owner:** close #498 and #499 without merging them.
