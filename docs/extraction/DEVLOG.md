@@ -1237,3 +1237,11 @@ PFX-1 (`docs/prefix-epic/PLAN.md`, step 1) removed the Not done column from the 
 the only step with a filled cell, so its text moves here unchanged:
 
 output of passing shards is not printed; a test that leaves a child process running holds the runner until the child exits; a `FACTORY_TEST_JOBS` that is not a number fails with a traceback; with `PYTHONIOENCODING=ascii` a failing test's traceback is lost (the exit code is right); `tests/run.py` is not on `escalate_paths` or `protected_paths` yet, which is the owner's change
+
+## 2026-12-24: steps 33 to 33c moved to the public-prose plan
+
+Steps 33, 33a, 33b and 33c (the agents guide, the config reference move, the README rewrite and the
+screenshots) were never built, and the factory changed under them. Their rows and their Needs the
+owner and Docs to update lines are removed from `PLAN.md`. They are rewritten as PBP-1 to PBP-6 in
+`docs/public-prose/PLAN.md`. Their issues (#234 to #237) close when `sync-issues.py` is run on this
+plan with `--yes` after the merge.

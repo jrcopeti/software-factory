@@ -229,6 +229,11 @@ The input, output, cache-write and cache-read tokens a job's agents used, counte
 transcripts as its cost.
 _Avoid_: usage
 
+**Demo jobs**:
+A small set of this repo's own job folders, committed so the README's screenshots can be drawn again.
+Each one shows a state that job was really in.
+_Avoid_: fixtures, sample jobs, mock jobs
+
 ## Mutation review
 
 **Mutant**:
