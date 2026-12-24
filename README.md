@@ -229,7 +229,9 @@ The reasons are in the [ADRs](docs/adr/) and the [threat model](docs/threat-mode
 ## Troubleshooting
 
 - **A card says needs-human.** Read the job's last report in the drawer. Then send your feedback
-  with `factory/bin/job feedback <id>`, as numbered items. See [Commands](docs/agents.md#commands).
+  to the orchestrator with `/factory <feedback>`, as numbered items. From a shell,
+  `factory/bin/job feedback <id> < feedback.txt` reads the feedback from stdin. See
+  [Commands](docs/agents.md#commands).
 - **A job stays in one stage.** Run `factory/bin/job next <id>` to see what runs next. Then run
   `/factory run <n>` to resume it.
 - **Preflight prints FAIL.** Run `factory/bin/preflight` and fix the line it prints.
