@@ -778,3 +778,23 @@ The board, the cards, the chips, the drawer and the archive take the look of `DE
   bar. On a phone the totals now wrap at their spaces. New tests cover that case, the Merged PR
   chip's tone, the drawer state for each card state and for a card without one, and the card
   transition under reduced motion.
+
+## 2026-12-24: Step 14a added, card links, one working pulse and a currency toggle
+
+- **Added:** step DSB-14a, a follow-up to step 14, from six changes the owner asked for after using
+  the redesigned page.
+- **Why:** the status chip sat between the PR link and the tour link, the tour showed only in the
+  drawer, a working reviewer chip looked almost like one not started, and the owner reads costs in
+  euro.
+- **One step:** the six changes touch the same few dashboard files, and dashboard steps run one at
+  a time, so two steps would mean two serial jobs that each stop at `needs-human`.
+- **The server finds the tour.** `board.py` puts the tour's path on the card, so the board keeps
+  its one request per poll and the drawer's `HEAD` lookup goes.
+- **Tokens:** the card shows the bare figure and the header total reads `1.2M tokens`, lower case.
+- **One working look:** a working gate or reviewer chip takes the builder badge's blue pulse.
+  Dashed only means not started, and the breathe animation is deleted.
+- **The rate is a config key,** `dashboard.eur_per_usd`, read by the server. No live rate: the
+  dashboard makes no outside request. Without a usable key the page shows dollars and no toggle, so
+  a project that updates sees no change. `templates/config.json` ships `0.92`.
+- **The toggle** sits beside the theme toggle, is remembered by the browser and is euro until the
+  owner chooses. `job.json` and the reports stay in dollars.
