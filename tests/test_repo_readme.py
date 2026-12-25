@@ -107,12 +107,15 @@ class RepoReadmeTest(unittest.TestCase):
 
     def test_a_renamed_heading_is_reported(self):
         text = self.readme.replace("\n## Commands\n", "\n## Commandz\n", 1)
-        self.assertTrue(any(p.startswith("sections are ") for p in problems(text)))
+        renamed = ["Commandz" if s == "Commands" else s for s in SECTIONS]
+        self.assertEqual(self.added(text), [f"sections are {renamed}, not {SECTIONS}",
+                                            "Contents has no link to #commandz"])
 
     def test_a_moved_heading_is_reported(self):
         text = (self.readme.replace("\n## Guardrails\n", "\n## @@\n", 1)
                 .replace("\n## The brain\n", "\n## Guardrails\n", 1).replace("\n## @@\n", "\n## The brain\n", 1))
-        self.assertTrue(any(p.startswith("sections are ") for p in problems(text)))
+        moved = SECTIONS[:12] + ["Guardrails", "The brain"] + SECTIONS[14:]
+        self.assertEqual(self.added(text), [f"sections are {moved}, not {SECTIONS}"])
 
     def test_an_extra_indented_heading_is_reported(self):
         for heading in (" ## Extra", "   ## Extra", "##\tExtra"):

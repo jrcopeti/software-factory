@@ -108,10 +108,10 @@
     flex-wrap: wrap; padding: var(--space-3) var(--space-5);
   }
   h1 { margin: 0; line-height: 0; }
-  /* The logo is white on black: lighten lets the page background show through. */
-  .logo { height: 40px; width: auto; display: block; mix-blend-mode: lighten; }
-  /* In light, invert makes it black on white and multiply drops the white. */
-  :root[data-theme="light"] .logo { filter: invert(1); mix-blend-mode: multiply; }
+  /* Two transparent wordmarks, black for light and white for dark; the theme shows one. */
+  .logo { height: 40px; width: auto; display: block; }
+  .logo-light, :root[data-theme="light"] .logo-dark { display: none; }
+  :root[data-theme="light"] .logo-light { display: block; }
   .brand { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
   .version { font: var(--text-xs) var(--mono); color: var(--muted); }
   .version:empty { display: none; }

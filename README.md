@@ -61,7 +61,7 @@ profile files with you. [templates/README.md](templates/README.md) says what goe
 checks the result and hands you the branch to merge.
 
 To check the install and see whether a newer release exists, run
-`install.sh … doctor . --check-update`.
+[`install.sh … doctor . --check-update`](INSTALL.md#updating-later).
 
 Once the install is merged, start a new Claude Code session in the repo and run:
 
@@ -146,7 +146,8 @@ gates it again. See [Sync-base](docs/agents.md#sync-base).
 ## Follow one issue
 
 Job `170-PBP-2-dashboard-guide` built issue #506, the dashboard guide, and opened PR #515.
-It ran from the label to the merge in about 57 minutes, 22 of them waiting on you in needs-human.
+It ran from the job's start to the merge in about 57 minutes, 22 of them waiting on the owner in
+needs-human.
 
 Intake wrote `intake.md` with `DECISION: ACCEPT`, low risk, type docs. The spec-writer wrote
 `spec.md`: a new `docs/dashboard.md` guide, a test change, a changelog line and a plan row.
@@ -161,7 +162,7 @@ job to round 2.
 
 In round 2 the builder added a test that kills that mutant. The gate passed again and all four
 reviewers passed. The approver wrote `decision-2.md` with ESCALATE, only because the PR changes
-`README.md`, which is on an escalate path. You merged it. The job cost $4.76.
+`README.md`, which is on an escalate path. The owner merged the PR. The job cost $4.76.
 
 ## Commands
 
@@ -176,8 +177,8 @@ reviewers passed. The approver wrote `decision-2.md` with ESCALATE, only because
 | `factory/bin/dashboard` | Opens the board |
 | `factory/bin/preflight` | Checks the machine and the base branch |
 | `job archive` | Hides finished jobs from the board |
-| `install.sh … doctor` | Checks the install |
-| `install.sh … update` | Updates the factory to a newer release |
+| [`install.sh … doctor`](INSTALL.md#4-verify) | Checks the install |
+| [`install.sh … update`](INSTALL.md#updating-later) | Updates the factory to a newer release |
 
 The commands the factory runs itself are in [docs/agents.md](docs/agents.md#commands).
 

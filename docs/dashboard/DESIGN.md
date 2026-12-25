@@ -251,12 +251,12 @@ On a window 640px wide or less the page's side padding drops to `--space-4`.
 
 ## Logo
 
-`docs/assets/logo.png` and the copy inside `factory/dashboard.html` are white letters on black. No
-second image is needed.
+`docs/assets/logo.png` is white letters on black, for the README. The header embeds two transparent
+wordmarks, downscaled to 400px copies of `docs/assets/logo-black.png` and `logo-white.png`, and the theme
+shows one. Re-embed them when those files change.
 
-- **Dark:** as today, `mix-blend-mode: lighten`, so the black drops out.
-- **Light:** `filter: invert(1)` turns it into black letters on white, and `mix-blend-mode: multiply`
-  drops the white out, so the letters sit on `--bg`.
+- **Dark:** the white wordmark.
+- **Light:** the black wordmark.
 - **Size:** 40px high.
 
 ## What steps 13 and 14 take from here
