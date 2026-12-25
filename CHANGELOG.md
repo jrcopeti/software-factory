@@ -155,6 +155,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The README shows the board, with and without numbered callouts, a job's drawer and one card close up, drawn
+  from this repo's own jobs. The capture script and the one demo job kept in the repo are in
+  `docs/assets/screens/` ([#528](https://github.com/jrcopeti/software-factory/pull/528)).
 - The root README links each `install.sh` command to the `INSTALL.md` step that holds it, and the README shape
   test checks exact problems for a renamed or moved section
   ([#526](https://github.com/jrcopeti/software-factory/pull/526)).

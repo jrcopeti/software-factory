@@ -212,3 +212,63 @@ follow-up to PBP 5.
   section check to compare `sorted(sections)` makes the moved case fail.
 - The README's `install.sh …` links and the Follow one issue wording go through the prose stage.
 - Checks: `tests.test_repo_readme` passes. The gate and the reviews run after this entry.
+
+## 2026-12-24: PBP-6, README screenshots from this repo's own jobs (#528)
+
+The README's pictures are now drawn from twelve demo jobs in `docs/assets/screens/jobs/`, copied
+from this repo's own job folders, by `docs/assets/screens/capture.py`.
+
+- The jobs: 163 (IMP-3) shows `needs-info`, 173 (PBP-5) `spec`, 168 (DSB-14a) `build` with its third
+  round running, 171 (PBP-3) `gate`, 162 (IMP-2) `review` in round 5, 160 (DSB-13) `approve`, 170
+  (PBP-2) `needs-human` and 172 (PBP-3a) `approved`. 159 (DSB-11, the drawer job), 161 (DSB-14), 155
+  (MUT-7a) and 114 (PRW-18, a real rejection) are kept whole. That is five prefixes and a card in
+  every column, with recent jobs that carry tokens.
+- Each set-back job ends at a real `advance` line of its `events.jsonl` and keeps only the reports
+  written at or before it. Its `job.json` takes that move's stage and round, with no end time, no
+  merge fields and no later-round fields. It keeps its final cost and tokens. `capture.py` shifts its
+  `started` in the temp copy so the card shows the real time from the start to the cut.
+- The scrub goes three steps past the plan row: each `spec.md` loses its `## Brain context` section,
+  each `checks` event loses its `key` field (gitleaks flags it), and the browser runs in UTC so no
+  time zone shows. `job.json` also loses `brain` and `worktree`, and home paths become `~`.
+- The board is wider than 1440px at its least column width, so the board shots are taken at the
+  board's full width and scaled down to 1440px.
+- `job summary` reads cost from Claude Code transcripts, which the demo jobs don't carry, so the run
+  page's summary shows `$0.00`.
+- `tests/test_repo_screens.py` checks the demo folders: report files only, the scrub, stage and
+  round against the last move, no round past the job's, no end or merge fields before Done, and each
+  set-back card's elapsed time.
+- Proposals (follow-up): compare the dashboard's CSS hash with one `capture.py` records, so a stale
+  screenshot fails a check, and test the README legends' length against `CALLOUTS` once the README
+  is written in the same round as the test.
+- Round 1 reviews: `capture.py` now runs in a browser session named for its process, so two runs no
+  longer close each other's browser, and it draws every shot in its temp folder before it replaces
+  the committed ones. Callouts 1, 4 and 5 on the board moved or shrank so they cover nothing. The
+  test now finds a `## Brain context` heading with more on its line, a brain file named by its path,
+  a Linux home path, a round that differs from the last move, and a rejected job's start. The
+  dashboard plan's retake notes point at `capture.py` now that `docs/assets/dashboard.png` is gone.
+- Round 2 reviews: the brain-file check now covers every brain folder of notes, nested paths
+  included, a `## Brain context` heading counts in any report, and a home path in `job.json` or
+  `events.jsonl` has its own case. Board callout 4 moved below the MERGE IT flag, where it covers
+  nothing.
+
+## 2026-12-26: PBP-6, the owner's feedback: one job in the repo, four pictures (#528)
+
+The owner found the PR too big, at 244 files, 228 of them demo-job files. It now keeps the pictures
+and one job.
+
+- Only `159-DSB-11-archive-and-unarchive` stays under `docs/assets/screens/jobs/`, scrubbed as
+  before. The other eleven folders are gone from the branch.
+- `capture.py` takes the owner's job folder as `--jobs` and fails without it. It copies, scrubs and
+  sets back the same twelve jobs, with the same cuts, in its temp folder only. The cuts it makes match
+  the files the branch held before, file for file.
+- The temp copies keep `job.json`'s `brain` field, so the cards show their "brain @ <commit>" line.
+  The committed 159 still has none.
+- The images are named for what they show: `dashboard.png`, `dashboard-callouts.png` (was
+  `board.png`), `drawer.png` and `card.png` (was `needs-human.png`). Each shows the new wordmark logo,
+  merged in from main.
+- The drawer is in the dark theme. The close-up card is 159, set back to its `approve -> approved`
+  move in the temp copy, with all seven reviewers' chips and the MERGE IT flag. The merge re-ran
+  round 3's checks after that move, so the close-up keeps all of 159's reports.
+- `run.html` and `run.png` are gone. They were a layout, not a capture of a real session.
+- `tests/test_repo_screens.py` checks the one committed job and the four images, and runs
+  `capture.py`'s copy, scrub and cut on a temp folder built from 159.
