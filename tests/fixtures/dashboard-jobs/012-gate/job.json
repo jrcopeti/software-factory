@@ -1,0 +1,25 @@
+{
+  "id": "012-gate",
+  "issue": 12,
+  "title": "Fixture job gate",
+  "issue_url": "https://example.invalid/issues/12",
+  "pr": null,
+  "pr_url": null,
+  "branch": "feat/issue-12-fixture",
+  "worktree": ".worktrees/012-gate",
+  "stage": "gate",
+  "round": 1,
+  "round_limit": 3,
+  "intake": null,
+  "agents": {
+    "reviewers": {
+      "code": "m",
+      "spec": "m"
+    }
+  },
+  "gate": null,
+  "reviews": {},
+  "cost_usd": 2.25,
+  "started": "2026-01-01T00:00:00Z",
+  "ended": null
+}

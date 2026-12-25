@@ -8,10 +8,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 import urllib.error
 import urllib.request
+from pathlib import Path
 from unittest import mock
 
 from tests.harness import SOURCE, Env
@@ -22,6 +24,8 @@ from lib.board import board
 
 FIXTURES = SOURCE / "tests" / "fixtures" / "dashboard-jobs"
 URL_RE = re.compile(r"^(http://127\.0\.0\.1:\d+)/dashboard\.html$")
+# A config nested too deep for the json parser.
+DEEP_CONFIG = '{"x": ' + "[" * 200000 + "]" * 200000 + "}"
 
 
 def serve(test, **config):
@@ -238,7 +242,7 @@ class BoardJsonTest(Env):
         status, ctype, body = get(serve(self), "/board.json?t=1")
         self.assertEqual((status, ctype), (200, "application/json"))
         self.assertEqual([j["id"] for j in body["jobs"]], sorted(p.name for p in FIXTURES.iterdir() if p.is_dir()))
-        self.assertEqual(len(body["jobs"]), 11)
+        self.assertEqual(len(body["jobs"]), 12)
         self.assertEqual(body["problems"], [])
 
     def test_head_gets_the_json_headers_and_no_body(self):
@@ -490,6 +494,17 @@ class CacheSecondsTest(unittest.TestCase):
 
 
 
+class ReadConfigTest(unittest.TestCase):
+    def test_a_config_that_nests_too_deep_to_parse_gives_none_and_the_default_seconds(self):
+        mod = load()
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        (tmp / "config.json").write_text(DEEP_CONFIG)
+        with mock.patch.object(mod, "FACTORY", tmp):
+            self.assertIsNone(mod.read_config())
+            self.assertEqual(mod.read_cache_seconds(), 60)
+
+
 class EurPerUsdTest(unittest.TestCase):
     def test_a_finite_number_above_0_is_the_rate_and_anything_else_none(self):
         rate = load().eur_per_usd
@@ -538,8 +553,16 @@ class BoardJsonRateTest(Env):
     def test_both_views_carry_null_with_a_config_that_nests_too_deep_to_parse(self):
         self.write_job("001-a")
         base = serve(self)
-        (self.repo / "factory" / "config.json").write_text('{"x": ' + "[" * 200000 + "]" * 200000 + "}")
+        (self.repo / "factory" / "config.json").write_text(DEEP_CONFIG)
         self.assertEqual(self.rates(base), [None, None])
+
+    def test_the_server_starts_and_both_views_carry_null_with_a_config_that_nests_too_deep_from_the_start(self):
+        self.write_job("001-a")
+        (self.repo / "factory" / "config.json").write_text(DEEP_CONFIG)
+        base = serve(self)
+        for path in ("/board.json", "/board.json?view=archive"):
+            status, _, body = get(base, path)
+            self.assertEqual((status, body["eur_per_usd"]), (200, None), path)
 
     def test_both_views_carry_null_with_a_config_that_is_not_json(self):
         (self.repo / "factory" / "config.json").write_text("{not json")

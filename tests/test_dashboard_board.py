@@ -30,7 +30,7 @@ class FixtureBoardTest(unittest.TestCase):
     def test_each_fixture_job_is_in_the_column_of_its_stage(self):
         self.assertEqual(set(self.result), {"repo", "problems", "columns", "jobs", "tokens", "archived"})
         self.assertEqual(self.result["archived"], 0)
-        self.assertEqual(len(self.result["jobs"]), 11)
+        self.assertEqual(len(self.result["jobs"]), 12)
         self.assertEqual(self.result["problems"], [])
         self.assertEqual([c["label"] for c in self.result["columns"]],
                          ["Intake", "Spec", "Build", "Review", "Approve", "Owner", "Done"])
@@ -39,12 +39,12 @@ class FixtureBoardTest(unittest.TestCase):
                 self.assertEqual(job["column"], COLUMN_OF[job["stage"]])
                 column = next(c for c in self.result["columns"] if c["label"] == job["column"])
                 self.assertIn(job["id"], column["jobs"])
-        self.assertEqual(sum(len(c["jobs"]) for c in self.result["columns"]), 11)
+        self.assertEqual(sum(len(c["jobs"]) for c in self.result["columns"]), 12)
 
     def test_columns_list_jobs_newest_first(self):
         columns = {c["label"]: c for c in self.result["columns"]}
         self.assertEqual(columns["Intake"]["jobs"], ["002-needs-info", "001-intake"])
-        self.assertEqual(columns["Build"]["jobs"], ["005-prose", "004-build"])
+        self.assertEqual(columns["Build"]["jobs"], ["012-gate", "005-prose", "004-build"])
         self.assertEqual(columns["Owner"]["cls"], "human")
         self.assertEqual(columns["Done"]["cls"], "merged-col")
         self.assertEqual(columns["Spec"]["cls"], "")
