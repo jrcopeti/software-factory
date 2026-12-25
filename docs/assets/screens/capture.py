@@ -1,27 +1,50 @@
 #!/usr/bin/env python3
-"""Render the README's screenshots from the demo jobs in jobs/ beside this file.
+"""Render the README's screenshots from twelve of the owner's own jobs.
 
-Run from the repo root: python3 docs/assets/screens/capture.py
-Needs agent-browser, exiftool and Python 3.10+. It serves the dashboard from a temp copy of the demo
-jobs, never from factory/jobs/, and prints one line per card: the job id and the elapsed time it shows.
+Run from the repo root: python3 docs/assets/screens/capture.py --jobs <the owner's factory/jobs>
+Needs agent-browser, exiftool and Python 3.10+. It copies and scrubs the jobs into a temp folder, sets eight of them
+back to an earlier move there, and serves the dashboard from that copy. It never writes a job file into the repo. It
+prints one line per card: the job id and the elapsed time it shows.
 """
 
+import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime
+from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
-JOBS = HERE / "jobs"
 # The one instant every shot is taken at, after every cut.
 CLOCK = "2026-12-24T16:00:00Z"
 WIDTH = 1440
+# The board's jobs, each with the (stage, round) of the advance line it is set back to, or None to keep it whole.
+BOARD = {
+    "163-IMP-3-the-recheck-agent": ("needs-info", 0),
+    "173-PBP-5-root-readme-rewrite": ("spec", 0),
+    "168-DSB-14a-card-links-one": ("build", 3),
+    "171-PBP-3-agents-and-skills": ("gate", 3),
+    "162-IMP-2-warn-when-the": ("review", 5),
+    "160-DSB-13-light-mode": ("approve", 2),
+    "170-PBP-2-dashboard-guide": ("needs-human", 2),
+    "172-PBP-3a-guide-names-every": ("approved", 2),
+    "159-DSB-11-archive-and-unarchive": None,
+    "161-DSB-14-the-redesign": None,
+    "155-MUT-7a-remove-a-reviewer": None,
+    "114-PRW-18-smoke-runs": None,
+}
+# The drawer's job, and the close-up card: the same job set back to its approval, waiting for the owner's merge. The
+# close-up keeps every report: the merge re-ran round 3's checks after the cut, which rewrote its checks.md.
+DRAWER_JOB = "159-DSB-11-archive-and-unarchive"
+CLOSE_UP_JOB = "159-DSB-11-archive-and-unarchive"
+CLOSE_UP_CUT = ("approved", 3)
 # What `gh pr view` answers for each PR chip.
 PR_ANSWERS = {
     "Draft": {"state": "OPEN", "mergeable": "MERGEABLE", "isDraft": True},
@@ -35,10 +58,11 @@ PR_CHIPS = {
     "170-PBP-2-dashboard-guide": "Mergeable",
     "172-PBP-3a-guide-names-every": "Mergeable",
 }
+CLOSE_UP_CHIP = "Mergeable"
 # The numbered callouts of each shot, in order: what each points at, its CSS selector, and the side of it the
 # number sits on (left, right or below).
 CALLOUTS = {
-    "board": [
+    "dashboard-callouts": [
         ("the Build column's header", "#board > section:nth-child(3) .col-head .count", "left"),
         ("the running card of 168", '[data-job="168-DSB-14a-card-links-one"] .card-top', "left"),
         ("the round chips on 162's card", '[data-job="162-IMP-2-warn-when-the"] .rounds', "left"),
@@ -56,9 +80,11 @@ CALLOUTS = {
         ("the decision's first line", "#d-doc > :first-child", "left"),
     ],
 }
-SUMMARY_JOB = "159-DSB-11-archive-and-unarchive"
-DRAWER_JOB = "159-DSB-11-archive-and-unarchive"
-CLOSE_UP_JOB = "170-PBP-2-dashboard-guide"
+HOME = re.compile(r"/(?:Users|home)/[^/\s\"']+")
+# A spec's Brain context section: its heading through the line before the next ## heading.
+BRAIN_CONTEXT = re.compile(r"^## Brain context.*?(?=^## |\Z)", re.M | re.S)
+# The fields that hold a later moment than a cut, and that the board reads none of.
+LATER = ("merged_by", "archived", "kept", "prose", "brief_add", "round_head", "last_picked")
 
 # Draws a circled number beside each [number, selector, side] target, 18 screen pixels across at any page scale.
 DRAW = """(() => {
@@ -134,8 +160,61 @@ def read_events(folder):
     return [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines() if line.strip()]
 
 
-def build_root(tmp):
-    """The temp root of factory/project.md's Dashboard fixtures recipe, with the demo jobs and run.html."""
+def reports(source):
+    """The job's .md reports, top level and in its round-<n>/ folders, as paths relative to source."""
+    return sorted([p.name for p in source.glob("*.md")] +
+                  [f"{d.name}/{p.name}" for d in source.glob("round-*") if d.is_dir() for p in d.glob("*.md")])
+
+
+def copy_job(source, dest, cut, every_report=False):
+    """Copy the job in source to dest, scrubbed, and set back to the advance line with cut's (stage, round) when cut
+    is given, keeping only the reports last written at or before it unless every_report. The copy keeps job.json's
+    brain field, for the card's brain line."""
+    events = read_events(source)
+    kept = reports(source)
+    if cut:
+        line = next(e for e in events if e.get("kind") == "advance" and (e["to"], e["round"]) == cut)
+        events = events[:events.index(line) + 1]
+        at = ts(line["at"])
+        if not every_report:
+            kept = [r for r in kept if datetime.fromtimestamp((source / r).stat().st_mtime, timezone.utc) <= at]
+    for rel in kept:
+        text = HOME.sub("~", (source / rel).read_text())
+        if rel == "spec.md":
+            text = BRAIN_CONTEXT.sub("", text)
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        (dest / rel).write_text(text)
+    events = [{k: v for k, v in e.items() if not (e.get("kind") == "checks" and k == "key")} for e in events]
+    (dest / "events.jsonl").write_text(HOME.sub("~", "".join(json.dumps(e) + "\n" for e in events)))
+    job = json.loads((source / "job.json").read_text())
+    del job["worktree"]
+    if cut:
+        set_back(job, events[-1], kept, dest)
+    (dest / "job.json").write_text(HOME.sub("~", json.dumps(job, indent=2) + "\n"))
+
+
+def set_back(job, line, kept, dest):
+    """Give job the stage and round of its cut line, and drop or reset what it only had later."""
+    job.update(stage=line["to"], round=line["round"], ended=None)
+    for key in LATER:
+        job.pop(key, None)
+    if f"round-{job['round']}/checks.md" not in kept:
+        job["gate"] = None
+    if not any(r.startswith(f"round-{job['round']}/review-") for r in kept):
+        job["reviews"] = {}
+    if job["stage"] in ("intake", "needs-info", "spec"):  # no PR before build
+        job.update(pr=None, pr_url=None)
+        job.pop("owners", None)
+    if job["stage"] == "needs-info":  # intake's answer, from the report that asked; no reviewer routed yet
+        report = [r for r in kept if r.startswith("intake")][-1]
+        head = dict(row.split(": ", 1) for row in (dest / report).read_text().splitlines()[:5])
+        job["intake"] = {"decision": head["DECISION"], "rescoped": head["RESCOPED"] == "yes", "type": head["TYPE"],
+                         "risk": head["RISK"], "surfaces": head["SURFACES"].split(", ")}
+        job["agents"] = None
+
+
+def build_root(tmp, jobs):
+    """The temp root of factory/project.md's Dashboard fixtures recipe, with the board's jobs copied from jobs."""
     factory = tmp / "factory"
     (factory / "bin").mkdir(parents=True)
     shutil.copy2(REPO / "factory" / "dashboard.html", factory)
@@ -147,25 +226,31 @@ def build_root(tmp):
     config.setdefault("dashboard", {})["eur_per_usd"] = template["dashboard"]["eur_per_usd"]
     (factory / "config.json").write_text(json.dumps(config, indent=2))
     shutil.copytree(REPO / "factory" / "lib", factory / "lib")
-    shutil.copytree(JOBS, factory / "jobs")
-    shutil.copy2(HERE / "run.html", factory)
     states = {}
-    for folder in sorted((factory / "jobs").iterdir()):
-        path = folder / "job.json"
-        job = json.loads(path.read_text())
-        job["started"] = shifted_started(job, read_events(folder), CLOCK)
-        job["worktree"] = f".worktrees/{folder.name}"  # `job summary` refuses a job.json without one
-        path.write_text(json.dumps(job, indent=2))
-        if folder.name in PR_CHIPS:
-            states[str(job["pr"])] = PR_ANSWERS[PR_CHIPS[folder.name]]
+    for job_id, cut in BOARD.items():
+        job = put_job(jobs / job_id, factory / "jobs" / job_id, cut)
+        if job_id in PR_CHIPS:
+            states[str(job["pr"])] = PR_ANSWERS[PR_CHIPS[job_id]]
+        if job_id == CLOSE_UP_JOB:
+            states[str(job["pr"])] = PR_ANSWERS[CLOSE_UP_CHIP]
     (tmp / "pr-states.json").write_text(json.dumps(states))
     (tmp / "bin").mkdir()
     (tmp / "bin" / "gh").symlink_to(HERE / "fake_gh.py")
-    (tmp / "claude").mkdir()  # an empty Claude config, so `job summary` reads no transcripts
     (tmp / "clock.js").write_text(
         "(() => { const t = Date.parse('%s'), D = Date;"
         " globalThis.Date = class extends D { constructor(...a) { super(...(a.length ? a : [t])) }"
         " static now() { return t } } })()\n" % CLOCK)
+
+
+def put_job(source, dest, cut, every_report=False):
+    """Copy the job into the temp root as copy_job does, with its start shifted for the clock. Returns its job.json."""
+    shutil.rmtree(dest, ignore_errors=True)
+    dest.mkdir(parents=True)
+    copy_job(source, dest, cut, every_report)
+    job = json.loads((dest / "job.json").read_text())
+    job["started"] = shifted_started(job, read_events(dest), CLOCK)
+    (dest / "job.json").write_text(json.dumps(job, indent=2))
+    return job
 
 
 class Browser:
@@ -195,12 +280,13 @@ class Browser:
                 raise SystemExit(f"timed out waiting for {what}: {value}")
             time.sleep(0.3)
 
-    def board(self, url, theme, ids):
-        """Open the board in the theme and wait for every card and PR chip."""
-        self.run("storage", "local", "set", "factory-theme", theme)
+    def board(self, url, chips):
+        """Open the board in the dark theme and wait for every card and the PR chips in chips."""
+        self.run("open", url)  # the theme is kept per origin, so set it on the page's own
+        self.run("storage", "local", "set", "factory-theme", "dark")
         self.run("open", url)
-        self.wait(CARDS, lambda cards: sorted(cards) == ids, "a card for every demo job")
-        self.wait(CHIPS, lambda chips: all(chips.get(j) == c for j, c in PR_CHIPS.items()), "every PR chip")
+        self.wait(CARDS, lambda cards: sorted(cards) == sorted(BOARD), "a card for every job")
+        self.wait(CHIPS, lambda shown: all(shown.get(j) == c for j, c in chips.items()), "every PR chip")
 
     def viewport(self, width, height, scale=1):
         self.run("set", "viewport", str(width), str(height), str(scale))
@@ -218,46 +304,37 @@ def callouts(name):
     return DRAW % json.dumps([[i + 1, sel, side] for i, (_, sel, side) in enumerate(CALLOUTS[name])])
 
 
-def check_summary(env, tmp):
-    """Fail unless run.html holds every line of `job summary` for the run's job."""
-    res = subprocess.run([sys.executable, str(tmp / "factory" / "bin" / "job"), "summary", SUMMARY_JOB],
-                         cwd=tmp, env=env, capture_output=True, text=True, check=True)
-    page = (HERE / "run.html").read_text()
-    missing = [line for line in res.stdout.splitlines() if line not in page]
-    if missing:
-        raise SystemExit("run.html lacks these lines of job summary:\n" + "\n".join(missing))
-
-
-def capture(tmp, browser, env, out):
-    """Draw the five shots into out."""
-    ids = sorted(p.name for p in JOBS.iterdir() if p.is_dir())
-    check_summary(env, tmp)
+@contextmanager
+def serve(tmp, env):
+    """Run the dashboard on the temp root and yield its URL, stopping it on the way out."""
     server = subprocess.Popen([sys.executable, str(tmp / "factory" / "bin" / "dashboard"), str(tmp)],
                               env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     try:
         url = server.stdout.readline().strip()
         if not url.startswith("http://127.0.0.1:"):
             raise SystemExit("the dashboard did not start")
-        browser.run("--init-script", str(tmp / "clock.js"), "open", "about:blank")
-        browser.viewport(WIDTH, 900)
-        browser.run("open", url)
+        yield url
+    finally:
+        server.terminate()
+        server.wait()
+        server.stdout.close()
 
-        browser.board(url, "dark", ids)
+
+def capture(tmp, jobs, browser, env, out):
+    """Draw the four shots into out."""
+    browser.run("--init-script", str(tmp / "clock.js"), "open", "about:blank")
+    browser.viewport(WIDTH, 900)
+    with serve(tmp, env) as url:
+        browser.board(url, PR_CHIPS)
         for job_id, text in sorted(browser.eval(ELAPSED)):
             print(job_id, text)
         browser.fit_board()
         browser.shot(out / "dashboard.png", "--full")
-        browser.eval(callouts("board"))
-        browser.shot(out / "board.png", "--full")
+        browser.eval(callouts("dashboard-callouts"))
+        browser.shot(out / "dashboard-callouts.png", "--full")
         browser.eval(UNDRAW)
 
         browser.viewport(WIDTH, 900)
-        height = browser.eval(CLOSE_UP % (CLOSE_UP_JOB, WIDTH))
-        browser.viewport(WIDTH, height)
-        browser.shot(out / "needs-human.png")
-        browser.viewport(WIDTH, 900)
-
-        browser.board(url, "light", ids)
         browser.eval(CLICK % f'[data-job="{DRAWER_JOB}"] .feature')
         browser.wait(DRAWER_READY, lambda d: d["open"] and d["on"], "the drawer")
         browser.eval(CLICK % '[data-file="decision-3.md"]')
@@ -268,16 +345,17 @@ def capture(tmp, browser, env, out):
         browser.eval(callouts("drawer"))
         browser.shot(out / "drawer.png")
 
-        browser.viewport(WIDTH, 900)
-        browser.run("open", url.replace("dashboard.html", "run.html"))
-        browser.shot(out / "run.png", "--full")
-    finally:
-        server.terminate()
-        server.wait()
-        server.stdout.close()
+    # A new server, so the close-up job's PR is asked for from the start: the server asks only every 30s or more.
+    browser.viewport(WIDTH, 900)
+    put_job(jobs / CLOSE_UP_JOB, tmp / "factory" / "jobs" / CLOSE_UP_JOB, CLOSE_UP_CUT, every_report=True)
+    with serve(tmp, env) as url:
+        browser.board(url, {CLOSE_UP_JOB: CLOSE_UP_CHIP})
+        height = browser.eval(CLOSE_UP % (CLOSE_UP_JOB, WIDTH))
+        browser.viewport(WIDTH, height)
+        browser.shot(out / "card.png")
 
 
-SHOTS = ("board", "drawer", "needs-human", "dashboard", "run")
+SHOTS = ("dashboard", "dashboard-callouts", "drawer", "card")
 
 
 def strip_metadata(out):
@@ -287,20 +365,26 @@ def strip_metadata(out):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Render the README's screenshots.")
+    parser.add_argument("--jobs", type=Path, required=True,
+                        help="the owner's factory/jobs folder, which holds the board's twelve jobs")
+    jobs = parser.parse_args().jobs
+    missing = [job_id for job_id in BOARD if not (jobs / job_id / "job.json").is_file()]
+    if missing:
+        raise SystemExit(f"--jobs {jobs} lacks these jobs: {', '.join(missing)}")
     for tool in ("agent-browser", "exiftool"):
         if not shutil.which(tool):
             raise SystemExit(f"{tool} is not on PATH")
     with tempfile.TemporaryDirectory(prefix="screens-") as name:
         tmp = Path(name)
-        build_root(tmp)
+        build_root(tmp, jobs)
         env = {**os.environ, "PATH": f"{tmp / 'bin'}:{os.environ['PATH']}",
-               "SCREENS_PR_STATES": str(tmp / "pr-states.json"), "CLAUDE_CONFIG_DIR": str(tmp / "claude"),
-               "TZ": "UTC"}
+               "SCREENS_PR_STATES": str(tmp / "pr-states.json"), "TZ": "UTC"}
         browser = Browser(env)
         out = tmp / "shots"
         out.mkdir()
         try:
-            capture(tmp, browser, env, out)
+            capture(tmp, jobs, browser, env, out)
         finally:
             subprocess.run(["agent-browser", "--session", browser.session, "close"], env=env,
                            capture_output=True, timeout=60)
