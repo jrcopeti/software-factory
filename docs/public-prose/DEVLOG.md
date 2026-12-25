@@ -202,3 +202,13 @@ follow-up to PBP 5.
   through `added()`, so a mutant that compares `sorted(sections)` fails.
 - It is a new step and not feedback on #521, at the owner's call. It is filed with `--no-factory 5a`, and
   the owner labels it once #521 merges. It escalates like PBP 5, because it changes `README.md`.
+
+## 2026-12-24: PBP-5a done, README follow-ups from recheck (#523, PR #526)
+
+- The done rows for PBP 2, 3, 3a and 5 now cite their PRs, looked up with `gh`: #515, #517, #520 and
+  #521. PBP 1 already cited PR #513 and PBP 4 cites no number, so both stay as they were.
+- The renamed and moved heading cases in `tests/test_repo_readme.py` compare `added()` with the exact
+  problem list. The renamed case also expects `Contents has no link to #commandz`. Changing the
+  section check to compare `sorted(sections)` makes the moved case fail.
+- The README's `install.sh …` links and the Follow one issue wording go through the prose stage.
+- Checks: `tests.test_repo_readme` passes. The gate and the reviews run after this entry.
