@@ -215,7 +215,7 @@ class DashboardVersionTest(unittest.TestCase):
 
     def test_version_element_after_logo_set_by_text_content(self):
         self.assertIn("fetchText('installed.json')", self.src)
-        self.assertLess(self.src.index('class="logo"'), self.src.index('id="version"'))
+        self.assertLess(self.src.index('class="logo logo-light"'), self.src.index('id="version"'))
         show = js_function(self.src, "showVersion")
         self.assertIn("$('version').textContent = ", show)
         self.assertNotIn("innerHTML", show)
