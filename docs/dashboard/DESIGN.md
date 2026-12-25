@@ -252,7 +252,8 @@ On a window 640px wide or less the page's side padding drops to `--space-4`.
 ## Logo
 
 `docs/assets/logo.png` is white letters on black, for the README. The header embeds two transparent
-wordmarks from `docs/assets/`, `logo-black.png` and `logo-white.png`, and the theme shows one.
+wordmarks, downscaled to 400px copies of `docs/assets/logo-black.png` and `logo-white.png`, and the theme
+shows one. Re-embed them when those files change.
 
 - **Dark:** the white wordmark.
 - **Light:** the black wordmark.
