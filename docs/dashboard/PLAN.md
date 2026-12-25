@@ -124,10 +124,11 @@ empties the Done column, `factory/bin/dashboard` holds no function but `main`, a
   queue label. It starts after step 11 is merged, so the design covers the PR status chip, the token
   figure and the archive.
 - **Step 14:** the screenshots in `docs/assets/screens/` are redrawn by running
-  `python3 docs/assets/screens/capture.py` after the merge. The pre-commit hook checks their metadata.
+  `python3 docs/assets/screens/capture.py --jobs <the owner's factory/jobs>` after the merge. The
+  pre-commit hook checks their metadata.
 - **Step 14a** changes `factory/lib/board.py` and `factory/lib/dashboard_server.py`, on `escalate_paths`,
   with `factory/project.md`, so its job stops at `needs-human`. After the merge, redraw the
-  screenshots with `python3 docs/assets/screens/capture.py`.
+  screenshots with `python3 docs/assets/screens/capture.py --jobs <the owner's factory/jobs>`.
 - **Step 14b** changes `factory/lib/dashboard_server.py`, on `escalate_paths`, with `factory/project.md`,
   so its job stops at `needs-human`.
 - **After step 8:** run `job archive --older-than <days>` or `job archive --all` once to clear the

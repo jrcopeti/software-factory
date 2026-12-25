@@ -250,3 +250,25 @@ from this repo's own job folders, by `docs/assets/screens/capture.py`.
   included, a `## Brain context` heading counts in any report, and a home path in `job.json` or
   `events.jsonl` has its own case. Board callout 4 moved below the MERGE IT flag, where it covers
   nothing.
+
+## 2026-12-26: PBP-6, the owner's feedback: one job in the repo, four pictures (#528)
+
+The owner found the PR too big, at 244 files, 228 of them demo-job files. It now keeps the pictures
+and one job.
+
+- Only `159-DSB-11-archive-and-unarchive` stays under `docs/assets/screens/jobs/`, scrubbed as
+  before. The other eleven folders are gone from the branch.
+- `capture.py` takes the owner's job folder as `--jobs` and fails without it. It copies, scrubs and
+  sets back the same twelve jobs, with the same cuts, in its temp folder only. The cuts it makes match
+  the files the branch held before, file for file.
+- The temp copies keep `job.json`'s `brain` field, so the cards show their "brain @ <commit>" line.
+  The committed 159 still has none.
+- The images are named for what they show: `dashboard.png`, `dashboard-callouts.png` (was
+  `board.png`), `drawer.png` and `card.png` (was `needs-human.png`). Each shows the new wordmark logo,
+  merged in from main.
+- The drawer is in the dark theme. The close-up card is 159, set back to its `approve -> approved`
+  move in the temp copy, with all seven reviewers' chips and the MERGE IT flag. The merge re-ran
+  round 3's checks after that move, so the close-up keeps all of 159's reports.
+- `run.html` and `run.png` are gone. They were a layout, not a capture of a real session.
+- `tests/test_repo_screens.py` checks the one committed job and the four images, and runs
+  `capture.py`'s copy, scrub and cut on a temp folder built from 159.
