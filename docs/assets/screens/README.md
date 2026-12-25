@@ -1,66 +1,70 @@
 # README screenshots
 
-The pictures in the root README are drawn from the twelve [demo jobs](../../../GLOSSARY.md) in `jobs/`.
-Each is one of this repo's own job folders, copied from the owner's checkout. Each shows a state that
-job was really in: four are kept whole, and eight are set back to an earlier move read from their own
-`events.jsonl`.
+The pictures in the root README show this repo's own jobs on the dashboard. `capture.py` draws them.
 
-## The jobs
+## The images
 
-| Job | Shows | Column | Cut at the move (UTC) |
-|---|---|---|---|
-| `163-IMP-3-the-recheck-agent` | `needs-info`, round 0 | Intake | intake -> needs-info, 2026-12-23 00:51:43 |
-| `173-PBP-5-root-readme-rewrite` | `spec`, round 0 | Spec | intake -> spec, 2026-12-24 13:49:44 |
-| `168-DSB-14a-card-links-one` | `build`, round 3 | Build | review -> build, 2026-12-24 02:04:42 |
-| `171-PBP-3-agents-and-skills` | `gate`, round 3 | Build | build -> gate, 2026-12-24 13:25:32 |
-| `162-IMP-2-warn-when-the` | `review`, round 5 | Review | gate -> review, 2026-12-23 10:30:21 |
-| `160-DSB-13-light-mode` | `approve`, round 2 | Approve | review -> approve, 2026-12-22 23:31:04 |
-| `170-PBP-2-dashboard-guide` | `needs-human`, round 2 | Owner | approve -> needs-human, 2026-12-24 12:42:09 |
-| `172-PBP-3a-guide-names-every` | `approved`, round 2 | Owner | approve -> approved, 2026-12-24 14:19:14 |
-| `159-DSB-11-archive-and-unarchive` | `merged`, whole | Done | none |
-| `161-DSB-14-the-redesign` | `merged`, whole | Done | none |
-| `155-MUT-7a-remove-a-reviewer` | `merged`, whole | Done | none |
-| `114-PRW-18-smoke-runs` | `rejected` at intake, whole | Done | none |
+- `dashboard.png`: the whole board in the dark theme, a card in every column. The README's hero.
+- `dashboard-callouts.png`: the same board with numbered markers. The README's legend under it
+  follows `CALLOUTS` in `capture.py`.
+- `drawer.png`: job 159's drawer in the dark theme, open on `decision-3.md`, with numbered markers.
+- `card.png`: job 159's card close up, set back to its `approved` move: all seven reviewers passed,
+  and it waits for the owner's merge.
 
-A set-back job's `events.jsonl` ends at its cut. It keeps only the reports written at or before the
-cut, and its `job.json` takes the cut's stage and round, with no end time and no merge fields.
+## The jobs the board is drawn from
 
-Two things on a set-back card can't be read back from the files as they were at the cut:
+Twelve [demo jobs](../../../GLOSSARY.md), each one of the owner's own job folders. Eight are set back
+to an earlier move read from their own `events.jsonl`, four are kept whole. They are not in the repo:
+`capture.py` copies them from the folder its `--jobs` argument names.
 
-- The card keeps the job's final cost and tokens. Nothing records what they were at the cut.
-- Its `started` is shifted when `capture.py` runs, in the temp copy only, so the card shows the real
-  time from the job's start to its cut at the script's fixed clock.
+| Job | Shown as |
+|---|---|
+| `163-IMP-3-the-recheck-agent` | `needs-info`, round 0 |
+| `173-PBP-5-root-readme-rewrite` | `spec`, round 0 |
+| `168-DSB-14a-card-links-one` | `build`, round 3 |
+| `171-PBP-3-agents-and-skills` | `gate`, round 3 |
+| `162-IMP-2-warn-when-the` | `review`, round 5 |
+| `160-DSB-13-light-mode` | `approve`, round 2 |
+| `170-PBP-2-dashboard-guide` | `needs-human`, round 2 |
+| `172-PBP-3a-guide-names-every` | `approved`, round 2 |
+| `159-DSB-11-archive-and-unarchive` | `merged`, whole |
+| `161-DSB-14-the-redesign` | `merged`, whole |
+| `155-MUT-7a-remove-a-reviewer` | `merged`, whole |
+| `114-PRW-18-smoke-runs` | `rejected` at intake, whole |
+
+A set-back job's events end at that move, and it keeps only the reports written by then. Its card
+keeps the job's final cost and tokens, and its start is shifted so the card shows the real time from
+the job's start to the move.
+
+## The one committed job
+
+`jobs/159-DSB-11-archive-and-unarchive/` is the only job in the repo. It is the job the drawer and
+the close-up card show, so a reader can check both pictures against its files. It is kept whole,
+scrubbed. The close-up's cut to `approved` is made in the temp copy only.
 
 ## The scrub
 
-Every copy went through these steps:
+Every copy, the temp ones and the committed 159, goes through these steps:
 
-1. `job.json` loses its `brain` and `worktree` fields.
+1. `job.json` loses its `worktree` field. The committed 159 also loses `brain`. The temp copies keep
+   it, so the cards show their "brain @ <commit>" line.
 2. Each `spec.md` loses its `## Brain context` section.
 3. Each `checks` line of `events.jsonl` loses its `key` field. gitleaks flags it, and nothing reads it.
 4. Every home path becomes `~`.
-5. No file names a brain note or quotes brain text.
 
-`tests/test_repo_screens.py` fails when a demo job breaks one of steps 1 to 4 (a `## Brain context`
-heading in any file counts), names a brain file by its path (`taste.md`, or a `.md` file under
-`archive/`, `decisions/`, `guidelines/`, `inbox/`, `intents/`, `notes/`, `projects/` or `sources/`),
-or holds a file that is not `job.json`, `events.jsonl` or a `.md` report. The brain's `skills/` is
-left out, because this repo's own `.claude/skills/` paths would match it. No test can tell quoted
-brain text, so that half of step 5 is checked by reading.
+`tests/test_repo_screens.py` checks the committed 159 for these steps, and that it names no brain
+file and holds only `job.json`, `events.jsonl` and `.md` reports. It also runs the copy, scrub and
+cut on a temp folder.
 
 ## Drawing the pictures again
 
 From the repo root:
 
 ```bash
-python3 docs/assets/screens/capture.py
+python3 docs/assets/screens/capture.py --jobs <the owner's factory/jobs>
 ```
 
-It needs `agent-browser`, `exiftool` and Python 3.10 or newer. It serves the dashboard from a temp
-copy of these jobs, with `fake_gh.py` standing in for `gh`, at a fixed clock and in UTC. It writes
-`board.png`, `drawer.png`, `needs-human.png`, `dashboard.png` and `run.png` here, strips their
-metadata, and prints each card's elapsed time.
-
-`run.png` is `run.html` rendered: a `/factory run` session laid out from job 159's events. Its last
-lines are what `factory/bin/job summary` prints for that job in the temp copy. Cost comes from Claude
-Code transcripts, which the demo jobs don't carry, so that summary shows `$0.00`.
+It needs `agent-browser`, `exiftool` and Python 3.10 or newer, and fails without `--jobs` or when
+that folder lacks one of the twelve jobs. It serves the dashboard from a temp copy, with `fake_gh.py`
+standing in for `gh`, in UTC and at the fixed clock `CLOCK`. It writes the four images here, strips
+their metadata, and prints each card's elapsed time. It never writes a job file into the repo.
