@@ -16,14 +16,14 @@ MISSING = ("agent-browser is not on PATH. Install it with `npm install -g agent-
 CARDS = "JSON.stringify([...document.querySelectorAll('[data-job]')].map(c => c.dataset.job))"
 # The id of the view switch's link marked as the view on screen, or null before the first poll.
 VIEW = "JSON.stringify(document.querySelector('.views a[aria-current=\"page\"]')?.id ?? null)"
-# What the user sees of the theme: the page background, the toggle's name and visible icon, and the logo's style.
+# What the user sees of the theme: the page background, the toggle's name and visible icon, and the logo on show.
 THEME = ("JSON.stringify((() => { const t = document.getElementById('theme-toggle');"
-         " const logo = getComputedStyle(document.querySelector('.logo')); return {"
+         " const logo = [...document.querySelectorAll('.logo')].filter(i => getComputedStyle(i).display !== 'none').map(i => i.className); return {"
          " bg: getComputedStyle(document.body).backgroundColor,"
          " name: t.getAttribute('aria-label'), title: t.title,"
          " icon: [...t.querySelectorAll('svg')].filter(s => getComputedStyle(s).display !== 'none')"
          ".map(s => s.getAttribute('class')),"
-         " logo: [logo.filter, logo.mixBlendMode] } })())")
+         " logo } })())")
 SCRIM = "JSON.stringify(getComputedStyle(document.querySelector('.scrim')).backgroundColor)"
 # The toggle's focus ring, read while it has keyboard focus.
 RING = ("JSON.stringify((() => { const t = document.getElementById('theme-toggle'); const s = getComputedStyle(t);"
@@ -123,11 +123,11 @@ class DashboardThemeBrowserTest(Env):
         self.reload()
         self.assertTheme(LIGHT_BG, TO_DARK, "sun")
 
-    def test_the_logo_is_inverted_and_multiplied_in_light_and_lightened_in_dark(self):
+    def test_the_logo_is_black_in_light_and_white_in_dark(self):
         self.open_board("light")
-        self.assertEqual(self.eval(THEME)["logo"], ["invert(1)", "multiply"])
+        self.assertEqual(self.eval(THEME)["logo"], ["logo logo-light"])
         self.browse("click", "#theme-toggle")
-        self.assertEqual(self.eval(THEME)["logo"], ["none", "lighten"])
+        self.assertEqual(self.eval(THEME)["logo"], ["logo logo-dark"])
 
     def test_the_archive_has_the_toggle_and_follows_the_stored_choice(self):
         self.open_board("light")
