@@ -13,6 +13,10 @@ class BuilderBaseBranchTest(unittest.TestCase):
         self.assertIn("undo it only while it is unpushed, and never force-push", flat)
         self.assertNotIn("resolving merge conflicts", flat)
 
+    def test_a_blocked_builder_leaves_a_clean_pushed_branch(self):
+        flat = " ".join((Path(__file__).resolve().parents[1] / ".claude" / "agents" / "builder.md").read_text().split())
+        self.assertIn("First leave the worktree clean and the branch pushed", flat)
+
 
 class BuilderMutantAnswerTest(unittest.TestCase):
     ROOT = Path(__file__).resolve().parents[1]

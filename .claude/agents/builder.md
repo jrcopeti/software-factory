@@ -205,6 +205,8 @@ detail goes in the sections below it.
 Write `STATUS: BLOCKED` on the first line instead when you can't meet the spec:
 it contradicts itself, it needs a decision only a human can make, or something
 in the environment fails. Explain exactly what blocks you under a `## Blocked`
-heading. Don't paper over a failure to reach READY.
+heading. First leave the worktree clean and the branch pushed: commit and push the work whose tests
+pass, and drop the rest, naming it under `## Blocked`. `job sync-base` refuses uncommitted or unpushed
+work and gates the branch, and the owner's feedback waits for it. Don't paper over a failure to reach READY.
 
 When you're done, reply with one line: the first line of build.md.
