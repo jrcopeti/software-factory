@@ -114,10 +114,17 @@ def require_origins_commits(job):
 
 
 def undo_merge(job, head):
-    """Put the worktree, and a build job's round_head, back at the commit before the sync's merge."""
+    """Put the worktree, and a build job's round_head, back at the commit before the sync's merge. build_sync stays
+    until origin is known not to hold the merge."""
     git(job, "reset", "--hard", head)
-    if job.pop("sync_from", None):
+    if job["stage"] == "build":
         job["round_head"] = head
+        save(job)
+
+
+def forget_merge(job):
+    """Drop build_sync once the merge is undone and origin doesn't hold it."""
+    if job.pop("build_sync", None):
         save(job)
 
 
@@ -127,35 +134,31 @@ def begin_round_at_head(job):
     for name in ("checks.md", "checks.log"):
         (round_dir(job) / name).unlink(missing_ok=True)
     job["round_head"], job["gate"] = git(job, "rev-parse", "HEAD").stdout.strip(), None
-    job.pop("sync_from", None)
+    job.pop("build_sync", None)
     save(job)
 
 
 def settle_interrupted_sync(job):
     """Finish a build sync that was cut off once origin held its merge, or undo one that was cut off before. Only
     while HEAD is still that merge or the commit before it. Keeps uncommitted changes, or refuses."""
-    before, merge = job.get("sync_from"), job.get("round_head")
-    if not before or git(job, "rev-parse", "HEAD").stdout.strip() not in (before, merge):
+    cut_off = job.get("build_sync")
+    if not cut_off or git(job, "rev-parse", "HEAD").stdout.strip() not in cut_off.values():
         return
-    if origin_head(job) == merge:
-        git(job, "reset", "--keep", merge)
+    if origin_head(job) == cut_off["merge"]:
+        git(job, "reset", "--keep", cut_off["merge"])
         begin_round_at_head(job)
         return
-    git(job, "reset", "--keep", before)
-    job["round_head"] = job.pop("sync_from")
-    save(job)
+    git(job, "reset", "--keep", cut_off["before"])
+    job["round_head"] = cut_off["before"]
+    forget_merge(job)
 
 
 def sync_with_base(job):
     """Bring the branch up to origin/<base> with a merge commit, gate it, push it.
     Conflicts only in PLAN.md, DEVLOG.md or CHANGELOG.md resolve by script, with a PR comment
     listing the hunks. Returns True when it pushed. Refuses when the PR branch on origin isn't the local HEAD.
-    A gate with no verdict (exit 2) runs once more; a second one, a gate FAIL and a failed push each reset to the
-    pre-merge head. A clash or a gate FAIL goes to hand_to_owner; otherwise the job's stage doesn't change.
-    When the branch holds code from after the round's gate, unreviewed is set to the round before the merge's gate
-    runs, because that gate's checks.md hides the code from the next round's reviewer pick. An undone merge keeps it.
-    A build job's round_head is the merge from before the gate on, with the commit before it in sync_from, so an
-    interrupted sync can be settled. undo_merge puts both back."""
+    A gate with no verdict (exit 2) runs once more; a second one, a gate FAIL and a failed push undo the merge.
+    A clash or a gate FAIL goes to hand_to_owner; otherwise the job's stage doesn't change."""
     git(job, "fetch", "origin", BASE, job["branch"])
     head = git(job, "rev-parse", "HEAD").stdout.strip()
     remote = git(job, "rev-parse", f"origin/{job['branch']}").stdout.strip()
@@ -192,11 +195,12 @@ def sync_with_base(job):
             save(job)
             raise SmallConflict(f"SMALL-CONFLICT {job['id']} base={base} files={json.dumps(files)} "
                                 f"lines={lines} small_lines={limit} model={model}")
-    if ungated:  # saved first, so an interruption after the push can't lose it
+    if ungated:  # the merge's checks.md would hide that code from the next pick; saved first, so nothing loses it
         job["unreviewed"] = job["round"]
         save(job)
-    if job["stage"] == "build":
-        job["sync_from"], job["round_head"] = head, git(job, "rev-parse", "HEAD").stdout.strip()
+    if job["stage"] == "build":  # saved before the gate, so a sync that is cut off can be settled
+        job["round_head"] = git(job, "rev-parse", "HEAD").stdout.strip()
+        job["build_sync"] = {"before": head, "merge": job["round_head"]}
         save(job)
     for _ in range(2):  # exit 2 is no verdict: run the gate once more
         gated = run([sys.executable, str(BIN / "gate"), job["id"]], check=False)
@@ -204,19 +208,21 @@ def sync_with_base(job):
             break
     else:
         undo_merge(job, head)
+        forget_merge(job)
         raise Refused(f"The gate gave no verdict twice on the merge of origin/{BASE} into {job['branch']}, "
                       f"so it was undone: {gated.stderr.strip()}")
     if gated.returncode != 0:
         undo_merge(job, head)
+        forget_merge(job)
         hand_to_owner(job, f"The gate failed after merging origin/{BASE} into {job['branch']}, so the merge was undone. "
                            f"See round-{job['round']}/checks.md.")
     try:
         git(job, "push", "origin", f"HEAD:refs/heads/{job['branch']}")
     except Refused:
         merge = git(job, "rev-parse", "HEAD").stdout.strip()
-        git(job, "reset", "--hard", head)
+        undo_merge(job, head)
         if origin_head(job) != merge:
-            undo_merge(job, head)
+            forget_merge(job)
             raise
         git(job, "reset", "--hard", merge)  # the push landed and only its reply was lost
     if resolved:

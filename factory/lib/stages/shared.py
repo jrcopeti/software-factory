@@ -49,7 +49,6 @@ def next_round(job):
     job["gate"] = None
     job["reviews"] = {}
     job.pop("fix", None)
-    job.pop("sync_from", None)
 
 
 def origin_head(job):

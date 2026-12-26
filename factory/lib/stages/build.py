@@ -45,6 +45,7 @@ def route(job):
 def move(job, to):
     d = job_dir(job["id"])
     job.pop("unbuilt", None)  # this round's builder ran
+    job.pop("build_sync", None)  # and went on from wherever a cut-off sync left the branch
     if to in {"gate", "prose"}:
         prose = check_build_ready(job)
         if to == "gate":

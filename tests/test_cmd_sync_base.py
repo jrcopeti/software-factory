@@ -494,6 +494,7 @@ class SyncBaseTest(Env):
         self.set_checks(1)
         self.assert_build_goes_to_the_owner(wt, "See round-2/checks.md")
         self.assertEqual(self.job_state()["round_head"], began)
+        self.assertNotIn("build_sync", self.job_state())
         self.assertIn("GATE: FAIL", (self.job_dir(JOB) / "round-2" / "checks.md").read_text())
 
     # ---- stages
@@ -626,6 +627,80 @@ class InterruptedBuildSyncTest(RouteEnv):
         self.assertIn("uncommitted changes", res.stderr)
         self.assertEqual((self.wt / "app.py").read_text(), "x = 'not committed'\n")
         self.assertEqual(self.head(), self.began)
+
+    def test_finishing_a_landed_sync_keeps_uncommitted_changes(self):
+        self.interrupted(self.KILLED_AFTER_PUSH)
+        (self.wt / "app.py").write_text("x = 'not committed'\n")
+        self.ok("sync-base", JOB)
+        self.assertEqual((self.wt / "app.py").read_text(), "x = 'not committed'\n")
+        self.assertEqual(self.head(), self.on_origin())
+
+    def test_a_builder_that_goes_on_after_a_push_that_failed_offline_leaves_build(self):
+        self.interrupted(self.LOST_BEFORE_PUSH)
+        self.assertEqual((self.head(), self.job_state()["round_head"]), (self.began, self.began))
+        self.assert_the_build_goes_to_the_gate()
+
+    def test_a_builder_that_goes_on_after_the_undo_was_refused_leaves_build(self):
+        self.interrupted(self.KILLED_BEFORE_PUSH)
+        (self.wt / "app.py").write_text("x = 'not committed'\n")
+        self.assertIn("uncommitted changes", self.job("sync-base", JOB).stderr)
+        self.assert_the_build_goes_to_the_gate()
+
+    def test_a_builder_that_goes_on_after_a_gate_with_no_verdict_leaves_build(self):
+        gate = self.repo / "factory" / "bin" / "gate"
+        real = gate.read_text()
+        gate.write_text("import sys\nsys.exit(2)\n")
+        self.interrupted('exec "{git}" "$@"\n')
+        gate.write_text(real)
+        self.assertEqual(self.head(), self.began)
+        self.assertNotIn("build_sync", self.job_state())
+        self.assert_the_build_goes_to_the_gate()
+
+    def push_from_elsewhere(self):
+        """A commit on origin's branch, on top of its head, that the worktree lacks."""
+        other = self.repo / ".worktrees" / "elsewhere"
+        self.git("fetch", "-q", "origin", BRANCH)
+        self.git("worktree", "add", "-q", "--detach", other, "FETCH_HEAD")
+        self.commit(other, {"elsewhere.py": "z = 1\n"})
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=other)
+
+    def assert_refused_in_place(self):
+        """sync-base refuses over origin's extra commit and leaves the worktree and the round's start alone."""
+        head = self.head()
+        self.assertEqual(self.job_state()["round_head"], head)
+        self.push_from_elsewhere()
+        res = self.job("sync-base", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("it has commits the worktree lacks", res.stderr)
+        self.assertEqual((self.head(), self.job_state()["round_head"]), (head, head))
+
+    def test_a_finished_sync_is_not_undone_when_origin_moves(self):
+        self.interrupted(self.KILLED_AFTER_PUSH)
+        self.ok("sync-base", JOB)
+        self.assert_refused_in_place()
+
+    def test_a_sync_nobody_settled_is_not_undone_in_the_next_round(self):
+        self.interrupted(self.KILLED_AFTER_PUSH)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
+        self.ok("advance", JOB)
+        self.ok("feedback", JOB, stdin="Use dark grey.\n")
+        self.assertEqual(self.job_state()["round"], 3)
+        self.assert_refused_in_place()
+
+    def test_a_refused_push_after_the_build_leaves_the_rounds_start_alone(self):
+        self.interrupted(self.KILLED_AFTER_PUSH)
+        start = self.job_state()["round_head"]
+        self.ready_build(2)
+        self.ok("advance", JOB)
+        self.write_job(**{**self.job_state(), "stage": "approved"})
+        self.base_commit({"another.py": "y = 2\n"})
+        hook = self.origin / "hooks" / "pre-receive"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\necho push declined >&2\nexit 1\n")
+        hook.chmod(0o755)
+        self.assertIn("push declined", self.job("sync-base", JOB).stderr)
+        self.assertEqual(self.job_state()["round_head"], start)
+        self.assertNotIn("build_sync", self.job_state())
 
 
 if __name__ == "__main__":
