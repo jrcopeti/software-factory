@@ -267,3 +267,6 @@ the result here.
   writes `STATUS: BLOCKED`, and the owner takes the commits in before the feedback.
 - **Changed by the round 4 reviews.** For a job with no PR, the printed hand merge also takes in
   origin's branch, so a merge the owner made on GitHub no longer blocks every later round.
+- **Changed by the round 5 reviews.** The sync's gate rewrites the round's `checks.md`, which hid code
+  pushed during review from the next round's reviewer pick. A sync now records that round as
+  `unreviewed` in `job.json`, and the next round runs every reviewer.
