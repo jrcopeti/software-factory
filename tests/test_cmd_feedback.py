@@ -154,6 +154,63 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.assertEqual(self.job_state()["stage"], "build")
         self.assertEqual(self.job_state()["round_head"], self.head())
 
+    def test_feedback_waits_when_only_the_worktree_has_the_base(self):
+        self.parked(pr=5)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        res = self.job("feedback", JOB, stdin="Go on.\n")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("run `job sync-base 1` first", res.stderr)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+
+    def test_a_blocked_builders_leftover_work_is_named_and_pushing_it_unblocks_feedback(self):
+        self.parked(pr=5)
+        (self.wt / "app.py").write_text("x = 2\n")
+        self.assertIn("commit and push them, or discard them, then sync again", self.job("sync-base", JOB).stderr)
+        self.commit(self.wt, {"app.py": "x = 2\n"})
+        self.assertIn("push or drop the local commits, then sync again", self.job("sync-base", JOB).stderr)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        self.ok("sync-base", JOB)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.job_state()["stage"], "build")
+
+    def failed_build_sync(self):
+        """Round 1's review asked for a [build] fix, round 2's sync clashed before its builder ran, and the owner
+        merged main by hand."""
+        self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [build] data loss in app.py\n")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.checks("PASS")
+        self.ok("advance", JOB)
+        self.base_commit({"app.py": "x = 'main'\n"})
+        self.assertNotEqual(self.job("sync-base", JOB).returncode, 0)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        self.git("merge", "-q", "-X", "ours", "--no-edit", "origin/main", cwd=self.wt)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+
+    def test_findings_of_a_round_whose_sync_failed_reach_the_next_builder(self):
+        self.failed_build_sync()
+        self.ok("feedback", JOB, stdin="I merged main by hand, go on.\n")
+        self.assert_next("build", "builder", "<header> Build round 3. The user gave feedback: read feedback-1.md and "
+                         "address it, push, and update build.md for round 3. No builder has run since round 1, so "
+                         "address what is still open in round-1/review-code.md too.")
+        self.base_commit({"app.py": "x = 'main again'\n"})  # a second failed sync still owes round 1's findings
+        self.assertNotEqual(self.job("sync-base", JOB).returncode, 0)
+        self.git("merge", "-q", "-X", "ours", "--no-edit", "origin/main", cwd=self.wt)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        self.ok("feedback", JOB, stdin="Merged again.\n")
+        prompt = self.job("next", JOB).stdout
+        self.assertIn("read feedback-2.md", prompt)
+        self.assertIn("still open in round-1/review-code.md, feedback-1.md too.", prompt)
+        self.ready_build(4)  # once a builder ran, nothing is owed
+        self.ok("advance", JOB)
+        self.assertNotIn("unbuilt", self.job_state())
+
+    def test_prose_feedback_after_a_failed_build_sync_still_runs_the_builder(self):
+        self.failed_build_sync()
+        self.ok("feedback", JOB, stdin="1. [prose] README.md: reword it\n")
+        self.assertEqual(self.job_state()["stage"], "build")
+        self.assertIn("round-1/review-code.md", self.job("next", JOB).stdout)
+
     def test_feedback_on_a_job_with_no_pr_skips_the_base_check(self):
         self.parked()
         self.ok("feedback", JOB, stdin="Go on.\n")

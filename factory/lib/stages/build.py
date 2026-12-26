@@ -44,6 +44,7 @@ def route(job):
 
 def move(job, to):
     d = job_dir(job["id"])
+    job.pop("unbuilt", None)  # this round's builder ran
     if to in {"gate", "prose"}:
         prose = check_build_ready(job)
         if to == "gate":
@@ -87,15 +88,16 @@ def check_build_ready(job):
 
 
 def base_refusal(job):
-    """Refuse a round in which the base came in: the round's first commit left the branch, or a commit since then is
-    on the base or has the same patch as one there. Reads the local origin/<base>."""
+    """Refuse a round in which the base came in: the commit it began at left the branch, or a commit since then is
+    on the base or has the same patch as one there, empty commits aside. Reads the local origin/<base>."""
     start, base = round_base(job), f"origin/{BASE}"
     if git(job, "merge-base", "--is-ancestor", start, "HEAD", check=False).returncode != 0:
         found = f"the branch no longer holds {start[:7]}, the commit this round began at, so its history was rewritten"
     else:
         own = git(job, "rev-list", "HEAD", f"^{start}", f"^{base}").stdout.split()
         merged = [c for c in git(job, "rev-list", f"{start}..HEAD").stdout.split() if c not in own]
-        picked = [l[2:] for l in git(job, "cherry", base, "HEAD", start).stdout.splitlines() if l.startswith("- ")]
+        picked = [l[2:] for l in git(job, "cherry", base, "HEAD", start).stdout.splitlines() if l.startswith("- ")
+                  and git(job, "diff", "--quiet", f"{l[2:]}^", l[2:], check=False).returncode != 0]
         if merged:
             found = f"this round brought in {merged[0][:7]}, a commit of {base}"
         elif picked:

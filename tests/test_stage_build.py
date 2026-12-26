@@ -387,6 +387,32 @@ class BuildNextTest(NextEnv):
         self.push({"app.py": "x = 2\n"})
         self.assert_base_refused(f"{picked[:7]} has the same patch as a commit of origin/main")
 
+    def test_the_base_gaining_an_earlier_rounds_patch_leaves_a_clean_round_alone(self):
+        self.at("build", pr=5, round=2)
+        self.push({"hot.py": "h = 1\n"})
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.base_commit({"hot.py": "h = 1\n"})
+        self.push({"app.py": "x = 2\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("gate", GATE, "none")
+
+    def test_an_empty_commit_is_not_a_cherry_pick(self):
+        self.at_round_two()
+        self.base_commit({"other.py": "y = 1\n"})
+        seed = self.repo / ".worktrees" / "seed"
+        self.git("commit", "-q", "--allow-empty", "-m", "ci", cwd=seed)
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.git("commit", "-q", "--allow-empty", "-m", "run ci again", cwd=self.wt)
+        self.push({"app.py": "x = 2\n"})
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_blocked_builds_reason_reaches_the_owner(self):
+        self.at("build", pr=5, round=2)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nI need other.py from main\n")
+        self.assertEqual(self.job("advance", JOB).returncode, 0)
+        self.assertIn("I need other.py from main", (self.d / "decision-2.md").read_text())
+
     def test_a_round_that_starts_at_a_sync_base_merge_leaves_build(self):
         seed = self.make_worktree("seed", "test/seed")
         readme = [f"line {i}\n" for i in range(12)]

@@ -94,12 +94,14 @@ def sync_with_base(job):
     git(job, "fetch", "origin", BASE, job["branch"])
     head = git(job, "rev-parse", "HEAD").stdout.strip()
     remote = git(job, "rev-parse", f"origin/{job['branch']}").stdout.strip()
-    require(head == remote, f"{job['branch']} on origin ({remote[:7]}) isn't the local HEAD ({head[:7]})")
+    require(head == remote, f"{job['branch']} on origin ({remote[:7]}) isn't the local HEAD ({head[:7]}): "
+                            "push or drop the local commits, then sync again")
     if git(job, "merge-base", "--is-ancestor", f"origin/{BASE}", "HEAD", check=False).returncode == 0:
         return False
     if git(job, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode != 0:
         require(not git(job, "status", "--porcelain", "--untracked-files=no").stdout.strip(),
-                "the worktree has uncommitted changes, which undoing a failed merge would erase")
+                "the worktree has uncommitted changes, which undoing a failed merge would erase: commit and push "
+                "them, or discard them, then sync again")
     resolved = {}
     if git(job, "merge", "--no-edit", f"origin/{BASE}", check=False).returncode != 0:
         why = f"Merging origin/{BASE} into {job['branch']} conflicts."
@@ -138,8 +140,11 @@ def sync_with_base(job):
     try:
         git(job, "push", "origin", f"HEAD:refs/heads/{job['branch']}")
     except Refused:
+        merge = git(job, "rev-parse", "HEAD").stdout.strip()
         git(job, "reset", "--hard", head)
-        raise
+        if origin_head(job) != merge:
+            raise
+        git(job, "reset", "--hard", merge)  # the push landed and only its reply was lost
     if resolved:
         body = "### Factory: conflicts resolved\n\nMerging the base conflicted; the script resolved these hunks, "
         body += "keeping both sides, and no reviewer ran.\n"
@@ -163,7 +168,7 @@ def require_synced(job):
 
 def cmd_sync_base(job):
     """Merge the base into the branch of a job the owner will merge, or of a build job at its round's start,
-    without merging the PR. The merge becomes the build round's first commit, and that round still runs its own gate."""
+    without merging the PR. The build round then begins at the merge, and still runs its own gate."""
     building = job["stage"] == "build"
     require(building or job["stage"] in {"approved", "needs-human"},
             f"{job['id']} is in {job['stage']}, not approved, needs-human or build")

@@ -88,6 +88,19 @@ def feedback_round(job, n):
     return feedback if n > 1 and feedback and all(feedback.stat().st_mtime > p.stat().st_mtime for p in files) else None
 
 
+def unbuilt_work(job, newest):
+    """What the build rounds whose sync failed before a builder ran were for, as a prompt sentence, or ""."""
+    if "unbuilt" not in job:
+        return ""
+    files = earlier_round_files(job, job["unbuilt"])
+    began = max((p.stat().st_mtime for p in files), default=0)
+    work = [f"round-{job['unbuilt'] - 1}/{p.name}" for p in sorted(files)
+            if p.name.startswith("review-") and verdict(p) == "CHANGES"]
+    work += [p.name for p in sorted(job_dir(job["id"]).glob("feedback-*.md")) if p != newest and p.stat().st_mtime > began]
+    return (f" No builder has run since round {job['unbuilt'] - 1}, so address what is still open in "
+            f"{', '.join(work)} too.") if work else ""
+
+
 def build_prompt(job, n):
     """The builder's prompt for round n, with what the round is for: the owner's feedback when it came after
     everything in round n-1, else round n-1's CHANGES reviews."""
@@ -96,7 +109,7 @@ def build_prompt(job, n):
         return prompt
     files, feedback = earlier_round_files(job, n), feedback_round(job, n)
     if feedback:
-        return f"{prompt} The user gave feedback: read {feedback.name} and address it, push, and update build.md for round {n}."
+        return f"{prompt} The user gave feedback: read {feedback.name} and address it, push, and update build.md for round {n}.{unbuilt_work(job, feedback)}"
     if any(verdict(p) == "CHANGES" for p in files if p.name.startswith("review-")):
         return (f"{prompt} Round {n - 1} reviews are in round-{n - 1}/. "
                 f"Address every VERDICT: CHANGES, push, and update build.md for round {n}.")

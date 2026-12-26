@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import unittest
 
@@ -348,6 +349,31 @@ class SyncBaseTest(Env):
                 self.assert_refused(wt, "push declined")
                 self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
 
+    def test_a_push_that_landed_but_reported_failure_counts_as_pushed(self):
+        wt = self.at_job({"notes.txt": "mine\n"})
+        self.push_to_main({"other.txt": "theirs\n"})
+        fake = self.tmp / "fakebin" / "git"  # a connection that drops after origin took the push
+        fake.write_text(f'#!/bin/sh\n"{shutil.which("git")}" "$@" || exit $?\n'
+                        'if [ "$1" = push ]; then echo "the remote end hung up" >&2; exit 128; fi\n')
+        fake.chmod(0o755)
+        res = self.job("sync-base", JOB)
+        fake.unlink()
+        self.assertEqual(res.returncode, 0, res.stderr)
+        head = self.git("rev-parse", "HEAD", cwd=wt)
+        self.assertEqual(self.tip(), head)
+        self.assertEqual(len(self.git("rev-list", "--parents", "-n", "1", head, cwd=wt).split()), 3)
+        self.assertEqual(self.job_state()["stage"], "approved")
+
+    def test_an_untracked_file_does_not_stop_the_sync(self):
+        wt = self.at_job({"notes.txt": "mine\n"})
+        self.push_to_main({"other.txt": "theirs\n"})
+        (wt / "stray.txt").write_text("stray\n")
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.tip(), self.git("rev-parse", "HEAD", cwd=wt))
+        self.assertEqual(self.git("show", f"{BRANCH}:other.txt", cwd=self.origin), "theirs")
+        self.assertEqual((wt / "stray.txt").read_text(), "stray\n")
+
     def test_uncommitted_tracked_changes_refuse_and_stay(self):
         wt = self.at_job({"notes.txt": "mine\n"})
         self.push_to_main({"other.txt": "theirs\n"})
@@ -395,6 +421,16 @@ class SyncBaseTest(Env):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("up to date", res.stdout)
         self.assertEqual(self.job_bytes(), before)
+
+    def test_build_sync_drops_a_gate_result_from_before_it(self):
+        wt = self.at_build()
+        self.assertEqual(self.gate(JOB).returncode, 0)  # run by hand on the round's first commit
+        self.assertEqual(self.job("sync", JOB).returncode, 0)
+        self.assertEqual(self.job_state()["gate"], "PASS")
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.tip(), self.git("rev-parse", "HEAD", cwd=wt))
+        self.assertIsNone(self.job_state()["gate"])
 
     def test_build_job_not_at_a_later_rounds_start_refuses(self):
         wt = self.at_build()

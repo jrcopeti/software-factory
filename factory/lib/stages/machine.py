@@ -38,10 +38,9 @@ def require_legal(job, stage):
 
 
 def advance(job, stage, why=None):
-    """Check and make one move, with its side effects. The CLI's `job advance` first checks the move is the one
-    `job next` picks, or exempt (route_target). `job feedback`, `job reject`, `job queue`, `job merge`,
-    `job resolve-check` and hand_to_owner call this directly. Only hand_to_owner passes why: from build, that is a
-    failed `job sync-base`, and needs no BLOCKED build.md."""
+    """Check and make one move, with its side effects. `job advance` first checks the move is `job next`'s pick or
+    exempt (route_target); the other commands that move a job call this directly. Only hand_to_owner passes why: from
+    build, that is a failed `job sync-base`, and needs no BLOCKED build.md."""
     old = job["stage"]
     require_legal(job, stage)
     require("owners" in job or old not in {"build", "prose", "gate", "review"} or stage in {"needs-human", "merged"},
@@ -67,6 +66,7 @@ def advance(job, stage, why=None):
 
     elif old == "build" and stage == "needs-human" and why:
         escalate(job, why)
+        job.setdefault("unbuilt", job["round"])  # no builder ran: the next build prompt names what this round was for
 
     else:
         STAGES[old].move(job, stage)

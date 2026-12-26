@@ -97,7 +97,8 @@ base, and before that round's builder is spawned. No step runs it by itself.
   build. Go on with `job next`.
 - **A clash the script can't settle, or a gate failure on the merge**: the worktree is back at the
   pre-merge head and the job is `needs-human`, with the reason in the round's `decision-<N>.md`.
-  Report it. A `build` job never exits 3: the resolver is for `approved` jobs only.
+  Report it. No builder ran in that round, so the owner's next feedback goes to the builder, and
+  its prompt also names the reviews and feedback the round was for. A `build` job never exits 3: the resolver is for `approved` jobs only.
 
 ## Resuming a small conflict
 

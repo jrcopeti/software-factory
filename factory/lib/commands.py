@@ -152,9 +152,9 @@ def cmd_feedback(job, text):
         die("no feedback on stdin")
     items = feedback_items(job, text)  # refuses before anything is written
     d = job_dir(job["id"])
-    # all-[prose] feedback skips the builder only when a READY build already reached a PR
+    # all-[prose] feedback skips the builder only when a READY build already reached a PR and no build round is owed
     prose_only = items and all(tag == "[prose]" for tag, _, _ in items) and job["pr"] \
-        and first_line(d / "build.md") == "STATUS: READY"
+        and first_line(d / "build.md") == "STATUS: READY" and "unbuilt" not in job
     # the move to prose would take the resolver's path and leave the items unbriefed
     require(not (prose_only and job["stage"] == "approved" and resolved(job)),
             f"resolve-check accepted a merge for {job['id']} that hasn't moved yet: run `job advance {job['id']}` "
