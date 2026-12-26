@@ -141,9 +141,10 @@ every item is `[prose]`, and the builder's prompt also names the reviews and fee
 for. The same failure on an `approved` or `needs-human` job also puts the branch back and sends the
 job to the owner.
 
-A job with no PR can't be synced. When its builder is blocked on something from the base, the owner
-runs the hand merge that `job sync-base` prints, which fetches the base before it merges it, and then
-gives feedback. The next round starts at that merge.
+A job with no PR can't be synced. When its builder is blocked on something from the base, or on commits
+its branch has only on origin, the owner runs the hand merge that `job sync-base` prints. It fetches
+and merges the job's own branch on origin first, when it is there, and then the base, so a merge made
+on GitHub comes in too. Then the owner gives feedback. The next round starts at that merge.
 
 On a small conflict of an `approved` job the command exits with a `SMALL-CONFLICT` line. The
 resolver is for `approved` jobs only. Then `.claude/agents/conflict-resolver.md`,
