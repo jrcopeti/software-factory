@@ -273,3 +273,6 @@ the result here.
 - **Changed by the owner's feedback after round 6.** The sync saves `unreviewed` before its gate runs, not
   after its push, so a dropped connection or a killed process can't lose it. If the merge is undone, the
   mark stays and the next round runs more reviewers than it needs.
+- **Changed by the round 7 reviews.** A `build` sync cut off by a killed process or a lost connection left
+  a round that could not leave `build`. `round_head` now moves to the merge before the merge's gate runs,
+  with the old one in `sync_from`, and running `sync-base` again finishes or undoes the merge.
