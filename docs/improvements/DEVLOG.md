@@ -275,4 +275,7 @@ the result here.
   mark stays and the next round runs more reviewers than it needs.
 - **Changed by the round 7 reviews.** A `build` sync cut off by a killed process or a lost connection left
   a round that could not leave `build`. `round_head` now moves to the merge before the merge's gate runs,
-  with the old one in `sync_from`, and running `sync-base` again finishes or undoes the merge.
+  and running `sync-base` again finishes or undoes the merge.
+- **Changed by the round 8 reviews.** A push that failed while origin couldn't be read left `round_head` at
+  the undone merge. It now goes back with the worktree. `build_sync` in `job.json` keeps the merge and the
+  commit before it until the sync is settled or the round leaves `build`.
