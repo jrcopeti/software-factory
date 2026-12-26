@@ -205,3 +205,35 @@ the result here.
   showed underscores being removed. Recheck's SKIP 1 in (f) notes that `slug("a - , - b")` gives
   `"a--b"`, even though the docstring at `smoke/slugs.py:1` promises single hyphens.
 - **Left for the owner:** close #498 and #499 without merging them.
+
+## 2026-12-26: IMP-4 added, the factory catches up with main
+
+- **What was added:** step 4, so main reaches a job's branch only through `job sync-base`. The factory
+  runs it before `job feedback`, and it can also run at the start of a build round. The builder never
+  merges or rebases the base, and the build check refuses a round that holds such a merge, with a
+  message naming `sync-base`.
+- **Why:** job 175 (PBP-6, PR #528) stopped in round 4. The owner's feedback asked for main's new
+  logo, so the builder merged `origin/main` itself. Main brought `README.md` edits from PR #526, and
+  git merged them cleanly with the job's own README edits from round 1. The build check counted the
+  merge as the builder editing a prose file and refused the round. Its base-merge exception
+  (`not_from_base`) leaves a file out only when HEAD still holds the base's version, and a blended
+  file holds neither side's.
+- **Decisions:**
+  - Fixing where the merge happens beats sharpening the check. A narrower fix was on the table:
+    count a file as brought in by the base when the merge's version equals a clean recomputed merge.
+    The owner chose this design instead, because the builder shouldn't pull main on its own, and
+    `sync-base` already settles plan, devlog and changelog clashes by script.
+  - The catch-up runs before every feedback round, never before an ordinary review round, so a job
+    doesn't pick up clashes halfway through.
+  - In `build`, `sync-base` runs only while HEAD is still `round_head`, and then moves `round_head`
+    to the merge. A clash the script can't settle goes to the owner; the resolver stays for
+    `approved` jobs.
+  - The plan PR's review found six gaps, all fixed in the row: a gate failure on the merge now resets
+    so no unpushed merge is left; a build-stage failure reaches `needs-human` through a new exempt move;
+    the build-stage sync needs a PR and a pushed branch; feedback waits for a real success, never the
+    `approved, unchanged` refusal; `job feedback` itself refuses a branch behind main, so feedback given
+    by hand gets the same order; and the check also catches a rebase or a cherry-pick of main. A squash
+    merge of main can't be told from the builder's own edits and still meets the prose-file check.
+  - Job 175's rescue is not part of the step. After the merge: reset its branch to the round-3 head
+    (one force-push, with the owner's OK), run the build-stage `sync-base`, and replay the builder's
+    four round-4 commits.
