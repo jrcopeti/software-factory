@@ -1,6 +1,7 @@
 """Tests of the `job feedback` command."""
 
 import os
+import re
 import unittest
 from datetime import datetime
 
@@ -214,15 +215,26 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.assertIn("read feedback-2.md", prompt)
         self.assertIn("still open in round-1/review-code.md too.", prompt)
 
-    def test_a_merge_made_on_github_is_taken_in_before_feedback(self):
-        self.at("needs-human", pr=5)
-        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
-        self.base_commit({"app.py": "x = 'main'\n"})
+    def merge_on_github(self):
+        """Main moves on and is merged into the PR branch on origin, not in the worktree. Returns the merge."""
+        self.base_commit({"app.py": "x = 'main'\n", "other.py": "y = 1\n"})
         old = self.head()
         self.git("merge", "-q", "-X", "ours", "--no-edit", "origin/main", cwd=self.wt)
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
         merge = self.head()
-        self.git("reset", "-q", "--hard", old, cwd=self.wt)  # the merge is on the PR, not in the worktree
+        self.git("reset", "-q", "--hard", old, cwd=self.wt)
+        return merge
+
+    def run_printed(self, res):
+        """Run the command a refusal prints exactly as printed, in a shell, as the owner would."""
+        command = re.search(r"`(git -C [^`]+)`", res.stderr)
+        self.assertTrue(command, res.stderr)
+        return self.run_cmd(["sh", "-c", command[1]], cwd=self.tmp)
+
+    def test_a_merge_made_on_github_is_taken_in_before_feedback(self):
+        self.at("needs-human", pr=5)
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        merge = self.merge_on_github()
         before = self.job_bytes()
         command = ["merge", "--ff-only", f"origin/{BRANCH}"]
         for args in (("sync-base", JOB), ("feedback", JOB)):
@@ -232,21 +244,88 @@ class FeedbackBehindTheBaseTest(RouteEnv):
                 self.assertIn(f"`git -C {self.wt} {' '.join(command)}`", res.stderr)
                 self.assertEqual(self.job_bytes(), before)
                 self.assertEqual(list(self.d.glob("feedback-*.md")), [])
-        self.git(*command, cwd=self.wt)
+        self.assertEqual(self.run_printed(res).returncode, 0)
         self.ok("sync-base", JOB)
         self.ok("feedback", JOB, stdin="Rename x.\n")
         self.assertEqual(self.job_state()["round_head"], merge)
         self.ready_build(2)
         self.assert_next("gate", GATE, "none")
 
-    def test_a_builder_with_no_pr_blocked_on_the_base_goes_on_after_a_merge_by_hand(self):
+    def diverged(self, files):
+        """A needs-human job with a merge made on GitHub and an unpushed commit of files in the worktree. Both
+        commands refuse it and change nothing. Returns the last refusal and the two commits."""
+        self.at("needs-human", pr=5)
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        merge = self.merge_on_github()
+        self.commit(self.wt, files)
+        mine, before = self.head(), self.job_bytes()
+        for args in (("sync-base", JOB), ("feedback", JOB)):
+            with self.subTest(args[0]):
+                res = self.job(*args, stdin="Go on.\n")
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn("the worktree has commits that aren't on origin", res.stderr)
+                self.assertNotIn("--ff-only", res.stderr)
+                self.assertEqual((self.job_bytes(), self.head()), (before, mine))
+                self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), merge)
+        return res, merge, mine
+
+    def assert_both_kept(self, merge, mine):
+        """sync-base and feedback take the job, and origin's branch holds both commits."""
+        self.ok("sync-base", JOB)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        tip = self.git("rev-parse", BRANCH, cwd=self.origin)
+        self.assertEqual(self.job_state()["round_head"], tip)
+        for commit in (merge, mine):
+            self.git("merge-base", "--is-ancestor", commit, tip, cwd=self.origin)
+
+    def test_the_command_printed_for_a_diverged_worktree_keeps_both_sides(self):
+        res, merge, mine = self.diverged({"mine.py": "z = 1\n"})
+        out = self.run_printed(res)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assert_both_kept(merge, mine)
+
+    def test_a_diverged_worktree_that_conflicts_is_resolved_and_pushed(self):
+        res, merge, mine = self.diverged({"other.py": "y = 'mine'\n"})
+        self.assertNotEqual(self.run_printed(res).returncode, 0)
+        self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), merge)
+        self.commit(self.wt, {"other.py": "y = 'both'\n"})
+        push = re.search(r"&& (git -C [^`]+ push [^`]+)`", res.stderr)[1]
+        self.assertEqual(self.run_cmd(["sh", "-c", push], cwd=self.tmp).returncode, 0)
+        self.assert_both_kept(merge, mine)
+
+    def test_a_merge_made_on_github_during_build_is_taken_in_after_a_blocked_build(self):
+        self.at("build", pr=5, round=2)
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        merge = self.merge_on_github()
+        before = self.job_bytes()
+        res = self.job("sync-base", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("build round 2 can't take them in. The builder writes `STATUS: BLOCKED`", res.stderr)
+        self.assertIn("`job sync-base 1`", res.stderr)
+        self.assertNotIn("try again", res.stderr)
+        self.assertNotIn("git -C", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\norigin has commits the worktree lacks\n")
+        self.ok("advance", JOB)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        self.assertEqual(self.run_printed(self.job("sync-base", JOB)).returncode, 0)
+        self.ok("sync-base", JOB)
+        self.ok("feedback", JOB, stdin="They are in, go on.\n")
+        self.assertEqual((self.job_state()["round"], self.job_state()["round_head"]), (3, merge))
+        self.ready_build(3)
+        self.assert_next("gate", GATE, "none")
+
+    def test_the_printed_hand_merge_brings_the_base_in(self):
         self.at("build")
+        old = self.git("rev-parse", "origin/main")
         self.base_commit({"other.py": "y = 1\n"})
+        self.git("update-ref", "refs/remotes/origin/main", old)  # nothing has fetched the new main yet
         self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nI need other.py from main\n")
         self.ok("advance", JOB)
-        self.assertIn(f"`git -C {self.wt} merge origin/main`", self.job("sync-base", JOB).stderr)
-        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.assertEqual(self.run_printed(self.job("sync-base", JOB)).returncode, 0)
         self.ok("feedback", JOB, stdin="It is there now.\n")
+        self.assertEqual((self.job_state()["stage"], self.job_state()["round_head"]), ("build", self.head()))
+        self.assertTrue((self.wt / "other.py").exists())
         self.ready_build(2)
         self.assert_next("gate", GATE, "none")
 

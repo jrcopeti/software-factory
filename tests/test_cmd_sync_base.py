@@ -510,6 +510,13 @@ class SyncBaseTest(Env):
         self.assertNotEqual(res.returncode, 0)
         self.assertEqual(self.job_bytes(), before)
 
+    def test_the_hand_merge_for_a_job_with_no_pr_names_the_configured_base(self):
+        wt = self.at_job({"notes.txt": "mine\n"}, stage="needs-human")
+        self.write_job(**{**self.job_state(), "pr": None})
+        self.set_config(base_branch="trunk")
+        self.assertIn(f"`git -C {wt} fetch origin trunk && git -C {wt} merge --no-edit origin/trunk`",
+                      self.job("sync-base", JOB).stderr)
+
     def test_up_to_date_changes_nothing(self):
         self.at_job({"notes.txt": "mine\n"})
         before, tip = self.job_bytes(), self.tip()

@@ -90,12 +90,19 @@ Then:
 Report the command and wait: the orchestrator never runs these itself.
 
 - **The branch on origin has commits the worktree lacks**, for example because the owner resolved the
-  conflict on GitHub. `sync-base` and `job feedback` refuse and print the
-  fast-forward command that takes them in. After it, run `sync-base` again.
+  conflict on GitHub. For an `approved` or `needs-human` job, `sync-base` and `job feedback` refuse
+  and print the command that takes them in. After it, run `sync-base` again. The command depends on
+  the worktree:
+  - It is only behind: a fast-forward.
+  - It has diverged, because it also has commits that aren't on origin: a merge of origin's branch
+    and a push, which keeps the commits of both sides. If the merge conflicts, the owner resolves and
+    commits it, then runs the push.
+
+  A `build` job can't take them in: see **Syncing a build job**.
 - **A builder is `BLOCKED` on something from the base, and the job has no PR.** `sync-base` can't
   take the job. The owner merges the base in the job's worktree
-  (`git -C <worktree> merge origin/<base>`), then gives the feedback, and the next round starts at
-  that merge.
+  (`git -C <worktree> fetch origin <base> && git -C <worktree> merge --no-edit origin/<base>`), then
+  gives the feedback, and the next round starts at that merge.
 
 ## Syncing a build job
 
@@ -104,6 +111,11 @@ base, and before that round's builder is spawned. No step runs it by itself.
 
 - It refuses, and changes nothing, when the job is in round 1 or in a fix pass, has no PR, has no
   branch on origin, or already has a commit this round (HEAD isn't `round_head`).
+- **It refuses because the branch on origin has commits the worktree lacks**: this round can't take
+  them in, so nobody fast-forwards the worktree now. Go on with `job next`, and add the refusal to
+  the builder's prompt. The builder writes `STATUS: BLOCKED` with that reason. Once the job is
+  `needs-human`, run `sync-base` again and give the owner the command it prints. After the owner has
+  run it, sync and send their feedback as usual. The new round starts at the new head.
 - **Exit 0**: the job stays in `build`. After a merge, `round_head` in `job.json` is the merge
   commit, and the sync's `checks.md` is removed, so the round still runs its own gate after the
   build. Go on with `job next`.

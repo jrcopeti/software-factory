@@ -17,6 +17,11 @@ class BuilderBaseBranchTest(unittest.TestCase):
         flat = " ".join((Path(__file__).resolve().parents[1] / ".claude" / "agents" / "builder.md").read_text().split())
         self.assertIn("First leave the worktree clean and the branch pushed", flat)
 
+    def test_a_builder_whose_push_is_rejected_blocks_instead_of_taking_the_commits_in(self):
+        flat = " ".join((Path(__file__).resolve().parents[1] / ".claude" / "agents" / "builder.md").read_text().split())
+        self.assertIn("don't pull, merge or fast-forward them", flat)
+        self.assertIn("leave it unpushed, and write `STATUS: BLOCKED` with that reason", flat)
+
 
 class BuilderMutantAnswerTest(unittest.TestCase):
     ROOT = Path(__file__).resolve().parents[1]

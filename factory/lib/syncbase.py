@@ -3,6 +3,7 @@
 import fnmatch
 import json
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -87,10 +88,23 @@ def resolve_conflicts(job, files):
 
 def require_origins_commits(job):
     """Refuse a worktree that lacks commits its branch has on origin, such as a merge made on GitHub. Reads the
-    fetched origin/<branch>. The owner takes them in by hand, because no factory agent made them."""
-    have = git(job, "merge-base", "--is-ancestor", f"origin/{job['branch']}", "HEAD", check=False).returncode == 0
-    require(have, f"{job['branch']} on origin isn't the local HEAD: it has commits the worktree lacks. Look at "
-                  f"them, run `git -C {job['worktree']} merge --ff-only origin/{job['branch']}`, then try again")
+    fetched origin/<branch>. The owner takes them in by hand, because no factory agent made them, and never
+    during a build round, which can't leave build with commits of the base."""
+    branch, theirs = job["branch"], f"origin/{job['branch']}"
+    if git(job, "merge-base", "--is-ancestor", theirs, "HEAD", check=False).returncode == 0:
+        return
+    lacks = f"{branch} on origin isn't the local HEAD: it has commits the worktree lacks"
+    require(job["stage"] != "build",
+            f"{lacks}, and build round {job['round']} can't take them in. The builder writes `STATUS: BLOCKED` in "
+            f"build.md and names this as the reason. Once the job is needs-human, the owner runs "
+            f"`job sync-base {job['issue']}`, which prints the command that takes them in, and then gives feedback, "
+            "which starts a new round at the new head")
+    in_worktree = f"git -C {shlex.quote(job['worktree'])}"
+    behind = git(job, "merge-base", "--is-ancestor", "HEAD", theirs, check=False).returncode == 0
+    require(not behind, f"{lacks}. Look at them, run `{in_worktree} merge --ff-only {theirs}`, then try again")
+    raise Refused(f"{lacks}, and the worktree has commits that aren't on origin. Look at both, run `{in_worktree} "
+                  f"merge --no-edit {theirs} && {in_worktree} push origin HEAD:refs/heads/{branch}`, which keeps and "
+                  "pushes them all, then try again. If the merge conflicts, resolve and commit it, then run the push")
 
 
 def sync_with_base(job):
@@ -184,9 +198,11 @@ def cmd_sync_base(job):
     require(building or job["stage"] in {"approved", "needs-human"},
             f"{job['id']} is in {job['stage']}, not approved, needs-human or build")
     require(not building or job["round"] > 1, f"{job['id']} is in build round 1: sync-base takes a build job from round 2 on")
-    require(job["pr"], f"{job['id']} has no PR, which sync-base needs. If its builder is blocked on something from "
-                       f"{BASE}, the owner runs `git -C {job['worktree']} merge origin/{BASE}` before giving feedback")
     require(job["worktree"] and Path(job["worktree"]).is_dir(), f"{job['id']} has no worktree")
+    in_worktree = f"git -C {shlex.quote(job['worktree'])}"
+    require(job["pr"], f"{job['id']} has no PR, which sync-base needs. If its builder is blocked on something from "
+                       f"{BASE}, the owner runs `{in_worktree} fetch origin {BASE} && {in_worktree} merge --no-edit "
+                       f"origin/{BASE}` before giving feedback")
     require(origin_head(job), f"{job['branch']} isn't on origin")
     if building:
         require(not job.get("fix"), f"{job['id']} is in a fix pass: sync-base takes a build job only at its round's start")
