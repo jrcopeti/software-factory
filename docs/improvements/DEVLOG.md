@@ -257,3 +257,7 @@ the result here.
   findings: the next feedback goes to the builder, and the prompt names them. A push that landed but
   lost its reply counts as pushed. An empty commit isn't taken for a cherry-pick. A blocked builder
   leaves a clean, pushed branch, so the sync before feedback can start.
+- **Changed by the round 2 reviews.** After a merge of main made on GitHub, `sync-base` and
+  `job feedback` refuse a worktree that lacks origin's commits and print the command that takes them
+  in. A job with no PR can't be synced, so a builder blocked on main there says the owner must merge
+  it by hand.
