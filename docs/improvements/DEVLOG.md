@@ -261,3 +261,7 @@ the result here.
   `job feedback` refuse a worktree that lacks origin's commits and print the command that takes them
   in. A job with no PR can't be synced, so a builder blocked on main there says the owner must merge
   it by hand.
+- **Changed by the owner's feedback after round 3.** The commands the refusals print now work as printed.
+  The hand merge for a job with no PR fetches the base first. A diverged worktree gets a merge and a
+  push instead of a fast-forward that can't work. In `build` the message prints no command: the builder
+  writes `STATUS: BLOCKED`, and the owner takes the commits in before the feedback.
