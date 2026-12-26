@@ -253,3 +253,7 @@ the result here.
   in the branch, so the check also looks for any commit of the base since the round began.
 - **Tests.** Three tests merged main inside a round and expected it to pass. They now start the round
   at the merge. The tests for the changed files pass.
+- **Changed by the round 1 reviews.** A round whose sync fails before its builder runs keeps its
+  findings: the next feedback goes to the builder, and the prompt names them. A push that landed but
+  lost its reply counts as pushed. An empty commit isn't taken for a cherry-pick. A blocked builder
+  leaves a clean, pushed branch, so the sync before feedback can start.
