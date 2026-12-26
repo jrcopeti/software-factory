@@ -63,7 +63,8 @@ So a round runs only the agents that have work, and one script decides which:
   the spec reviewer and each reviewer that said CHANGES last round, so an unfixed `[build]` finding
   is always checked again. A reviewer picked last round whose review was missing or malformed runs again too.
   `next_round` records the picked reviewers as `last_picked` in `job.json`; a job with none counts every
-  routed reviewer as picked.
+  routed reviewer as picked. Every routed reviewer also runs when code pushed after last round's gate was then
+  gated by a base sync (`unreviewed` in `job.json` names that round).
 - **Every transition and `checks.sh` run is logged** to `events.jsonl`, so a run can be checked
   against the route table without trusting an agent's account.
 
