@@ -32,7 +32,13 @@ and each stage leaves one file in the job folder that the next stage reads.
 - **Writes:** commits, and `build.md`. Its first line is `STATUS: READY` or `STATUS: BLOCKED`. The
   first push opens a draft PR.
 - **Notes:** the builder never edits a file in `prose_paths`. It passes the facts a prose file needs
-  to the prose-writer with `job brief-add`.
+  to the prose-writer with `job brief-add`. It never merges, rebases onto, cherry-picks from or
+  squash-merges the base. When it needs something from there, it writes `STATUS: BLOCKED` and names
+  it. A round that holds a merge, rebase or cherry-pick of the base is refused. A builder that writes
+  `STATUS: BLOCKED` first leaves the worktree clean and the branch pushed, because `job sync-base`
+  refuses uncommitted or unpushed work. The one exception: when its push is rejected because origin
+  has commits the worktree lacks, it doesn't take them in. It leaves its commits unpushed and writes
+  `STATUS: BLOCKED`.
 
 ## Prose
 
@@ -109,10 +115,47 @@ job to `merged`. When `auto_merge.enabled` is on, only `job merge` merges, and o
 
 ## Sync-base
 
-`job sync-base` merges the base branch into an approved or needs-human job's branch, gates it and
-pushes it. It never merges the PR. `job merge` starts with the same base merge.
+`job sync-base` merges the base branch into a job's branch, gates it and pushes it. It never merges
+the PR. `job merge` starts with the same base merge. `job sync-base` takes a job in `approved`,
+`needs-human` or `build`. A `build` job needs all of these:
 
-On a small conflict the command exits with a `SMALL-CONFLICT` line. Then `.claude/agents/conflict-resolver.md`,
+- round 2 or later
+- a PR
+- a branch on origin
+- no commit yet this round
+- no fix pass
+
+`job feedback` needs the branch to be up to date with the base, so the orchestrator runs `sync-base`
+before it. After a `build` sync the round still runs its own gate. The sync stops without changing
+anything when tracked files have uncommitted changes. It also stops, and `job feedback` refuses, when
+the branch on origin has commits the worktree lacks, such as a merge made on GitHub. An `approved` or
+`needs-human` job gets one of two printed commands. `git merge --ff-only` takes the commits in when the
+worktree is only behind. When the worktree also has commits that aren't on origin, the command is a
+merge of origin's branch plus a push, which keeps both sides. A `build` job gets no command: its
+builder writes `STATUS: BLOCKED` naming that reason, then the owner runs `job sync-base`, runs the
+command it prints and gives feedback, which starts a new round at the new head. A failed push undoes
+the merge and keeps the job's stage, unless origin already holds the merge: then the merge stays. A
+clash the script can't settle, or a failed gate, puts the branch back and moves a `build` job to
+`needs-human`. No builder ran in that round, so the next `job feedback` goes to the builder even when
+every item is `[prose]`, and the builder's prompt also names the reviews and feedback that round was
+for. The same failure on an `approved` or `needs-human` job also puts the branch back and sends the
+job to the owner. When code was pushed after the round's gate, the sync's own gate would make that code look
+reviewed. So a sync of an `approved` or `needs-human` job records the round as `unreviewed` in
+`job.json` before the sync's own gate runs, not once the sync is pushed, so an interrupted sync can't
+lose it. A merge that is then undone keeps the record, and the next round runs every reviewer.
+
+A `build` sync can be cut off by a killed process or a lost connection. Run `job sync-base` again before
+the builder commits. It finishes the sync when origin already has the merge. Otherwise it undoes the
+merge and syncs afresh. The job's `round_head` is the merge from before the merge's gate runs, so a
+builder that goes on at the merge without that run also leaves `build`.
+
+A job with no PR can't be synced. When its builder is blocked on something from the base, or on commits
+its branch has only on origin, the owner runs the hand merge that `job sync-base` prints. It fetches
+and merges the job's own branch on origin first, when it is there, and then the base, so a merge made
+on GitHub comes in too. Then the owner gives feedback. The next round starts at that merge.
+
+On a small conflict of an `approved` job the command exits with a `SMALL-CONFLICT` line. The
+resolver is for `approved` jobs only. Then `.claude/agents/conflict-resolver.md`,
 on the model set by `conflicts.model`, makes one merge commit and writes `resolver-<k>.md`.
 `job resolve-check` checks that commit, gates it, pushes it and sends it to review. When the
 resolver fixed a public prose file, the job goes to prose instead.
@@ -168,7 +211,7 @@ The `job` commands come from the usage text at the top of `factory/bin/job`. Whe
 
 The owner runs these:
 
-- `job feedback`: sends a needs-human or approved job back to build or prose, with your feedback as `feedback-<k>.md`.
+- `job feedback`: sends a needs-human or approved job back to build or prose, with your feedback as `feedback-<k>.md`. It refuses a job with a PR and a pushed branch that is behind the base, and names `job sync-base`. A job with no PR or no pushed branch is not checked.
 - `job reject`: moves a needs-info or needs-human job to rejected, with your reason as `rejection.md`.
 - `job archive <job>...`: marks each named merged or rejected job as archived. An unfinished job refuses the run.
 - `job archive --all`: archives every merged or rejected job not archived yet.
@@ -187,7 +230,7 @@ The orchestrator runs these:
 - `job sync`: refreshes reviews, gate and cost from the job's files.
 - `job pr-body`: posts `pr-body.md` as the PR body, after the leak, secret and private-value checks.
 - `job merge`: merges an approved PR, only when `auto_merge.enabled` is on and the PR is safe. It first merges the base the way `job sync-base` does, so it can also exit with a `SMALL-CONFLICT` line.
-- `job sync-base`: merges the base into an approved or needs-human job's branch, gates it and pushes it.
+- `job sync-base`: merges the base into an approved or needs-human job's branch, or a build job's at its round start, gates it and pushes it.
 - `job resolve-check`: checks the resolver's merge commit, gates and pushes it, then sends it to review or to prose.
 
 Agents run these:

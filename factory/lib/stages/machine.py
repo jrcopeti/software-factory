@@ -38,9 +38,9 @@ def require_legal(job, stage):
 
 
 def advance(job, stage, why=None):
-    """Check and make one move, with its side effects. The CLI's `job advance` first checks the move is the one
-    `job next` picks, or exempt (route_target). `job feedback`, `job reject`, `job queue`, `job merge`,
-    `job resolve-check` and hand_to_owner call this directly."""
+    """Check and make one move, with its side effects. `job advance` first checks the move is `job next`'s pick or
+    exempt (route_target); the other commands that move a job call this directly. Only hand_to_owner passes why: from
+    build, that is a failed `job sync-base`, and needs no BLOCKED build.md."""
     old = job["stage"]
     require_legal(job, stage)
     require("owners" in job or old not in {"build", "prose", "gate", "review"} or stage in {"needs-human", "merged"},
@@ -63,6 +63,10 @@ def advance(job, stage, why=None):
             escalate(job, f"PR #{job['pr']} was closed without merging. Give feedback to build it again, "
                           "or reject the job.")
         label("issue", job["issue"], remove=LABELS["approved"])
+
+    elif old == "build" and stage == "needs-human" and why:
+        escalate(job, why)
+        job.setdefault("unbuilt", job["round"])  # no builder ran: the next build prompt names what this round was for
 
     else:
         STAGES[old].move(job, stage)
@@ -124,7 +128,8 @@ def route_next(job):
 
 def exempt(job, stage):
     """Whether job's move to stage is one `job next` doesn't route (ADR 9). advance() still checks each one.
-    The feedback move to prose isn't listed: only `job feedback` makes it, by calling advance() directly."""
+    The feedback move to prose isn't listed: only `job feedback` makes it, by calling advance() directly.
+    Nor is build to needs-human without a BLOCKED build.md: only `job sync-base` makes it, through hand_to_owner."""
     old = job["stage"]
     return any((
         stage == "merged",  # `advance <id> merged` from any open stage: needs the PR merged on GitHub
@@ -164,8 +169,8 @@ def route_target(job, stage=None):
 
 
 def hand_to_owner(job, why):
-    """Send an approved job to needs-human, because the merge can't go ahead, and exit non-zero.
-    A job already in needs-human stays there."""
+    """Send an approved job, or a build job whose `job sync-base` failed, to needs-human, because the merge can't go
+    ahead, and exit non-zero. A job already in needs-human stays there."""
     if job["stage"] != "needs-human":
         save(advance(sync(job), "needs-human", why=why))
     die(f"{job['id']}: {why} The job is needs-human; nothing was merged.")

@@ -155,6 +155,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The base reaches a job's branch only through `job sync-base`. It also takes a `build` job at its round's start, and
+  a failed gate or push undoes its merge. `/factory` runs it before `job feedback`, which refuses a PR branch behind the
+  base, and the build check refuses a round where the builder merged, rebased onto or cherry-picked the base
+  ([#532](https://github.com/jrcopeti/software-factory/pull/532)).
 - The root README links each `install.sh` command to the `INSTALL.md` step that holds it, and the README shape
   test checks exact problems for a renamed or moved section
   ([#526](https://github.com/jrcopeti/software-factory/pull/526)).

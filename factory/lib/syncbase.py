@@ -3,15 +3,17 @@
 import fnmatch
 import json
 import re
+import shlex
 import sys
 from pathlib import Path
 
 from lib.config import BIN, CONFIG
 from lib.conflicts import (BASE_MARKER, CLOSE_MARKER, OPEN_MARKER, Unresolvable, conflict_hunks, count_conflicted_lines,
                            count_marker_lines, fence, resolve_appends, resolve_rows, table_header)
+from lib.reviews import head_moved
 from lib.stages.machine import advance, hand_to_owner, route_next
-from lib.stages.shared import sync
-from lib.store import check_conflicts, save
+from lib.stages.shared import origin_head, sync
+from lib.store import check_conflicts, round_dir, save
 from lib.tools import BASE, Refused, comment, git, require, run
 
 
@@ -85,18 +87,91 @@ def resolve_conflicts(job, files):
     return resolved
 
 
+def by_hand(job, *steps):
+    """These git steps in the job's worktree as one shell line, for a refusal to print for the owner."""
+    return " && ".join(f"git -C {shlex.quote(job['worktree'])} {step}" for step in steps)
+
+
+def require_origins_commits(job):
+    """Refuse a worktree that lacks commits its branch has on origin, such as a merge made on GitHub. Reads the
+    fetched origin/<branch>. The owner takes them in by hand, because no factory agent made them, and never
+    during a build round, which can't leave build with commits of the base."""
+    branch, theirs = job["branch"], f"origin/{job['branch']}"
+    if git(job, "merge-base", "--is-ancestor", theirs, "HEAD", check=False).returncode == 0:
+        return
+    lacks = f"{branch} on origin isn't the local HEAD: it has commits the worktree lacks"
+    require(job["stage"] != "build",
+            f"{lacks}, and build round {job['round']} can't take them in. The builder writes `STATUS: BLOCKED` in "
+            f"build.md and names this as the reason. Once the job is needs-human, the owner runs "
+            f"`job sync-base {job['issue']}`, which prints the command that takes them in, and then gives feedback, "
+            "which starts a new round at the new head")
+    behind = git(job, "merge-base", "--is-ancestor", "HEAD", theirs, check=False).returncode == 0
+    require(not behind, f"{lacks}. Look at them, run `{by_hand(job, f'merge --ff-only {theirs}')}`, then try again")
+    command = by_hand(job, f"merge --no-edit {theirs}", f"push origin HEAD:refs/heads/{branch}")
+    raise Refused(f"{lacks}, and the worktree has commits that aren't on origin. Look at both, run `{command}`, which "
+                  "keeps and pushes them all, then try again. If the merge conflicts, resolve and commit it, then run "
+                  "the push")
+
+
+def undo_merge(job, head):
+    """Put the worktree, and a build job's round_head, back at the commit before the sync's merge. build_sync stays
+    until origin is known not to hold the merge."""
+    git(job, "reset", "--hard", head)
+    if job["stage"] == "build":
+        job["round_head"] = head
+        save(job)
+
+
+def forget_merge(job):
+    """Drop build_sync once the merge is undone and origin doesn't hold it."""
+    if job.pop("build_sync", None):
+        save(job)
+
+
+def begin_round_at_head(job):
+    """Start the build round at the sync's pushed merge, without the merge's gate result, which would otherwise
+    stand in for the round's."""
+    for name in ("checks.md", "checks.log"):
+        (round_dir(job) / name).unlink(missing_ok=True)
+    job["round_head"], job["gate"] = git(job, "rev-parse", "HEAD").stdout.strip(), None
+    job.pop("build_sync", None)
+    save(job)
+
+
+def settle_interrupted_sync(job):
+    """Finish a build sync that was cut off once origin held its merge, or undo one that was cut off before. Only
+    while HEAD is still that merge or the commit before it. Keeps uncommitted changes, or refuses."""
+    cut_off = job.get("build_sync")
+    if not cut_off or git(job, "rev-parse", "HEAD").stdout.strip() not in cut_off.values():
+        return
+    if origin_head(job) == cut_off["merge"]:
+        git(job, "reset", "--keep", cut_off["merge"])
+        begin_round_at_head(job)
+        return
+    git(job, "reset", "--keep", cut_off["before"])
+    job["round_head"] = cut_off["before"]
+    forget_merge(job)
+
+
 def sync_with_base(job):
     """Bring the branch up to origin/<base> with a merge commit, gate it, push it.
     Conflicts only in PLAN.md, DEVLOG.md or CHANGELOG.md resolve by script, with a PR comment
     listing the hunks. Returns True when it pushed. Refuses when the PR branch on origin isn't the local HEAD.
-    A gate with no verdict (exit 2) runs once more; a second one resets to the pre-merge head and refuses.
-    The job's stage doesn't change."""
+    A gate with no verdict (exit 2) runs once more; a second one, a gate FAIL and a failed push undo the merge.
+    A clash or a gate FAIL goes to hand_to_owner; otherwise the job's stage doesn't change."""
     git(job, "fetch", "origin", BASE, job["branch"])
     head = git(job, "rev-parse", "HEAD").stdout.strip()
     remote = git(job, "rev-parse", f"origin/{job['branch']}").stdout.strip()
-    require(head == remote, f"{job['branch']} on origin ({remote[:7]}) isn't the local HEAD ({head[:7]})")
+    require_origins_commits(job)
+    require(head == remote, f"{job['branch']} on origin ({remote[:7]}) isn't the local HEAD ({head[:7]}): "
+                            "push or drop the local commits, then sync again")
     if git(job, "merge-base", "--is-ancestor", f"origin/{BASE}", "HEAD", check=False).returncode == 0:
         return False
+    if git(job, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode != 0:
+        require(not git(job, "status", "--porcelain", "--untracked-files=no").stdout.strip(),
+                "the worktree has uncommitted changes, which undoing a failed merge would erase: commit and push "
+                "them, or discard them, then sync again")
+    ungated = job["stage"] != "build" and head_moved(job)  # read before the merge's gate writes checks.md
     resolved = {}
     if git(job, "merge", "--no-edit", f"origin/{BASE}", check=False).returncode != 0:
         why = f"Merging origin/{BASE} into {job['branch']} conflicts."
@@ -120,18 +195,36 @@ def sync_with_base(job):
             save(job)
             raise SmallConflict(f"SMALL-CONFLICT {job['id']} base={base} files={json.dumps(files)} "
                                 f"lines={lines} small_lines={limit} model={model}")
+    if ungated:  # the merge's checks.md would hide that code from the next pick; saved first, so nothing loses it
+        job["unreviewed"] = job["round"]
+        save(job)
+    if job["stage"] == "build":  # saved before the gate, so a sync that is cut off can be settled
+        job["round_head"] = git(job, "rev-parse", "HEAD").stdout.strip()
+        job["build_sync"] = {"before": head, "merge": job["round_head"]}
+        save(job)
     for _ in range(2):  # exit 2 is no verdict: run the gate once more
         gated = run([sys.executable, str(BIN / "gate"), job["id"]], check=False)
         if gated.returncode != 2:
             break
     else:
-        git(job, "reset", "--hard", head)
+        undo_merge(job, head)
+        forget_merge(job)
         raise Refused(f"The gate gave no verdict twice on the merge of origin/{BASE} into {job['branch']}, "
                       f"so it was undone: {gated.stderr.strip()}")
     if gated.returncode != 0:
-        hand_to_owner(job, f"The gate failed after merging origin/{BASE} into {job['branch']}. "
+        undo_merge(job, head)
+        forget_merge(job)
+        hand_to_owner(job, f"The gate failed after merging origin/{BASE} into {job['branch']}, so the merge was undone. "
                            f"See round-{job['round']}/checks.md.")
-    git(job, "push", "origin", f"HEAD:refs/heads/{job['branch']}")
+    try:
+        git(job, "push", "origin", f"HEAD:refs/heads/{job['branch']}")
+    except Refused:
+        merge = git(job, "rev-parse", "HEAD").stdout.strip()
+        undo_merge(job, head)
+        if origin_head(job) != merge:
+            forget_merge(job)
+            raise
+        git(job, "reset", "--hard", merge)  # the push landed and only its reply was lost
     if resolved:
         body = "### Factory: conflicts resolved\n\nMerging the base conflicted; the script resolved these hunks, "
         body += "keeping both sides, and no reviewer ran.\n"
@@ -144,12 +237,43 @@ def sync_with_base(job):
     return True
 
 
+def require_synced(job):
+    """Refuse a job whose PR branch on origin is behind the base, or ahead of the worktree the next round starts from.
+    One with no PR or no branch there passes."""
+    if not job["pr"] or not origin_head(job):
+        return
+    git(job, "fetch", "origin", BASE, job["branch"])
+    behind = git(job, "merge-base", "--is-ancestor", f"origin/{BASE}", f"origin/{job['branch']}", check=False).returncode
+    require(not behind, f"{job['branch']} is behind {BASE}: run `job sync-base {job['issue']}` first, then give the feedback")
+    require_origins_commits(job)
+
+
 def cmd_sync_base(job):
-    """Merge the base into the branch of a job the owner will merge, without merging the PR."""
-    require(job["stage"] in {"approved", "needs-human"}, f"{job['id']} is in {job['stage']}, not approved or needs-human")
-    require(job["pr"], f"{job['id']} has no PR")
+    """Merge the base into the branch of a job the owner will merge, or of a build job at its round's start,
+    without merging the PR. The build round then begins at the merge, and still runs its own gate."""
+    building = job["stage"] == "build"
+    require(building or job["stage"] in {"approved", "needs-human"},
+            f"{job['id']} is in {job['stage']}, not approved, needs-human or build")
+    require(not building or job["round"] > 1, f"{job['id']} is in build round 1: sync-base takes a build job from round 2 on")
     require(job["worktree"] and Path(job["worktree"]).is_dir(), f"{job['id']} has no worktree")
-    if sync_with_base(job):
+    if not job["pr"]:
+        refs = [job["branch"], BASE] if origin_head(job) else [BASE]  # origin's branch may hold a merge made on GitHub
+        command = by_hand(job, f"fetch origin {' '.join(refs)}", *(f"merge --no-edit origin/{ref}" for ref in refs))
+        raise Refused(f"{job['id']} has no PR, which sync-base needs. If its builder is blocked on something from {BASE}, "
+                      "or on commits its branch has only on origin, then once the job is needs-human the owner looks "
+                      f"at those commits and runs `{command}` before giving feedback. If a merge conflicts, resolve "
+                      "and commit it, then run the rest")
+    require(origin_head(job), f"{job['branch']} isn't on origin")
+    if building:
+        require(not job.get("fix"), f"{job['id']} is in a fix pass: sync-base takes a build job only at its round's start")
+        settle_interrupted_sync(job)
+        head = git(job, "rev-parse", "HEAD").stdout.strip()
+        require(head == job.get("round_head"), f"HEAD ({head[:7]}) isn't the commit round {job['round']} began at: "
+                                               "sync-base takes a build job only at its round's start")
+    synced = sync_with_base(job)
+    if synced and building:
+        begin_round_at_head(job)
+    if synced:
         print(f"{job['id']}: pushed {git(job, 'rev-parse', '--short', 'HEAD').stdout.strip()} to {job['branch']}")
     else:
         print(f"{job['id']}: up to date with {BASE}")

@@ -44,6 +44,8 @@ def route(job):
 
 def move(job, to):
     d = job_dir(job["id"])
+    job.pop("unbuilt", None)  # this round's builder ran
+    job.pop("build_sync", None)  # and went on from wherever a cut-off sync left the branch
     if to in {"gate", "prose"}:
         prose = check_build_ready(job)
         if to == "gate":
@@ -72,6 +74,7 @@ def check_build_ready(job):
     require(status == "STATUS: READY", f"build.md starts with {status!r}, not STATUS: READY")
     require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
     check_owners_state(job)
+    base_refusal(job)  # before the push check, whose refusal would invite a forced push of a rewritten branch
     if builds_branch(job):
         require(int(git(job, "rev-list", "--count", f"origin/{BASE}..HEAD").stdout) > 0,
                 f"{job['branch']} has no commits on top of origin/{BASE}")
@@ -83,6 +86,28 @@ def check_build_ready(job):
                         f"so pass the facts with `job brief-add {job['id']} <path> <fact>` instead")
     require_ticked(job, "build.md", "build")
     return check_owners_route(job)
+
+
+def base_refusal(job):
+    """Refuse a round in which the base came in: the commit it began at left the branch, or a commit since then is
+    on the base or has the same patch as one there, empty commits aside. Reads the local origin/<base>."""
+    start, base = round_base(job), f"origin/{BASE}"
+    if git(job, "merge-base", "--is-ancestor", start, "HEAD", check=False).returncode != 0:
+        found = f"the branch no longer holds {start[:7]}, the commit this round began at, so its history was rewritten"
+    else:
+        own = git(job, "rev-list", "HEAD", f"^{start}", f"^{base}").stdout.split()
+        merged = [c for c in git(job, "rev-list", f"{start}..HEAD").stdout.split() if c not in own]
+        picked = [l[2:] for l in git(job, "cherry", base, "HEAD", start).stdout.splitlines() if l.startswith("- ")
+                  and git(job, "diff", "--quiet", f"{l[2:]}^", l[2:], check=False).returncode != 0]
+        if merged:
+            found = f"this round brought in {merged[0][:7]}, a commit of {base}"
+        elif picked:
+            found = f"this round's commit {picked[0][:7]} has the same patch as a commit of {base}"
+        else:
+            return
+    raise Refused(f"{found}: only `job sync-base` brings {BASE} into a job's branch. Undo it if it isn't pushed yet. "
+                  "If it is pushed, never force-push: write `STATUS: BLOCKED` in build.md and say what you need "
+                  f"from {BASE}")
 
 
 def builds_branch(job):
