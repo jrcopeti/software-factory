@@ -36,7 +36,9 @@ and each stage leaves one file in the job folder that the next stage reads.
   squash-merges the base. When it needs something from there, it writes `STATUS: BLOCKED` and names
   it. A round that holds a merge, rebase or cherry-pick of the base is refused. A builder that writes
   `STATUS: BLOCKED` first leaves the worktree clean and the branch pushed, because `job sync-base`
-  refuses uncommitted or unpushed work.
+  refuses uncommitted or unpushed work. The one exception: when its push is rejected because origin
+  has commits the worktree lacks, it doesn't take them in. It leaves its commits unpushed and writes
+  `STATUS: BLOCKED`.
 
 ## Prose
 
@@ -125,16 +127,23 @@ the PR. `job merge` starts with the same base merge. `job sync-base` takes a job
 
 `job feedback` needs the branch to be up to date with the base, so the orchestrator runs `sync-base`
 before it. After a `build` sync the round still runs its own gate. The sync stops without changing
-anything when tracked files have uncommitted changes. It stops the same way, and `job feedback` refuses, when the branch on origin has commits the worktree lacks, such as a merge made on GitHub. The message prints the `git merge --ff-only` command that takes them in. A failed push undoes the merge and keeps the
-job's stage, unless origin already holds the merge: then the merge stays. A clash the script can't settle, or a failed gate, puts the branch back and moves a
-`build` job to `needs-human`. No builder ran in that round, so the next `job feedback` goes to the
-builder even when every item is `[prose]`, and the builder's prompt also names the reviews and
-feedback that round was for. The same failure on an `approved` or `needs-human` job also puts the
-branch back and sends the job to the owner.
+anything when tracked files have uncommitted changes. It also stops, and `job feedback` refuses, when
+the branch on origin has commits the worktree lacks, such as a merge made on GitHub. An `approved` or
+`needs-human` job gets one of two printed commands. `git merge --ff-only` takes the commits in when the
+worktree is only behind. When the worktree also has commits that aren't on origin, the command is a
+merge of origin's branch plus a push, which keeps both sides. A `build` job gets no command: its
+builder writes `STATUS: BLOCKED` naming that reason, then the owner runs `job sync-base`, runs the
+command it prints and gives feedback, which starts a new round at the new head. A failed push undoes
+the merge and keeps the job's stage, unless origin already holds the merge: then the merge stays. A
+clash the script can't settle, or a failed gate, puts the branch back and moves a `build` job to
+`needs-human`. No builder ran in that round, so the next `job feedback` goes to the builder even when
+every item is `[prose]`, and the builder's prompt also names the reviews and feedback that round was
+for. The same failure on an `approved` or `needs-human` job also puts the branch back and sends the
+job to the owner.
 
 A job with no PR can't be synced. When its builder is blocked on something from the base, the owner
-merges the base in the job's worktree by hand before giving feedback, and the next round starts at
-that merge.
+runs the hand merge that `job sync-base` prints, which fetches the base before it merges it, and then
+gives feedback. The next round starts at that merge.
 
 On a small conflict of an `approved` job the command exits with a `SMALL-CONFLICT` line. The
 resolver is for `approved` jobs only. Then `.claude/agents/conflict-resolver.md`,

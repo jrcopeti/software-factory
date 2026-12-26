@@ -230,12 +230,12 @@ The reasons are in the [ADRs](docs/adr/) and the [threat model](docs/threat-mode
 
 ## Troubleshooting
 
-- **A card says needs-human.** Read the job's last report in the drawer. Then send your feedback
-  to the orchestrator with `/factory <feedback>`, as numbered items. From a shell,
-  `factory/bin/job feedback <id> < feedback.txt` reads the feedback from stdin. It refuses a branch
-  that is behind the base. Run `factory/bin/job sync-base <id>` first, then give the feedback.
-  After you resolve a conflict on GitHub, both refuse until you run the printed fast-forward
-  command in the job's worktree. `/factory` runs the sync for you. See [Commands](docs/agents.md#commands).
+- **A card says needs-human.** Read the job's last report in the drawer, then send feedback with
+  `/factory <feedback>`, which runs the sync for you. From a shell,
+  `factory/bin/job feedback <id> < feedback.txt` refuses a branch that is behind the base: run
+  `factory/bin/job sync-base <id>` first. After you resolve a conflict on GitHub, both refuse until
+  you run the printed command in the job's worktree: a fast-forward when it is just behind, a merge
+  and a push when it has unpushed commits. See [Commands](docs/agents.md#commands).
 - **A job stays in one stage.** Run `factory/bin/job next <id>` to see what runs next. Then run
   `/factory run <n>` to resume it.
 - **Preflight prints FAIL.** Run `factory/bin/preflight` and fix the line it prints.
