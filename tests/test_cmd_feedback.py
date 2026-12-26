@@ -283,6 +283,7 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         out = self.run_printed(res)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assert_both_kept(merge, mine)
+        self.assertEqual([(self.wt / f).read_text() for f in ("other.py", "mine.py")], ["y = 1\n", "z = 1\n"])
 
     def test_a_diverged_worktree_that_conflicts_is_resolved_and_pushed(self):
         res, merge, mine = self.diverged({"other.py": "y = 'mine'\n"})
@@ -312,6 +313,57 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.ok("sync-base", JOB)
         self.ok("feedback", JOB, stdin="They are in, go on.\n")
         self.assertEqual((self.job_state()["round"], self.job_state()["round_head"]), (3, merge))
+        self.ready_build(3)
+        self.assert_next("gate", GATE, "none")
+
+    def move_worktree(self):
+        """Move the job's worktree under a folder with a space in its name."""
+        path = self.tmp / "work trees" / JOB
+        path.parent.mkdir()
+        self.git("worktree", "move", self.wt, path)
+        self.wt = path
+        self.write_job(**{**self.job_state(), "worktree": str(path)})
+
+    def test_the_command_for_origins_commits_works_in_a_path_with_a_space(self):
+        self.at("needs-human", pr=5)
+        merge = self.merge_on_github()
+        self.move_worktree()
+        out = self.run_printed(self.job("sync-base", JOB))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(self.head(), merge)
+
+    def test_the_hand_merge_works_in_a_path_with_a_space(self):
+        self.at("needs-human")
+        self.base_commit({"other.py": "y = 1\n"})
+        self.move_worktree()
+        out = self.run_printed(self.job("sync-base", JOB))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual((self.wt / "other.py").read_text(), "y = 1\n")
+
+    def test_the_hand_merge_takes_in_a_merge_made_on_github(self):
+        self.at("build")
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nI need other.py from main\n")
+        self.ok("advance", JOB)
+        merge = self.merge_on_github()
+        self.assertEqual(self.run_printed(self.job("sync-base", JOB)).returncode, 0)
+        self.assertEqual(self.head(), merge)
+        self.ok("feedback", JOB, stdin="It is there now.\n")
+        self.ready_build(2)  # its push is a fast-forward of origin's branch
+        self.assert_next("gate", GATE, "none")
+
+    def test_feedback_before_the_hand_merge_still_has_a_way_out(self):
+        self.at("build")
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nI need other.py from main\n")
+        self.ok("advance", JOB)
+        merge = self.merge_on_github()
+        self.ok("feedback", JOB, stdin="It is there now.\n")
+        self.commit(self.wt, {"mine.py": "z = 1\n"})  # round 2's push is rejected, so it blocks
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\norigin has commits the worktree lacks\n")
+        self.ok("advance", JOB)
+        self.assertEqual(self.run_printed(self.job("sync-base", JOB)).returncode, 0)
+        self.git("merge-base", "--is-ancestor", merge, "HEAD", cwd=self.wt)
+        self.assertTrue((self.wt / "mine.py").exists())
+        self.ok("feedback", JOB, stdin="Go on.\n")
         self.ready_build(3)
         self.assert_next("gate", GATE, "none")
 

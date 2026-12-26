@@ -86,6 +86,11 @@ def resolve_conflicts(job, files):
     return resolved
 
 
+def by_hand(job, *steps):
+    """These git steps in the job's worktree as one shell line, for a refusal to print for the owner."""
+    return " && ".join(f"git -C {shlex.quote(job['worktree'])} {step}" for step in steps)
+
+
 def require_origins_commits(job):
     """Refuse a worktree that lacks commits its branch has on origin, such as a merge made on GitHub. Reads the
     fetched origin/<branch>. The owner takes them in by hand, because no factory agent made them, and never
@@ -99,12 +104,12 @@ def require_origins_commits(job):
             f"build.md and names this as the reason. Once the job is needs-human, the owner runs "
             f"`job sync-base {job['issue']}`, which prints the command that takes them in, and then gives feedback, "
             "which starts a new round at the new head")
-    in_worktree = f"git -C {shlex.quote(job['worktree'])}"
     behind = git(job, "merge-base", "--is-ancestor", "HEAD", theirs, check=False).returncode == 0
-    require(not behind, f"{lacks}. Look at them, run `{in_worktree} merge --ff-only {theirs}`, then try again")
-    raise Refused(f"{lacks}, and the worktree has commits that aren't on origin. Look at both, run `{in_worktree} "
-                  f"merge --no-edit {theirs} && {in_worktree} push origin HEAD:refs/heads/{branch}`, which keeps and "
-                  "pushes them all, then try again. If the merge conflicts, resolve and commit it, then run the push")
+    require(not behind, f"{lacks}. Look at them, run `{by_hand(job, f'merge --ff-only {theirs}')}`, then try again")
+    command = by_hand(job, f"merge --no-edit {theirs}", f"push origin HEAD:refs/heads/{branch}")
+    raise Refused(f"{lacks}, and the worktree has commits that aren't on origin. Look at both, run `{command}`, which "
+                  "keeps and pushes them all, then try again. If the merge conflicts, resolve and commit it, then run "
+                  "the push")
 
 
 def sync_with_base(job):
@@ -199,10 +204,12 @@ def cmd_sync_base(job):
             f"{job['id']} is in {job['stage']}, not approved, needs-human or build")
     require(not building or job["round"] > 1, f"{job['id']} is in build round 1: sync-base takes a build job from round 2 on")
     require(job["worktree"] and Path(job["worktree"]).is_dir(), f"{job['id']} has no worktree")
-    in_worktree = f"git -C {shlex.quote(job['worktree'])}"
-    require(job["pr"], f"{job['id']} has no PR, which sync-base needs. If its builder is blocked on something from "
-                       f"{BASE}, the owner runs `{in_worktree} fetch origin {BASE} && {in_worktree} merge --no-edit "
-                       f"origin/{BASE}` before giving feedback")
+    if not job["pr"]:
+        refs = [job["branch"], BASE] if origin_head(job) else [BASE]  # origin's branch may hold a merge made on GitHub
+        command = by_hand(job, f"fetch origin {' '.join(refs)}", *(f"merge --no-edit origin/{ref}" for ref in refs))
+        raise Refused(f"{job['id']} has no PR, which sync-base needs. If its builder is blocked on something from {BASE}, "
+                      "or on commits its branch has only on origin, then once the job is needs-human the owner runs "
+                      f"`{command}` before giving feedback. If a merge conflicts, resolve and commit it, then run the rest")
     require(origin_head(job), f"{job['branch']} isn't on origin")
     if building:
         require(not job.get("fix"), f"{job['id']} is in a fix pass: sync-base takes a build job only at its round's start")

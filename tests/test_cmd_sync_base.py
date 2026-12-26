@@ -514,8 +514,20 @@ class SyncBaseTest(Env):
         wt = self.at_job({"notes.txt": "mine\n"}, stage="needs-human")
         self.write_job(**{**self.job_state(), "pr": None})
         self.set_config(base_branch="trunk")
+        self.assertIn(f"`git -C {wt} fetch origin {BRANCH} trunk && git -C {wt} merge --no-edit origin/{BRANCH} && "
+                      f"git -C {wt} merge --no-edit origin/trunk`", self.job("sync-base", JOB).stderr)
+        self.git("push", "-q", "origin", "--delete", BRANCH, cwd=wt)
         self.assertIn(f"`git -C {wt} fetch origin trunk && git -C {wt} merge --no-edit origin/trunk`",
                       self.job("sync-base", JOB).stderr)
+
+    def test_a_job_with_no_pr_whose_worktree_is_gone_gets_no_command(self):
+        wt = self.at_job({"notes.txt": "mine\n"}, stage="needs-human")
+        self.write_job(**{**self.job_state(), "pr": None})
+        self.git("worktree", "remove", "--force", wt)
+        res = self.job("sync-base", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("has no worktree", res.stderr)
+        self.assertNotIn("git -C", res.stderr)
 
     def test_up_to_date_changes_nothing(self):
         self.at_job({"notes.txt": "mine\n"})

@@ -394,9 +394,10 @@ new feature, ask.
   - The job has a PR and a pushed branch when `pr` in `job.json` is set and
     `git ls-remote origin refs/heads/<branch>` prints a line. Then run
     `factory/bin/job sync-base <n>` and read its result as `references/conflicts.md` says. A job
-    with no PR or no pushed branch gets its feedback with no sync. When its builder is `BLOCKED` on
-    something from the base, first tell the owner to merge the base into the worktree by hand, as
-    `references/conflicts.md` says, and wait until it is done.
+    with no PR or no pushed branch gets its feedback with no sync. When a job with no PR has a builder
+    `BLOCKED` on something from the base, or on commits its branch has only on origin, first tell
+    the owner to merge the base into the worktree by hand, with the command `sync-base` prints in its
+    refusal, as `references/conflicts.md` says, and wait until it is done.
   - Exit 0: send the feedback.
   - Exit 3: the feedback waits, so tell the owner it hasn't been sent yet. Follow the resolver path
     until the job is back at `approved` or `needs-human`, then sync again and send the feedback

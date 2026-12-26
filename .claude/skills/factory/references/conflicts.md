@@ -99,10 +99,12 @@ Report the command and wait: the orchestrator never runs these itself.
     commits it, then runs the push.
 
   A `build` job can't take them in: see **Syncing a build job**.
-- **A builder is `BLOCKED` on something from the base, and the job has no PR.** `sync-base` can't
-  take the job. The owner merges the base in the job's worktree
-  (`git -C <worktree> fetch origin <base> && git -C <worktree> merge --no-edit origin/<base>`), then
-  gives the feedback, and the next round starts at that merge.
+- **The job has no PR, and its builder is `BLOCKED` on something from the base or on commits that its
+  branch has only on origin.** `sync-base` can't take the job. Run it once the job is `needs-human`:
+  its refusal prints the command. It fetches, merges `origin/<branch>` when origin has the branch
+  (it may hold a merge the owner made on GitHub), and then merges `origin/<base>`. After the owner
+  has run it, send their feedback, and the next round starts at that head. `job feedback` doesn't
+  check a job with no PR, so nothing else names a missing commit.
 
 ## Syncing a build job
 
