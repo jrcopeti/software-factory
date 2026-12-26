@@ -123,6 +123,9 @@ What sends a later round to each agent:
   owner feedback with only [prose]    –           ✓
     items, job has a PR and a
     READY build
+    (the builder runs instead when a failed
+    job sync-base ended the last build
+    round before its builder ran)
 ```
 
 The other routes out of `build`, `prose`, `gate` and `review`:

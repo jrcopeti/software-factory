@@ -34,7 +34,9 @@ and each stage leaves one file in the job folder that the next stage reads.
 - **Notes:** the builder never edits a file in `prose_paths`. It passes the facts a prose file needs
   to the prose-writer with `job brief-add`. It never merges, rebases onto, cherry-picks from or
   squash-merges the base. When it needs something from there, it writes `STATUS: BLOCKED` and names
-  it. A round that holds a merge, rebase or cherry-pick of the base is refused.
+  it. A round that holds a merge, rebase or cherry-pick of the base is refused. A builder that writes
+  `STATUS: BLOCKED` first leaves the worktree clean and the branch pushed, because `job sync-base`
+  refuses uncommitted or unpushed work.
 
 ## Prose
 
@@ -112,8 +114,8 @@ job to `merged`. When `auto_merge.enabled` is on, only `job merge` merges, and o
 ## Sync-base
 
 `job sync-base` merges the base branch into a job's branch, gates it and pushes it. It never merges
-the PR. `job merge` starts with the same base merge. It takes a job in `approved`, `needs-human` or
-`build`. A `build` job needs all of these:
+the PR. `job merge` starts with the same base merge. `job sync-base` takes a job in `approved`,
+`needs-human` or `build`. A `build` job needs all of these:
 
 - round 2 or later
 - a PR
@@ -123,9 +125,11 @@ the PR. `job merge` starts with the same base merge. It takes a job in `approved
 
 `job feedback` needs the branch to be up to date with the base, so the orchestrator runs `sync-base`
 before it. After a `build` sync the round still runs its own gate. The sync stops without changing
-anything when tracked files have uncommitted changes. A failed push undoes the merge and keeps the
-job's stage. A clash the script can't settle, or a failed gate, puts the branch back and moves a
-`build` job to `needs-human`. The same failure on an `approved` or `needs-human` job also puts the
+anything when tracked files have uncommitted changes or the branch has commits origin lacks. A failed push undoes the merge and keeps the
+job's stage, unless origin already holds the merge: then the merge stays. A clash the script can't settle, or a failed gate, puts the branch back and moves a
+`build` job to `needs-human`. No builder ran in that round, so the next `job feedback` goes to the
+builder even when every item is `[prose]`, and the builder's prompt also names the reviews and
+feedback that round was for. The same failure on an `approved` or `needs-human` job also puts the
 branch back and sends the job to the owner.
 
 On a small conflict of an `approved` job the command exits with a `SMALL-CONFLICT` line. The

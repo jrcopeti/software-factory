@@ -132,7 +132,8 @@ The `[build]` or `[prose]` tag the owner may start each numbered item of `job fe
 tagged, every numbered item must carry exactly one of the two, and a `[prose]` item must name a file in
 `owners.prose`, as a whole path: `templates/README.md` doesn't name `README.md`. Otherwise `job feedback`
 refuses, names the item and writes nothing. When every item is `[prose]` and the job has a PR and a build
-that starts with `STATUS: READY`, the job goes to the prose-writer with no builder run. Otherwise it goes to
+that starts with `STATUS: READY`, the job goes to the prose-writer with no builder run, unless a failed
+`job sync-base` ended the last build round before its builder ran: then it goes to the builder. Otherwise it goes to
 the builder, and the `[prose]` items still reach the prose-writer. On an approved job whose resolver merge
 `resolve-check` accepted but that hasn't moved yet, `job feedback` refuses all-`[prose]` feedback and says
 to run `job advance <id>` first. Untagged feedback goes to the builder, as
@@ -154,7 +155,7 @@ _Avoid_: CI, tests
 **Sync-base**:
 `job sync-base <job>` merges the base into a job's branch, gates the merge and pushes it. It never merges the PR. It is the only way the base reaches a job's branch, apart from the same sync inside `job merge` and the conflict-resolver's merge of a small conflict.
 It takes an `approved` or `needs-human` job, and a `build` job in round 2 or later before that round's first commit. The orchestrator runs it before `job feedback`, and `job feedback` refuses a branch that is behind the base. At a build round's start it is run only when needed, and `round_head` then becomes the merge commit.
-A clash the script can't settle, or a gate FAIL, puts the branch back and sends the job to the owner. Only an `approved` job's small conflict goes to the resolver.
+A clash the script can't settle, or a gate FAIL, puts the branch back and sends the job to the owner. Only an `approved` job's small conflict goes to the resolver. A `git push` that reports failure is undone only when origin doesn't hold the merge.
 _Avoid_: rebase, update branch
 
 **Fix pass**:
