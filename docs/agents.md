@@ -32,7 +32,9 @@ and each stage leaves one file in the job folder that the next stage reads.
 - **Writes:** commits, and `build.md`. Its first line is `STATUS: READY` or `STATUS: BLOCKED`. The
   first push opens a draft PR.
 - **Notes:** the builder never edits a file in `prose_paths`. It passes the facts a prose file needs
-  to the prose-writer with `job brief-add`.
+  to the prose-writer with `job brief-add`. It never merges, rebases onto, cherry-picks from or
+  squash-merges the base. When it needs something from there, it writes `STATUS: BLOCKED` and names
+  it. A round that holds a merge, rebase or cherry-pick of the base is refused.
 
 ## Prose
 
@@ -109,10 +111,25 @@ job to `merged`. When `auto_merge.enabled` is on, only `job merge` merges, and o
 
 ## Sync-base
 
-`job sync-base` merges the base branch into an approved or needs-human job's branch, gates it and
-pushes it. It never merges the PR. `job merge` starts with the same base merge.
+`job sync-base` merges the base branch into a job's branch, gates it and pushes it. It never merges
+the PR. `job merge` starts with the same base merge. It takes a job in `approved`, `needs-human` or
+`build`. A `build` job needs all of these:
 
-On a small conflict the command exits with a `SMALL-CONFLICT` line. Then `.claude/agents/conflict-resolver.md`,
+- round 2 or later
+- a PR
+- a branch on origin
+- no commit yet this round
+- no fix pass
+
+`job feedback` needs the branch to be up to date with the base, so the orchestrator runs `sync-base`
+before it. After a `build` sync the round still runs its own gate. The sync stops without changing
+anything when tracked files have uncommitted changes. A failed push undoes the merge and keeps the
+job's stage. A clash the script can't settle, or a failed gate, puts the branch back and moves a
+`build` job to `needs-human`. The same failure on an `approved` or `needs-human` job also puts the
+branch back and sends the job to the owner.
+
+On a small conflict of an `approved` job the command exits with a `SMALL-CONFLICT` line. The
+resolver is for `approved` jobs only. Then `.claude/agents/conflict-resolver.md`,
 on the model set by `conflicts.model`, makes one merge commit and writes `resolver-<k>.md`.
 `job resolve-check` checks that commit, gates it, pushes it and sends it to review. When the
 resolver fixed a public prose file, the job goes to prose instead.
@@ -168,7 +185,7 @@ The `job` commands come from the usage text at the top of `factory/bin/job`. Whe
 
 The owner runs these:
 
-- `job feedback`: sends a needs-human or approved job back to build or prose, with your feedback as `feedback-<k>.md`.
+- `job feedback`: sends a needs-human or approved job back to build or prose, with your feedback as `feedback-<k>.md`. It refuses a job with a PR and a pushed branch that is behind the base, and names `job sync-base`. A job with no PR or no pushed branch is not checked.
 - `job reject`: moves a needs-info or needs-human job to rejected, with your reason as `rejection.md`.
 - `job archive <job>...`: marks each named merged or rejected job as archived. An unfinished job refuses the run.
 - `job archive --all`: archives every merged or rejected job not archived yet.
@@ -187,7 +204,7 @@ The orchestrator runs these:
 - `job sync`: refreshes reviews, gate and cost from the job's files.
 - `job pr-body`: posts `pr-body.md` as the PR body, after the leak, secret and private-value checks.
 - `job merge`: merges an approved PR, only when `auto_merge.enabled` is on and the PR is safe. It first merges the base the way `job sync-base` does, so it can also exit with a `SMALL-CONFLICT` line.
-- `job sync-base`: merges the base into an approved or needs-human job's branch, gates it and pushes it.
+- `job sync-base`: merges the base into an approved or needs-human job's branch, or a build job's at its round start, gates it and pushes it.
 - `job resolve-check`: checks the resolver's merge commit, gates and pushes it, then sends it to review or to prose.
 
 Agents run these:
