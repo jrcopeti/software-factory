@@ -497,6 +497,44 @@ class ReviewersAfterASyncTest(RouteEnv):
         self.interrupted_sync('#!/bin/sh\n"{git}" "$@" || exit $?\nif [ "$1" = push ]; then kill -9 $PPID; fi\n')
         self.assert_picks_after_prose_round(self.EVERY, 2)
 
+    def test_killed_as_the_merges_gate_ends(self):
+        """job dies with checks.md naming the merge and nothing pushed. The owner pushes the merge, as the next
+        refusal offers, and syncs again."""
+        self.reviewed_round("needs-human", late={"app.py": "x = 'never reviewed'\n"})
+        self.base_commit({"other.py": "y = 1\n"})
+        before = self.head()
+        gate = self.repo / "factory" / "bin" / "gate"
+        real = gate.read_text()
+        gate.with_name("real-gate").write_text(real)
+        gate.write_text("import os, signal, subprocess, sys\n"
+                        "from pathlib import Path\n"
+                        "subprocess.run([sys.executable, Path(__file__).with_name('real-gate'), *sys.argv[1:]])\n"
+                        "os.kill(os.getppid(), signal.SIGKILL)\n")
+        self.assertNotEqual(self.job("sync-base", JOB).returncode, 0)
+        gate.write_text(real)
+        self.assertNotEqual(self.head(), before)
+        self.assertIn(f"COMMIT: {self.head()}", (self.d / "round-1" / "checks.md").read_text())
+        self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), before)
+        res = self.job("sync-base", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("push or drop the local commits, then sync again", res.stderr)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        self.ok("sync-base", JOB)
+        self.assert_picks_after_prose_round(self.EVERY, 2)
+
+    def test_code_pushed_after_the_gate_in_two_rounds_is_reviewed_both_times(self):
+        self.reviewed_round("needs-human", late={"app.py": "x = 'never reviewed'\n"})
+        self.base_moves_and_syncs("other.py")
+        self.assert_picks_after_prose_round(self.EVERY, 2)
+        for r, text in {"spec": "VERDICT: PASS\n", "code": "VERDICT: PASS\n", "adversarial": ADVERSARIAL_PASS}.items():
+            self.write(f"round-2/review-{r}.md", text)
+        self.ok("advance", JOB)
+        self.write("decision-2.md", "ESCALATE\n\nThe owner decides.\n")
+        self.ok("advance", JOB)
+        self.push({"app.py": "x = 'not reviewed either'\n"})
+        self.base_moves_and_syncs("another.py")
+        self.assert_picks_after_prose_round(self.EVERY, 3)
+
 
 PROSE_ITEMS = ("1. [prose] README.md: say dark mode is on\n   by default.\n"
                "2. [prose] Name the toggle in `README.md`.\n")
