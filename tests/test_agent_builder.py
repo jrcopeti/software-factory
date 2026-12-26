@@ -1,8 +1,17 @@
-"""Tests of the builder agent's answer to a mutant review."""
+"""Tests of the builder agent's base-branch rule and its answer to a mutant review."""
 
 import re
 import unittest
 from pathlib import Path
+
+
+class BuilderBaseBranchTest(unittest.TestCase):
+    def test_the_builder_never_brings_the_base_in(self):
+        flat = " ".join((Path(__file__).resolve().parents[1] / ".claude" / "agents" / "builder.md").read_text().split())
+        self.assertIn("Never merge, rebase onto, cherry-pick from or squash-merge the base branch", flat)
+        self.assertIn("When the work needs something from the base, write `STATUS: BLOCKED` and name it.", flat)
+        self.assertIn("undo it only while it is unpushed, and never force-push", flat)
+        self.assertNotIn("resolving merge conflicts", flat)
 
 
 class BuilderMutantAnswerTest(unittest.TestCase):

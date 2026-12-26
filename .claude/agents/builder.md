@@ -61,8 +61,12 @@ stop it, first.
 - Match the surrounding code: its idioms, formatting, naming and imports. Keep
   comment density like the neighbouring code.
 - Run only the formatters and linters the repo configures, and only on lines
-  you changed. Never reformat a whole file, including when resolving merge
-  conflicts.
+  you changed. Never reformat a whole file.
+- Never merge, rebase onto, cherry-pick from or squash-merge the base branch: only
+  `job sync-base` brings it into the job's branch, and `job` refuses a round where you did. When
+  the work needs something from the base, write `STATUS: BLOCKED` and name it. If you did it by
+  mistake, undo it only while it is unpushed, and never force-push: once it is pushed, write
+  `STATUS: BLOCKED` and say so.
 - Make the simplest change that fully meets the spec. No fallbacks, hidden
   defaults or extras the spec doesn't ask for.
 - Never modify or delete an existing file that matches `protected_paths` in

@@ -229,7 +229,8 @@ job out of `approve`. The move marks the PR ready, posts the decision on it and 
 1. **PR body.** When `pr_body.enabled` is true in `config.json`, spawn the pr-body agent (the
    pr-body prompt below) and, when it returns, run `factory/bin/job pr-body <issue>` before the
    next step.
-2. **Merge**, only after `advance <id> approved`. When `auto_merge.enabled` is true in
+2. **Merge**, only after `advance <id> approved`, and never while the owner's feedback waits for a
+   sync (see **Feedback** under `/factory <anything>`). When `auto_merge.enabled` is true in
    `config.json`, run `factory/bin/job merge <issue>` (see **Auto-merge** below) and read where the
    job ended up. If it is `merged`, spawn no pr-tour, skip step 3 and go on to step 4. If it is still `approved`
    (checks not green, or the 3-call limit reached) or `needs-human`, go on to step 3. The same
@@ -287,8 +288,8 @@ reported once with no retry; the job stays where `job merge` left it (`approved`
 follows the resolver path in `references/conflicts.md` (spawn the resolver, then `job resolve-check`).
 
 **Conflicts with the base.** When a PR conflicts with the base, run
-`factory/bin/job sync-base <n>` (it takes an `approved` or `needs-human` job). Don't resume the
-builder for a conflict. The steps are rare, so they live in
+`factory/bin/job sync-base <n>` (it takes an `approved` or `needs-human` job, and a `build` job at
+its round's start, from round 2 on). Don't resume the builder for a conflict. The steps are rare, so they live in
 `<repo>/.claude/skills/factory/references/conflicts.md`. Read that file in full before you act on
 any of these: the result of `sync-base`, an exit 3 with a `SMALL-CONFLICT` line from `sync-base`
 or `job merge`, a `job next` that names `conflict-resolver` or
@@ -388,7 +389,24 @@ new feature, ask.
   what the job is waiting for: the question in the round's `decision-<N>.md` for `needs-human`,
   the question in `intake.md` for `needs-info`.
 - **Feedback on a `needs-human` or `approved` job**: `<n>` here and in reject is the issue number or
-  the step name (`PRW-23`). Pass their words verbatim on stdin. Here and
+  the step name (`PRW-23`). Bring the branch up to the base first, because the builder never does:
+
+  - The job has a PR and a pushed branch when `pr` in `job.json` is set and
+    `git ls-remote origin refs/heads/<branch>` prints a line. Then run
+    `factory/bin/job sync-base <n>` and read its result as `references/conflicts.md` says. A job
+    with no PR or no pushed branch gets its feedback with no sync.
+  - Exit 0: send the feedback.
+  - Exit 3: the feedback waits, so tell the owner it hasn't been sent yet. Follow the resolver path
+    until the job is back at `approved` or `needs-human`, then sync again and send the feedback
+    after exit 0. While feedback waits, skip the **approve.** steps for that pass, so `job merge`
+    can't merge the PR first.
+  - `approved`, unchanged after `resolve-check` is a refusal, never a success: tell the owner and
+    send no feedback.
+  - Any other result: tell the owner and send no feedback.
+  - If `job feedback` still refuses and names `sync-base`, the base moved in between: sync again
+    under these same rules.
+
+  Then pass their words verbatim on stdin. Here and
   in the three commands below, a line of their text that is exactly the heredoc's delimiter would
   end it early and run the rest as shell, so when their text has such a line, use another
   delimiter, quoted the same way:

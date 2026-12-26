@@ -137,6 +137,35 @@ class OrchestratorSpecWriterSkillTest(unittest.TestCase):
         self.assertRegex(self.retries, r"(?s)second time with no\s+`spec.md`, stop the job and tell the owner")
 
 
+class FeedbackSyncSkillTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        text = (SOURCE / SKILL).read_text()
+        start = text.index("- **Feedback on a `needs-human` or `approved` job**")
+        cls.feedback = " ".join(text[start : text.index("- **Rejecting or benching", start)].split())
+        cls.approve = " ".join(text[text.index("**approve.**") : text.index("**pr-tour prompt.**")].split())
+
+    def test_sync_base_runs_before_job_feedback(self):
+        self.assertLess(self.feedback.index("run `factory/bin/job sync-base <n>`"),
+                        self.feedback.index("factory/bin/job feedback <n> <<"))
+        self.assertIn("`git ls-remote origin refs/heads/<branch>` prints a line", self.feedback)
+        self.assertIn("Exit 0: send the feedback.", self.feedback)
+        self.assertIn("A job with no PR or no pushed branch gets its feedback with no sync.", self.feedback)
+
+    def test_every_other_result_sends_no_feedback(self):
+        self.assertIn("Exit 3: the feedback waits, so tell the owner it hasn't been sent yet.", self.feedback)
+        self.assertIn("then sync again and send the feedback after exit 0", self.feedback)
+        self.assertIn("`approved`, unchanged after `resolve-check` is a refusal, never a success: tell the owner and "
+                      "send no feedback.", self.feedback)
+        self.assertIn("Any other result: tell the owner and send no feedback.", self.feedback)
+        self.assertIn("the base moved in between: sync again under these same rules", self.feedback)
+
+    def test_waiting_feedback_holds_job_merge(self):
+        self.assertIn("While feedback waits, skip the **approve.** steps for that pass, so `job merge` can't merge "
+                      "the PR first.", self.feedback)
+        self.assertIn("never while the owner's feedback waits for a sync", self.approve)
+
+
 class BeforeYouStartSkillTest(unittest.TestCase):
     def test_a_behind_base_is_pulled_only_when_safe(self):
         text = (SOURCE / SKILL).read_text()
