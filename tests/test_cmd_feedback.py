@@ -4,7 +4,7 @@ import os
 import unittest
 from datetime import datetime
 
-from tests.stage_env import BRANCH, JOB, OWNERS, PROSE_OWNERS, RouteEnv
+from tests.stage_env import BRANCH, GATE, JOB, OWNERS, PROSE_OWNERS, RouteEnv
 
 
 class FeedbackRouteTest(RouteEnv):
@@ -204,6 +204,51 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.ready_build(4)  # once a builder ran, nothing is owed
         self.ok("advance", JOB)
         self.assertNotIn("unbuilt", self.job_state())
+
+    def test_feedback_an_earlier_round_handled_is_not_named_as_open(self):
+        self.failed_build_sync()
+        self.write("feedback-1.md", "# Feedback 1\n\nhandled in round 1\n")
+        os.utime(self.d / "feedback-1.md", (1, 1))  # older than round 1's reviews
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        prompt = self.job("next", JOB).stdout
+        self.assertIn("read feedback-2.md", prompt)
+        self.assertIn("still open in round-1/review-code.md too.", prompt)
+
+    def test_a_merge_made_on_github_is_taken_in_before_feedback(self):
+        self.at("needs-human", pr=5)
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.base_commit({"app.py": "x = 'main'\n"})
+        old = self.head()
+        self.git("merge", "-q", "-X", "ours", "--no-edit", "origin/main", cwd=self.wt)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        merge = self.head()
+        self.git("reset", "-q", "--hard", old, cwd=self.wt)  # the merge is on the PR, not in the worktree
+        before = self.job_bytes()
+        command = ["merge", "--ff-only", f"origin/{BRANCH}"]
+        for args in (("sync-base", JOB), ("feedback", JOB)):
+            with self.subTest(args[0]):
+                res = self.job(*args, stdin="Rename x.\n")
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn(f"`git -C {self.wt} {' '.join(command)}`", res.stderr)
+                self.assertEqual(self.job_bytes(), before)
+                self.assertEqual(list(self.d.glob("feedback-*.md")), [])
+        self.git(*command, cwd=self.wt)
+        self.ok("sync-base", JOB)
+        self.ok("feedback", JOB, stdin="Rename x.\n")
+        self.assertEqual(self.job_state()["round_head"], merge)
+        self.ready_build(2)
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_builder_with_no_pr_blocked_on_the_base_goes_on_after_a_merge_by_hand(self):
+        self.at("build")
+        self.base_commit({"other.py": "y = 1\n"})
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nI need other.py from main\n")
+        self.ok("advance", JOB)
+        self.assertIn(f"`git -C {self.wt} merge origin/main`", self.job("sync-base", JOB).stderr)
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.ok("feedback", JOB, stdin="It is there now.\n")
+        self.ready_build(2)
+        self.assert_next("gate", GATE, "none")
 
     def test_prose_feedback_after_a_failed_build_sync_still_runs_the_builder(self):
         self.failed_build_sync()

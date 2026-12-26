@@ -151,6 +151,7 @@ class FeedbackSyncSkillTest(unittest.TestCase):
         self.assertIn("`git ls-remote origin refs/heads/<branch>` prints a line", self.feedback)
         self.assertIn("Exit 0: send the feedback.", self.feedback)
         self.assertIn("A job with no PR or no pushed branch gets its feedback with no sync.", self.feedback)
+        self.assertIn("tell the owner to merge the base into the worktree by hand", self.feedback)
 
     def test_every_other_result_sends_no_feedback(self):
         self.assertIn("Exit 3: the feedback waits, so tell the owner it hasn't been sent yet.", self.feedback)

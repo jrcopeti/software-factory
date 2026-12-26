@@ -85,6 +85,14 @@ def resolve_conflicts(job, files):
     return resolved
 
 
+def require_origins_commits(job):
+    """Refuse a worktree that lacks commits its branch has on origin, such as a merge made on GitHub. Reads the
+    fetched origin/<branch>. The owner takes them in by hand, because no factory agent made them."""
+    have = git(job, "merge-base", "--is-ancestor", f"origin/{job['branch']}", "HEAD", check=False).returncode == 0
+    require(have, f"{job['branch']} on origin isn't the local HEAD: it has commits the worktree lacks. Look at "
+                  f"them, run `git -C {job['worktree']} merge --ff-only origin/{job['branch']}`, then try again")
+
+
 def sync_with_base(job):
     """Bring the branch up to origin/<base> with a merge commit, gate it, push it.
     Conflicts only in PLAN.md, DEVLOG.md or CHANGELOG.md resolve by script, with a PR comment
@@ -94,6 +102,7 @@ def sync_with_base(job):
     git(job, "fetch", "origin", BASE, job["branch"])
     head = git(job, "rev-parse", "HEAD").stdout.strip()
     remote = git(job, "rev-parse", f"origin/{job['branch']}").stdout.strip()
+    require_origins_commits(job)
     require(head == remote, f"{job['branch']} on origin ({remote[:7]}) isn't the local HEAD ({head[:7]}): "
                             "push or drop the local commits, then sync again")
     if git(job, "merge-base", "--is-ancestor", f"origin/{BASE}", "HEAD", check=False).returncode == 0:
@@ -158,12 +167,14 @@ def sync_with_base(job):
 
 
 def require_synced(job):
-    """Refuse a job whose PR branch on origin is behind the base. One with no PR or no branch there passes."""
+    """Refuse a job whose PR branch on origin is behind the base, or ahead of the worktree the next round starts from.
+    One with no PR or no branch there passes."""
     if not job["pr"] or not origin_head(job):
         return
     git(job, "fetch", "origin", BASE, job["branch"])
     behind = git(job, "merge-base", "--is-ancestor", f"origin/{BASE}", f"origin/{job['branch']}", check=False).returncode
     require(not behind, f"{job['branch']} is behind {BASE}: run `job sync-base {job['issue']}` first, then give the feedback")
+    require_origins_commits(job)
 
 
 def cmd_sync_base(job):
@@ -173,7 +184,8 @@ def cmd_sync_base(job):
     require(building or job["stage"] in {"approved", "needs-human"},
             f"{job['id']} is in {job['stage']}, not approved, needs-human or build")
     require(not building or job["round"] > 1, f"{job['id']} is in build round 1: sync-base takes a build job from round 2 on")
-    require(job["pr"], f"{job['id']} has no PR")
+    require(job["pr"], f"{job['id']} has no PR, which sync-base needs. If its builder is blocked on something from "
+                       f"{BASE}, the owner runs `git -C {job['worktree']} merge origin/{BASE}` before giving feedback")
     require(job["worktree"] and Path(job["worktree"]).is_dir(), f"{job['id']} has no worktree")
     require(origin_head(job), f"{job['branch']} isn't on origin")
     if building:

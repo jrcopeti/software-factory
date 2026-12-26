@@ -364,6 +364,26 @@ class SyncBaseTest(Env):
         self.assertEqual(len(self.git("rev-list", "--parents", "-n", "1", head, cwd=wt).split()), 3)
         self.assertEqual(self.job_state()["stage"], "approved")
 
+    def test_a_push_rejected_for_someone_elses_commit_undoes_the_merge(self):
+        wt = self.at_job({"notes.txt": "mine\n"})
+        self.push_to_main({"other.txt": "theirs\n"})
+        head = self.git("rev-parse", "HEAD", cwd=wt)
+        other = self.make_worktree("other", "test/other")
+        self.git("reset", "-q", "--hard", head, cwd=other)
+        self.commit(other, {"more.txt": "more\n"})
+        theirs = self.git("rev-parse", "HEAD", cwd=other)
+        real, fake = shutil.which("git"), self.tmp / "fakebin" / "git"  # their push lands just before the sync's
+        fake.write_text(f'#!/bin/sh\n[ "$1" = push ] && "{real}" push -q origin {theirs}:refs/heads/{BRANCH}\n'
+                        f'exec "{real}" "$@"\n')
+        fake.chmod(0o755)
+        res = self.job("sync-base", JOB)
+        fake.unlink()
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("rejected", res.stderr)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), head)
+        self.assertEqual(self.tip(), theirs)
+        self.assertEqual(self.job_state()["stage"], "approved")
+
     def test_an_untracked_file_does_not_stop_the_sync(self):
         wt = self.at_job({"notes.txt": "mine\n"})
         self.push_to_main({"other.txt": "theirs\n"})

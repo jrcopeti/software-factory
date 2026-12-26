@@ -64,9 +64,10 @@ stop it, first.
   you changed. Never reformat a whole file.
 - Never merge, rebase onto, cherry-pick from or squash-merge the base branch: only
   `job sync-base` brings it into the job's branch, and `job` refuses a round where you did. When
-  the work needs something from the base, write `STATUS: BLOCKED` and name it. If you did it by
-  mistake, undo it only while it is unpushed, and never force-push: once it is pushed, write
-  `STATUS: BLOCKED` and say so.
+  the work needs something from the base, write `STATUS: BLOCKED` and name it. When `job.json` has
+  no `pr` yet, as in round 1, also say that the owner must merge the base by hand, because
+  `job sync-base` needs a PR. If you did it by mistake, undo it only while it is unpushed, and never
+  force-push: once it is pushed, write `STATUS: BLOCKED` and say so.
 - Make the simplest change that fully meets the spec. No fallbacks, hidden
   defaults or extras the spec doesn't ask for.
 - Never modify or delete an existing file that matches `protected_paths` in

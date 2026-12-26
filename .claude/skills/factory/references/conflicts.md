@@ -85,6 +85,18 @@ Then:
    still blocks `approved`, and with auto-merge on, `job merge` runs again within the
    3-call limit, except while the owner's feedback waits: then sync again and send it first.
 
+## Fixes the owner makes by hand
+
+Report the command and wait: the orchestrator never runs these itself.
+
+- **The branch on origin has commits the worktree lacks**, for example because the owner resolved the
+  conflict on GitHub. `sync-base` and `job feedback` refuse and print the
+  fast-forward command that takes them in. After it, run `sync-base` again.
+- **A builder is `BLOCKED` on something from the base, and the job has no PR.** `sync-base` can't
+  take the job. The owner merges the base in the job's worktree
+  (`git -C <worktree> merge origin/<base>`), then gives the feedback, and the next round starts at
+  that merge.
+
 ## Syncing a build job
 
 Run `factory/bin/job sync-base <n>` on a `build` job only when its round needs something from the
@@ -98,7 +110,8 @@ base, and before that round's builder is spawned. No step runs it by itself.
 - **A clash the script can't settle, or a gate failure on the merge**: the worktree is back at the
   pre-merge head and the job is `needs-human`, with the reason in the round's `decision-<N>.md`.
   Report it. No builder ran in that round, so the owner's next feedback goes to the builder, and
-  its prompt also names the reviews and feedback the round was for. A `build` job never exits 3: the resolver is for `approved` jobs only.
+  its prompt also names the reviews and feedback the round was for. A `build` job never exits 3: the
+  resolver is for `approved` jobs only.
 
 ## Resuming a small conflict
 
