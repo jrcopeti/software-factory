@@ -270,3 +270,6 @@ the result here.
 - **Changed by the round 5 reviews.** The sync's gate rewrites the round's `checks.md`, which hid code
   pushed during review from the next round's reviewer pick. A sync now records that round as
   `unreviewed` in `job.json`, and the next round runs every reviewer.
+- **Changed by the owner's feedback after round 6.** The sync saves `unreviewed` before its gate runs, not
+  after its push, so a dropped connection or a killed process can't lose it. If the merge is undone, the
+  mark stays and the next round runs more reviewers than it needs.
