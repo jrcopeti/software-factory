@@ -12,7 +12,8 @@ Usage:
   job create <issue>             new job for an open `factory` issue, by issue number or step name; prints the job id
   job advance <job> [<stage>]    without <stage>, move a job to the stage `job next` picks; a <stage> next didn't
                                  pick is refused unless the move is exempt (the owner's commands, the review retry rule)
-  job feedback <job>             needs-human or approved → build or prose, with your feedback (stdin) as feedback-<k>.md
+  job feedback <job>             needs-human or approved → build or prose, with your feedback (stdin) as feedback-<k>.md;
+                                 refuses a PR branch that is behind the base: run `job sync-base` first
   job reject <job>               needs-info or needs-human → rejected, with your reason (stdin) as rejection.md
   job brain-add <job> <path>     record one more brain note in the job's job.json, at the job's pinned commit
   job owners <job>               in spec only: sort the spec's `## Files` into prose and build owners, in job.json
@@ -21,7 +22,8 @@ Usage:
   job route <job>                record the job's agent set from intake's risk and surfaces
   job pr-body <job>              post the job's pr-body.md as the PR body of an approved or needs-human job, after the leak, secret and private-value checks
   job merge <job>                merge an approved PR, only when auto_merge.enabled and the PR is safe
-  job sync-base <job>            merge the base into an approved or needs-human job's branch, gate and push it, never merge the PR;
+  job sync-base <job>            merge the base into an approved or needs-human job's branch, or a build job's at its round's start
+                                 (round 2 or later), gate and push it, never merge the PR;
                                  exits 3 with a SMALL-CONFLICT line when a small conflict goes to the resolver agent
   job resolve-check <job>        check the resolver's merge commit of a small conflict, gate and push it, then review it;
                                  when it fixes a public prose file, stop at prose for the prose-writer instead

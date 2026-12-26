@@ -4,7 +4,7 @@ import os
 import unittest
 from datetime import datetime
 
-from tests.stage_env import JOB, OWNERS, PROSE_OWNERS, RouteEnv
+from tests.stage_env import BRANCH, JOB, OWNERS, PROSE_OWNERS, RouteEnv
 
 
 class FeedbackRouteTest(RouteEnv):
@@ -124,6 +124,46 @@ class FeedbackRouteTest(RouteEnv):
         self.write_job(**state)
         self.ok("advance", JOB, "gate")
         self.assertEqual(self.job_state()["stage"], "gate")
+
+
+class FeedbackBehindTheBaseTest(RouteEnv):
+    """`job feedback` takes a job with a pushed PR branch only when the branch has the base."""
+
+    def parked(self, **fields):
+        """A needs-human job whose base moved on, with origin/main stale in the checkout."""
+        self.at("needs-human", owners=PROSE_OWNERS, **fields)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        old = self.git("rev-parse", "origin/main")
+        self.base_commit({"other.py": "y = 1\n"})
+        self.git("update-ref", "refs/remotes/origin/main", old)
+
+    def test_feedback_behind_the_base_waits_for_sync_base(self):
+        self.parked(pr=5)
+        before = self.job_bytes()
+        for text in ("Go on.\n", "1. [prose] README.md: reword it\n"):
+            with self.subTest(text):
+                res = self.job("feedback", JOB, stdin=text)
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn("run `job sync-base 1` first", res.stderr)
+                self.assertEqual(list(self.d.glob("feedback-*.md")), [])
+                self.assertEqual(self.job_bytes(), before)
+                self.assertEqual(self.events(), [])
+        self.ok("sync-base", JOB)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.job_state()["stage"], "build")
+        self.assertEqual(self.job_state()["round_head"], self.head())
+
+    def test_feedback_on_a_job_with_no_pr_skips_the_base_check(self):
+        self.parked()
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.job_state()["stage"], "build")
+
+    def test_feedback_on_a_job_with_no_branch_on_origin_skips_the_base_check(self):
+        self.parked(pr=5)
+        self.git("push", "-q", "origin", "--delete", BRANCH, cwd=self.wt)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.job_state()["stage"], "build")
 
 
 PROSE_ITEMS = ("1. [prose] README.md: say dark mode is on\n   by default.\n"
