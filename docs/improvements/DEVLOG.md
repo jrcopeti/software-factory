@@ -265,3 +265,5 @@ the result here.
   The hand merge for a job with no PR fetches the base first. A diverged worktree gets a merge and a
   push instead of a fast-forward that can't work. In `build` the message prints no command: the builder
   writes `STATUS: BLOCKED`, and the owner takes the commits in before the feedback.
+- **Changed by the round 4 reviews.** For a job with no PR, the printed hand merge also takes in
+  origin's branch, so a merge the owner made on GitHub no longer blocks every later round.
