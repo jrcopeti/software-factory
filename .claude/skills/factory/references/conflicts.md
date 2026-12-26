@@ -121,6 +121,9 @@ base, and before that round's builder is spawned. No step runs it by itself.
 - **Exit 0**: the job stays in `build`. After a merge, `round_head` in `job.json` is the merge
   commit, and the sync's `checks.md` is removed, so the round still runs its own gate after the
   build. Go on with `job next`.
+- **It was cut off**, by a killed process or a git error that names the connection: run it again before
+  `job next`. It finishes the sync when origin already has the merge, and otherwise undoes the merge
+  and syncs afresh.
 - **A clash the script can't settle, or a gate failure on the merge**: the worktree is back at the
   pre-merge head and the job is `needs-human`, with the reason in the round's `decision-<N>.md`.
   Report it. No builder ran in that round, so the owner's next feedback goes to the builder, and

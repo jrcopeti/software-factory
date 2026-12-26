@@ -5,6 +5,7 @@ import unittest
 
 from tests.git_env import clean_env
 from tests.harness import SOURCE, Env
+from tests.stage_env import GATE, RouteEnv
 
 JOB = "001-add-dark-mode"
 BRANCH = "feat/issue-1-add-dark-mode-to"
@@ -348,6 +349,7 @@ class SyncBaseTest(Env):
                     hook.chmod(0o755)
                 else:
                     self.to_build(wt)
+                    self.assertEqual(self.job("sync", JOB).returncode, 0)  # adds the counts any saved job.json has
                 self.assert_refused(wt, "push declined")
                 self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
 
@@ -488,8 +490,10 @@ class SyncBaseTest(Env):
 
     def test_build_gate_failure_goes_to_the_owner(self):
         wt = self.at_build()
+        began = self.git("rev-parse", "HEAD", cwd=wt)
         self.set_checks(1)
         self.assert_build_goes_to_the_owner(wt, "See round-2/checks.md")
+        self.assertEqual(self.job_state()["round_head"], began)
         self.assertIn("GATE: FAIL", (self.job_dir(JOB) / "round-2" / "checks.md").read_text())
 
     # ---- stages
@@ -540,6 +544,88 @@ class SyncBaseTest(Env):
         self.assertIn("up to date", res.stdout)
         self.assertEqual(self.job_bytes(), before)
         self.assertEqual(self.tip(), tip)
+
+
+class InterruptedBuildSyncTest(RouteEnv):
+    """A `job sync-base` of a build job that stops halfway, and the round that goes on after it."""
+
+    KILLED_AFTER_PUSH = '"{git}" "$@" || exit $?\nif [ "$1" = push ]; then kill -9 $PPID; fi\n'
+    KILLED_BEFORE_PUSH = 'if [ "$1" = push ]; then kill -9 $PPID; exit 1; fi\nexec "{git}" "$@"\n'
+    OFFLINE = 'if [ -e "{down}" ] && [ "$1" = ls-remote ]; then echo "could not resolve host" >&2; exit 128; fi\n'
+    LOST_AFTER_PUSH = OFFLINE + ('"{git}" "$@" || exit $?\n'
+                                 'if [ "$1" = push ]; then touch "{down}"; echo "hung up" >&2; exit 128; fi\n')
+    LOST_BEFORE_PUSH = OFFLINE + ('if [ "$1" = push ]; then touch "{down}"; echo "hung up" >&2; exit 128; fi\n'
+                                  'exec "{git}" "$@"\n')
+
+    def interrupted(self, script):
+        """Build round 2 is behind main, and its sync-base stops under this git wrapper."""
+        self.at("build", pr=5, round=2)
+        self.write("round-1/review-code.md", "VERDICT: CHANGES\n\n## Findings\n1. [build] fix it\n")
+        self.began = self.head()
+        self.write_job(**{**self.job_state(), "round_head": self.began})
+        self.base_commit({"other.py": "y = 1\n"})
+        fake = self.tmp / "fakebin" / "git"
+        fake.write_text("#!/bin/sh\n" + script.format(git=shutil.which("git"), down=self.tmp / "down"))
+        fake.chmod(0o755)
+        self.assertNotEqual(self.job("sync-base", JOB).returncode, 0)
+        fake.unlink()  # the network, or the session, is back
+
+    def on_origin(self):
+        return self.git("rev-parse", BRANCH, cwd=self.origin)
+
+    def assert_running_it_again_settles(self, script, landed):
+        """The second sync-base leaves one pushed merge that the round starts at, and the build then leaves build."""
+        self.interrupted(script)
+        self.assertEqual(self.on_origin() != self.began, landed)
+        self.ok("sync-base", JOB)
+        merge, state = self.head(), self.job_state()
+        self.assertEqual(self.git("rev-parse", f"{merge}^1", cwd=self.wt), self.began)
+        self.assertEqual(self.on_origin(), merge)
+        self.assertEqual((state["stage"], state["round_head"], state["gate"]), ("build", merge, None))
+        self.assertFalse((self.d / "round-2" / "checks.md").exists())
+        self.assert_the_build_goes_to_the_gate()
+
+    def assert_the_build_goes_to_the_gate(self):
+        self.ready_build(2)
+        self.assert_next("gate", GATE, "none")
+
+    def test_killed_after_the_push(self):
+        self.assert_running_it_again_settles(self.KILLED_AFTER_PUSH, landed=True)
+
+    def test_killed_before_the_push(self):
+        self.assert_running_it_again_settles(self.KILLED_BEFORE_PUSH, landed=False)
+
+    def test_connection_lost_after_the_push_landed(self):
+        self.assert_running_it_again_settles(self.LOST_AFTER_PUSH, landed=True)
+
+    def test_connection_lost_before_the_push_landed(self):
+        self.assert_running_it_again_settles(self.LOST_BEFORE_PUSH, landed=False)
+
+    def test_a_builder_that_goes_on_after_a_kill_past_the_push_leaves_build(self):
+        self.interrupted(self.KILLED_AFTER_PUSH)
+        self.assert_the_build_goes_to_the_gate()
+
+    def test_a_builder_that_goes_on_after_a_kill_before_the_push_leaves_build(self):
+        self.interrupted(self.KILLED_BEFORE_PUSH)
+        self.assert_the_build_goes_to_the_gate()
+
+    def test_running_it_again_after_the_builder_committed_refuses_and_keeps_the_commit(self):
+        self.interrupted(self.KILLED_AFTER_PUSH)
+        self.ready_build(2)
+        head = self.head()
+        res = self.job("sync-base", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("isn't the commit round 2 began at", res.stderr)
+        self.assertEqual((self.head(), self.on_origin()), (head, head))
+
+    def test_undoing_the_merge_keeps_uncommitted_changes(self):
+        self.interrupted(self.KILLED_BEFORE_PUSH)
+        (self.wt / "app.py").write_text("x = 'not committed'\n")
+        res = self.job("sync-base", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("uncommitted changes", res.stderr)
+        self.assertEqual((self.wt / "app.py").read_text(), "x = 'not committed'\n")
+        self.assertEqual(self.head(), self.began)
 
 
 if __name__ == "__main__":
