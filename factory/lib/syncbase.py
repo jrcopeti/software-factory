@@ -119,8 +119,8 @@ def sync_with_base(job):
     listing the hunks. Returns True when it pushed. Refuses when the PR branch on origin isn't the local HEAD.
     A gate with no verdict (exit 2) runs once more; a second one, a gate FAIL and a failed push each reset to the
     pre-merge head. A clash or a gate FAIL goes to hand_to_owner; otherwise the job's stage doesn't change.
-    A pushed merge sets unreviewed to the round when it holds code from after that round's gate, because the merge's
-    own checks.md hides it from the next round's reviewer pick."""
+    When the branch holds code from after the round's gate, unreviewed is set to the round before the merge's gate
+    runs, because that gate's checks.md hides the code from the next round's reviewer pick. An undone merge keeps it."""
     git(job, "fetch", "origin", BASE, job["branch"])
     head = git(job, "rev-parse", "HEAD").stdout.strip()
     remote = git(job, "rev-parse", f"origin/{job['branch']}").stdout.strip()
@@ -157,6 +157,9 @@ def sync_with_base(job):
             save(job)
             raise SmallConflict(f"SMALL-CONFLICT {job['id']} base={base} files={json.dumps(files)} "
                                 f"lines={lines} small_lines={limit} model={model}")
+    if ungated:  # saved first, so an interruption after the push can't lose it
+        job["unreviewed"] = job["round"]
+        save(job)
     for _ in range(2):  # exit 2 is no verdict: run the gate once more
         gated = run([sys.executable, str(BIN / "gate"), job["id"]], check=False)
         if gated.returncode != 2:
@@ -177,9 +180,6 @@ def sync_with_base(job):
         if origin_head(job) != merge:
             raise
         git(job, "reset", "--hard", merge)  # the push landed and only its reply was lost
-    if ungated:
-        job["unreviewed"] = job["round"]
-        save(job)
     if resolved:
         body = "### Factory: conflicts resolved\n\nMerging the base conflicted; the script resolved these hunks, "
         body += "keeping both sides, and no reviewer ran.\n"

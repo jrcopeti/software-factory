@@ -339,6 +339,8 @@ class SyncBaseTest(Env):
             with self.subTest(stage=stage):
                 if stage == "approved":
                     wt = self.at_job({"notes.txt": "mine\n"})
+                    (self.job_dir(JOB) / "round-1" / "checks.md").write_text(
+                        f"GATE: PASS\nCOMMIT: {self.tip().strip()}\n")  # nothing was pushed after the round's gate
                     self.push_to_main({"other.txt": "theirs\n"})
                     hook = self.origin / "hooks" / "pre-receive"
                     hook.parent.mkdir(exist_ok=True)

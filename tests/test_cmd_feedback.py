@@ -2,6 +2,7 @@
 
 import os
 import re
+import shutil
 import unittest
 from datetime import datetime
 
@@ -459,6 +460,42 @@ class ReviewersAfterASyncTest(RouteEnv):
         self.write("decision-2.md", "ESCALATE\n\nThe owner decides.\n")
         self.ok("advance", JOB)
         self.assert_picks_after_prose_round("reviewer-spec", 3)
+
+    def interrupted_sync(self, script):
+        """Code is pushed after round 1's gate, main moves, and the first sync-base stops under this git wrapper
+        once origin holds its merge. The owner then does only what each refusal prints, up to the feedback."""
+        self.reviewed_round("needs-human", late={"app.py": "x = 'never reviewed'\n"})
+        self.base_commit({"other.py": "y = 1\n"})
+        res = self.job("feedback", JOB, stdin="1. [prose] README.md: reword it\n")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("job sync-base", res.stderr)
+        before = self.head()
+        fake = self.tmp / "fakebin" / "git"
+        fake.write_text(script.format(git=shutil.which("git"), down=self.tmp / "down"))
+        fake.chmod(0o755)
+        self.assertNotEqual(self.job("sync-base", JOB).returncode, 0)
+        fake.unlink()  # the network, or the session, is back
+        self.git("fetch", "origin", BRANCH, cwd=self.wt)
+        self.assertNotEqual(self.git("rev-parse", f"origin/{BRANCH}", cwd=self.wt).strip(), before)
+        res = self.job("sync-base", JOB)
+        if res.returncode:
+            command = re.search(r"`(git -C [^`]+)`", res.stderr)[1]
+            self.assertEqual(self.run_cmd(["sh", "-c", command], cwd=self.tmp).returncode, 0)
+            self.ok("sync-base", JOB)
+
+    def test_connection_lost_after_the_push_landed(self):
+        """origin takes the sync's push, then the network drops: the push and the ls-remote after it both fail."""
+        self.interrupted_sync(
+            '#!/bin/sh\n'
+            'if [ -e "{down}" ] && [ "$1" = ls-remote ]; then echo "could not resolve host" >&2; exit 128; fi\n'
+            '"{git}" "$@" || exit $?\n'
+            'if [ "$1" = push ]; then touch "{down}"; echo "the remote end hung up" >&2; exit 128; fi\n')
+        self.assert_picks_after_prose_round(self.EVERY, 2)
+
+    def test_killed_after_the_push(self):
+        """job dies once the push landed, before it does anything else."""
+        self.interrupted_sync('#!/bin/sh\n"{git}" "$@" || exit $?\nif [ "$1" = push ]; then kill -9 $PPID; fi\n')
+        self.assert_picks_after_prose_round(self.EVERY, 2)
 
 
 PROSE_ITEMS = ("1. [prose] README.md: say dark mode is on\n   by default.\n"
