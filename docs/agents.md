@@ -144,6 +144,11 @@ reviewed. So a sync of an `approved` or `needs-human` job records the round as `
 `job.json` before the sync's own gate runs, not once the sync is pushed, so an interrupted sync can't
 lose it. A merge that is then undone keeps the record, and the next round runs every reviewer.
 
+A `build` sync can be cut off by a killed process or a lost connection. Run `job sync-base` again before
+the builder commits. It finishes the sync when origin already has the merge. Otherwise it undoes the
+merge and syncs afresh. The job's `round_head` is the merge from before the merge's gate runs, so a
+builder that goes on at the merge without that run also leaves `build`.
+
 A job with no PR can't be synced. When its builder is blocked on something from the base, or on commits
 its branch has only on origin, the owner runs the hand merge that `job sync-base` prints. It fetches
 and merges the job's own branch on origin first, when it is there, and then the base, so a merge made
