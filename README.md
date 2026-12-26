@@ -234,7 +234,9 @@ The reasons are in the [ADRs](docs/adr/) and the [threat model](docs/threat-mode
   to the orchestrator with `/factory <feedback>`, as numbered items. From a shell,
   `factory/bin/job feedback <id> < feedback.txt` reads the feedback from stdin. It refuses a branch
   that is behind the base. Run `factory/bin/job sync-base <id>` first, then give the feedback.
-  Through `/factory` the orchestrator does this for you. See [Commands](docs/agents.md#commands).
+  After you resolve a conflict on GitHub, both commands refuse until you run the fast-forward
+  command they print in the job's worktree. Through `/factory` the orchestrator does the sync for
+  you. See [Commands](docs/agents.md#commands).
 - **A job stays in one stage.** Run `factory/bin/job next <id>` to see what runs next. Then run
   `/factory run <n>` to resume it.
 - **Preflight prints FAIL.** Run `factory/bin/preflight` and fix the line it prints.

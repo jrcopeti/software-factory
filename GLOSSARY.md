@@ -153,7 +153,7 @@ After a FAIL on a base merge, `sync-base` and `job merge` also put the branch ba
 _Avoid_: CI, tests
 
 **Sync-base**:
-`job sync-base <job>` merges the base into a job's branch, gates the merge and pushes it. It never merges the PR. It is the only way the base reaches a job's branch, apart from the same sync inside `job merge` and the conflict-resolver's merge of a small conflict.
+`job sync-base <job>` merges the base into a job's branch, gates the merge and pushes it. It never merges the PR. It is the only way the base reaches a job's branch, apart from the same sync inside `job merge`, the conflict-resolver's merge of a small conflict, and a merge the owner makes by hand, for example on GitHub or for a job with no PR.
 It takes an `approved` or `needs-human` job, and a `build` job in round 2 or later before that round's first commit. The orchestrator runs it before `job feedback`, and `job feedback` refuses a branch that is behind the base. At a build round's start it is run only when needed, and `round_head` then becomes the merge commit.
 A clash the script can't settle, or a gate FAIL, puts the branch back and sends the job to the owner. Only an `approved` job's small conflict goes to the resolver. A `git push` that reports failure is undone only when origin doesn't hold the merge.
 _Avoid_: rebase, update branch

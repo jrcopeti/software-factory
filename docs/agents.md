@@ -125,12 +125,16 @@ the PR. `job merge` starts with the same base merge. `job sync-base` takes a job
 
 `job feedback` needs the branch to be up to date with the base, so the orchestrator runs `sync-base`
 before it. After a `build` sync the round still runs its own gate. The sync stops without changing
-anything when tracked files have uncommitted changes or the branch has commits origin lacks. A failed push undoes the merge and keeps the
+anything when tracked files have uncommitted changes. It stops the same way, and `job feedback` refuses, when the branch on origin has commits the worktree lacks, such as a merge made on GitHub. The message prints the `git merge --ff-only` command that takes them in. A failed push undoes the merge and keeps the
 job's stage, unless origin already holds the merge: then the merge stays. A clash the script can't settle, or a failed gate, puts the branch back and moves a
 `build` job to `needs-human`. No builder ran in that round, so the next `job feedback` goes to the
 builder even when every item is `[prose]`, and the builder's prompt also names the reviews and
 feedback that round was for. The same failure on an `approved` or `needs-human` job also puts the
 branch back and sends the job to the owner.
+
+A job with no PR can't be synced. When its builder is blocked on something from the base, the owner
+merges the base in the job's worktree by hand before giving feedback, and the next round starts at
+that merge.
 
 On a small conflict of an `approved` job the command exits with a `SMALL-CONFLICT` line. The
 resolver is for `approved` jobs only. Then `.claude/agents/conflict-resolver.md`,
