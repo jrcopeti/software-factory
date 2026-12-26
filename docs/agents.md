@@ -140,8 +140,9 @@ clash the script can't settle, or a failed gate, puts the branch back and moves 
 every item is `[prose]`, and the builder's prompt also names the reviews and feedback that round was
 for. The same failure on an `approved` or `needs-human` job also puts the branch back and sends the
 job to the owner. When code was pushed after the round's gate, the sync's own gate would make that code look
-reviewed. So a pushed sync of an `approved` or `needs-human` job records the round as `unreviewed` in
-`job.json`, and the next round runs every reviewer.
+reviewed. So a sync of an `approved` or `needs-human` job records the round as `unreviewed` in
+`job.json` before the sync's own gate runs, not once the sync is pushed, so an interrupted sync can't
+lose it. A merge that is then undone keeps the record, and the next round runs every reviewer.
 
 A job with no PR can't be synced. When its builder is blocked on something from the base, or on commits
 its branch has only on origin, the owner runs the hand merge that `job sync-base` prints. It fetches
