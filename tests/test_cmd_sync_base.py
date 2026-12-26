@@ -433,6 +433,7 @@ class SyncBaseTest(Env):
         self.assertEqual(self.tip(), merge)
         state = self.job_state()
         self.assertEqual((state["stage"], state["round"], state["round_head"], state["gate"]), ("build", 2, merge, None))
+        self.assertNotIn("unreviewed", state)  # the round's own gate and reviews are still to come
         self.assertEqual(list((self.job_dir(JOB) / "round-2").iterdir()), [])
         events = [json.loads(l) for l in (self.job_dir(JOB) / "events.jsonl").read_text().splitlines()]
         self.assertEqual([(e["kind"], e["sha"], e["exit"]) for e in events], [("checks", merge, 0)])  # it was gated

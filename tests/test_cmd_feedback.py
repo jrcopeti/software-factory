@@ -5,7 +5,7 @@ import re
 import unittest
 from datetime import datetime
 
-from tests.stage_env import BRANCH, GATE, JOB, OWNERS, PROSE_OWNERS, RouteEnv
+from tests.stage_env import ADVERSARIAL_PASS, BRANCH, GATE, JOB, OWNERS, PROSE_OWNERS, RouteEnv
 
 
 class FeedbackRouteTest(RouteEnv):
@@ -345,6 +345,7 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nI need other.py from main\n")
         self.ok("advance", JOB)
         merge = self.merge_on_github()
+        self.git("update-ref", f"refs/remotes/origin/{BRANCH}", self.head())  # nothing has fetched the merge yet
         self.assertEqual(self.run_printed(self.job("sync-base", JOB)).returncode, 0)
         self.assertEqual(self.head(), merge)
         self.ok("feedback", JOB, stdin="It is there now.\n")
@@ -397,6 +398,67 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.git("push", "-q", "origin", "--delete", BRANCH, cwd=self.wt)
         self.ok("feedback", JOB, stdin="Go on.\n")
         self.assertEqual(self.job_state()["stage"], "build")
+
+
+class ReviewersAfterASyncTest(RouteEnv):
+    """The reviewers of the round that [prose] feedback starts after a sync-base."""
+
+    EVERY = "reviewer-spec, reviewer-code, reviewer-adversarial"
+
+    def reviewed_round(self, stage, late=None):
+        """Round 1 passed its gate and every review, then late was pushed, and the job waits in stage."""
+        self.at(stage, pr=5, owners=PROSE_OWNERS,
+                agents={"reviewers": {"spec": "sonnet", "code": "sonnet", "adversarial": "sonnet"}},
+                prose={"head": "0" * 40, "files": ["README.md"], "mode": "brief", "round": 1, "briefed": 0})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.checks("PASS")
+        for r, text in {"spec": "VERDICT: PASS\n", "code": "VERDICT: PASS\n", "adversarial": ADVERSARIAL_PASS}.items():
+            self.write(f"round-1/review-{r}.md", text)
+        if late:
+            self.push(late)
+
+    def base_moves_and_syncs(self, name):
+        self.base_commit({name: "y = 1\n"})
+        self.ok("sync-base", JOB)
+        self.assertTrue((self.wt / name).exists())
+
+    def assert_picks_after_prose_round(self, run, n):
+        """[prose] feedback, a prose-only round n and a passed gate, then next names run."""
+        self.ok("feedback", JOB, stdin="1. [prose] README.md: reword it\n")
+        self.assertEqual(self.job_state()["stage"], "prose")
+        self.push({"README.md": f"reworded {n}\n"})
+        self.write("prose.md", f"STATUS: READY\n\n## Log\n### Round {n}\nreworded\n")
+        self.ok("advance", JOB)
+        self.checks("PASS", n)
+        self.assert_next("review", run, f"<header> Review round {n}.")
+
+    def test_code_pushed_after_the_gate_is_still_reviewed_after_a_sync(self):
+        self.reviewed_round("needs-human", late={"app.py": "x = 'never reviewed'\n"})
+        self.base_moves_and_syncs("other.py")
+        self.assert_picks_after_prose_round(self.EVERY, 2)
+
+    def test_a_second_sync_does_not_hide_the_code_pushed_after_the_gate(self):
+        self.reviewed_round("approved", late={"app.py": "x = 'never reviewed'\n"})
+        self.base_moves_and_syncs("other.py")
+        self.base_moves_and_syncs("another.py")
+        self.assert_picks_after_prose_round(self.EVERY, 2)
+
+    def test_a_sync_of_a_fully_reviewed_head_keeps_the_smaller_pick(self):
+        self.reviewed_round("needs-human")
+        self.base_moves_and_syncs("other.py")
+        self.assert_picks_after_prose_round("reviewer-spec", 2)
+
+    def test_the_round_after_that_goes_back_to_the_smaller_pick(self):
+        self.reviewed_round("needs-human", late={"app.py": "x = 'never reviewed'\n"})
+        self.base_moves_and_syncs("other.py")
+        self.assert_picks_after_prose_round(self.EVERY, 2)
+        for r, text in {"spec": "VERDICT: PASS\n", "code": "VERDICT: PASS\n", "adversarial": ADVERSARIAL_PASS}.items():
+            self.write(f"round-2/review-{r}.md", text)
+        self.ok("advance", JOB)
+        self.write("decision-2.md", "ESCALATE\n\nThe owner decides.\n")
+        self.ok("advance", JOB)
+        self.assert_picks_after_prose_round("reviewer-spec", 3)
 
 
 PROSE_ITEMS = ("1. [prose] README.md: say dark mode is on\n   by default.\n"
