@@ -333,10 +333,81 @@ class BuildNextTest(NextEnv):
         self.base_commit({"README.md": "# Three\n"})
         self.git("merge", "-q", "--no-edit", "-X", "theirs", "origin/main", cwd=self.wt)  # keeps the base's version
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        self.write_job(**{**self.job_state(), "round_head": self.head()})  # sync-base's merge starts the round
+        self.push({"app.py": "x = 2\n"})
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         res = self.job("advance", JOB)
         self.assertNotIn("change prose files", res.stderr)
         self.assertNotEqual(self.job_state()["stage"], "build", res.stderr)
+
+    def at_round_two(self, **fields):
+        """A build job in round 2 with no commit yet this round, and a READY build.md."""
+        self.at("build", pr=5, round=2, **fields)
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+
+    def assert_base_refused(self, found):
+        """next sends the builder back with found and the way out, and advance takes no other stage."""
+        lines = self.job("next", JOB).stdout.splitlines()
+        self.assertEqual(lines[:2], ["stage: build", "run: builder"])
+        for text in (found, "`job sync-base`", "`STATUS: BLOCKED`"):
+            self.assertIn(text, lines[2])
+        for text in ("isn't pushed:", "prose files"):
+            self.assertNotIn(text, lines[2])
+        for stage in ("gate", "prose"):
+            self.assertNotEqual(self.job("advance", JOB, stage).returncode, 0)
+        self.assertEqual(self.job_state()["stage"], "build")
+
+    def test_a_builders_merge_of_the_base_is_refused(self):
+        self.at_round_two()
+        self.base_commit({"README.md": "# base\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.push({"app.py": "x = 2\n"})
+        self.assert_base_refused(f"brought in {self.git('rev-parse', 'origin/main')[:7]}, a commit of origin/main")
+
+    def test_a_builders_rebase_in_a_later_round_is_refused(self):
+        self.at_round_two()
+        began = self.head()
+        self.base_commit({"README.md": "# base\n"})
+        self.git("rebase", "-q", "origin/main", cwd=self.wt)
+        self.assert_base_refused(f"no longer holds {began[:7]}")
+
+    def test_a_builders_rebase_onto_a_newer_base_in_round_one_is_refused(self):
+        self.at("build")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.base_commit({"README.md": "# base\n"})
+        self.git("rebase", "-q", "origin/main", cwd=self.wt)
+        self.assert_base_refused(f"brought in {self.git('rev-parse', 'origin/main')[:7]}, a commit of origin/main")
+
+    def test_a_builders_cherry_pick_from_the_base_is_refused(self):
+        self.at_round_two()
+        self.base_commit({"other.py": "y = 1\n"})
+        self.git("cherry-pick", "origin/main", cwd=self.wt)
+        picked = self.head()
+        self.push({"app.py": "x = 2\n"})
+        self.assert_base_refused(f"{picked[:7]} has the same patch as a commit of origin/main")
+
+    def test_a_round_that_starts_at_a_sync_base_merge_leaves_build(self):
+        seed = self.make_worktree("seed", "test/seed")
+        readme = [f"line {i}\n" for i in range(12)]
+        self.commit(seed, {"README.md": "".join(readme)})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.at("build", pr=5, round=2)
+        self.push({"README.md": "".join(["ours\n", *readme[1:]])})  # an earlier round's edit, blended by the merge
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.base_commit({"README.md": "".join([*readme[:-1], "theirs\n"])})
+        self.ok("sync-base", JOB)
+        self.push({"app.py": "x = 2\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("gate", GATE, "none")
+
+    def test_advance_to_needs_human_needs_a_blocked_build(self):
+        self.at_round_two()
+        self.push({"app.py": "x = 2\n"})
+        before = self.job_bytes()
+        self.assertNotEqual(self.job("advance", JOB, "needs-human").returncode, 0)
+        self.assertEqual(self.job_bytes(), before)
+        self.assertFalse((self.d / "decision-2.md").exists())
 
     def test_build_with_gh_failing(self):
         self.at("build")
