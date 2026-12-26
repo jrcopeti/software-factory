@@ -237,3 +237,19 @@ the result here.
   - Job 175's rescue is not part of the step. After the merge: reset its branch to the round-3 head
     (one force-push, with the owner's OK), run the build-stage `sync-base`, and replay the builder's
     four round-4 commits.
+
+## 2026-12-26: IMP-4 the factory catches up with main (#532)
+
+- **Sync.** A gate failure or a failed push on the merge now resets to the pre-merge head, for
+  `job sync-base` and `job merge`. Uncommitted tracked changes stop the sync, because that reset
+  would erase them.
+- **Build rounds.** `sync-base` takes a `build` job from round 2 on, before the round's first commit
+  and outside a fix pass. The merge becomes `round_head`, and the sync's `checks.md` is removed so
+  the round runs its own gate. A clash or a gate failure sends the job to `needs-human`.
+- **Feedback.** `job feedback` fetches, and refuses a PR branch behind the base. The factory skill
+  syncs first, and skips the approve steps while feedback waits for a resolver.
+- **Build check.** A merge, a rebase or a cherry-pick of the base in the round is refused before the
+  push check, whose message would have invited a force-push. In round 1 a rebase keeps `round_head`
+  in the branch, so the check also looks for any commit of the base since the round began.
+- **Tests.** Three tests merged main inside a round and expected it to pass. They now start the round
+  at the merge. The tests for the changed files pass.
