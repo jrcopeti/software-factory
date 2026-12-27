@@ -166,6 +166,18 @@ def reports(source):
                   [f"{d.name}/{p.name}" for d in source.glob("round-*") if d.is_dir() for p in d.glob("*.md")])
 
 
+def scrubbed(value):
+    """A parsed JSON value with every home path in its strings turned to ~. Scrubbing the JSON text instead would
+    eat the backslash of an escape that follows a path."""
+    if isinstance(value, str):
+        return HOME.sub("~", value)
+    if isinstance(value, list):
+        return [scrubbed(v) for v in value]
+    if isinstance(value, dict):
+        return {scrubbed(k): scrubbed(v) for k, v in value.items()}
+    return value
+
+
 def copy_job(source, dest, cut, every_report=False):
     """Copy the job in source to dest, scrubbed, and set back to the advance line with cut's (stage, round) when cut
     is given, keeping only the reports last written at or before it unless every_report. The copy keeps job.json's
@@ -185,12 +197,12 @@ def copy_job(source, dest, cut, every_report=False):
         (dest / rel).parent.mkdir(parents=True, exist_ok=True)
         (dest / rel).write_text(text)
     events = [{k: v for k, v in e.items() if not (e.get("kind") == "checks" and k == "key")} for e in events]
-    (dest / "events.jsonl").write_text(HOME.sub("~", "".join(json.dumps(e) + "\n" for e in events)))
+    (dest / "events.jsonl").write_text("".join(json.dumps(scrubbed(e)) + "\n" for e in events))
     job = json.loads((source / "job.json").read_text())
     del job["worktree"]
     if cut:
         set_back(job, events[-1], kept, dest)
-    (dest / "job.json").write_text(HOME.sub("~", json.dumps(job, indent=2) + "\n"))
+    (dest / "job.json").write_text(json.dumps(scrubbed(job), indent=2) + "\n")
 
 
 def set_back(job, line, kept, dest):
@@ -359,9 +371,9 @@ SHOTS = ("dashboard", "dashboard-callouts", "drawer", "card")
 
 
 def strip_metadata(out):
-    for name in SHOTS:
+    for shot in SHOTS:
         subprocess.run(["exiftool", "-all=", "-tagsfromfile", "@", "-icc_profile", "-overwrite_original",
-                        str(out / f"{name}.png")], capture_output=True, check=True)
+                        str(out / f"{shot}.png")], capture_output=True, check=True)
 
 
 def main():
@@ -390,8 +402,8 @@ def main():
                            capture_output=True, timeout=60)
         strip_metadata(out)
         # Only a run that drew every shot replaces the committed ones, so a failed run leaves them as they were.
-        for name in SHOTS:
-            shutil.copy2(out / f"{name}.png", HERE / f"{name}.png")
+        for shot in SHOTS:
+            shutil.copy2(out / f"{shot}.png", HERE / f"{shot}.png")
 
 
 if __name__ == "__main__":

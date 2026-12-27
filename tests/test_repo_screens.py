@@ -176,6 +176,10 @@ class DemoJobsTest(unittest.TestCase):
         self.append("build.md", "\nSee notes/sub/a-private-note.md.\n")
         self.assertEqual(self.check(), [f"{JOB}: build.md names the brain file notes/sub/a-private-note.md"])
 
+    def test_a_brain_file_two_folders_down(self):
+        self.append("build.md", "\nSee projects/x/y/a-private-note.md.\n")
+        self.assertEqual(self.check(), [f"{JOB}: build.md names the brain file projects/x/y/a-private-note.md"])
+
     def test_taste_named(self):
         self.append("spec.md", "\nAs taste.md says.\n")
         self.assertEqual(self.check(), [f"{JOB}: spec.md names the brain file taste.md"])
@@ -283,6 +287,79 @@ class CopyJobTest(unittest.TestCase):
                          sorted(p.relative_to(SCREENS / "jobs" / JOB).as_posix()
                                 for p in (SCREENS / "jobs" / JOB).rglob("*") if p.is_file()))
         self.assertIn("Ran in ~/code/x.", (self.dest / "round-1" / "checks.md").read_text())
+
+    def edit_source_job(self, **fields):
+        path = self.source / "job.json"
+        path.write_text(json.dumps({**json.loads(path.read_text()), **fields}))
+
+    def write_events(self, *events):
+        (self.source / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
+
+    def written_at(self, iso, *names):
+        """Set the source reports named, or every one, as last written at iso."""
+        at = self.capture.ts(iso).timestamp()
+        for path in [self.source / n for n in names] or self.source.rglob("*.md"):
+            os.utime(path, (at, at))
+
+    def test_a_home_path_in_events_is_scrubbed(self):
+        self.write_events({"at": "2026-12-22T22:18:45Z", "kind": "advance", "to": "merged", "round": 3,
+                           "out": "/" + "Users/demo/x", "files": ["/" + "home/demo/y"]})
+        self.capture.copy_job(self.source, self.dest, None)
+        event = self.capture.read_events(self.dest)[0]
+        self.assertEqual((event["out"], event["files"]), ("~/x", ["~/y"]))
+
+    def test_a_home_path_in_job_json_is_scrubbed_and_the_text_around_it_kept(self):
+        home = "/" + "Users/demo"
+        self.edit_source_job(title=f'run in "{home}" now', facts=[{"fact": f"{home}\nnext line"}, f"{home}/x"])
+        self.capture.copy_job(self.source, self.dest, None)
+        job = self.copied()
+        self.assertEqual(job["title"], 'run in "~" now')
+        self.assertEqual(job["facts"], [{"fact": "~\nnext line"}, "~/x"])
+
+    def test_a_linux_home_path_in_a_report_is_scrubbed(self):
+        (self.source / "build.md").write_text("Ran in /" + "home/demo/x.\n")
+        self.capture.copy_job(self.source, self.dest, None)
+        self.assertEqual((self.dest / "build.md").read_text(), "Ran in ~/x.\n")
+
+    def test_only_the_brain_context_section_is_removed(self):
+        for name, text, left in (
+                ("first", "# T\n\n## Brain context\n- a rule\n\n## Summary\n- s\n\n## Design\nd\n",
+                 "# T\n\n## Summary\n- s\n\n## Design\nd\n"),
+                ("last", "# T\n\n## Summary\n- s\n\n## Brain context\n- a rule\n", "# T\n\n## Summary\n- s\n\n")):
+            with self.subTest(section=name):
+                (self.source / "spec.md").write_text(text)
+                self.capture.copy_job(self.source, self.dest, None)
+                self.assertEqual((self.dest / "spec.md").read_text(), left)
+
+    def test_a_cut_at_spec_has_no_pr(self):
+        self.capture.copy_job(self.source, self.dest, ("spec", 0))
+        job = self.copied()
+        self.assertEqual((job["stage"], job["pr"], job["pr_url"], "owners" in job), ("spec", None, None, False))
+
+    def test_a_cut_drops_every_later_field(self):
+        later = ("merged_by", "archived", "kept", "prose", "brief_add", "round_head", "last_picked")
+        self.edit_source_job(**dict.fromkeys(later, "set later"))
+        self.capture.copy_job(self.source, self.dest, ("build", 1))
+        self.assertEqual([k for k in later if k in self.copied()], [])
+
+    def test_a_report_written_at_the_cuts_own_time_is_kept(self):
+        self.write_events({"at": "2026-12-22T22:00:00Z", "kind": "advance", "to": "approve", "round": 3})
+        self.written_at("2026-12-22T22:00:00Z")
+        self.written_at("2026-12-22T22:00:01Z", "pr-body.md")
+        self.capture.copy_job(self.source, self.dest, ("approve", 3))
+        self.assertTrue((self.dest / "build.md").exists())
+        self.assertFalse((self.dest / "pr-body.md").exists())
+
+    def test_a_cut_at_needs_info_reads_the_last_intake_report(self):
+        self.write_events({"at": "2026-12-22T22:00:00Z", "kind": "advance", "to": "needs-info", "round": 0})
+        for n, risk, rescoped in ((1, "low", "no"), (2, "high", "yes")):
+            (self.source / f"intake-{n}.md").write_text(f"DECISION: NEEDS-INFO\nRISK: {risk}\nSURFACES: ui\n"
+                                                        f"RESCOPED: {rescoped}\nTYPE: fix\n")
+        self.written_at("2026-12-22T22:00:01Z")
+        self.written_at("2026-12-22T21:59:00Z", "intake-1.md", "intake-2.md")
+        self.capture.copy_job(self.source, self.dest, ("needs-info", 0))
+        intake = self.copied()["intake"]
+        self.assertEqual((intake["risk"], intake["rescoped"]), ("high", True))
 
     def test_a_cut_ends_at_its_move_and_leaves_out_later_reports(self):
         cut = self.capture.ts("2026-12-22T22:14:21.375244Z").timestamp()
