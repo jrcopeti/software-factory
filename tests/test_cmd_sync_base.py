@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import unittest
 
@@ -315,17 +316,114 @@ class SyncBaseTest(Env):
         self.assertEqual(self.comments(), [])
         self.assertEqual(len([c for c in self.gh_calls() if c[:2] == ["pr", "view"]]), 2)
 
+    def test_gate_failure_on_a_needs_human_job_undoes_the_merge(self):
+        wt = self.at_job({"notes.txt": "mine\n"}, stage="needs-human")
+        self.push_to_main({"other.txt": "theirs\n"})
+        self.set_checks(1)
+        self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
+        self.assertIn("GATE: FAIL", (self.job_dir(JOB) / "round-1" / "checks.md").read_text())
+
+    def assert_refused(self, wt, reason):
+        """sync-base refuses with reason and leaves job.json, the worktree and origin as they were."""
+        def state():
+            return (self.job_bytes(), self.git("rev-parse", "HEAD", cwd=wt), self.git("diff", "HEAD", cwd=wt),
+                    self.git("for-each-ref", cwd=self.origin))
+        before = state()
+        res = self.job("sync-base", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(reason, res.stderr)
+        self.assertEqual(state(), before)
+
+    def test_failed_push_undoes_the_merge_and_keeps_the_stage(self):
+        wt = self.at_job({"notes.txt": "mine\n"})
+        (self.job_dir(JOB) / "round-1" / "checks.md").write_text(
+            f"GATE: PASS\nCOMMIT: {self.tip().strip()}\n")  # nothing was pushed after the round's gate
+        self.push_to_main({"other.txt": "theirs\n"})
+        hook = self.origin / "hooks" / "pre-receive"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\necho push declined >&2\nexit 1\n")
+        hook.chmod(0o755)
+        self.assert_refused(wt, "push declined")
+        self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
+
+    def test_a_push_that_landed_but_reported_failure_counts_as_pushed(self):
+        wt = self.at_job({"notes.txt": "mine\n"})
+        self.push_to_main({"other.txt": "theirs\n"})
+        fake = self.tmp / "fakebin" / "git"  # a connection that drops after origin took the push
+        fake.write_text(f'#!/bin/sh\n"{shutil.which("git")}" "$@" || exit $?\n'
+                        'if [ "$1" = push ]; then echo "the remote end hung up" >&2; exit 128; fi\n')
+        fake.chmod(0o755)
+        res = self.job("sync-base", JOB)
+        fake.unlink()
+        self.assertEqual(res.returncode, 0, res.stderr)
+        head = self.git("rev-parse", "HEAD", cwd=wt)
+        self.assertEqual(self.tip(), head)
+        self.assertEqual(len(self.git("rev-list", "--parents", "-n", "1", head, cwd=wt).split()), 3)
+        self.assertEqual(self.job_state()["stage"], "approved")
+
+    def test_a_push_rejected_for_someone_elses_commit_undoes_the_merge(self):
+        wt = self.at_job({"notes.txt": "mine\n"})
+        self.push_to_main({"other.txt": "theirs\n"})
+        head = self.git("rev-parse", "HEAD", cwd=wt)
+        other = self.make_worktree("other", "test/other")
+        self.git("reset", "-q", "--hard", head, cwd=other)
+        self.commit(other, {"more.txt": "more\n"})
+        theirs = self.git("rev-parse", "HEAD", cwd=other)
+        real, fake = shutil.which("git"), self.tmp / "fakebin" / "git"  # their push lands just before the sync's
+        fake.write_text(f'#!/bin/sh\n[ "$1" = push ] && "{real}" push -q origin {theirs}:refs/heads/{BRANCH}\n'
+                        f'exec "{real}" "$@"\n')
+        fake.chmod(0o755)
+        res = self.job("sync-base", JOB)
+        fake.unlink()
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("rejected", res.stderr)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), head)
+        self.assertEqual(self.tip(), theirs)
+        self.assertEqual(self.job_state()["stage"], "approved")
+
+    def test_an_untracked_file_does_not_stop_the_sync(self):
+        wt = self.at_job({"notes.txt": "mine\n"})
+        self.push_to_main({"other.txt": "theirs\n"})
+        (wt / "stray.txt").write_text("stray\n")
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.tip(), self.git("rev-parse", "HEAD", cwd=wt))
+        self.assertEqual(self.git("show", f"{BRANCH}:other.txt", cwd=self.origin), "theirs")
+        self.assertEqual((wt / "stray.txt").read_text(), "stray\n")
+
+    def test_uncommitted_tracked_changes_refuse_and_stay(self):
+        wt = self.at_job({"notes.txt": "mine\n"})
+        self.push_to_main({"other.txt": "theirs\n"})
+        (wt / "notes.txt").write_text("not committed\n")
+        self.assert_refused(wt, "the worktree has uncommitted changes")
+        self.assertEqual((wt / "notes.txt").read_text(), "not committed\n")
+
+    def test_an_unfinished_merge_goes_to_the_owner(self):
+        wt = self.at_job({"notes.txt": "mine\n"}, stage="needs-human")
+        self.push_to_main({"notes.txt": "theirs\n"})
+        head = self.git("rev-parse", "HEAD", cwd=wt)
+        self.assertNotEqual(self.run_cmd(["git", "merge", "origin/main"], cwd=wt).returncode, 0)
+        self.assert_aborted(wt, head, self.tip())
+
     # ---- stages
 
     def test_wrong_stage_refuses_and_leaves_job_alone(self):
         self.at_job({"notes.txt": "mine\n"})
-        for stage in ("review", "build", "merged"):
+        for stage in ("review", "gate", "merged"):
             with self.subTest(stage=stage):
                 self.write_job(stage=stage, branch=BRANCH, round=1, pr=5, worktree=str(self.repo / ".worktrees" / JOB))
                 before = self.job_bytes()
                 res = self.job("sync-base", JOB)
                 self.assertNotEqual(res.returncode, 0)
+                self.assertIn("not approved or needs-human", res.stderr)
                 self.assertEqual(self.job_bytes(), before)
+
+    def test_build_job_at_a_later_rounds_start_refuses(self):
+        wt = self.at_job({"notes.txt": "mine\n"})
+        self.push_to_main({"other.txt": "theirs\n"})
+        self.write_job(**{**self.job_state(), "stage": "build", "round": 2,
+                          "round_head": self.git("rev-parse", "HEAD", cwd=wt)})
+        self.assert_refused(wt, "is in build, not approved or needs-human")
 
     def test_no_pr_refuses_and_leaves_job_alone(self):
         self.at_job({"notes.txt": "mine\n"})
@@ -334,6 +432,25 @@ class SyncBaseTest(Env):
         res = self.job("sync-base", JOB)
         self.assertNotEqual(res.returncode, 0)
         self.assertEqual(self.job_bytes(), before)
+
+    def test_the_hand_merge_for_a_job_with_no_pr_names_the_configured_base(self):
+        wt = self.at_job({"notes.txt": "mine\n"}, stage="needs-human")
+        self.write_job(**{**self.job_state(), "pr": None})
+        self.set_config(base_branch="trunk")
+        self.assertIn(f"`git -C {wt} fetch origin {BRANCH} trunk && git -C {wt} merge --no-edit origin/{BRANCH} && "
+                      f"git -C {wt} merge --no-edit origin/trunk`", self.job("sync-base", JOB).stderr)
+        self.git("push", "-q", "origin", "--delete", BRANCH, cwd=wt)
+        self.assertIn(f"`git -C {wt} fetch origin trunk && git -C {wt} merge --no-edit origin/trunk`",
+                      self.job("sync-base", JOB).stderr)
+
+    def test_a_job_with_no_pr_whose_worktree_is_gone_gets_no_command(self):
+        wt = self.at_job({"notes.txt": "mine\n"}, stage="needs-human")
+        self.write_job(**{**self.job_state(), "pr": None})
+        self.git("worktree", "remove", "--force", wt)
+        res = self.job("sync-base", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("has no worktree", res.stderr)
+        self.assertNotIn("git -C", res.stderr)
 
     def test_up_to_date_changes_nothing(self):
         self.at_job({"notes.txt": "mine\n"})

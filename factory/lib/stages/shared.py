@@ -51,10 +51,15 @@ def next_round(job):
     job.pop("fix", None)
 
 
+def origin_head(job):
+    """The branch's commit on origin, read with ls-remote and no fetch, or "" when origin has no such branch."""
+    return (git(job, "ls-remote", "origin", f"refs/heads/{job['branch']}").stdout.split() or [""])[0]
+
+
 def pushed_refusal(job):
     """advance's refusal when HEAD isn't the branch on origin, read with ls-remote instead of its fetch."""
     head = git(job, "rev-parse", "HEAD").stdout.strip()
-    remote = (git(job, "ls-remote", "origin", f"refs/heads/{job['branch']}").stdout.split() or [""])[0]
+    remote = origin_head(job)
     require(head == remote, f"{job['branch']} isn't pushed: local {head[:7]}, origin {remote[:7] or 'missing'}")
 
 

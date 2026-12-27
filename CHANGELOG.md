@@ -155,6 +155,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The base reaches a job's branch only through `job sync-base`, and a failed gate or push undoes its merge.
+  `/factory` runs it before `job feedback`, which refuses a PR branch behind the base, and the build check
+  refuses a round where the builder merged, rebased onto or cherry-picked the base
+  ([#532](https://github.com/jrcopeti/software-factory/pull/532)).
 - The README shows the board, with and without numbered callouts, a job's drawer and one card close up, drawn
   from this repo's own jobs. The capture script and the one demo job kept in the repo are in
   `docs/assets/screens/` ([#528](https://github.com/jrcopeti/software-factory/pull/528)).
@@ -327,6 +331,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- The dashboard starts with a `config.json` nested too deep to parse, and uses its defaults
+  ([#527](https://github.com/jrcopeti/software-factory/pull/527)).
 - The `add-step` and `plan-epic` skills put the pre-PR dry run's output in the review message, so the owner sees every
   issue change before merging. After the merge they stop and wait when the second dry run differs from it, and when
   `--yes` exits non-zero ([#472](https://github.com/jrcopeti/software-factory/pull/472)).

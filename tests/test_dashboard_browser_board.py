@@ -182,7 +182,7 @@ class DashboardBoardBrowserTest(Env):
         result = board(self.repo / "factory" / "jobs")
         jobs = result["jobs"]
         running = sum(j["live"] for j in jobs)
-        self.assertEqual(running, 7)  # the six live fixture jobs and 096-blocked
+        self.assertEqual(running, 8)  # the seven live fixture jobs and 096-blocked
         self.assertEqual(result["tokens"], 1_234_567)  # only 010-merged has tokens
         expected = f"{running} running · ${sum(j['cost'] for j in jobs):.2f} API-equivalent · 1.2M tokens"
         self.open_board()
@@ -342,7 +342,7 @@ class DashboardBoardBrowserTest(Env):
         # The click and the read run in one script, so no poll can redraw between them.
         shown = self.eval(f"(document.getElementById('currency-toggle').click(), {MONEY})")
         self.assertEqual((shown["card"], shown["text"]), ("$5.00", "$"))
-        self.assertTrue(shown["totals"].startswith("7 running · $"), shown["totals"])
+        self.assertTrue(shown["totals"].startswith("8 running · $"), shown["totals"])
 
     def test_a_stored_value_that_is_not_eur_or_usd_shows_euro(self):
         self.set_rate()
@@ -364,11 +364,11 @@ class DashboardBoardBrowserTest(Env):
         self.browse("click", "#currency-toggle")
         shown = self.wait_for(MONEY, lambda m: m["card"] == "$5.00", "the dollar cost of 010-merged")
         self.assertEqual((shown["text"], shown["name"]), ("$", "Switch to euro"))
-        self.assertTrue(shown["totals"].startswith("7 running · $"), shown["totals"])
+        self.assertTrue(shown["totals"].startswith("8 running · $"), shown["totals"])
         self.assertEqual("", self.browse("errors").strip())
 
     def test_without_a_rate_costs_show_in_dollars_and_the_toggle_is_hidden_whatever_is_stored(self):
-        dollars = f"7 running · ${self.cost_sum():.2f} API-equivalent · 1.2M tokens"
+        dollars = f"8 running · ${self.cost_sum():.2f} API-equivalent · 1.2M tokens"
         self.open_board()
         self.wait_for(MONEY, lambda m: m["totals"] == dollars, f"the totals line {dollars!r}")
         self.eval("(localStorage.setItem('factory-currency', 'eur'), JSON.stringify('stored'))")
@@ -377,6 +377,16 @@ class DashboardBoardBrowserTest(Env):
         self.assertEqual((shown["card"], shown["hidden"], shown["shown"]), ("$5.00", True, "none"))
         self.open_drawer("010-merged", "Fixture job merged")
         self.assertIn(" · $5.00 · ", self.eval(MONEY)["drawer"])
+
+    def test_the_fixture_board_shows_a_working_gate_chip_and_a_working_reviewer_chip(self):
+        self.open_board()
+        chips = self.wait_for(WORKING, lambda c: "012-gate" in c and "006-review" in c, "the fixture cards")
+        self.assertEqual([c[:2] for c in chips["012-gate"]], [["gate", True]])
+        self.assertEqual([c[:2] for c in chips["006-review"]], [["gate", False], ["code", False], ["spec", False],
+                                                                 ["adv", True]])
+        gates = ("JSON.stringify([...document.querySelectorAll('.chip.gate.stage-run')]"
+                 ".map(ch => ch.closest('[data-job]').dataset.job))")
+        self.assertEqual(self.eval(gates), ["012-gate"])
 
     def test_a_working_gate_or_reviewer_chip_pulses_and_a_pending_one_does_not(self):
         self.write_job("098-review", stage="review", round=1, agents={"reviewers": {"code": "m", "spec": "m"}},

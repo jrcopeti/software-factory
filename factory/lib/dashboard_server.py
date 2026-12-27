@@ -51,6 +51,14 @@ def port_for(path):
     return LOW + int.from_bytes(digest, "big") % (HIGH - LOW + 1)
 
 
+def read_config():
+    """The parsed config.json, or None when it can't be read or parsed."""
+    try:
+        return json.loads((FACTORY / "config.json").read_text())
+    except (OSError, ValueError, RecursionError):
+        return None
+
+
 def cache_seconds(config):
     """dashboard.pr_state_cache_seconds from a parsed config: 60 when unusable, else clamped to 30-300."""
     block = config.get("dashboard") if isinstance(config, dict) else None
@@ -61,10 +69,7 @@ def cache_seconds(config):
 
 
 def read_cache_seconds():
-    try:
-        return cache_seconds(json.loads((FACTORY / "config.json").read_text()))
-    except (OSError, ValueError):
-        return 60
+    return cache_seconds(read_config())
 
 
 def eur_per_usd(config):
@@ -81,10 +86,7 @@ def eur_per_usd(config):
 
 
 def read_eur_per_usd():
-    try:
-        return eur_per_usd(json.loads((FACTORY / "config.json").read_text()))
-    except (OSError, ValueError, RecursionError):
-        return None
+    return eur_per_usd(read_config())
 
 
 class PrRefresh:

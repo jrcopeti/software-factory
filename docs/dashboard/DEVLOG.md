@@ -854,3 +854,18 @@ The board, the cards, the chips, the drawer and the archive take the look of `DE
   chip, keeping the board's only CHANGES chip; no one job can show both. The owner has added `eur_per_usd` to `factory/config.json`, so the 14a Needs the
   owner line keeps only the screenshot, which public-prose step 6 retakes anyway.
 
+## 2026-12-24: Step 14b, one config reader and working-chip fixtures
+
+- **Built:** `dashboard_server.py` reads `config.json` in one place, `read_config()`, which returns
+  `None` on `OSError`, `ValueError` or `RecursionError`. `read_cache_seconds()` and
+  `read_eur_per_usd()` pass its answer to `cache_seconds()` and `eur_per_usd()`, so the dashboard
+  now starts with a config nested too deep to parse and uses 60 seconds and no rate. A new
+  `012-gate` fixture shows a working gate chip, and `006-review` gets an `adversarial` reviewer
+  with no review file, which shows a working reviewer chip beside the code PASS and spec CHANGES
+  chips. The 14a row carries its PR number.
+- **Tests:** a unit test patches `FACTORY` to a temp folder with a config nested 200000 levels deep
+  and reads `None` and 60. A server test writes that config before the start and reads 200 and a
+  `null` rate. A browser test finds the working gate chip on `012-gate` and the working `adv` chip
+  on `006-review`. The fixture counts move from 11 to 12 jobs and from 7 to 8 running.
+- **Calls made:** `012-gate` has a `build.md` that reads `STATUS: READY`, as a job that reached the
+  gate would, and no `round-1/` folder, since the gate chip comes from the job's round alone.

@@ -58,7 +58,8 @@ a stage, transition, label or GitHub side effect.
 ## Dashboard fixtures
 
 `tests/fixtures/dashboard-jobs/` holds fixture jobs for every dashboard column, so the UI and UX
-reviewers have a board to look at. Serve it from a temp folder, never from the checkout's
+reviewers have a board to look at. `012-gate` shows a working gate chip, and `006-review` a working
+reviewer chip. Serve it from a temp folder, never from the checkout's
 `factory/jobs/`. Run this from the checkout or worktree:
 
 ```bash

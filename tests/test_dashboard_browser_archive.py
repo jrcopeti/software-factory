@@ -155,7 +155,7 @@ class DashboardArchiveBrowserTest(Env):
         buttons = self.eval(BUTTONS)
         self.assertEqual({j: b for j, b in buttons.items() if b},
                          {"010-merged": ["Archive 010-merged"], "011-rejected": ["Archive 011-rejected"]})
-        self.assertEqual(len(buttons), 11)
+        self.assertEqual(len(buttons), 12)
         self.assertEqual({j: e for j, e in self.eval(ENDED).items() if e is not None}, {})
         self.archive("011-rejected")
         self.open_archive("011-rejected")

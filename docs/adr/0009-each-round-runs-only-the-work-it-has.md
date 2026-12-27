@@ -3,7 +3,8 @@
 Status: accepted, 2026-12-14. Amended 2026-12-15 (#263): the exempt moves and prose work rules (A) and (B)
 match the code. Amended 2026-12-18 (#339): the builder's stop hook was removed and the gate is the one
 runner of `checks.sh`. Amended 2026-12-19 ([#358](https://github.com/jrcopeti/software-factory/pull/358)): owner
-feedback is routed by its `[build]` and `[prose]` tags.
+feedback is routed by its `[build]` and `[prose]` tags. Amended 2026-12-26 ([#532](https://github.com/jrcopeti/software-factory/pull/532)):
+a sync of a job that code reached after the round's gate is recorded as `unreviewed`.
 
 Steps 34 and 34a split a job's files between the builder and the prose-writer, but the round
 around them stayed fixed. Every round ran the builder, then the prose-writer (34a sent every round
@@ -60,7 +61,8 @@ So a round runs only the agents that have work, and one script decides which:
   the spec reviewer and each reviewer that said CHANGES last round, so an unfixed `[build]` finding
   is always checked again. A reviewer picked last round whose review was missing or malformed runs again too.
   `next_round` records the picked reviewers as `last_picked` in `job.json`; a job with none counts every
-  routed reviewer as picked.
+  routed reviewer as picked. Every routed reviewer also runs when code pushed after last round's gate was then
+  gated by a base sync (`unreviewed` in `job.json` names that round).
 - **Every transition and `checks.sh` run is logged** to `events.jsonl`, so a run can be checked
   against the route table without trusting an agent's account.
 
