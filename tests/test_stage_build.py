@@ -418,11 +418,13 @@ class BuildNextTest(NextEnv):
         readme = [f"line {i}\n" for i in range(12)]
         self.commit(seed, {"README.md": "".join(readme)})
         self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
-        self.at("build", pr=5, round=2)
+        self.at("needs-human", pr=5)
         self.push({"README.md": "".join(["ours\n", *readme[1:]])})  # an earlier round's edit, blended by the merge
-        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
         self.base_commit({"README.md": "".join([*readme[:-1], "theirs\n"])})
         self.ok("sync-base", JOB)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual((self.job_state()["stage"], self.job_state()["round_head"]), ("build", self.head()))
         self.push({"app.py": "x = 2\n"})
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.assert_next("gate", GATE, "none")

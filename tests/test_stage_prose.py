@@ -302,7 +302,7 @@ class ProseTest(Env):
         self.assertEqual(self.stage(), "build")
 
     def start_round_here(self):
-        """The round begins at HEAD, as after `job sync-base` in build."""
+        """The round begins at HEAD, as after `job sync-base` and feedback."""
         state = self.job_state()
         state["round_head"] = self.head()
         (self.job_dir(JOB) / "job.json").write_text(json.dumps(state))
