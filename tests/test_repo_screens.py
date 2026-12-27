@@ -301,20 +301,25 @@ class CopyJobTest(unittest.TestCase):
         for path in [self.source / n for n in names] or self.source.rglob("*.md"):
             os.utime(path, (at, at))
 
-    def test_a_home_path_in_events_is_scrubbed(self):
-        self.write_events({"at": "2026-12-22T22:18:45Z", "kind": "advance", "to": "merged", "round": 3,
-                           "out": "/" + "Users/demo/x", "files": ["/" + "home/demo/y"]})
+    def test_a_home_path_in_events_is_scrubbed_and_the_text_around_it_kept(self):
+        home = "/" + "Users/demo"
+        event = {"at": "2026-12-22T22:18:45Z", "kind": "advance", "to": "merged", "round": 3}
+        self.write_events({**event, "out": f"{home}/a and {home}/b", "files": ["/" + "home/demo/y"],
+                           "quoted": f'run in "{home}" now', "lines": f"{home}\nnext line"})
         self.capture.copy_job(self.source, self.dest, None)
-        event = self.capture.read_events(self.dest)[0]
-        self.assertEqual((event["out"], event["files"]), ("~/x", ["~/y"]))
+        self.assertEqual(self.capture.read_events(self.dest),
+                         [{**event, "out": "~/a and ~/b", "files": ["~/y"], "quoted": 'run in "~" now',
+                           "lines": "~\nnext line"}])
 
     def test_a_home_path_in_job_json_is_scrubbed_and_the_text_around_it_kept(self):
         home = "/" + "Users/demo"
-        self.edit_source_job(title=f'run in "{home}" now', facts=[{"fact": f"{home}\nnext line"}, f"{home}/x"])
+        self.edit_source_job(title=f'run in "{home}" now', facts=[{"fact": f"{home}\nnext line"}, f"{home}/x"],
+                             notes={f"{home}/x": 1})
         self.capture.copy_job(self.source, self.dest, None)
         job = self.copied()
         self.assertEqual(job["title"], 'run in "~" now')
         self.assertEqual(job["facts"], [{"fact": "~\nnext line"}, "~/x"])
+        self.assertEqual(job["notes"], {"~/x": 1})
 
     def test_a_linux_home_path_in_a_report_is_scrubbed(self):
         (self.source / "build.md").write_text("Ran in /" + "home/demo/x.\n")
