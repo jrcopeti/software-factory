@@ -208,7 +208,7 @@ your flags. A drawer opens the job's reports.
 7. The top bar's totals across the board.
 8. The Board / Archive switch.
 
-![Job 159's drawer in the light theme, open on its decision](docs/assets/screens/drawer.png)
+![Job 159's drawer in the dark theme, open on its decision](docs/assets/screens/drawer.png)
 
 *A job's drawer, from this repo's own job 159 (DSB-11), which went through three rounds with
 seven reviewers.*
@@ -219,9 +219,10 @@ seven reviewers.*
 4. The start and end times in the header.
 5. The decision's first line.
 
-![A card that waits for the owner's call](docs/assets/screens/card.png)
+![Job 159's card in the dark theme, approved, with the Mergeable chip and the MERGE IT flag](docs/assets/screens/card.png)
 
-*A card waiting for the owner's call, from this repo's own job 170 (PBP-2).*
+*A card waiting for the owner's merge, from this repo's own job 159 (DSB-11), shown as approved
+after round 3 with all seven reviewers passed.*
 
 [docs/dashboard.md](docs/dashboard.md) covers the board, the drawer and the archive.
 
