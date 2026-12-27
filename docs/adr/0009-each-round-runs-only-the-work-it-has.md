@@ -4,7 +4,7 @@ Status: accepted, 2026-12-14. Amended 2026-12-15 (#263): the exempt moves and pr
 match the code. Amended 2026-12-18 (#339): the builder's stop hook was removed and the gate is the one
 runner of `checks.sh`. Amended 2026-12-19 ([#358](https://github.com/jrcopeti/software-factory/pull/358)): owner
 feedback is routed by its `[build]` and `[prose]` tags. Amended 2026-12-26 ([#532](https://github.com/jrcopeti/software-factory/pull/532)):
-a failed `job sync-base` moves a `build` job to `needs-human`.
+a sync of a job that code reached after the round's gate is recorded as `unreviewed`.
 
 Steps 34 and 34a split a job's files between the builder and the prose-writer, but the round
 around them stayed fixed. Every round ran the builder, then the prose-writer (34a sent every round
@@ -23,8 +23,6 @@ So a round runs only the agents that have work, and one script decides which:
   prompt line to send. `advance <id>` with no target takes that transition, and `resolve-check`
   uses the same function. Only these happen outside it: the owner's commands (`→ merged`, `job reject`,
   `job feedback` to build or prose, `approved → needs-human` for a closed PR or with a reason,
-  `build → needs-human` when `job sync-base` fails on a clash or the gate (only `sync-base` makes it,
-  and `job advance <id> needs-human` still needs a BLOCKED `build.md`),
   `needs-info → intake` when `job queue` sees the author's reply) and the
   orchestrator's retry rule (`review → needs-human` for a review
   still missing or malformed after one resume and one respawn). Only `job feedback` makes the move to prose
@@ -124,9 +122,6 @@ What sends a later round to each agent:
   owner feedback with only [prose]    –           ✓
     items, job has a PR and a
     READY build
-    (the builder runs instead when a failed
-    job sync-base ended the last build
-    round before its builder ran)
 ```
 
 The other routes out of `build`, `prose`, `gate` and `review`:
