@@ -273,3 +273,8 @@ and one job.
 - `run.html` and `run.png` are gone. They were a layout, not a capture of a real session.
 - `tests/test_repo_screens.py` checks the one committed job and the four images, and runs
   `capture.py`'s copy, scrub and cut on a temp folder built from 159.
+- Round 5's reviews found that `capture.py` scrubbed home paths in the JSON text, which broke the
+  file when an escaped quote or newline followed a path. It now scrubs the values before writing them.
+  The test gained a case for each scrub and cut rule that a planted bug got past.
+- The plan's Decisions now say that the PBP 6 row's demo jobs and scrub tasks are out of date, and
+  that there is no picture of the factory running.

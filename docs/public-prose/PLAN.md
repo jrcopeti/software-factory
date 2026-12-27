@@ -38,17 +38,17 @@ reference detail the README links to.
   the owner's `factory/jobs/` into a temp folder. Only job 159, the drawer and close-up job, is
   committed, under `docs/assets/screens/jobs/`. A job shown mid-pipeline is set back to a stage and
   round that job really passed through, read from its `events.jsonl`: the files written after that
-  move are left out, and the fields set after it are cleared. Two things can't be read back and are stated in
-  `docs/assets/screens/README.md`. A set-back card keeps the job's final cost and tokens. Its start
-  time is shifted so that, at the capture script's fixed clock, the card shows the real time from the
-  job's start to that move. No copy keeps the `worktree` field of `job.json`, and the committed one
-  has no `brain` field either.
+  move are left out, and the fields set after it are cleared. Two things can't be read back and are
+  stated in `docs/assets/screens/README.md`. A set-back card keeps the job's final cost and tokens.
+  Its start time is shifted so that, at the capture script's fixed clock, the card shows the real time
+  from the job's start to that move. No copy keeps the `worktree` field of `job.json`. The temp copies
+  keep `brain`, for the card's brain line, and the committed job has none. Where the PBP 6 row's
+  **demo jobs** and **scrub** tasks and its job id check say otherwise, this bullet holds.
 - **Callout numbers are drawn into the image; the legend is README text.** A script draws the
   numbers over the live page and captures it, so the shots can be made again when the dashboard
   changes.
-- **The picture of the factory running is redrawn, not captured.** An HTML page lays out the real
-  orchestrator lines of one run of this repo as a Claude Code session. A capture of the owner's
-  terminal would show private paths and can't be made again.
+- **No picture of the factory running.** A session laid out by hand is not a real capture, and a
+  capture of the owner's terminal would show private paths and can't be made again.
 - **The owner draws the workflow diagram** with the `diagram-viz` skill, outside the factory.
 - **Voice.** Second person. A benefit is something the reader gets, and every claim is backed by the
   code, the config or a `gh` count. The prose-writer uses the humanizer skill, as for any prose file.
