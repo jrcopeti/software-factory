@@ -32,7 +32,13 @@ and each stage leaves one file in the job folder that the next stage reads.
 - **Writes:** commits, and `build.md`. Its first line is `STATUS: READY` or `STATUS: BLOCKED`. The
   first push opens a draft PR.
 - **Notes:** the builder never edits a file in `prose_paths`. It passes the facts a prose file needs
-  to the prose-writer with `job brief-add`.
+  to the prose-writer with `job brief-add`. It never merges, rebases onto, cherry-picks from or
+  squash-merges the base. When it needs something from there, it writes `STATUS: BLOCKED` and names
+  it. A round that holds a merge, rebase or cherry-pick of the base is refused. A builder that writes
+  `STATUS: BLOCKED` first leaves the worktree clean and the branch pushed, because `job sync-base`
+  refuses uncommitted or unpushed work. The one exception: when its push is rejected because origin
+  has commits the worktree lacks, it doesn't take them in. It leaves its commits unpushed and writes
+  `STATUS: BLOCKED`.
 
 ## Prose
 
@@ -109,10 +115,35 @@ job to `merged`. When `auto_merge.enabled` is on, only `job merge` merges, and o
 
 ## Sync-base
 
-`job sync-base` merges the base branch into an approved or needs-human job's branch, gates it and
-pushes it. It never merges the PR. `job merge` starts with the same base merge.
+`job sync-base` merges the base branch into a job's branch, gates it and pushes it. It never merges
+the PR. `job merge` starts with the same base merge. `job sync-base` takes a job in `approved` or
+`needs-human`.
 
-On a small conflict the command exits with a `SMALL-CONFLICT` line. Then `.claude/agents/conflict-resolver.md`,
+`job feedback` needs the branch to be up to date with the base, so the orchestrator runs `sync-base`
+before it. The sync stops without changing anything when tracked files have uncommitted changes. It
+also stops, and `job feedback` refuses, when the branch on origin has commits the worktree lacks, such
+as a merge made on GitHub. The job then gets one of two printed commands. `git merge --ff-only` takes
+the commits in when the worktree is only behind. When the worktree also has commits that aren't on
+origin, the command is a merge of origin's branch plus a push, which keeps both sides. A builder
+blocked on that reason, or on something from the base, writes `STATUS: BLOCKED`. Once the job is
+`needs-human`, the owner runs `job sync-base`. When the base was the reason, `job sync-base` merges
+it and pushes, and the owner then gives feedback. When origin's extra commits were the reason, the
+owner runs the command it prints, runs `job sync-base` again and then gives feedback. Feedback
+starts a new round at the new head. A failed push undoes the merge and keeps the job's stage, unless
+origin already holds the merge: then the merge stays. A clash the script can't settle, or a failed
+gate, puts the branch back and sends the job to the owner. When code was pushed after the round's
+gate, the sync's own gate would make that code look reviewed. So a sync records the round as
+`unreviewed` in `job.json` before the sync's own gate runs, not once the sync is pushed, so an
+interrupted sync can't lose it. A merge that is then undone keeps the record, and the next round runs
+every reviewer.
+
+A job with no PR can't be synced. When its builder is blocked on something from the base, or on commits
+its branch has only on origin, the owner runs the hand merge that `job sync-base` prints. It fetches
+and merges the job's own branch on origin first, when it is there, and then the base, so a merge made
+on GitHub comes in too. Then the owner gives feedback. The next round starts at that merge.
+
+On a small conflict of an `approved` job the command exits with a `SMALL-CONFLICT` line. The
+resolver is for `approved` jobs only. Then `.claude/agents/conflict-resolver.md`,
 on the model set by `conflicts.model`, makes one merge commit and writes `resolver-<k>.md`.
 `job resolve-check` checks that commit, gates it, pushes it and sends it to review. When the
 resolver fixed a public prose file, the job goes to prose instead.
@@ -168,7 +199,7 @@ The `job` commands come from the usage text at the top of `factory/bin/job`. Whe
 
 The owner runs these:
 
-- `job feedback`: sends a needs-human or approved job back to build or prose, with your feedback as `feedback-<k>.md`.
+- `job feedback`: sends a needs-human or approved job back to build or prose, with your feedback as `feedback-<k>.md`. It refuses a job with a PR and a pushed branch that is behind the base, and names `job sync-base`. A job with no PR or no pushed branch is not checked.
 - `job reject`: moves a needs-info or needs-human job to rejected, with your reason as `rejection.md`.
 - `job archive <job>...`: marks each named merged or rejected job as archived. An unfinished job refuses the run.
 - `job archive --all`: archives every merged or rejected job not archived yet.

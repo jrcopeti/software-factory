@@ -237,3 +237,39 @@ the result here.
   - Job 175's rescue is not part of the step. After the merge: reset its branch to the round-3 head
     (one force-push, with the owner's OK), run the build-stage `sync-base`, and replay the builder's
     four round-4 commits.
+
+## 2026-12-26: IMP-4 the factory catches up with main (#532)
+
+- **Sync.** A gate failure or a failed push on the merge now resets to the pre-merge head, for
+  `job sync-base` and `job merge`. Uncommitted tracked changes stop the sync, because that reset
+  would erase them.
+- **Feedback.** `job feedback` fetches, and refuses a PR branch behind the base. The factory skill
+  syncs first, and skips the approve steps while feedback waits for a resolver.
+- **Build check.** A merge, a rebase or a cherry-pick of the base in the round is refused before the
+  push check, whose message would have invited a force-push. In round 1 a rebase keeps `round_head`
+  in the branch, so the check also looks for any commit of the base since the round began.
+- **Tests.** Three tests merged main inside a round and expected it to pass. They now start the round
+  at the merge. The tests for the changed files pass.
+- **Changed by the round 1 reviews.** A push that landed but lost its reply counts as pushed. An
+  empty commit isn't taken for a cherry-pick. A blocked builder leaves a clean, pushed branch, so the
+  sync before feedback can start.
+- **Changed by the round 2 reviews.** After a merge of main made on GitHub, `sync-base` and
+  `job feedback` refuse a worktree that lacks origin's commits and print the command that takes them
+  in. A job with no PR can't be synced, so a builder blocked on main there says the owner must merge
+  it by hand.
+- **Changed by the owner's feedback after round 3.** The commands the refusals print now work as printed.
+  The hand merge for a job with no PR fetches the base first. A diverged worktree gets a merge and a
+  push instead of a fast-forward that can't work. A builder that meets such commits writes
+  `STATUS: BLOCKED`, and the owner takes them in before the feedback.
+- **Changed by the round 4 reviews.** For a job with no PR, the printed hand merge also takes in
+  origin's branch, so a merge the owner made on GitHub no longer blocks every later round.
+- **Changed by the round 5 reviews.** The sync's gate rewrites the round's `checks.md`, which hid code
+  pushed during review from the next round's reviewer pick. A sync now records that round as
+  `unreviewed` in `job.json`, and the next round runs every reviewer.
+- **Changed by the owner's feedback after round 6.** The sync saves `unreviewed` before its gate runs, not
+  after its push, so a dropped connection or a killed process can't lose it. If the merge is undone, the
+  mark stays and the next round runs more reviewers than it needs.
+- **2026-12-27, removed by the owner's feedback after round 9.** The step's build-stage sync, where
+  `sync-base` also took a `build` job, was built and then removed: no step of the factory ran it, a builder
+  that needs the base reaches the same sync through `STATUS: BLOCKED`, and the findings of rounds 7 to 9
+  all came from it. `sync-base` takes only an `approved` or `needs-human` job.

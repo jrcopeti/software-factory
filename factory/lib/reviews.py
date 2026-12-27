@@ -41,7 +41,8 @@ def routed_pick(job):
     gets each reviewer last round picked (last_picked, or every routed one when job.json has none) whose review is
     missing or malformed. A resolver round (small_conflict.round) is measured from the head before the merge, counts
     the conflicted files too and keeps the older rule, where the base's version of a file doesn't count. A round
-    that doesn't start at the commit last round's gate passed (code pushed during review) gets every routed one."""
+    that doesn't start at the commit last round's gate passed (code pushed during review) gets every routed one, also
+    when a base sync gated that code after the reviews (unreviewed in job.json names last round)."""
     routed, n = reviewers(job), job["round"]
     if n <= 1:
         return routed
@@ -50,6 +51,8 @@ def routed_pick(job):
     start = sc["head"] if resolver else round_base(job)
     gated = round_dir(job, n - 1) / "checks.md"
     if not gated.exists() or header(gated).get("COMMIT") != start:  # code reached the branch after last round's gate
+        return routed
+    if job.get("unreviewed") == n - 1:  # so did this code, before a base sync gated it
         return routed
     prose = (job.get("owners") or {}).get("prose", [])
     paths = changed_paths(job, f"{start}..HEAD") + (sc["files"] if resolver else [])  # a conflict kept as the branch's

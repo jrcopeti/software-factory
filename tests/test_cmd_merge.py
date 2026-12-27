@@ -342,11 +342,13 @@ class MergeTest(Env):
         wt = self.at_approved()
         self.push_to_main({"other.txt": "theirs\n"})
         self.set_checks(1)
-        tip = self.git("rev-parse", BRANCH, cwd=self.origin)
+        head, tip = self.git("rev-parse", "HEAD", cwd=wt), self.git("rev-parse", BRANCH, cwd=self.origin)
         res = self.job("merge", JOB)
         self.assertNotEqual(res.returncode, 0)
         self.assertEqual(self.job_state()["stage"], "needs-human")
         self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), tip)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), head)
+        self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
         self.assert_no_merge_call()
 
 

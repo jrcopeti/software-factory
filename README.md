@@ -141,7 +141,8 @@ None of them blocks the job. See [PR extras](docs/agents.md#pr-extras).
 a safe PR. See [Merge](docs/agents.md#merge).
 
 **Sync-base.** A script. When the base branch moves, it merges the base into the job's branch and
-gates it again. See [Sync-base](docs/agents.md#sync-base).
+gates it again. It also runs before your feedback is sent, so the builder starts from a branch that
+has the latest base. The builder never merges the base itself. See [Sync-base](docs/agents.md#sync-base).
 
 ## Follow one issue
 
@@ -229,10 +230,12 @@ The reasons are in the [ADRs](docs/adr/) and the [threat model](docs/threat-mode
 
 ## Troubleshooting
 
-- **A card says needs-human.** Read the job's last report in the drawer. Then send your feedback
-  to the orchestrator with `/factory <feedback>`, as numbered items. From a shell,
-  `factory/bin/job feedback <id> < feedback.txt` reads the feedback from stdin. See
-  [Commands](docs/agents.md#commands).
+- **A card says needs-human.** Read the job's last report in the drawer, then send feedback with
+  `/factory <feedback>`, which runs the sync for you. From a shell,
+  `factory/bin/job feedback <id> < feedback.txt` refuses a branch that is behind the base: run
+  `factory/bin/job sync-base <id>` first. After you resolve a conflict on GitHub, both refuse until
+  you run the printed command in the job's worktree: a fast-forward when it is just behind, a merge
+  and a push when it has unpushed commits. See [Commands](docs/agents.md#commands).
 - **A job stays in one stage.** Run `factory/bin/job next <id>` to see what runs next. Then run
   `/factory run <n>` to resume it.
 - **Preflight prints FAIL.** Run `factory/bin/preflight` and fix the line it prints.

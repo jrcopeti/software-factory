@@ -1,8 +1,26 @@
-"""Tests of the builder agent's answer to a mutant review."""
+"""Tests of the builder agent's base-branch rule and its answer to a mutant review."""
 
 import re
 import unittest
 from pathlib import Path
+
+
+class BuilderBaseBranchTest(unittest.TestCase):
+    def test_the_builder_never_brings_the_base_in(self):
+        flat = " ".join((Path(__file__).resolve().parents[1] / ".claude" / "agents" / "builder.md").read_text().split())
+        self.assertIn("Never merge, rebase onto, cherry-pick from or squash-merge the base branch", flat)
+        self.assertIn("When the work needs something from the base, write `STATUS: BLOCKED` and name it.", flat)
+        self.assertIn("undo it only while it is unpushed, and never force-push", flat)
+        self.assertNotIn("resolving merge conflicts", flat)
+
+    def test_a_blocked_builder_leaves_a_clean_pushed_branch(self):
+        flat = " ".join((Path(__file__).resolve().parents[1] / ".claude" / "agents" / "builder.md").read_text().split())
+        self.assertIn("First leave the worktree clean and the branch pushed", flat)
+
+    def test_a_builder_whose_push_is_rejected_blocks_instead_of_taking_the_commits_in(self):
+        flat = " ".join((Path(__file__).resolve().parents[1] / ".claude" / "agents" / "builder.md").read_text().split())
+        self.assertIn("don't pull, merge or fast-forward them", flat)
+        self.assertIn("leave it unpushed, and write `STATUS: BLOCKED` with that reason", flat)
 
 
 class BuilderMutantAnswerTest(unittest.TestCase):

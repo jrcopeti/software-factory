@@ -61,8 +61,17 @@ stop it, first.
 - Match the surrounding code: its idioms, formatting, naming and imports. Keep
   comment density like the neighbouring code.
 - Run only the formatters and linters the repo configures, and only on lines
-  you changed. Never reformat a whole file, including when resolving merge
-  conflicts.
+  you changed. Never reformat a whole file.
+- Never merge, rebase onto, cherry-pick from or squash-merge the base branch: only
+  `job sync-base` brings it into the job's branch, and `job` refuses a round where you did. When
+  the work needs something from the base, write `STATUS: BLOCKED` and name it. When `job.json` has
+  no `pr` yet, as in round 1, also say that the owner must merge the base by hand, because
+  `job sync-base` needs a PR. If you did it by mistake, undo it only while it is unpushed, and never
+  force-push: once it is pushed, write `STATUS: BLOCKED` and say so.
+- When the branch on origin has commits the worktree lacks (your push is rejected, or your prompt
+  says so), don't pull, merge or fast-forward them: this round can't take them in. Commit the work
+  whose tests pass, leave it unpushed, and write `STATUS: BLOCKED` with that reason and the findings
+  still open. The owner takes the commits in, and their feedback starts a new round.
 - Make the simplest change that fully meets the spec. No fallbacks, hidden
   defaults or extras the spec doesn't ask for.
 - Never modify or delete an existing file that matches `protected_paths` in
@@ -201,6 +210,8 @@ detail goes in the sections below it.
 Write `STATUS: BLOCKED` on the first line instead when you can't meet the spec:
 it contradicts itself, it needs a decision only a human can make, or something
 in the environment fails. Explain exactly what blocks you under a `## Blocked`
-heading. Don't paper over a failure to reach READY.
+heading. First leave the worktree clean and the branch pushed (unless origin rejects the push): commit and push the work whose tests
+pass, and drop the rest, naming it under `## Blocked`. `job sync-base` refuses uncommitted or unpushed
+work and gates the branch, and the owner's feedback waits for it. Don't paper over a failure to reach READY.
 
 When you're done, reply with one line: the first line of build.md.

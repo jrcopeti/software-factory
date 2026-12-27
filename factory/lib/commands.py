@@ -19,7 +19,7 @@ from lib.stages.shared import slugify, sync
 from lib.stages.waiting import resolved
 from lib.store import (TERMINAL, WAITING, job_dir, save, all_jobs, running, check_concurrency, check_conflicts,
                        require_finished, require_slot, resolve, set_archived)
-from lib.syncbase import sync_with_base
+from lib.syncbase import require_synced, sync_with_base
 from lib.tools import (BASE, CONCURRENCY, LABELS, Refused, comment, die, gh, gh_json, git, leak_refusal, now, operator,
                        pr_state, require, scan_refusal)
 
@@ -159,6 +159,7 @@ def cmd_feedback(job, text):
     require(not (prose_only and job["stage"] == "approved" and resolved(job)),
             f"resolve-check accepted a merge for {job['id']} that hasn't moved yet: run `job advance {job['id']}` "
             "first, and give the [prose] feedback when the job is waiting again")
+    require_synced(job)
     k = len(list(d.glob("feedback-*.md"))) + 1
     feedback = d / f"feedback-{k}.md"
     feedback.write_text(f"# Feedback {k}\n\nFrom @{operator()} after the job was {job['stage']}.\n\n{text.strip()}\n")
