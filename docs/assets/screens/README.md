@@ -14,8 +14,8 @@ The pictures in the root README show this repo's own jobs on the dashboard. `cap
 ## The jobs the board is drawn from
 
 Twelve [demo jobs](../../../GLOSSARY.md), each one of the owner's own job folders. Eight are set back
-to an earlier move read from their own `events.jsonl`, four are kept whole. They are not in the repo:
-`capture.py` copies them from the folder its `--jobs` argument names.
+to an earlier move read from their own `events.jsonl`, four are kept whole. Only 159 is in the
+repo: `capture.py` copies all twelve from the folder its `--jobs` argument names.
 
 | Job | Shown as |
 |---|---|

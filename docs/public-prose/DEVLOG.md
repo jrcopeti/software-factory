@@ -278,3 +278,6 @@ and one job.
   The test gained a case for each scrub and cut rule that a planted bug got past.
 - The plan's Decisions now say that the PBP 6 row's demo jobs and scrub tasks are out of date, and
   that there is no picture of the factory running.
+- After round 6 the owner approved rewording those two tasks, so the row now says what `capture.py`
+  does. Round 6's mutant review found three gaps in the scrub's tests, now covered: a path before an
+  escape in `events.jsonl`, two paths in one string, and a path used as a key.
