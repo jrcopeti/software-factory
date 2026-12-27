@@ -1,0 +1,110 @@
+{
+  "id": "159-DSB-11-archive-and-unarchive",
+  "issue": 434,
+  "title": "DSB-11-Archive and unarchive on the page",
+  "issue_url": "https://github.com/jrcopeti/software-factory/issues/434",
+  "pr": 482,
+  "pr_url": "https://github.com/jrcopeti/software-factory/pull/482",
+  "branch": "feat/issue-434-dsb-11-archive-and-unarchive",
+  "stage": "merged",
+  "round": 3,
+  "round_limit": 3,
+  "intake": {
+    "decision": "ACCEPT",
+    "rescoped": false,
+    "type": "feat",
+    "risk": "medium",
+    "surfaces": [
+      "ui",
+      "security"
+    ]
+  },
+  "agents": {
+    "reviewers": {
+      "code": "opus",
+      "spec": "opus",
+      "adversarial": "opus",
+      "mutant": "opus",
+      "ux": "opus",
+      "ui": "opus",
+      "security": "opus"
+    }
+  },
+  "gate": "PASS",
+  "reviews": {
+    "code": "PASS",
+    "spec": "PASS",
+    "adversarial": "PASS",
+    "mutant": "PASS",
+    "ux": "PASS",
+    "ui": "PASS",
+    "security": "PASS"
+  },
+  "cost_usd": 13.94,
+  "started": "2026-12-22T20:51:29Z",
+  "ended": "2026-12-22T22:18:45Z",
+  "tokens": {
+    "input": 734,
+    "output": 191057,
+    "cache_write": 1529299,
+    "cache_read": 14441943
+  },
+  "owners": {
+    "prose": [
+      "README.md"
+    ],
+    "build": [
+      "factory/dashboard.html",
+      "factory/dashboard/board.js",
+      "factory/dashboard/main.js",
+      "factory/dashboard/drawer.js",
+      "factory/dashboard/dashboard.css",
+      "tests/test_dashboard_browser_archive.py",
+      "docs/dashboard/PLAN.md",
+      "docs/dashboard/DEVLOG.md"
+    ]
+  },
+  "last_picked": [
+    "code",
+    "spec",
+    "adversarial",
+    "mutant",
+    "ux",
+    "ui",
+    "security"
+  ],
+  "round_head": "43830bf44b0c956910a4297406b4760a35377eca",
+  "brief_add": [
+    {
+      "round": 1,
+      "path": "README.md",
+      "fact": "The header link reads 'Archive (<n>)' on the board, with n the count of archived jobs, and 'Board' in the archive, which links back to /dashboard.html."
+    },
+    {
+      "round": 1,
+      "path": "README.md",
+      "fact": "Each archived card shows 'ended <local date>' in its meta line and an icon button named 'Unarchive <job id>'."
+    },
+    {
+      "round": 1,
+      "path": "README.md",
+      "fact": "A failed archive or unarchive request shows the server's error text, or 'HTTP <status>' when it has none, on the header status line in red until the next archive or unarchive request."
+    },
+    {
+      "round": 2,
+      "path": "README.md",
+      "fact": "When an archive or unarchive request starts, the status line drops any earlier error at once and shows '<archive|unarchive> <job id>\u2026' until the answer or the next refresh."
+    }
+  ],
+  "prose": {
+    "head": "5fe4773c1e2f471fffbc2e3c33ea624470ab8270",
+    "files": [
+      "README.md"
+    ],
+    "mode": "brief",
+    "round": 2,
+    "briefed": 4
+  },
+  "merged_by": "factory",
+  "kept": true
+}
