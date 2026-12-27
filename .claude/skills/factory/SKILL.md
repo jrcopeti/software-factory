@@ -288,8 +288,8 @@ reported once with no retry; the job stays where `job merge` left it (`approved`
 follows the resolver path in `references/conflicts.md` (spawn the resolver, then `job resolve-check`).
 
 **Conflicts with the base.** When a PR conflicts with the base, run
-`factory/bin/job sync-base <n>` (it takes an `approved` or `needs-human` job, and a `build` job at
-its round's start, from round 2 on). Don't resume the builder for a conflict. The steps are rare, so they live in
+`factory/bin/job sync-base <n>` (it takes an `approved` or `needs-human` job). Don't resume the
+builder for a conflict. The steps are rare, so they live in
 `<repo>/.claude/skills/factory/references/conflicts.md`. Read that file in full before you act on
 any of these: the result of `sync-base`, an exit 3 with a `SMALL-CONFLICT` line from `sync-base`
 or `job merge`, a `job next` that names `conflict-resolver` or
@@ -428,8 +428,7 @@ new feature, ask.
 
   It saves `feedback-<k>.md` and starts the next round with a fresh round budget. Each `[prose]`
   item becomes a brief-add entry. All-`[prose]` feedback on a job with a PR and a READY
-  `build.md` goes to `prose`, unless a failed `sync-base` ended a `build` round before its builder
-  ran; any other feedback goes to `build`. This is the only way back from
+  `build.md` goes to `prose`; any other feedback goes to `build`. This is the only way back from
   `needs-human`: never move such a job with `job advance` by hand. Then run
   `factory/bin/job next <id>`: it names the builder with the feedback prompt, or the
   prose-writer. A finished job's agents aren't resumed, so spawn the one it names, told it

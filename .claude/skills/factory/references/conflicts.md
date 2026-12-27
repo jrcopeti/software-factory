@@ -7,9 +7,8 @@ sections of `SKILL.md`, and `<header>` is the job header it defines.
 ## Conflicts with the base
 
 When a PR conflicts with the base, run `factory/bin/job sync-base <n>` (it takes an `approved` or
-`needs-human` job, and a `build` job at its round's start). Don't resume the builder for a conflict.
-`sync-base` also runs before the owner's feedback is sent, as **/factory <anything>** says, and can
-be run at the start of a build round (see **Syncing a build job** below). `job merge` runs the same sync before
+`needs-human` job). Don't resume the builder for a conflict. `sync-base` also runs before the
+owner's feedback is sent, as **/factory <anything>** says. `job merge` runs the same sync before
 it merges, but read its exit codes as **Auto-merge** says: 0 means merged, and only its
 refusals for checks that aren't green yet, including the one right after a sync,
 are retried. Only its exit 3 follows the small-conflict steps below, exactly as
@@ -98,37 +97,14 @@ Report the command and wait: the orchestrator never runs these itself.
     and a push, which keeps the commits of both sides. If the merge conflicts, the owner resolves and
     commits it, then runs the push.
 
-  A `build` job can't take them in: see **Syncing a build job**.
+  A builder blocked on such commits writes `STATUS: BLOCKED`: once the job is `needs-human`, run
+  `sync-base` and give the owner the command it prints.
 - **The job has no PR, and its builder is `BLOCKED` on something from the base or on commits that its
   branch has only on origin.** `sync-base` can't take the job. Run it once the job is `needs-human`:
   its refusal prints the command. It fetches, merges `origin/<branch>` when origin has the branch
   (it may hold a merge the owner made on GitHub), and then merges `origin/<base>`. After the owner
   has run it, send their feedback, and the next round starts at that head. `job feedback` doesn't
   check a job with no PR, so nothing else names a missing commit.
-
-## Syncing a build job
-
-Run `factory/bin/job sync-base <n>` on a `build` job only when its round needs something from the
-base, and before that round's builder is spawned. No step runs it by itself.
-
-- It refuses, and changes nothing, when the job is in round 1 or in a fix pass, has no PR, has no
-  branch on origin, or already has a commit this round (HEAD isn't `round_head`).
-- **It refuses because the branch on origin has commits the worktree lacks**: this round can't take
-  them in, so nobody fast-forwards the worktree now. Go on with `job next`, and add the refusal to
-  the builder's prompt. The builder writes `STATUS: BLOCKED` with that reason. Once the job is
-  `needs-human`, run `sync-base` again and give the owner the command it prints. After the owner has
-  run it, sync and send their feedback as usual. The new round starts at the new head.
-- **Exit 0**: the job stays in `build`. After a merge, `round_head` in `job.json` is the merge
-  commit, and the sync's `checks.md` is removed, so the round still runs its own gate after the
-  build. Go on with `job next`.
-- **It was cut off**, by a killed process or a git error that names the connection: run it again before
-  `job next`. It finishes the sync when origin already has the merge, and otherwise undoes the merge
-  and syncs afresh.
-- **A clash the script can't settle, or a gate failure on the merge**: the worktree is back at the
-  pre-merge head and the job is `needs-human`, with the reason in the round's `decision-<N>.md`.
-  Report it. No builder ran in that round, so the owner's next feedback goes to the builder, and
-  its prompt also names the reviews and feedback the round was for. A `build` job never exits 3: the
-  resolver is for `approved` jobs only.
 
 ## Resuming a small conflict
 
