@@ -264,8 +264,9 @@ and one job.
 - The temp copies keep `job.json`'s `brain` field, so the cards show their "brain @ <commit>" line.
   The committed 159 still has none.
 - The images are named for what they show: `dashboard.png`, `dashboard-callouts.png` (was
-  `board.png`), `drawer.png` and `card.png` (was `needs-human.png`). Each shows the new wordmark logo,
-  merged in from main.
+  `board.png`), `drawer.png` and `card.png` (was `needs-human.png`). `dashboard.png`,
+  `dashboard-callouts.png` and `drawer.png` show the new wordmark logo, merged in from main.
+  `card.png` shows only the card, so it has no logo.
 - The drawer is in the dark theme. The close-up card is 159, set back to its `approve -> approved`
   move in the temp copy, with all seven reviewers' chips and the MERGE IT flag. The merge re-ran
   round 3's checks after that move, so the close-up keeps all of 159's reports.
