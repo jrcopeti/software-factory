@@ -194,7 +194,7 @@ lists every setting and its default.
 The dashboard shows a card for each job moving across the stages, with its cost, PR status and
 your flags. A drawer opens the job's reports.
 
-![The board in the dark theme, with a card in every column](docs/assets/screens/board.png)
+![The board in the dark theme, with a card in every column](docs/assets/screens/dashboard-callouts.png)
 
 *The board, drawn from this repo's own jobs.*
 
@@ -218,13 +218,9 @@ seven reviewers.*
 4. The start and end times in the header.
 5. The decision's first line.
 
-![A card that waits for the owner's call](docs/assets/screens/needs-human.png)
+![A card that waits for the owner's call](docs/assets/screens/card.png)
 
 *A card waiting for the owner's call, from this repo's own job 170 (PBP-2).*
-
-![A Claude Code session running /factory run](docs/assets/screens/run.png)
-
-*One run of this repo, redrawn from job 159's event log, not a capture of a terminal.*
 
 [docs/dashboard.md](docs/dashboard.md) covers the board, the drawer and the archive.
 
