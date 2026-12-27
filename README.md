@@ -6,7 +6,7 @@ A software factory for Claude Code.
 You label a GitHub issue `factory`, and a line of agents takes it to one pull request.
 This repo is also the first project that runs it: it builds its own issues.
 
-![The factory dashboard showing this repo's own jobs, one card in each column](docs/assets/screens/dashboard.png)
+![The factory dashboard showing this repo's own jobs, with a card in every column](docs/assets/screens/dashboard.png)
 
 ## Why use it
 

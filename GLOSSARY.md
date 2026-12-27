@@ -237,7 +237,9 @@ transcripts as its cost.
 _Avoid_: usage
 
 **Demo jobs**:
-A small set of this repo's own job folders, committed so the README's screenshots can be drawn again.
+Real job folders of this repo that the README's screenshots are drawn from. `capture.py` copies and
+scrubs twelve of them from the owner's `factory/jobs/` into a temp folder, and only job 159 is
+committed, under `docs/assets/screens/jobs/`. A redraw needs the owner's folder.
 Each one shows a state that job was really in.
 _Avoid_: fixtures, sample jobs, mock jobs
 
