@@ -126,7 +126,9 @@ as a merge made on GitHub. The job then gets one of two printed commands. `git m
 the commits in when the worktree is only behind. When the worktree also has commits that aren't on
 origin, the command is a merge of origin's branch plus a push, which keeps both sides. A builder
 blocked on that reason, or on something from the base, writes `STATUS: BLOCKED`. Once the job is
-`needs-human`, the owner runs `job sync-base`, runs the command it prints and gives feedback, which
+`needs-human`, the owner runs `job sync-base`. When the base was the reason, `job sync-base` merges
+it and pushes, and the owner then gives feedback. When origin's extra commits were the reason, the
+owner runs the command it prints, runs `job sync-base` again and then gives feedback. Feedback
 starts a new round at the new head. A failed push undoes the merge and keeps the job's stage, unless
 origin already holds the merge: then the merge stays. A clash the script can't settle, or a failed
 gate, puts the branch back and sends the job to the owner. When code was pushed after the round's
