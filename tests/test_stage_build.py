@@ -297,6 +297,18 @@ class BuildNextTest(NextEnv):
         self.after_feedback(f"{TICKED}```\n{NO_CHANGE}```\n")
         self.assert_feedback_prompt_again()
 
+    def test_a_no_change_section_in_a_build_md_that_is_not_ready_runs_the_builder(self):
+        self.after_feedback((TICKED + NO_CHANGE).replace("STATUS: READY\n\n", ""))
+        self.assert_feedback_prompt_again()
+
+    def test_a_no_change_reason_after_a_changes_review_and_feedback_goes_to_the_gate(self):
+        self.changes(1)
+        self.write_job(**{**self.job_state(), "stage": "needs-human"})
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.ok("feedback", JOB, stdin="Leave it as it is.\n")
+        self.write("build.md", TICKED + NO_CHANGE)
+        self.assert_next("gate", GATE, "none")
+
     def test_a_no_change_section_from_before_the_feedback_runs_the_builder(self):
         self.after_feedback(None, before=TICKED + NO_CHANGE)
         self.assert_feedback_prompt_again()

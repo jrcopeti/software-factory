@@ -119,10 +119,9 @@ def committed_this_round(job):
 
 
 def builder_ran(job, earlier):
-    """Whether this round's builder ran: a commit since the round began, or a READY build.md written after every file
-    in earlier, alone for an empty owners.build, with a no_change_reason when feedback began round n, else with an
-    unfenced numbered `## Equivalent claims` entry for each of round n-1's mutant findings, all `[SURVIVED]`, when
-    that review alone was at CHANGES."""
+    """Whether this round's builder ran: a commit since the round began, or a READY build.md newer than every file in
+    earlier that needs none, because owners.build is empty, a feedback round has a no_change_reason, or equivalent
+    claims answer a mutant review."""
     if committed_this_round(job):
         return True
     b, n = job_dir(job["id"]) / "build.md", job["round"]
@@ -132,6 +131,7 @@ def builder_ran(job, earlier):
         return ready
     if feedback_round(job, n):
         return ready and no_change_reason(b.read_text())
+    # Claims count only when the mutant review alone was at CHANGES, with one for each finding, all `[SURVIVED]`.
     reviews = {p.name: verdict(p) for p in earlier_round_files(job, n) if re.fullmatch(r"review-.*\.md", p.name)}
     if not (ready and reviews.pop("review-mutant.md", None) == "CHANGES"
             and all(v == "PASS" for v in reviews.values())):
