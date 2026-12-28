@@ -41,11 +41,13 @@ and each stage leaves one file in the job folder that the next stage reads.
   `STATUS: BLOCKED`.
 - **No-change round:** a round started by the owner's feedback may end with no commit when the feedback
   needs no code change. The builder then answers each feedback item with its reason under
-  `## No change` in `build.md`. It uses the section only when no earlier `[build]` review finding is
-  still open, unless the feedback settles that finding (for example "leave it as it is"). Otherwise it
-  fixes the finding and commits. This is a rule in the builder's prompt, and the route doesn't check it.
-  It still checks the acceptance criteria, and the gate and the
-  reviewers still run. A round started by a review can't use the section. When a review finds a missing or
+  `## No change` in `build.md`. Only an earlier `[build]` review finding that needs a code change
+  and that the feedback doesn't settle rules the section out (for example "leave it as it is" settles
+  one). Then the builder fixes the finding and commits. An open finding that needs only an answer,
+  such as a feedback item nobody answered, is answered under `## No change` too. This is a rule in the
+  builder's prompt, and the route doesn't check it. The builder still checks the acceptance criteria,
+  and the gate and the reviewers still run. A round started by a review can't use the section. When a
+  review finds a missing or
   wrong reason and nothing in that review round needs a commit, the builder writes `STATUS: BLOCKED` with
   the answer, and the owner's feedback starts a round that can use the section.
 
