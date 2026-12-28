@@ -87,7 +87,8 @@ class BuilderNoChangeTest(unittest.TestCase):
         self.assertIn("When the owner's feedback started the round and none of it needs a code change", self.rules)
         self.assertIn("Commit nothing, and write a `## No change` section in `build.md` that answers each feedback "
                       "item with the reason", self.rules)
-        self.assertIn("Answer an item you passed on with `job brief-add` by saying so.", self.rules)
+        self.assertIn("Answer an item passed on with `job brief-add` by saying so, also a `[prose]` item that "
+                      "`job feedback` passed on.", self.rules)
 
     def test_every_criterion_is_checked_again_on_head(self):
         self.assertIn("Check every acceptance criterion again on HEAD.", self.rules)
@@ -95,6 +96,15 @@ class BuilderNoChangeTest(unittest.TestCase):
     def test_the_section_never_skips_work_the_feedback_asks_for(self):
         self.assertIn("Never use the section to skip work the feedback asks for. When any item needs a code change, "
                       "make it, commit it and leave the section out.", self.rules)
+
+    def test_a_fix_pass_keeps_the_section(self):
+        self.assertIn("In a fix pass of the same round, keep the section, also when you commit a fix for the gate",
+                      self.rules)
+
+    def test_a_review_that_wants_only_an_answer_goes_to_the_owner(self):
+        self.assertIn("make the code change the item needs. When it needs none, give the answer in the round's Log. "
+                      "When nothing else in the round needs a commit, never make one just to leave build: write "
+                      "`STATUS: BLOCKED` with the answer under `## Blocked`", self.rules)
 
     def test_a_review_round_and_fenced_text_do_not_count(self):
         self.assertIn("A round started by a review can't use the section, and text inside a code fence doesn't count.",

@@ -111,14 +111,21 @@ needs its fix, committed and pushed.
 When the owner's feedback started the round and none of it needs a code change:
 
 - Commit nothing, and write a `## No change` section in `build.md` that answers each
-  feedback item with the reason it needs no code change. Answer an item you passed on
-  with `job brief-add` by saying so. The spec reviewer judges each reason.
+  feedback item with the reason it needs no code change. Answer an item passed on with
+  `job brief-add` by saying so, also a `[prose]` item that `job feedback` passed on. The
+  spec reviewer judges each reason.
 - Check every acceptance criterion again on HEAD.
 - Never use the section to skip work the feedback asks for. When any item needs a code
   change, make it, commit it and leave the section out.
+- In a fix pass of the same round, keep the section, also when you commit a fix for the
+  gate: the feedback still needs its answers.
 
 A round started by a review can't use the section, and text inside a code fence
-doesn't count.
+doesn't count. When that review found a reason that doesn't hold or an item with no answer,
+make the code change the item needs. When it needs none, give the answer in the round's Log.
+When nothing else in the round needs a commit, never make one just to leave build: write
+`STATUS: BLOCKED` with the answer under `## Blocked`, and the owner's feedback starts a round
+that can use the section.
 
 ## Test
 

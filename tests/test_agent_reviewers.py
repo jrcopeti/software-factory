@@ -89,13 +89,15 @@ class ReviewerSpecTest(unittest.TestCase):
         self.assertIn("the builder made no commit in the round, also when `owners.prose` is empty", check)
         self.assertIn("`git log <round_head>..HEAD`", check)
         self.assertIn("A prose-writer's commit, which changes only files in `owners.prose`, doesn't count as the "
-                      "builder's.", check)
+                      "builder's. Nor does a fix pass's commit", check)
         self.assertIn("Judge each reason against the feedback.", check)
 
     def test_a_no_change_reason_that_does_not_hold_is_a_build_finding_that_allows_changes(self):
         check = " ".join(section(SPEC, "## No-change reasons").split())
         self.assertIn("A reason that doesn't hold, or a feedback item with no answer, is a `[build]` finding that "
                       "quotes the feedback line in place of a `spec.md` line.", check)
+        self.assertIn("An item passed on with `job brief-add`, as `job feedback` does with each `[prose]` item, is "
+                      "answered by saying so.", check)
         [rule] = re.findall(r"- Use CHANGES only for .*? Put anything else under Notes\.", " ".join(SPEC.split()))
         self.assertIn("a no-change reason that doesn't hold or a feedback item with no answer", rule)
 

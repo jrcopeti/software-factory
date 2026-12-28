@@ -57,10 +57,13 @@ Quote the `spec.md` line each finding rests on.
 Do this check when `build.md` has a `## No change` section and the builder made no commit
 in the round, also when `owners.prose` is empty. The round's commits are
 `git log <round_head>..HEAD`, with `round_head` from `<job folder>/job.json`. A prose-writer's
-commit, which changes only files in `owners.prose`, doesn't count as the builder's.
+commit, which changes only files in `owners.prose`, doesn't count as the builder's. Nor does a
+fix pass's commit, which fixes a failed gate and has a line in the Log of `build.md`.
 
 Judge each reason against the feedback. A reason that doesn't hold, or a feedback item with no
 answer, is a `[build]` finding that quotes the feedback line in place of a `spec.md` line.
+An item passed on with `job brief-add`, as `job feedback` does with each `[prose]` item, is
+answered by saying so.
 
 ## Prose ticks and claims
 
