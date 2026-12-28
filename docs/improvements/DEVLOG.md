@@ -273,3 +273,58 @@ the result here.
   `sync-base` also took a `build` job, was built and then removed: no step of the factory ran it, a builder
   that needs the base reaches the same sync through `STATUS: BLOCKED`, and the findings of rounds 7 to 9
   all came from it. `sync-base` takes only an `approved` or `needs-human` job.
+
+## 2026-12-28: IMP-5 to IMP-7 added, and the IMP-4 row corrected
+
+- **What was added:** three steps that came out of IMP-4's job (job 177, #532) and the rescue of job
+  175 (#528). IMP-5: a `needs-human` job whose base merge fails the gate keeps the merge, so feedback
+  reaches it. IMP-6: `job merge` refuses commits no gate or reviewer saw. IMP-7: a feedback round can
+  end with no commit.
+- **The IMP-4 row now says what #532 built.** It still described the sync of a `build` job, which
+  the owner's feedback removed after round 9. Its two Docs to update rows and its Needs the owner
+  line are corrected too.
+- **How job 175 was rescued.** Not by the route the 2026-12-26 entry planned, which used the removed
+  build-stage sync and a force-push. The builder wrote `STATUS: BLOCKED`, the job went to
+  `needs-human`, and `job sync-base` then failed its gate: the README still linked to three pictures
+  the builder had renamed or deleted, and the prose-writer that fixes them runs only after feedback.
+  With the owner's OK the orchestrator made one commit on the job's branch that fixed the three
+  links. After that the sync passed, the feedback went in, and #528 merged. Nothing was force-pushed.
+- **Two loops showed up in that rescue.** The sync loop: `job feedback` needs a synced branch, the
+  sync needs a passing gate, and the gate needed a fix that only the next round could make. The
+  no-commit loop: feedback that asks for no code change can't leave `build`, because the route waits
+  for a commit. IMP-5 and IMP-7 remove them.
+- **Decisions from the grill:**
+  - IMP-5 pushes the merge on any gate failure of a `needs-human` job. A narrower rule was agreed
+    first: push only when the branch already failed before the merge. It left one case stuck, where
+    the branch and the base each pass alone and fail together, and only an agent working on top of
+    the merge can fix that.
+  - An `approved` job keeps the strict rule, so `job merge` never pushes a failing merge.
+  - The next agent is told about the failed gate from the round's `checks.md`. No key is added to
+    `job.json`, because the keys saved around the sync caused most of job 177's review rounds.
+  - Feedback keeps its routing. All-`[prose]` feedback still goes to the prose-writer: job 175's
+    failure was in `README.md`, which the builder may not edit.
+  - IMP-6 moves the job to `needs-human` and doesn't leave it `approved`, so the reason is written
+    down and the next round runs every reviewer.
+  - IMP-7 applies only to a round started by feedback, and needs a reason under `## No change`. This
+    reverses the mutant workflow's rule for feedback rounds. A READY `build.md` alone was rejected,
+    because a builder could skip feedback by rewriting the file.
+  - The build order is IMP-5, IMP-7, IMP-6, one job at a time.
+  - Not planned: the comment a sync never posts when it is killed right after its push. The two
+    follow-ups from job 175's own recheck belong to the public-prose plan.
+- **Glossary:** No-change round, in this plan's PR.
+- **The plan PR's review found eight gaps, all fixed in the rows:**
+  - IMP-5 pushes only on a real FAIL, where `checks.md` names the merge. A gate that crashes still
+    undoes the merge.
+  - The failed-gate sentence goes to the builder's and the prose-writer's first prompt, not only to
+    whichever runs first. With a BLOCKED `build.md`, as job 175 had, feedback goes to the builder,
+    and the prose-writer would never have been told.
+  - `fix_pin` leaves out the files a base merge brought in. Otherwise a failure in a prose file is
+    pinned on the builder after a pushed failing merge.
+  - A sync run for a conflict, with no feedback waiting, also pushes a failing merge. The skill now
+    tells the owner not to merge that PR.
+  - Feedback on an `approved` job whose sync fails the gate is sent after a second sync, now that
+    the job is `needs-human`.
+  - IMP-6 doesn't refuse after a sync whose push failed, where `checks.md` names the undone merge,
+    or while a resolver's merge waits for `job resolve-check`.
+  - IMP-6 and IMP-7 are filed without the queue label, so the build order doesn't rest on the owner
+    remembering it.

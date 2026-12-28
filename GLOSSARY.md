@@ -139,6 +139,12 @@ to run `job advance <id>` first. Untagged feedback goes to the builder, as
 before, and the orchestrator adds no tag the owner didn't write.
 _Avoid_: feedback label
 
+**No-change round**:
+A round started by the owner's feedback that the builder ends with no commit, because the feedback
+needs no code change. The builder gives the reason in `build.md`, and the gate and the reviewers
+still run. A round started by a review is never one.
+_Avoid_: empty round, skipped round
+
 **Round**:
 One build, gate and review pass inside a job. Gate fix passes happen inside the round, so rounds
 count review rounds.
