@@ -98,10 +98,14 @@ class BuilderNoChangeTest(unittest.TestCase):
                       "make it, commit it and leave the section out.", self.rules)
 
     def test_an_open_finding_is_fixed_unless_the_feedback_settles_it(self):
-        self.assertIn("and no earlier `[build]` finding is still open, unless the feedback settles that finding "
-                      '(for example "leave it as it is"):', self.rules)
-        self.assertIn("When an earlier `[build]` finding is still open and the feedback doesn't settle it, fix the "
-                      "finding, commit it and leave the section out.", self.rules)
+        self.assertIn("and no earlier `[build]` finding that needs a code change is still open, unless the feedback "
+                      'settles that finding (for example "leave it as it is"):', self.rules)
+        self.assertIn("When an earlier `[build]` finding that needs a code change is still open and the feedback "
+                      "doesn't settle it, fix the finding, commit it and leave the section out.", self.rules)
+
+    def test_an_open_finding_that_needs_only_an_answer_is_answered_in_the_section(self):
+        self.assertIn("An open finding that needs only an answer, such as a feedback item nobody answered, doesn't rule "
+                      "the section out: give that answer under `## No change` too.", self.rules)
 
     def test_a_failed_gate_is_fixed_and_the_section_kept(self):
         self.assertIn("A failed gate is the one reason to commit in such a round: the failure your prompt says the round "
