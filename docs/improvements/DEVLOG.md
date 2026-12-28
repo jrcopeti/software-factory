@@ -480,3 +480,6 @@ the result here.
   the feedback, and one that doesn't hold is a `[build]` finding.
 - **Tests.** The route tests drive `job next` and `job advance` for each case, and two test classes pin the prompt
   rules. The tests for the changed files pass.
+- **Round 1 reviews.** A fix pass keeps the section, and the spec reviewer still judges it after the fix's commit.
+  A `[prose]` item counts as answered when the builder says it was passed on. When a review only wants a missing
+  answer, the builder blocks and the owner's feedback starts the round, since a review round needs a commit.
