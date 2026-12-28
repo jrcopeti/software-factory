@@ -335,3 +335,105 @@ the result here.
   to hold them back until IMP-5 was merged. The owner corrected that: an issue without the label is
   only for a step the factory never builds. Both now have the label.
 - **The order** IMP-5, IMP-7, IMP-6 is kept by the owner, who starts each job with `/factory run <n>`.
+
+## 2026-12-28: IMP-8 and IMP-9 added, from the follow-up triage
+
+- **Why:** the owner had every open follow-up from the dashboard jobs and from job 175 checked
+  against the code. Two fit no epic: the copied `flat()` helper and the reviewers' dashboard ports.
+  The dashboard's own follow-ups became DSB-15 and job 175's became PBP-7.
+- **IMP-8:** four test files each define `flat()`. Three join on single spaces and strip the ends;
+  the one in `tests/test_agent_reviewers.py` uses `re.sub` and keeps a space at either end. The
+  shared one strips.
+- **IMP-9, what was found:** `factory/bin/dashboard` takes only a project path. Job 151's ux
+  reviewer was given 6611 and its dashboard came up inside 8000 to 8999, on a port from the temp
+  folder's hash. The reviewers' prompts say to stop the server by `lsof` on their port, which then
+  prints nothing. The follow-up as written said a port outside the range is read as an offset into
+  it; that is wrong, since no port is read at all.
+- **IMP-9, decided:** a `--port` option that binds exactly that port and exits when it is taken,
+  and the fixture recipe in `factory/project.md` passes the agent's port. No prompt and no skill
+  text changes, so the step doesn't wait for IMP-5 to IMP-7. It does share two files with DSB-15.
+- **Not planned:** recheck in `docs/threat-model.md` (it has the reviewers' tools and adds no new
+  exposure, and the public-prose plan keeps the threat model's rewrite open), and the meaning of
+  `<base>` in the builder's and prose-writer's prompts (the prose-writer's says where it comes
+  from, and the builder gets it in its header).
+- **The plan PR's review found two gaps, fixed in the rows:** the diff and `same_tests.py` checks
+  read the branch's own changes, so another merge can't fail them. The recipe never stops a server
+  on a taken port, since that server is someone else's, perhaps the owner's dashboard: agent ports
+  reach its range near job 290, which is now under Open.
+
+## 2026-12-28: IMP-10 added, agent ports skip the dashboard's range
+
+- **Why:** the review of IMP-9 found that agent ports reach the dashboard's range at job 290. It
+  was first left under Open, as a config value for the owner to move. The owner asked for a fix
+  that holds without it, in this repo and in every project that installs the factory.
+- **What was found:** no code works the ports out. The factory skill gives the sum in a sentence and
+  the orchestrator does it, so there was nothing to test.
+- **Decided:**
+  - A `job ports` command does the sum and the skill runs it.
+  - A port at or above the bottom of the dashboard's range moves up by the size of the range.
+    Every port keeps its order, so no two jobs share one, and a `ports.base` above the range is
+    left alone.
+  - It is its own step and not a task of IMP-9, which changes no skill text and can run now.
+    IMP-10 changes the skill and `factory/lib/commands.py`, as IMP-5 and IMP-6 do, so it waits for
+    IMP-6.
+- **Open item removed:** Agent ports meet the dashboard's range. This step closes it.
+- **The review of this entry's PR found three gaps, fixed in the rows:**
+  - IMP-10 names its module, `factory/lib/ports.py`, with the layer test and the manifest, because
+    `commands.py` is 8 lines under its limit.
+  - IMP-9's recipe stops the server by the PID it started, not by an `lsof` lookup, which can name
+    a process on the same port at another address.
+  - On a taken port the agent falls back to the dashboard's own port and reports it, so a server
+    an earlier round left behind doesn't fail every later review.
+  - Not done: a probe of other addresses before the exact bind. With the stop by PID it protects
+    nothing.
+
+## 2026-12-28: IMP-10 made simpler, a fixed range for agent ports
+
+- **What changed:** the owner asked for a fixed range, 5000 to 5999, in place of the `job ports`
+  command and its jump over the dashboard's range. The row is rewritten before any issue was filed.
+- **The rule now:** the builder's port is `ports.base + (ports.step * n) mod 1000`, with the two
+  reviewers on the next two. The template ships `ports.base` 5000, and the owner sets it in this
+  repo's protected config.
+- **The cost:** jobs 100 apart share ports. They clash only when both serve a page at the same
+  time, and then IMP-9's recipe serves on the dashboard's own port and reports it.
+- **Gone with the command:** `factory/lib/ports.py`, the layer-test and manifest entries, and the
+  docs rows for a new `job` command. The step now changes the skill, the template and tests.
+- **The review of the simpler row found five gaps, fixed in the rows:**
+  - Port 5000 is held by macOS AirPlay, and every job number that is a multiple of 100 would have
+    got it. The rule is now `ports.base + ports.step * (1 + n mod 99)`, which never gives the first
+    `ports.step` ports. Jobs 99 apart share ports, not 100.
+  - With shared ports the prompts' `lsof` lookup could stop another job's server. IMP-10 now
+    changes the builder's and the two reviewers' prompts to stop the PID they started.
+  - IMP-10 also waits for IMP-9, whose serve steps it points at.
+  - The rule stays inside the range only for a `ports.step` from 3 to 10, which the row and the
+    docs now say and the template test checks.
+  - IMP-9's recipe kept its PID in a shell variable, gone by the agent's next command. It writes
+    the PID to a file in the temp folder.
+
+## 2026-12-28: IMP-10 rewritten again, the owner's range and a preflight warning
+
+- **What changed:** the owner asked that `ports.base` stay theirs to set, with no shipped change,
+  and that preflight say when the range holds a taken port. The row is rewritten before any issue
+  was filed.
+- **Gone:** the template's base of 5000, the request to edit this repo's config, the allow-list
+  task, and the rule that skipped the first ports for AirPlay. With the owner's base of 5100 the
+  range is 5100 to 6099.
+- **Kept:** the wrap inside 1000 ports, the three prompts that stop a server by the PID they
+  started, and the order after IMP-6 and IMP-9.
+- **Added:** three preflight warnings, none of which fails it: a taken port in the range, a
+  `ports.step` that lets a port leave the range, and a range that overlaps the dashboard's.
+- **Calls made:** the port check is a function of a first port and a count, so its tests hold
+  three ports and never scan a thousand beside other test workers. It is skipped with `--planning`,
+  since planning starts no agent.
+
+## 2026-12-28: IMP-10 loses its preflight warning
+
+- **What changed:** the owner pointed out that an agent which takes the next free port needs no
+  preflight check. The three `warn ports:` lines are out of the row, with their tests and the
+  README row. The row is still unfiled.
+- **Why it holds:** the fallback acts when the port is needed, and a preflight scan only says what
+  was busy a while before. The step now changes no file under `factory/bin/` or `factory/lib/`.
+- **Left unchecked on purpose:** a `ports.step` that doesn't divide 1000, and a range the owner
+  sets across the dashboard's. The template's README says what the step must be.
+- **Not reviewed:** the owner stopped the review of the entry before this one, and none ran on
+  this one.
