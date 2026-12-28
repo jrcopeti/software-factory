@@ -106,6 +106,20 @@ each of its `[build]` findings this way:
 A claim answers only its own finding. Every other finding, from any review, still
 needs its fix, committed and pushed.
 
+## Answer feedback that needs no code change
+
+When the owner's feedback started the round and none of it needs a code change:
+
+- Commit nothing, and write a `## No change` section in `build.md` that answers each
+  feedback item with the reason it needs no code change. Answer an item you passed on
+  with `job brief-add` by saying so. The spec reviewer judges each reason.
+- Check every acceptance criterion again on HEAD.
+- Never use the section to skip work the feedback asks for. When any item needs a code
+  change, make it, commit it and leave the section out.
+
+A round started by a review can't use the section, and text inside a code fence
+doesn't count.
+
 ## Test
 
 Run only the tests that cover what you changed, never the full `checks.sh`. The gate
@@ -201,6 +215,10 @@ you didn't change anything.
   leaves build without a commit only when every mutant finding has its own
   numbered claim, none is `[REASONED]`, the mutant review was the only review
   that asked for changes, and the owner's feedback didn't start the round.
+- Only in a round that "Answer feedback that needs no code change" covers, add its
+  `## No change` section between `## Validation` and `## Log`. Leave the heading out
+  of every other round, including a later rewrite of `build.md`, and never write
+  "None" under it.
 - Write no line starting with `## Docs brief`: `advance` refuses it.
   Facts for the prose-writer go through `job brief-add`.
 

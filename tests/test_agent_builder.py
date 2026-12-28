@@ -4,6 +4,8 @@ import re
 import unittest
 from pathlib import Path
 
+from tests.prompt_text import section
+
 
 class BuilderBaseBranchTest(unittest.TestCase):
     def test_the_builder_never_brings_the_base_in(self):
@@ -74,6 +76,36 @@ class BuilderMutantAnswerTest(unittest.TestCase):
         reviewer = (self.ROOT / ".claude" / "agents" / "reviewer-mutant.md").read_text()
         for text in (self.builder, reviewer):
             self.assertIn("`## Equivalent claims`", text)
+
+
+class BuilderNoChangeTest(unittest.TestCase):
+    def setUp(self):
+        self.builder = (Path(__file__).resolve().parents[1] / ".claude" / "agents" / "builder.md").read_text()
+        self.rules = " ".join(section(self.builder, "## Answer feedback that needs no code change").split())
+
+    def test_each_feedback_item_is_answered_with_its_reason(self):
+        self.assertIn("When the owner's feedback started the round and none of it needs a code change", self.rules)
+        self.assertIn("Commit nothing, and write a `## No change` section in `build.md` that answers each feedback "
+                      "item with the reason", self.rules)
+        self.assertIn("Answer an item you passed on with `job brief-add` by saying so.", self.rules)
+
+    def test_every_criterion_is_checked_again_on_head(self):
+        self.assertIn("Check every acceptance criterion again on HEAD.", self.rules)
+
+    def test_the_section_never_skips_work_the_feedback_asks_for(self):
+        self.assertIn("Never use the section to skip work the feedback asks for. When any item needs a code change, "
+                      "make it, commit it and leave the section out.", self.rules)
+
+    def test_a_review_round_and_fenced_text_do_not_count(self):
+        self.assertIn("A round started by a review can't use the section, and text inside a code fence doesn't count.",
+                      self.rules)
+
+    def test_the_heading_goes_before_the_log_and_never_in_the_template(self):
+        template = self.builder.split("```markdown\nSTATUS: READY", 1)[1].split("```", 1)[0]
+        self.assertNotIn("## No change", template)
+        flat = " ".join(self.builder.split())
+        self.assertIn("`## No change` section between `## Validation` and `## Log`. Leave the heading out of every other "
+                      'round, including a later rewrite of `build.md`, and never write "None" under it.', flat)
 
 
 if __name__ == "__main__":
