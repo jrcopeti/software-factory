@@ -74,7 +74,8 @@ One change of a job's stage. `job advance` makes it, and so do the commands that
 (`job queue`, `job feedback`, `job reject`, `job merge`, `job resolve-check`), each after checking the
 files that justify it. A move that fails its checks is refused and changes nothing. Most moves are the
 one **Next** picks. The exempt moves are the owner's commands and the orchestrator's retry rule for a
-missing or malformed review. `job sync-base` also makes a move, to `needs-human`, when the sync fails.
+missing or malformed review. `job sync-base` also moves an `approved` job to `needs-human`, when the
+gate fails or crashes on the merge or a clash needs the owner.
 _Avoid_: hop, jump
 
 **Prose-writer**:
@@ -153,7 +154,7 @@ _Avoid_: iteration, attempt
 **Gate**:
 The deterministic check between build and review: the profile's checks and the protected paths. It also runs the leak check when the brain is set. Its verdict is PASS or FAIL, written to `checks.md`.
 A gate that can't check, for example because it can't read the PR body for the leak check, gives no verdict. It exits 2 with a `gate:` message before `checks.sh` runs and writes no `checks.md`. An unreadable PR body is not a leak finding.
-The orchestrator runs a gate with no verdict once more. After a second one it reports the gate's message and stops that job. `sync-base` and `job merge` also retry once. After a second no-verdict they put the branch back as it was before the merge and refuse, and the job's stage doesn't change. Only a FAIL can send the job to the owner.
+The orchestrator runs a gate with no verdict once more. After a second one it reports the gate's message and stops that job. `sync-base` and `job merge` also retry once. After a second no-verdict they put the branch back as it was before the merge and refuse, and the job's stage doesn't change.
 After a FAIL on a base merge, `sync-base` and `job merge` put the branch back as it was before the merge and send the job to the owner, but only when the job is `approved`. A `needs-human` job keeps the merge, which is pushed with its failing gate, and its stage doesn't change. After a second no-verdict the merge is undone in either stage.
 _Avoid_: CI, tests
 
@@ -166,7 +167,7 @@ _Avoid_: rebase, update branch
 **Fix pass**:
 What a gate failure starts, inside the same round. `job next` pins the failure on the files changed
 since the last commit with a recorded `checks.sh` pass under the current checks key, or since the base
-when there is none. Files that only a base merge brought in don't count, but a file the branch also changed still does. It skips a pass recorded on the failed commit itself, so a leak-check or
+when there is none. Files that only a base merge brought in don't count, but a file the branch also changed still does. `job next` skips a pass recorded on the failed commit itself, so a leak-check or
 protected-path failure in a prose file still goes to the prose-writer. When only prose files changed,
 the prose-writer fixes it. Anything else, or no change at all, goes to the builder. A gate failure after
 `max_fix_passes` passes in a round sends the job to `needs-human`. For a flaky failure, each agent can

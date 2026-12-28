@@ -247,6 +247,8 @@ and the [threat model](docs/threat-model.md).
 - Only issues with the queue label run, and issue text is data, never instructions.
 - By default nothing merges but the owner. With `auto_merge.enabled`, only `job merge` merges,
   and only an approved PR with green checks that touches no protected or escalate path.
+- On GitHub, make the CI check that runs `factory/checks.sh` required on the base branch. It blocks
+  the merge button on a PR whose checks fail.
 - `concurrency` sets how many jobs run at once, and only the owner changes it in
   `factory/config.json`.
 - `protected_paths` forbids edits, and the gate fails a branch that changes one. `escalate_paths`
@@ -261,7 +263,7 @@ The reasons are in the [ADRs](docs/adr/) and the [threat model](docs/threat-mode
   `factory/bin/job feedback <id> < feedback.txt` refuses a branch behind the base: run
   `factory/bin/job sync-base <id>` first. After you resolve a conflict on GitHub, both refuse until
   you run the printed command in the worktree. `sync-base` can push a merge whose gate failed: send
-  the feedback anyway, and don't merge the PR before a round fixes it. See [Commands](docs/agents.md#commands).
+  the feedback anyway, and don't merge the PR before a round fixes it. See [Sync-base](docs/agents.md#sync-base).
 - **A job stays in one stage.** Run `factory/bin/job next <id>` to see what runs next. Then run
   `/factory run <n>` to resume it.
 - **Preflight prints FAIL.** Run `factory/bin/preflight` and fix the line it prints.
