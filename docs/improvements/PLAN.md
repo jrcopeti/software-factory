@@ -45,8 +45,8 @@
   `job feedback` always needs a commit. A round started by a review keeps that rule.
 - **IMP-6 depends on IMP-7.** `job merge` sends an unchecked job to the owner, and the feedback that
   gets it reviewed changes no code. The three steps are built one at a time, in the order IMP-5,
-  IMP-7, IMP-6, because each changes `docs/agents.md`. IMP-6 and IMP-7 get the queue label by hand
-  when their turn comes.
+  IMP-7, IMP-6, because each changes `docs/agents.md`. Each has the queue label: an
+  issue without it is only for a step the factory never builds.
 - **Left out on purpose:** a sync killed right after its push never posts its comment about the
   conflicts a script resolved. Fixing it means one more key saved in `job.json`.
 
@@ -76,9 +76,9 @@
 - **IMP-4:** nothing. The step is done, and job 175 (PR #528) is merged.
 - **IMP-5, IMP-6 and IMP-7:** each changes `.claude/*` and `factory/lib/*`, which match
   `escalate_paths`, so each job stops at `needs-human` for the owner's decision.
-- **The order:** IMP-6 and IMP-7 are filed without the queue label (`labels.queue` in
-  `factory/config.json`), so a `/factory run` builds only IMP-5. The owner adds the label to IMP-7's
-  issue once IMP-5 is merged, and to IMP-6's issue once IMP-7 is merged.
+- **The order:** all three issues have the queue label. The owner starts them one at a time with
+  `/factory run <n>`, IMP-5 first, then IMP-7, then IMP-6, each after the one before is merged. A
+  plain `/factory run` would build all three at once.
 
 ## Docs to update
 

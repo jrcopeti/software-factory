@@ -328,3 +328,10 @@ the result here.
     or while a resolver's merge waits for `job resolve-check`.
   - IMP-6 and IMP-7 are filed without the queue label, so the build order doesn't rest on the owner
     remembering it.
+
+## 2026-12-28: IMP-6 and IMP-7 get the queue label
+
+- **What changed:** the issues for IMP-6 (#535) and IMP-7 (#536) were filed without the queue label,
+  to hold them back until IMP-5 was merged. The owner corrected that: an issue without the label is
+  only for a step the factory never builds. Both now have the label.
+- **The order** IMP-5, IMP-7, IMP-6 is kept by the owner, who starts each job with `/factory run <n>`.
