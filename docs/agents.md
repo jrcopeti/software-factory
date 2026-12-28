@@ -42,7 +42,9 @@ and each stage leaves one file in the job folder that the next stage reads.
 - **No-change round:** a round started by the owner's feedback may end with no commit when the feedback
   needs no code change. The builder then answers each feedback item with its reason under
   `## No change` in `build.md`. It still checks the acceptance criteria, and the gate and the
-  reviewers still run. A round started by a review can't use the section.
+  reviewers still run. A round started by a review can't use the section. When a review finds a missing or
+  wrong reason and nothing in that review round needs a commit, the builder writes `STATUS: BLOCKED` with
+  the answer, and the owner's feedback starts a round that can use the section.
 
 ## Prose
 
@@ -74,8 +76,9 @@ prose-writer.
 - **Code**, `.claude/agents/reviewer-code.md`: always runs. It checks the branch against the repo's
   documented standards.
 - **Spec**, `.claude/agents/reviewer-spec.md`: always runs. It checks the branch against the spec. In a
-  round started by the owner's feedback where the builder made no commit, it also judges each
-  `## No change` reason against the feedback. A reason that doesn't hold goes back to the builder.
+  round started by the owner's feedback where the builder's only commit is a fix pass's fix for a failed
+  gate, or where it made no commit, it also judges each `## No change` reason against the feedback. A
+  reason that doesn't hold goes back to the builder.
 - **Adversarial**, `.claude/agents/reviewer-adversarial.md`: always runs. It starts with a clean
   context and tries to break the branch, proving each finding with a failing test where it can.
 - **Mutant**, `.claude/agents/reviewer-mutant.md`: runs when `routing` lists it for the job's risk,
