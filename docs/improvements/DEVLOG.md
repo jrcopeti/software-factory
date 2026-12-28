@@ -453,3 +453,19 @@ the result here.
 - **Tests.** The one test that pinned the old behaviour is replaced. The first version of the test for a
   file changed on both sides passed without the rule it covers, so its base now makes the branch's change
   too. The tests for the changed files pass.
+
+## 2026-12-28: IMP-5a names a gate crash on a base merge (#550)
+
+- **Why:** the recheck of IMP-5's job found that a gate crash on an `approved` job's merge told the owner to read
+  a `checks.md` that was missing or belonged to an older commit. The job already went to the owner; only the
+  message was wrong.
+- **Printed, not posted:** the text given to `hand_to_owner` becomes a PR comment, and a gate traceback holds home
+  paths. The code review and an adversarial review both caught the first version posting it. The exit code is printed
+  too, since a killed gate leaves no error text.
+- **No second sync:** `conflicts.md` now says a crash on an `approved` job goes to the owner, with no retry.
+- **By hand:** the fix is a few lines, so it was built in the owner's session and its row was written after it.
+- **Not done:** keeping the job `approved` after a crash. It changes behaviour for a case with no known
+  occurrence, so the owner chose the message alone.
+- **Docs:** the recheck's two other findings are in the same PR: the README's link to the Sync-base section and
+  the glossary's loose sentences. The README also asks for a required CI check on the base branch, because a
+  `needs-human` job's PR can hold a merge that failed the gate.
