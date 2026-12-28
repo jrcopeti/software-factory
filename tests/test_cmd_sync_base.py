@@ -396,7 +396,10 @@ class SyncBaseTest(Env):
         self.assert_no_fail_verdict_refuses("checks.unlink()\nsys.exit('gate crashed')")
 
     def test_a_gate_that_crashes_on_an_approved_job_undoes_the_merge_and_goes_to_the_owner(self):
-        self.assert_undone_by_gate("checks.unlink()\nsys.exit('gate crashed')", "approved")
+        res = self.assert_undone_by_gate("checks.unlink()\nsys.exit('gate crashed')", "approved")
+        self.assertIn("The gate gave no FAIL verdict for the merge", res.stderr)
+        self.assertIn("gate crashed", res.stderr)
+        self.assertNotIn("checks.md", res.stderr)
 
     def test_a_gate_that_crashes_and_leaves_an_older_checks_md_undoes_the_merge(self):
         self.assert_no_fail_verdict_refuses("sys.exit('gate crashed')")
