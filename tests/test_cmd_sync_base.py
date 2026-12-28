@@ -371,9 +371,10 @@ class SyncBaseTest(Env):
         self.assertNotIn("failing gate", res.stdout)
         self.assertIn("GATE: FAIL", (self.job_dir(JOB) / "round-1" / "checks.md").read_text())
 
-    def assert_no_fail_verdict_refuses(self, gate):
-        """A needs-human job's merge is undone when this stand-in for the gate script judges it."""
-        wt = self.at_job({"notes.txt": "mine\n"}, stage="needs-human")
+    def assert_undone_by_gate(self, gate, stage):
+        """The merge of a job in stage is undone when this stand-in for the gate script judges it, and the job is
+        needs-human. Returns sync-base's result."""
+        wt = self.at_job({"notes.txt": "mine\n"}, stage)
         self.set_checks(1)
         self.assertEqual(self.gate(JOB).returncode, 1)  # an older FAIL, for the commit before the merge
         self.push_to_main({"other.txt": "theirs\n"})
@@ -383,13 +384,19 @@ class SyncBaseTest(Env):
             f"head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd={str(wt)!r}, text=True).strip()\n"
             f"{gate}\n")
         head, tip = self.git("rev-parse", "HEAD", cwd=wt), self.tip()
-        res = self.assert_aborted(wt, head, tip)
+        return self.assert_aborted(wt, head, tip)
+
+    def assert_no_fail_verdict_refuses(self, gate):
+        res = self.assert_undone_by_gate(gate, "needs-human")
         self.assertIn("The gate gave no FAIL verdict for the merge", res.stderr)
         self.assertIn("it was undone", res.stderr)
         self.assertIn("gate crashed", res.stderr)
 
     def test_a_gate_that_crashes_with_no_checks_md_undoes_the_merge(self):
         self.assert_no_fail_verdict_refuses("checks.unlink()\nsys.exit('gate crashed')")
+
+    def test_a_gate_that_crashes_on_an_approved_job_undoes_the_merge_and_goes_to_the_owner(self):
+        self.assert_undone_by_gate("checks.unlink()\nsys.exit('gate crashed')", "approved")
 
     def test_a_gate_that_crashes_and_leaves_an_older_checks_md_undoes_the_merge(self):
         self.assert_no_fail_verdict_refuses("sys.exit('gate crashed')")
