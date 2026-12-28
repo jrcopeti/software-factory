@@ -360,3 +360,29 @@ the result here.
   read the branch's own changes, so another merge can't fail them. The recipe never stops a server
   on a taken port, since that server is someone else's, perhaps the owner's dashboard: agent ports
   reach its range near job 290, which is now under Open.
+
+## 2026-12-28: IMP-10 added, agent ports skip the dashboard's range
+
+- **Why:** the review of IMP-9 found that agent ports reach the dashboard's range at job 290. It
+  was first left under Open, as a config value for the owner to move. The owner asked for a fix
+  that holds without it, in this repo and in every project that installs the factory.
+- **What was found:** no code works the ports out. The factory skill gives the sum in a sentence and
+  the orchestrator does it, so there was nothing to test.
+- **Decided:**
+  - A `job ports` command does the sum and the skill runs it.
+  - A port at or above the bottom of the dashboard's range moves up by the size of the range.
+    Every port keeps its order, so no two jobs share one, and a `ports.base` above the range is
+    left alone.
+  - It is its own step and not a task of IMP-9, which changes no skill text and can run now.
+    IMP-10 changes the skill and `factory/lib/commands.py`, as IMP-5 and IMP-6 do, so it waits for
+    IMP-6.
+- **Open item removed:** Agent ports meet the dashboard's range. This step closes it.
+- **The review of this entry's PR found three gaps, fixed in the rows:**
+  - IMP-10 names its module, `factory/lib/ports.py`, with the layer test and the manifest, because
+    `commands.py` is 8 lines under its limit.
+  - IMP-9's recipe stops the server by the PID it started, not by an `lsof` lookup, which can name
+    a process on the same port at another address.
+  - On a taken port the agent falls back to the dashboard's own port and reports it, so a server
+    an earlier round left behind doesn't fail every later review.
+  - Not done: a probe of other addresses before the exact bind. With the stop by PID it protects
+    nothing.

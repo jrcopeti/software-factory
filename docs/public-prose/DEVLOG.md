@@ -295,3 +295,5 @@ and one job.
 - **The plan PR's review found two gaps, fixed in the row:** the check for the failed-run test now
   names a planted bug that reaches the byte comparison, and the diff check reads the branch's own
   changes.
+- **A second review found one more gap, fixed in the row:** the failed-run test must get past
+  `main()`'s argument and missing-job exits, or it never reaches the stubbed `capture`.

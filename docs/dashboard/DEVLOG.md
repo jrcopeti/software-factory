@@ -894,3 +894,6 @@ The board, the cards, the chips, the drawer and the archive take the look of `DE
 - **The plan PR's review found two gaps in step 15, fixed in the row:** the sandbox check ignores
   letter case and covers folder listings, with the one existing assertion that says otherwise
   named, and a second failed request with the same message is announced again.
+- **A second review found one more gap in step 15, fixed in the row:** an existing drawer test
+  waits for the file's text after a failed poll, which the kept document shows at once. The row
+  names it and says how it changes.
