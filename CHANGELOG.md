@@ -155,6 +155,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- A build round started by the owner's feedback can end with no commit when `build.md` gives the reason under
+  `## No change`. The gate and the reviewers still run, and the spec reviewer judges each reason
+  ([#551](https://github.com/jrcopeti/software-factory/pull/551)).
 - `job sync-base` keeps and pushes a `needs-human` job's merge that fails the gate, so `job feedback` can be sent
   and the next round's agents are told to fix the failure. An `approved` job's merge is still undone
   ([#544](https://github.com/jrcopeti/software-factory/pull/544)).
