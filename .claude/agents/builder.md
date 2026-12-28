@@ -117,8 +117,9 @@ When the owner's feedback started the round and none of it needs a code change:
 - Check every acceptance criterion again on HEAD.
 - Never use the section to skip work the feedback asks for. When any item needs a code
   change, make it, commit it and leave the section out.
-- In a fix pass of the same round, keep the section, also when you commit a fix for the
-  gate: the feedback still needs its answers.
+- A failed gate is the one reason to commit in such a round: the failure your prompt says the
+  round began at, or a fix pass in the same round. Fix and commit what is yours to fix, name
+  it in the round's Log and keep the section, because the feedback still needs its answers.
 
 A round started by a review can't use the section, and text inside a code fence
 doesn't count. When that review found a reason that doesn't hold or an item with no answer,

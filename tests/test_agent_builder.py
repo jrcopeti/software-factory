@@ -97,9 +97,10 @@ class BuilderNoChangeTest(unittest.TestCase):
         self.assertIn("Never use the section to skip work the feedback asks for. When any item needs a code change, "
                       "make it, commit it and leave the section out.", self.rules)
 
-    def test_a_fix_pass_keeps_the_section(self):
-        self.assertIn("In a fix pass of the same round, keep the section, also when you commit a fix for the gate",
-                      self.rules)
+    def test_a_failed_gate_is_fixed_and_the_section_kept(self):
+        self.assertIn("A failed gate is the one reason to commit in such a round: the failure your prompt says the round "
+                      "began at, or a fix pass in the same round.", self.rules)
+        self.assertIn("Fix and commit what is yours to fix, name it in the round's Log and keep the section", self.rules)
 
     def test_a_review_that_wants_only_an_answer_goes_to_the_owner(self):
         self.assertIn("make the code change the item needs. When it needs none, give the answer in the round's Log. "
