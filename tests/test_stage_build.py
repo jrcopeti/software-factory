@@ -7,6 +7,8 @@ from tests.stage_env import (ADVERSARIAL_PASS, BRANCH, GATE, JOB, NO_OWNERS, OWN
                               NextEnv, RouteEnv)
 
 CLAIM = "## Equivalent claims\n1. Round 1, finding 1: no input tells `<` from `<=` here, in isolation.\n"
+TICKED = "STATUS: READY\n\n# Build\n\n## Acceptance criteria\n1. [x] [build] app.py works: ran it\n\n"
+NO_CHANGE = "## No change\n1. The limit is right: app.py already holds it.\n"
 WITH_MUTANT = {"reviewers": {**ROUTED["reviewers"], "mutant": "sonnet"}}
 MUTANT_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] [SURVIVED] `<` to `<=` survives\n\n## Where I ran\n- Ran: mutmut\n"
 CODE_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] fix it\n"
@@ -243,6 +245,80 @@ class BuildNextTest(NextEnv):
         self.ok("advance", JOB, "build")
         self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
         self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
+
+    def after_feedback(self, build_md, before=None):
+        """Round 2 of build with no commit, begun by feedback, with this build.md; before is one older than it."""
+        self.at("needs-human", pr=5)
+        self.write("spec.md", "# Spec\n\n## Acceptance criteria\n1. [build] app.py works. Verify: run it\n")
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        if before:
+            self.write("build.md", before)
+        self.ok("feedback", JOB, stdin="1. Is the limit right? Check it.\n")
+        if build_md:
+            self.write("build.md", build_md)
+
+    def assert_feedback_prompt_again(self):
+        self.assert_next("build", "builder", "<header> Build round 2. The user gave feedback: read feedback-1.md "
+                                             "and address it, push, and update build.md for round 2.")
+        self.assertNotEqual(self.job("advance", JOB, "gate").returncode, 0)
+
+    def test_a_feedback_round_with_a_no_change_reason_goes_to_the_gate(self):
+        self.after_feedback(TICKED + NO_CHANGE)
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_no_change_reason_that_starts_with_none_goes_to_the_gate(self):
+        self.after_feedback(TICKED + "## No change\nNone of the items needs code: the limit is right.\n")
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_no_change_reason_beside_a_fence_goes_to_the_gate(self):
+        self.after_feedback(TICKED + "## No change\n```\n## Log\n```\n1. The limit is right.\n")
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_feedback_round_with_no_commit_and_no_no_change_section_runs_the_builder(self):
+        self.after_feedback(TICKED)
+        self.assert_feedback_prompt_again()
+
+    def test_a_feedback_round_with_an_empty_no_change_section_runs_the_builder(self):
+        self.after_feedback(TICKED + "## No change\n\n## Log\n### Round 2\nChecked the limit.\n")
+        self.assert_feedback_prompt_again()
+
+    def test_a_feedback_round_with_only_none_under_no_change_runs_the_builder(self):
+        self.after_feedback(None)
+        for none in ("None.", "none", "NONE."):
+            with self.subTest(none=none):
+                self.write("build.md", f"{TICKED}## No change\n{none}\n\n## Log\n### Round 2\nChecked the limit.\n")
+                self.assert_feedback_prompt_again()
+
+    def test_a_feedback_round_with_only_fenced_text_under_no_change_runs_the_builder(self):
+        self.after_feedback(TICKED + "## No change\n```\n1. The limit is right.\n```\n")
+        self.assert_feedback_prompt_again()
+
+    def test_a_feedback_round_with_the_no_change_heading_in_a_fence_runs_the_builder(self):
+        self.after_feedback(f"{TICKED}```\n{NO_CHANGE}```\n")
+        self.assert_feedback_prompt_again()
+
+    def test_a_no_change_section_from_before_the_feedback_runs_the_builder(self):
+        self.after_feedback(None, before=TICKED + NO_CHANGE)
+        self.assert_feedback_prompt_again()
+
+    def test_a_no_change_section_in_a_blocked_build_goes_to_the_owner(self):
+        self.after_feedback((TICKED + NO_CHANGE).replace("READY", "BLOCKED"))
+        self.assert_next("needs-human", "none", "none")
+
+    def test_a_no_change_section_in_a_round_begun_by_a_review_runs_the_builder(self):
+        self.changes(1)
+        self.ok("advance", JOB, "build")
+        self.write("build.md", TICKED + NO_CHANGE)
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
+        self.assertNotEqual(self.job("advance", JOB, "gate").returncode, 0)
+
+    def test_a_no_change_round_with_an_unticked_criterion_is_refused(self):
+        self.after_feedback(TICKED.replace("[x]", "[ ]") + NO_CHANGE)
+        self.assert_next("build", "builder", "build.md leaves the spec's [build] acceptance criteria 1 unticked: list "
+                                             "each as `<n>. [x] [build] <criterion>: <evidence>` under "
+                                             "`## Acceptance criteria`")
+        self.assertNotEqual(self.job("advance", JOB, "gate").returncode, 0)
 
     def test_build_with_no_commit_and_one_claim_for_two_survivors_runs_the_builder(self):
         self.after_mutant_review(mutant=TWO_SURVIVORS)
