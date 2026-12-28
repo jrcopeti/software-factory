@@ -425,3 +425,15 @@ the result here.
 - **Calls made:** the port check is a function of a first port and a count, so its tests hold
   three ports and never scan a thousand beside other test workers. It is skipped with `--planning`,
   since planning starts no agent.
+
+## 2026-12-28: IMP-10 loses its preflight warning
+
+- **What changed:** the owner pointed out that an agent which takes the next free port needs no
+  preflight check. The three `warn ports:` lines are out of the row, with their tests and the
+  README row. The row is still unfiled.
+- **Why it holds:** the fallback acts when the port is needed, and a preflight scan only says what
+  was busy a while before. The step now changes no file under `factory/bin/` or `factory/lib/`.
+- **Left unchecked on purpose:** a `ports.step` that doesn't divide 1000, and a range the owner
+  sets across the dashboard's. The template's README says what the step must be.
+- **Not reviewed:** the owner stopped the review of the entry before this one, and none ran on
+  this one.
