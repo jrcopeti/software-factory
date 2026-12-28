@@ -386,3 +386,26 @@ the result here.
     an earlier round left behind doesn't fail every later review.
   - Not done: a probe of other addresses before the exact bind. With the stop by PID it protects
     nothing.
+
+## 2026-12-28: IMP-10 made simpler, a fixed range for agent ports
+
+- **What changed:** the owner asked for a fixed range, 5000 to 5999, in place of the `job ports`
+  command and its jump over the dashboard's range. The row is rewritten before any issue was filed.
+- **The rule now:** the builder's port is `ports.base + (ports.step * n) mod 1000`, with the two
+  reviewers on the next two. The template ships `ports.base` 5000, and the owner sets it in this
+  repo's protected config.
+- **The cost:** jobs 100 apart share ports. They clash only when both serve a page at the same
+  time, and then IMP-9's recipe serves on the dashboard's own port and reports it.
+- **Gone with the command:** `factory/lib/ports.py`, the layer-test and manifest entries, and the
+  docs rows for a new `job` command. The step now changes the skill, the template and tests.
+- **The review of the simpler row found five gaps, fixed in the rows:**
+  - Port 5000 is held by macOS AirPlay, and every job number that is a multiple of 100 would have
+    got it. The rule is now `ports.base + ports.step * (1 + n mod 99)`, which never gives the first
+    `ports.step` ports. Jobs 99 apart share ports, not 100.
+  - With shared ports the prompts' `lsof` lookup could stop another job's server. IMP-10 now
+    changes the builder's and the two reviewers' prompts to stop the PID they started.
+  - IMP-10 also waits for IMP-9, whose serve steps it points at.
+  - The rule stays inside the range only for a `ports.step` from 3 to 10, which the row and the
+    docs now say and the template test checks.
+  - IMP-9's recipe kept its PID in a shell variable, gone by the agent's next command. It writes
+    the PID to a file in the temp folder.
