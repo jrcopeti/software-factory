@@ -107,6 +107,12 @@ class BuilderNoChangeTest(unittest.TestCase):
         self.assertIn("An open finding that needs only an answer, such as a feedback item nobody answered, doesn't rule "
                       "the section out: give that answer under `## No change` too.", self.rules)
 
+    def test_an_open_equivalent_mutant_is_claimed_beside_the_section(self):
+        self.assertIn("An equivalent mutant's answer goes under `## Equivalent claims` instead, where the mutant "
+                      "reviewer judges it, and `## No change` still answers the feedback.", self.rules)
+        self.assertIn("In a round the feedback started, claims alone never leave build without a commit. The answers "
+                      "under `## No change` do, with any claims beside them.", " ".join(self.builder.split()))
+
     def test_a_failed_gate_is_fixed_and_the_section_kept(self):
         self.assertIn("A failed gate is the one reason to commit in such a round: the failure your prompt says the round "
                       "began at, or a fix pass in the same round.", self.rules)

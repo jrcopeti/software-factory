@@ -122,7 +122,9 @@ When the owner's feedback started the round, none of it needs a code change and 
 - When an earlier `[build]` finding that needs a code change is still open and the feedback
   doesn't settle it, fix the finding, commit it and leave the section out.
 - An open finding that needs only an answer, such as a feedback item nobody answered, doesn't
-  rule the section out: give that answer under `## No change` too.
+  rule the section out: give that answer under `## No change` too. An equivalent mutant's answer
+  goes under `## Equivalent claims` instead, where the mutant reviewer judges it, and
+  `## No change` still answers the feedback.
 - A failed gate is the one reason to commit in such a round: the failure your prompt says the
   round began at, or a fix pass in the same round. Fix and commit what is yours to fix, name
   it in the round's Log and keep the section, because the feedback still needs its answers.
@@ -228,7 +230,9 @@ you didn't change anything.
   under it. Only numbered entries count as claims. A READY `build.md` with claims
   leaves build without a commit only when every mutant finding has its own
   numbered claim, none is `[REASONED]`, the mutant review was the only review
-  that asked for changes, and the owner's feedback didn't start the round.
+  that asked for changes, and the owner's feedback didn't start the round. In a round
+  the feedback started, claims alone never leave build without a commit. The answers under
+  `## No change` do, with any claims beside them.
 - Only in a round that "Answer feedback that needs no code change" covers, add its
   `## No change` section between `## Validation` and `## Log`. Leave the heading out
   of every other round, including a later rewrite of `build.md`, and never write
