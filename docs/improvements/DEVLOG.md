@@ -486,3 +486,6 @@ the result here.
 - **Round 2 reviews.** A failure of the gate that the round began at is fixed and committed with the section kept, as
   in a fix pass. The spec reviewer skips a section from an earlier round, which stays in `build.md` when feedback
   goes straight to the prose-writer.
+- **Round 3 reviews.** The builder uses the section only when no earlier `[build]` finding is still open, unless the
+  feedback settles it. Otherwise it fixes the finding and commits. This is a prompt rule: the owner kept the route
+  as it is, because code can't tell which findings the feedback settled.
