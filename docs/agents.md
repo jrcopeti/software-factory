@@ -44,7 +44,10 @@ and each stage leaves one file in the job folder that the next stage reads.
   `## No change` in `build.md`. Only an earlier `[build]` review finding that needs a code change
   and that the feedback doesn't settle rules the section out (for example "leave it as it is" settles
   one). Then the builder fixes the finding and commits. An open finding that needs only an answer,
-  such as a feedback item nobody answered, is answered under `## No change` too. This is a rule in the
+  such as a feedback item nobody answered, is answered under `## No change` too. The exception is an
+  open finding about an equivalent mutant: its answer goes under `## Equivalent claims`, where the
+  mutant reviewer judges it, and `## No change` still answers the feedback. Claims alone never let a
+  feedback round leave build without a commit. This is a rule in the
   builder's prompt, and the route doesn't check it. The builder still checks the acceptance criteria,
   and the gate and the reviewers still run. A round started by a review can't use the section. When a
   review finds a missing or
