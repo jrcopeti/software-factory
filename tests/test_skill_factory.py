@@ -144,6 +144,8 @@ class FeedbackSyncSkillTest(unittest.TestCase):
         start = text.index("- **Feedback on a `needs-human` or `approved` job**")
         cls.feedback = " ".join(text[start : text.index("- **Rejecting or benching", start)].split())
         cls.approve = " ".join(text[text.index("**approve.**") : text.index("**pr-tour prompt.**")].split())
+        start = text.index("**Conflicts with the base.**")
+        cls.conflicts = " ".join(text[start : text.index("## Before you start", start)].split())
 
     def test_sync_base_runs_before_job_feedback(self):
         self.assertLess(self.feedback.index("run `factory/bin/job sync-base <n>`"),
@@ -160,6 +162,21 @@ class FeedbackSyncSkillTest(unittest.TestCase):
                       "send no feedback.", self.feedback)
         self.assertIn("Any other result: tell the owner and send no feedback.", self.feedback)
         self.assertIn("the base moved in between: sync again under these same rules", self.feedback)
+
+    def test_feedback_is_sent_after_a_sync_with_a_failing_gate(self):
+        self.assertIn("When its line says `failing gate`, send the feedback too, and tell the owner that the PR now "
+                      "holds a merge whose gate failed.", self.feedback)
+
+    def test_an_approved_job_whose_sync_failed_its_gate_syncs_once_more(self):
+        self.assertIn("The sync of an `approved` job failed its gate", self.feedback)
+        self.assertIn("the job is now `needs-human` and its merge is undone. Run `factory/bin/job sync-base <n>` once "
+                      "more, which now pushes the merge, and send the feedback after exit 0. This holds only for a gate "
+                      "failure, never for a conflict, and only while feedback waits.", self.feedback)
+
+    def test_a_failing_gate_with_no_feedback_waiting_warns_the_owner(self):
+        self.assertIn("When `sync-base` ran with no feedback waiting and its line says `failing gate`, tell the owner "
+                      "that the PR's last gate failed and that the PR must not be merged until a round has fixed it.",
+                      self.conflicts)
 
     def test_waiting_feedback_holds_job_merge(self):
         self.assertIn("While feedback waits, skip the **approve.** steps for that pass, so `job merge` can't merge "

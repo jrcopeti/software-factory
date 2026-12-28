@@ -17,12 +17,20 @@ from `sync-base`. Read `sync-base`'s result by exit code:
 - **0**: the branch is up to date, or the base merged in. A conflict only in `PLAN.md`,
   `DEVLOG.md` or `CHANGELOG.md` was resolved by script, gated and pushed, and the
   resolved hunks were posted on the PR. No reviewer runs, and an approved job stays approved.
+  On a `needs-human` job it can also mean a merge that was pushed with a failing gate: the line
+  then says `failing gate` and names the round's `checks.md`, and the job stays `needs-human`.
+  With feedback waiting, send it as **/factory <anything>** says. With none waiting, tell the owner
+  that the PR's last gate failed and that it must not be merged until a round has fixed it.
 - **3**, with a `SMALL-CONFLICT` line: a small conflict, waiting for one resolver. See below.
-- **any other non-zero exit**: report its message once and don't retry. The job is `needs-human`
-  when the conflict, or a gate failure after the merge, needs the owner, and either one leaves the
-  worktree at its pre-merge head. Otherwise the script refused, for example because the branch on
-  origin isn't the local HEAD, tracked files have uncommitted changes, the push failed, or the gate
-  gave no verdict on the merge twice. Then the job keeps its stage, and any merge it made is undone.
+- **any other non-zero exit**: report its message once and don't retry. The one exception is an
+  `approved` job whose merge failed the gate while the owner's feedback waits: run `sync-base` once
+  more, as **/factory <anything>** says. A conflict that needs the owner leaves the job
+  `needs-human` and the worktree at its pre-merge head. So does a gate FAIL on the merge, but only for
+  an `approved` job: it undoes the merge and moves the job to `needs-human`. Otherwise the script
+  refused, for example because the branch on origin isn't the local HEAD, tracked files have
+  uncommitted changes, the push failed, the gate gave no verdict on the merge twice, or a
+  `needs-human` job's gate crashed with no FAIL verdict for the merge. Then the job keeps its stage,
+  and any merge it made is undone.
 
 `job` decides whether a conflict is small: the job is `approved`, the conflicted files are text
 that both sides still have, none matches `protected_paths` or `escalate_paths`, the conflicted

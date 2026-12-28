@@ -296,6 +296,9 @@ or `job merge`, a `job next` that names `conflict-resolver` or
 `factory/bin/job resolve-check <id>`, or a `resume` row noted
 `resolver merge waiting for resolve-check`.
 
+When `sync-base` ran with no feedback waiting and its line says `failing gate`, tell the owner that
+the PR's last gate failed and that the PR must not be merged until a round has fixed it.
+
 If the owner merges a PR while its job is still running, stop the agents of that job that
 haven't returned, as **Stopping a job's agents** says, except recheck, which that section exempts;
 `factory/bin/job queue` moves the job to `merged`.
@@ -398,7 +401,12 @@ new feature, ask.
     `BLOCKED` on something from the base, or on commits its branch has only on origin, first tell
     the owner to merge the base into the worktree by hand, with the command `sync-base` prints in its
     refusal, as `references/conflicts.md` says, and wait until it is done.
-  - Exit 0: send the feedback.
+  - Exit 0: send the feedback. When its line says `failing gate`, send the feedback too, and tell the
+    owner that the PR now holds a merge whose gate failed. The next round's agents are told to fix it.
+  - The sync of an `approved` job failed its gate (non-zero exit, and the message says the gate failed
+    after merging the base): the job is now `needs-human` and its merge is undone. Run
+    `factory/bin/job sync-base <n>` once more, which now pushes the merge, and send the feedback after
+    exit 0. This holds only for a gate failure, never for a conflict, and only while feedback waits.
   - Exit 3: the feedback waits, so tell the owner it hasn't been sent yet. Follow the resolver path
     until the job is back at `approved` or `needs-human`, then sync again and send the feedback
     after exit 0. While feedback waits, skip the **approve.** steps for that pass, so `job merge`
