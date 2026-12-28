@@ -409,3 +409,19 @@ the result here.
     docs now say and the template test checks.
   - IMP-9's recipe kept its PID in a shell variable, gone by the agent's next command. It writes
     the PID to a file in the temp folder.
+
+## 2026-12-28: IMP-10 rewritten again, the owner's range and a preflight warning
+
+- **What changed:** the owner asked that `ports.base` stay theirs to set, with no shipped change,
+  and that preflight say when the range holds a taken port. The row is rewritten before any issue
+  was filed.
+- **Gone:** the template's base of 5000, the request to edit this repo's config, the allow-list
+  task, and the rule that skipped the first ports for AirPlay. With the owner's base of 5100 the
+  range is 5100 to 6099.
+- **Kept:** the wrap inside 1000 ports, the three prompts that stop a server by the PID they
+  started, and the order after IMP-6 and IMP-9.
+- **Added:** three preflight warnings, none of which fails it: a taken port in the range, a
+  `ports.step` that lets a port leave the range, and a range that overlaps the dashboard's.
+- **Calls made:** the port check is a function of a first port and a count, so its tests hold
+  three ports and never scan a thousand beside other test workers. It is skipped with `--planning`,
+  since planning starts no agent.
