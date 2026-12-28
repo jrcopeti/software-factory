@@ -26,7 +26,8 @@ from `sync-base`. Read `sync-base`'s result by exit code:
   `approved` job whose merge failed the gate while the owner's feedback waits: run `sync-base` once
   more, as **/factory <anything>** says. A conflict that needs the owner leaves the job
   `needs-human` and the worktree at its pre-merge head. So does a gate FAIL on the merge, but only for
-  an `approved` job: it undoes the merge and moves the job to `needs-human`. Otherwise the script
+  an `approved` job: it undoes the merge and moves the job to `needs-human`. A gate that crashes with no
+  FAIL verdict does the same to an `approved` job, but don't sync again: tell the owner. Otherwise the script
   refused, for example because the branch on origin isn't the local HEAD, tracked files have
   uncommitted changes, the push failed, the gate gave no verdict on the merge twice, or a
   `needs-human` job's gate crashed with no FAIL verdict for the merge. Then the job keeps its stage,

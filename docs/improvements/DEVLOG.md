@@ -459,6 +459,10 @@ the result here.
 - **Why:** the recheck of IMP-5's job found that a gate crash on an `approved` job's merge told the owner to read
   a `checks.md` that was missing or belonged to an older commit. The job already went to the owner; only the
   message was wrong.
+- **Printed, not posted:** the text given to `hand_to_owner` becomes a PR comment, and a gate traceback holds home
+  paths. The code review and an adversarial review both caught the first version posting it. The exit code is printed
+  too, since a killed gate leaves no error text.
+- **No second sync:** `conflicts.md` now says a crash on an `approved` job goes to the owner, with no retry.
 - **By hand:** the fix is a few lines, so it was built in the owner's session and its row was written after it.
 - **Not done:** keeping the job `approved` after a crash. It changes behaviour for a case with no known
   occurrence, so the owner chose the message alone.

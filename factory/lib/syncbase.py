@@ -165,11 +165,12 @@ def sync_with_base(job):
     failed = gated.returncode == 1 and gate_failed_on(job, job["round"], git(job, "rev-parse", "HEAD").stdout.strip())
     if gated.returncode != 0 and not (waiting and failed):
         git(job, "reset", "--hard", head)
-        crashed = (f"The gate gave no FAIL verdict for the merge of origin/{BASE} into {job['branch']}, "
-                   f"so it was undone: {gated.stderr.strip()}")
-        require(not waiting, crashed)
+        crashed = f"The gate gave no FAIL verdict for the merge of origin/{BASE} into {job['branch']}, so it was undone"
+        require(not waiting, f"{crashed}: {gated.stderr.strip()}")
+        if not failed:  # printed only: hand_to_owner's text is posted on the PR, and a traceback holds local paths
+            print(f"job: the gate exited {gated.returncode}: {gated.stderr.strip()}", file=sys.stderr)
         hand_to_owner(job, f"The gate failed after merging origin/{BASE} into {job['branch']}, so the merge was undone. "
-                           f"See round-{job['round']}/checks.md." if failed else crashed)
+                           f"See round-{job['round']}/checks.md." if failed else f"{crashed}.")
     try:
         git(job, "push", "origin", f"HEAD:refs/heads/{job['branch']}")
     except Refused:

@@ -398,8 +398,14 @@ class SyncBaseTest(Env):
     def test_a_gate_that_crashes_on_an_approved_job_undoes_the_merge_and_goes_to_the_owner(self):
         res = self.assert_undone_by_gate("checks.unlink()\nsys.exit('gate crashed')", "approved")
         self.assertIn("The gate gave no FAIL verdict for the merge", res.stderr)
-        self.assertIn("gate crashed", res.stderr)
+        self.assertIn("the gate exited 1: gate crashed", res.stderr)
         self.assertNotIn("checks.md", res.stderr)
+        decision = (self.job_dir(JOB) / "decision-1.md").read_text()
+        posted = [c[-1] for c in self.gh_calls() if c[:3] == ["pr", "comment", "5"]]
+        self.assertEqual(len(posted), 1)
+        for text in (decision, *posted):  # the gate's error can hold local paths, so it is only printed
+            self.assertIn("The gate gave no FAIL verdict for the merge", text)
+            self.assertNotIn("gate crashed", text)
 
     def test_a_gate_that_crashes_and_leaves_an_older_checks_md_undoes_the_merge(self):
         self.assert_no_fail_verdict_refuses("sys.exit('gate crashed')")
