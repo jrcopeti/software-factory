@@ -491,3 +491,5 @@ the result here.
   as it is.
 - **Round 4 reviews.** Only an open finding that needs a code change rules the section out. One that needs only an
   answer has nothing to commit, so the builder answers it in the section.
+- **Round 5 reviews.** An open equivalent mutant is still answered under `## Equivalent claims`, where the mutant
+  reviewer looks, with `## No change` beside it for the feedback.
