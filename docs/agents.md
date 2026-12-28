@@ -76,9 +76,10 @@ prose-writer.
 - **Code**, `.claude/agents/reviewer-code.md`: always runs. It checks the branch against the repo's
   documented standards.
 - **Spec**, `.claude/agents/reviewer-spec.md`: always runs. It checks the branch against the spec. In a
-  round started by the owner's feedback where the builder's only commit is a fix pass's fix for a failed
-  gate, or where it made no commit, it also judges each `## No change` reason against the feedback. A
-  reason that doesn't hold goes back to the builder.
+  round started by the owner's feedback where the builder ran and made no commit except to fix a failed
+  gate (the failure the round began at or one in a fix pass), it also judges each `## No change` reason
+  against the feedback. A section left from an earlier round isn't judged. A reason that doesn't hold
+  goes back to the builder.
 - **Adversarial**, `.claude/agents/reviewer-adversarial.md`: always runs. It starts with a clean
   context and tries to break the branch, proving each finding with a failing test where it can.
 - **Mutant**, `.claude/agents/reviewer-mutant.md`: runs when `routing` lists it for the job's risk,
