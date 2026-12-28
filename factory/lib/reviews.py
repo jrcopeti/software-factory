@@ -139,13 +139,14 @@ def last_pass(job, f):
 
 def fix_pin(job, f):
     """(stage, since) for a gate failure on commit f: prose when every file changed since the last recorded PASS
-    (or the merge base) is in owners.prose, else build, including when nothing changed. since names that commit."""
+    (or the merge base) is in owners.prose, else build, including when nothing changed. Files that only a base merge
+    changed don't count. since names that commit."""
     start = last_pass(job, f)
     since = f"{start[:7]}, the last recorded checks.sh pass" if start else None
     if not start:
         start = git(job, "merge-base", "HEAD", f"origin/{BASE}").stdout.strip()
         since = f"the merge base {start[:7]}"
-    changed = changed_paths(job, f"{start}..{f}")
+    changed = not_from_base(job, start, changed_paths(job, f"{start}..{f}"), branch_side=True)
     prose = (job.get("owners") or {}).get("prose", [])
     return ("prose" if changed and all(p in prose for p in changed) else "build"), since
 

@@ -8,7 +8,7 @@ from lib.paths import round_base
 from lib.reports import first_line, section, section_in, unfenced, verdict
 from lib.reviews import fix_pin, fix_prompt, is_rerun, review_findings, start_rerun
 from lib.stages.shared import (build_prompt, earlier_round_files, escalate, feedback_round, open_pr,
-                               pushed_refusal, written_this_round)
+                               prose_prompt, pushed_refusal, written_this_round)
 from lib.store import job_dir, round_dir
 from lib.tools import BASE, Refused, ToolFailed, git, require
 
@@ -33,7 +33,7 @@ def route(job):
     try:
         check_build_ready(job)
         if prose_work(job):
-            return "prose", "prose-writer", f"<header> Prose round {n}."
+            return "prose", "prose-writer", prose_prompt(job, n)
         is_rerun(job, "build")
     except ToolFailed:
         raise

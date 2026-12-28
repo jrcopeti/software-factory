@@ -482,8 +482,84 @@ class ReviewersAfterASyncTest(RouteEnv):
         self.assert_picks_after_prose_round(self.EVERY, 3)
 
 
+GATE_FAILED = (" The gate failed on the commit this round began at: read round-1/checks.md and checks.log, "
+               "and fix what is yours to fix.")
 PROSE_ITEMS = ("1. [prose] README.md: say dark mode is on\n   by default.\n"
                "2. [prose] Name the toggle in `README.md`.\n")
+
+
+class FeedbackAfterAFailingSyncTest(RouteEnv):
+    """The round that feedback starts after `sync-base` pushed a merge that fails the gate."""
+
+    BUILDER = ("<header> Build round 2. The user gave feedback: read feedback-1.md and address it, push, and update "
+               "build.md for round 2.")
+
+    def synced(self, build="STATUS: READY\n\n# Build\n", checks=1):
+        """A needs-human job with this build.md, whose sync-base pushed a merge that checks.sh exits checks on."""
+        self.at("needs-human", pr=5, owners=PROSE_OWNERS)
+        self.write("build.md", build)
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.base_commit({"other.py": "y = 1\n"})
+        self.set_checks(checks)
+        self.ok("sync-base", JOB)
+        self.assertIn(f"GATE: {'FAIL' if checks else 'PASS'}\nCOMMIT: {self.head()}\n",
+                      (self.d / "round-1" / "checks.md").read_text())
+        self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), self.head())
+
+    def test_the_builder_is_told_about_the_failed_gate(self):
+        self.synced()
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.job_state()["round_head"], self.head())
+        self.assert_next("build", "builder", self.BUILDER + GATE_FAILED)
+
+    def test_prose_feedback_goes_to_the_prose_writer_who_is_told_too(self):
+        self.synced()
+        self.ok("feedback", JOB, stdin=PROSE_ITEMS)
+        self.assertEqual(self.job_state()["stage"], "prose")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2." + GATE_FAILED)
+
+    def test_after_a_blocked_build_both_agents_are_told_until_each_has_run(self):
+        self.synced(build="STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
+        self.ok("feedback", JOB, stdin=PROSE_ITEMS)
+        self.assertEqual(self.job_state()["stage"], "build")
+        self.assert_next("build", "builder", self.BUILDER + GATE_FAILED)
+        self.ready_build(2)
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2." + GATE_FAILED)
+        self.assertEqual(self.job_state()["stage"], "prose")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2." + GATE_FAILED)
+        self.push({"README.md": "reworded\n"})
+        self.write("prose.md", "STATUS: READY\n")
+        self.assertNotIn(GATE_FAILED, self.job("next", JOB).stdout)  # a refusal prompt
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 2\nreworded\n")
+        self.ok("advance", JOB)
+        self.checks("FAIL", 2)
+        self.ok("advance", JOB)
+        fix = self.job("next", JOB).stdout
+        self.assertIn("Build round 2, fix pass 1.", fix)
+        self.assertNotIn(GATE_FAILED, fix)
+        self.ok("brief-add", JOB, "README.md", "dark mode follows the system setting")
+        self.ready_build(3)
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")  # it has run this round
+
+    def test_a_prose_writer_blocked_after_the_failed_gate_is_told_in_the_next_round(self):
+        self.synced()
+        self.write("prose.md", "STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")  # newer than round 1's checks.md
+        self.ok("feedback", JOB, stdin=PROSE_ITEMS)
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2." + GATE_FAILED)
+
+    def test_a_merge_whose_gate_passed_adds_nothing(self):
+        self.synced(build="STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n", checks=0)
+        self.ok("feedback", JOB, stdin=PROSE_ITEMS)
+        self.assert_next("build", "builder", self.BUILDER)
+        self.ready_build(2)
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+
+    def test_a_failed_gate_on_an_earlier_commit_adds_nothing(self):
+        self.synced()
+        self.push({"app.py": "x = 2\n"})
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assert_next("build", "builder", self.BUILDER)
 
 
 class FeedbackByTagTest(RouteEnv):

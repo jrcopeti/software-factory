@@ -437,3 +437,19 @@ the result here.
   sets across the dashboard's. The template's README says what the step must be.
 - **Not reviewed:** the owner stopped the review of the entry before this one, and none ran on
   this one.
+
+## 2026-12-28: IMP-5 feedback reaches a job whose sync fails the gate (#544)
+
+- **Sync.** A gate FAIL on the merge of a `needs-human` job keeps the merge and pushes it. `job sync-base`
+  exits 0 and prints one line with `failing gate` and the round's `checks.md`. FAIL is read from that file,
+  for the merge commit itself, so a gate that crashed still undoes the merge. An `approved` job stays strict.
+- **Prompts.** When a round begins at a commit that failed the gate of the round before, the builder's and
+  the prose-writer's first prompts name the failed files. This is worked out from `checks.md` and
+  `round_head`, with no saved flag.
+- **Pin.** `fix_pin` leaves out the files that only the base merge changed. A file the branch changed too
+  still counts, even when the merge left it at the base's version.
+- **Skill.** The feedback is sent after such a sync. An `approved` job whose sync failed its gate gets one
+  more `sync-base` while feedback waits. With none waiting, the owner is told not to merge the PR yet.
+- **Tests.** The one test that pinned the old behaviour is replaced. The first version of the test for a
+  file changed on both sides passed without the rule it covers, so its base now makes the branch's change
+  too. The tests for the changed files pass.

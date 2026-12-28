@@ -302,7 +302,9 @@ class BuildNextTest(NextEnv):
         res = self.job("feedback", JOB, stdin="Rename it.\n")
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assert_next("build", "builder", "<header> Build round 2. The user gave feedback: read feedback-1.md "
-                                             "and address it, push, and update build.md for round 2.")
+                                             "and address it, push, and update build.md for round 2. The gate failed on "
+                                             "the commit this round began at: read round-1/checks.md and checks.log, "
+                                             "and fix what is yours to fix.")
 
     def test_feedback_on_a_blocked_build_runs_the_builder(self):
         self.at("build", pr=5)

@@ -80,6 +80,18 @@ class ProseRouteTest(RouteEnv):
         self.write("prose.md", "STATUS: BLOCKED\n\n## Blocked\nstuck\n")
         self.assert_route("needs-human", "none")
 
+    def test_a_review_round_that_begins_at_a_failed_gate_tells_the_writer(self):
+        self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [prose] README.md fix it\n", n=2)
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 2\nchecked\n")
+        self.assertEqual(self.gate(JOB).returncode, 0)
+        self.set_checks(1)  # the main checkout's checks change, and the gate runs again on the same commit
+        self.assertEqual(self.gate(JOB).returncode, 1)
+        self.ok("advance", JOB, "prose")
+        self.assertEqual(list(self.d.glob("feedback-*.md")), [])
+        self.assert_next("prose", "prose-writer",
+                         "<header> Prose round 3. The gate failed on the commit this round began at: read "
+                         "round-2/checks.md and checks.log, and fix what is yours to fix.")
+
 
 class ProseTest(Env):
     def setUp(self):

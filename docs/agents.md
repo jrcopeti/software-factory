@@ -130,8 +130,15 @@ blocked on that reason, or on something from the base, writes `STATUS: BLOCKED`.
 it and pushes, and the owner then gives feedback. When origin's extra commits were the reason, the
 owner runs the command it prints, runs `job sync-base` again and then gives feedback. Feedback
 starts a new round at the new head. A failed push undoes the merge and keeps the job's stage, unless
-origin already holds the merge: then the merge stays. A clash the script can't settle, or a failed
-gate, puts the branch back and sends the job to the owner. When code was pushed after the round's
+origin already holds the merge: then the merge stays. A clash the script can't settle puts the branch back and sends the job to the owner. A failed gate
+does so only for an `approved` job. For a `needs-human` job the merge stays and is pushed,
+`job sync-base` exits 0 and prints `<job-id>: pushed <short sha> to <branch> with a failing gate: see round-<N>/checks.md`,
+and the stage doesn't change. The feedback can then be sent. A gate that crashes and gives no FAIL
+verdict for the merge still undoes it. When the next round starts at that merge, the first prompt of
+the builder and of the prose-writer ends with `The gate failed on the commit this round began at: read
+round-<N-1>/checks.md and checks.log, and fix what is yours to fix.` Fix-pass prompts never have it.
+A PR that holds such a merge must not be merged until a round has fixed it. `job merge` never pushes
+a failing merge. When code was pushed after the round's
 gate, the sync's own gate would make that code look reviewed. So a sync records the round as
 `unreviewed` in `job.json` before the sync's own gate runs, not once the sync is pushed, so an
 interrupted sync can't lose it. A merge that is then undone keeps the record, and the next round runs
