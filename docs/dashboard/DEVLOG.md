@@ -869,3 +869,28 @@ The board, the cards, the chips, the drawer and the archive take the look of `DE
   on `006-review`. The fixture counts move from 11 to 12 jobs and from 7 to 8 running.
 - **Calls made:** `012-gate` has a `build.md` that reads `STATUS: READY`, as a job that reached the
   gate would, and no `round-1/` folder, since the gate chip comes from the job's round alone.
+
+## 2026-12-28: Step 15 added, sandboxed job files and four small page fixes
+
+- **Why:** the owner had the follow-ups from jobs 151 to 159 checked against the code. Five were
+  real and small: the sandbox header covered only tour pages, a failed poll replaced the drawer's
+  document with a note, the status line's errors were not announced, the archive had the board's
+  tab title, and `/` listed `factory/`.
+- **Decided:**
+  - The sandbox covers every path under `jobs/`, not a list of file types. A list would miss the
+    next type a browser runs, and the page reads its reports with `fetch`, which the header leaves
+    alone. Security review of step 10 named only the archive write; a script on the origin can
+    also read every job file.
+  - The status line itself gets no `aria-live`, because it shows a new time on every poll. A hidden
+    element takes the errors.
+  - `/` serves the page and does not redirect, as `/archived-jobs` does.
+- **Checked and left out:** `findTour` is gone since 14a, the redesign brought the notes and neutral
+  chips above 4.5 to 1, and a pending request already shows on the status line. The fixed waits in
+  the browser tests check that nothing happens, so a slow machine can't make them fail. The slow
+  PR refresh pass and the answers it never drops cost too little to plan. `MERGE IT` beside a
+  Conflict chip is this plan's own decision.
+- **Open:** where focus goes after an archive from the keyboard. The owner left it open.
+- **Order:** step 15 and IMP-9 change the same two server files, so they run one at a time.
+- **The plan PR's review found two gaps in step 15, fixed in the row:** the sandbox check ignores
+  letter case and covers folder listings, with the one existing assertion that says otherwise
+  named, and a second failed request with the same message is announced again.

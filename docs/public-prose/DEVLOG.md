@@ -281,3 +281,17 @@ and one job.
 - After round 6 the owner approved rewording those two tasks, so the row now says what `capture.py`
   does. Round 6's mutant review found three gaps in the scrub's tests, now covered: a path before an
   escape in `events.jsonl`, two paths in one string, and a path used as a key.
+
+## 2026-12-28: PBP-7 added, tests for the README legends and a failed capture
+
+- **Why:** job 175's recheck left two follow-ups, both missing tests. The owner had them checked
+  against the code and asked for a step.
+- **Taken:** the legend count against `CALLOUTS`, a failed run that must leave the committed
+  pictures alone, and a `--jobs` folder that holds only some of the board's jobs.
+- **Left out:** tests of `build_root`'s chip answers and of what `fake_gh.py` refuses. A wrong chip
+  shows in the picture the owner looks at after every redraw.
+- **Calls made:** the step changes no picture, no README line and not `capture.py`, so it touches
+  no escalate path and needs nothing from the owner.
+- **The plan PR's review found two gaps, fixed in the row:** the check for the failed-run test now
+  names a planted bug that reaches the byte comparison, and the diff check reads the branch's own
+  changes.

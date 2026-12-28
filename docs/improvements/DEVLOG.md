@@ -335,3 +335,28 @@ the result here.
   to hold them back until IMP-5 was merged. The owner corrected that: an issue without the label is
   only for a step the factory never builds. Both now have the label.
 - **The order** IMP-5, IMP-7, IMP-6 is kept by the owner, who starts each job with `/factory run <n>`.
+
+## 2026-12-28: IMP-8 and IMP-9 added, from the follow-up triage
+
+- **Why:** the owner had every open follow-up from the dashboard jobs and from job 175 checked
+  against the code. Two fit no epic: the copied `flat()` helper and the reviewers' dashboard ports.
+  The dashboard's own follow-ups became DSB-15 and job 175's became PBP-7.
+- **IMP-8:** four test files each define `flat()`. Three join on single spaces and strip the ends;
+  the one in `tests/test_agent_reviewers.py` uses `re.sub` and keeps a space at either end. The
+  shared one strips.
+- **IMP-9, what was found:** `factory/bin/dashboard` takes only a project path. Job 151's ux
+  reviewer was given 6611 and its dashboard came up inside 8000 to 8999, on a port from the temp
+  folder's hash. The reviewers' prompts say to stop the server by `lsof` on their port, which then
+  prints nothing. The follow-up as written said a port outside the range is read as an offset into
+  it; that is wrong, since no port is read at all.
+- **IMP-9, decided:** a `--port` option that binds exactly that port and exits when it is taken,
+  and the fixture recipe in `factory/project.md` passes the agent's port. No prompt and no skill
+  text changes, so the step doesn't wait for IMP-5 to IMP-7. It does share two files with DSB-15.
+- **Not planned:** recheck in `docs/threat-model.md` (it has the reviewers' tools and adds no new
+  exposure, and the public-prose plan keeps the threat model's rewrite open), and the meaning of
+  `<base>` in the builder's and prose-writer's prompts (the prose-writer's says where it comes
+  from, and the builder gets it in its header).
+- **The plan PR's review found two gaps, fixed in the rows:** the diff and `same_tests.py` checks
+  read the branch's own changes, so another merge can't fail them. The recipe never stops a server
+  on a taken port, since that server is someone else's, perhaps the owner's dashboard: agent ports
+  reach its range near job 290, which is now under Open.
