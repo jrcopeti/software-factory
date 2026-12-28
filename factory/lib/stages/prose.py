@@ -6,7 +6,8 @@ from lib.owners import require_ticked
 from lib.paths import changed_paths
 from lib.reports import first_line, section
 from lib.reviews import fix_pin, fix_prompt, is_rerun, start_rerun
-from lib.stages.shared import earlier_round_files, escalate, open_pr, pushed_refusal, written_this_round
+from lib.stages.shared import (earlier_round_files, escalate, open_pr, prose_prompt, pushed_refusal,
+                               written_this_round)
 from lib.store import job_dir, round_dir
 from lib.tools import BASE, Refused, ToolFailed, gh, gh_json, git, require
 
@@ -22,7 +23,7 @@ def route(job):
     if status is None:
         if fix and job["prose"]["mode"] == "fix":
             return "prose", "prose-writer", fix_prompt("prose", n, fix["passes"], fix_pin(job, fix["head"])[1])
-        return "prose", "prose-writer", f"<header> Prose round {n}."
+        return "prose", "prose-writer", prose_prompt(job, n)
     try:
         check_prose_ready(job)
         is_rerun(job, "prose")

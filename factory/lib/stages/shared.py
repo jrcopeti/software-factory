@@ -3,6 +3,7 @@
 import re
 
 from lib.cost import cost_and_tokens
+from lib.paths import round_base
 from lib.reports import header, verdict
 from lib.reviews import round_reviewers
 from lib.store import job_dir, round_dir
@@ -88,19 +89,42 @@ def feedback_round(job, n):
     return feedback if n > 1 and feedback and all(feedback.stat().st_mtime > p.stat().st_mtime for p in files) else None
 
 
+def gate_failed_on(job, n, commit):
+    """Whether round n's checks.md says GATE: FAIL for commit, a full sha."""
+    checks = round_dir(job, n) / "checks.md"
+    fields = header(checks) if checks.exists() else {}
+    return fields.get("GATE") == "FAIL" and fields.get("COMMIT") == commit
+
+
+def failed_start(job, n):
+    """The sentence that ends a first prompt of round n when round n-1's gate failed on the commit round n began
+    at, else ""."""
+    if n == 1 or not gate_failed_on(job, n - 1, round_base(job)):
+        return ""
+    return (f" The gate failed on the commit this round began at: read round-{n - 1}/checks.md and checks.log, "
+            "and fix what is yours to fix.")
+
+
 def build_prompt(job, n):
     """The builder's prompt for round n, with what the round is for: the owner's feedback when it came after
-    everything in round n-1, else round n-1's CHANGES reviews."""
+    everything in round n-1, else round n-1's CHANGES reviews. It ends with failed_start's sentence."""
     prompt = f"<header> Build round {n}."
     if n == 1:
         return prompt
     files, feedback = earlier_round_files(job, n), feedback_round(job, n)
     if feedback:
-        return f"{prompt} The user gave feedback: read {feedback.name} and address it, push, and update build.md for round {n}."
-    if any(verdict(p) == "CHANGES" for p in files if p.name.startswith("review-")):
-        return (f"{prompt} Round {n - 1} reviews are in round-{n - 1}/. "
-                f"Address every VERDICT: CHANGES, push, and update build.md for round {n}.")
-    return prompt
+        prompt += f" The user gave feedback: read {feedback.name} and address it, push, and update build.md for round {n}."
+    elif any(verdict(p) == "CHANGES" for p in files if p.name.startswith("review-")):
+        prompt += (f" Round {n - 1} reviews are in round-{n - 1}/. "
+                   f"Address every VERDICT: CHANGES, push, and update build.md for round {n}.")
+    return prompt + failed_start(job, n)
+
+
+def prose_prompt(job, n):
+    """The prose-writer's prompt for round n, with failed_start's sentence until it has written prose.md this round."""
+    d = job_dir(job["id"])
+    wrote = written_this_round(d / "prose.md", [*d.glob("feedback-*.md"), *earlier_round_files(job, n)])
+    return f"<header> Prose round {n}." + ("" if wrote else failed_start(job, n))
 
 
 def slugify(title):

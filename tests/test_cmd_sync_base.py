@@ -279,14 +279,14 @@ class SyncBaseTest(Env):
         self.assertEqual(self.tip(), tip)
         self.assertEqual(self.comments(), [])
 
-    def at_gated_merge(self, fail):
-        """An approved job with the brain set, a clean merge of a moved base waiting, and gh failing `pr view` as fail says."""
+    def at_gated_merge(self, fail, stage="approved"):
+        """A job with the brain set, a clean merge of a moved base waiting, and gh failing `pr view` as fail says."""
         brain = self.tmp / "brain"
         (brain / "notes").mkdir(parents=True)
         (brain / "notes" / "idea.md").write_text("A note.\n")
         self.set_config(brain={**json.loads((SOURCE / "templates" / "config.json").read_text())["brain"],
                                "path": str(brain)})
-        wt = self.at_job({"notes.txt": "mine\n"})
+        wt = self.at_job({"notes.txt": "mine\n"}, stage)
         self.push_to_main({"docs/DEVLOG.md": DEVLOG + "\n## day two\n\nsecond\n"})
         self.fixtures["prs"]["5"]["body"] = "clean"
         self.fixtures[fail] = [["pr", "view"]]
@@ -303,25 +303,104 @@ class SyncBaseTest(Env):
         self.assertEqual(self.job_state()["stage"], "approved")
 
     def test_gate_with_no_verdict_twice_resets_and_refuses(self):
-        wt = self.at_gated_merge("fail")
+        self.assert_no_verdict_twice_refuses("approved")
+
+    def test_gate_with_no_verdict_twice_on_a_needs_human_job_resets_and_refuses(self):
+        self.assert_no_verdict_twice_refuses("needs-human")
+
+    def assert_no_verdict_twice_refuses(self, stage):
+        wt = self.at_gated_merge("fail", stage)
         head, tip = self.git("rev-parse", "HEAD", cwd=wt), self.tip()
         res = self.job("sync-base", JOB)
         self.assertNotEqual(res.returncode, 0)
         self.assertNotEqual(res.returncode, 3)
         self.assertIn("gate: PR body", res.stderr)
-        self.assertEqual(self.job_state()["stage"], "approved")
+        self.assertEqual(self.job_state()["stage"], stage)
         self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), head)
         self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
         self.assertEqual(self.tip(), tip)
         self.assertEqual(self.comments(), [])
         self.assertEqual(len([c for c in self.gh_calls() if c[:2] == ["pr", "view"]]), 2)
 
-    def test_gate_failure_on_a_needs_human_job_undoes_the_merge(self):
+    def fail_checks_with(self, name):
+        """checks.sh fails in a worktree that has the file name."""
+        (self.repo / "factory" / "checks.sh").write_text(f"#!/usr/bin/env bash\ntest ! -e {name}\n")
+
+    def assert_failing_merge_pushed(self, verdict_before, fails_with):
+        """A needs-human job whose branch got verdict_before keeps and pushes a merge that fails the gate."""
         wt = self.at_job({"notes.txt": "mine\n"}, stage="needs-human")
+        decision = self.job_dir(JOB) / "decision-1.md"
+        decision.write_text("ESCALATE\n\nThe owner decides.\n")
+        self.fail_checks_with(fails_with)
+        self.assertIn(f"GATE: {verdict_before}", self.gate(JOB).stdout)
         self.push_to_main({"other.txt": "theirs\n"})
+        head, main, keys = self.git("rev-parse", "HEAD", cwd=wt), self.git("rev-parse", "origin/main"), set(self.job_state())
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        short = self.git("rev-parse", "--short", "HEAD", cwd=wt)
+        self.assertEqual(res.stdout, f"{JOB}: pushed {short} to {BRANCH} with a failing gate: see round-1/checks.md\n")
+        merge = self.git("rev-parse", "HEAD", cwd=wt)
+        self.assertEqual(self.tip(), merge)
+        self.assertEqual(self.git("rev-list", "--parents", "-n", "1", merge, cwd=wt).split(), [merge, head, main])
+        self.assertIn(f"GATE: FAIL\nCOMMIT: {merge}\n", (self.job_dir(JOB) / "round-1" / "checks.md").read_text())
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        self.assertEqual(set(self.job_state()), keys)
+        self.assertEqual(decision.read_text(), "ESCALATE\n\nThe owner decides.\n")
+        self.assertEqual(self.merge_calls(), [])
+
+    def test_a_failing_merge_of_a_branch_that_failed_before_is_pushed_for_a_needs_human_job(self):
+        self.assert_failing_merge_pushed("FAIL", "notes.txt")
+
+    def test_a_failing_merge_of_a_branch_that_passed_before_is_pushed_for_a_needs_human_job(self):
+        self.assert_failing_merge_pushed("PASS", "other.txt")
+
+    def test_a_failing_merge_with_resolved_conflicts_still_posts_the_comment(self):
+        self.at_job({"CHANGELOG.md": CHANGELOG + "- job\n"}, stage="needs-human")
+        self.push_to_main({"CHANGELOG.md": CHANGELOG + "- base\n"})
         self.set_checks(1)
-        self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("failing gate", res.stdout)
+        self.assertEqual(len(self.comments()), 1)
+
+    def test_a_failing_merge_of_an_approved_job_is_undone(self):
+        wt = self.at_job({"notes.txt": "mine\n"})
+        self.fail_checks_with("other.txt")
+        self.push_to_main({"other.txt": "theirs\n"})
+        res = self.assert_aborted(wt, self.git("rev-parse", "HEAD", cwd=wt), self.tip())
+        self.assertNotIn("failing gate", res.stdout)
         self.assertIn("GATE: FAIL", (self.job_dir(JOB) / "round-1" / "checks.md").read_text())
+
+    def assert_no_fail_verdict_refuses(self, gate):
+        """A needs-human job's merge is undone when this stand-in for the gate script judges it."""
+        wt = self.at_job({"notes.txt": "mine\n"}, stage="needs-human")
+        self.set_checks(1)
+        self.assertEqual(self.gate(JOB).returncode, 1)  # an older FAIL, for the commit before the merge
+        self.push_to_main({"other.txt": "theirs\n"})
+        (self.repo / "factory" / "bin" / "gate").write_text(
+            "import subprocess, sys\nfrom pathlib import Path\n"
+            f"checks = Path({str(self.job_dir(JOB) / 'round-1' / 'checks.md')!r})\n"
+            f"head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd={str(wt)!r}, text=True).strip()\n"
+            f"{gate}\n")
+        head, tip = self.git("rev-parse", "HEAD", cwd=wt), self.tip()
+        res = self.assert_aborted(wt, head, tip)
+        self.assertIn("The gate gave no FAIL verdict for the merge", res.stderr)
+        self.assertIn("it was undone", res.stderr)
+        self.assertIn("gate crashed", res.stderr)
+
+    def test_a_gate_that_crashes_with_no_checks_md_undoes_the_merge(self):
+        self.assert_no_fail_verdict_refuses("checks.unlink()\nsys.exit('gate crashed')")
+
+    def test_a_gate_that_crashes_and_leaves_an_older_checks_md_undoes_the_merge(self):
+        self.assert_no_fail_verdict_refuses("sys.exit('gate crashed')")
+
+    def test_a_gate_that_fails_without_saying_fail_undoes_the_merge(self):
+        self.assert_no_fail_verdict_refuses(
+            "checks.write_text(f'GATE: PASS\\nCOMMIT: {head}\\n')\nsys.exit('gate crashed')")
+
+    def test_a_gate_that_dies_after_writing_fail_undoes_the_merge(self):
+        self.assert_no_fail_verdict_refuses(
+            "checks.write_text(f'GATE: FAIL\\nCOMMIT: {head}\\n')\nprint('gate crashed', file=sys.stderr)\nsys.exit(3)")
 
     def assert_refused(self, wt, reason):
         """sync-base refuses with reason and leaves job.json, the worktree and origin as they were."""
@@ -335,7 +414,14 @@ class SyncBaseTest(Env):
         self.assertEqual(state(), before)
 
     def test_failed_push_undoes_the_merge_and_keeps_the_stage(self):
-        wt = self.at_job({"notes.txt": "mine\n"})
+        self.assert_failed_push_undoes_the_merge("approved")
+
+    def test_failed_push_of_a_failing_merge_undoes_it_and_keeps_the_stage(self):
+        self.set_checks(1)
+        self.assert_failed_push_undoes_the_merge("needs-human")
+
+    def assert_failed_push_undoes_the_merge(self, stage):
+        wt = self.at_job({"notes.txt": "mine\n"}, stage)
         (self.job_dir(JOB) / "round-1" / "checks.md").write_text(
             f"GATE: PASS\nCOMMIT: {self.tip().strip()}\n")  # nothing was pushed after the round's gate
         self.push_to_main({"other.txt": "theirs\n"})

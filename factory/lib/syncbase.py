@@ -12,7 +12,7 @@ from lib.conflicts import (BASE_MARKER, CLOSE_MARKER, OPEN_MARKER, Unresolvable,
                            count_marker_lines, fence, resolve_appends, resolve_rows, table_header)
 from lib.reviews import head_moved
 from lib.stages.machine import advance, hand_to_owner, route_next
-from lib.stages.shared import origin_head, sync
+from lib.stages.shared import gate_failed_on, origin_head, sync
 from lib.store import check_conflicts, save
 from lib.tools import BASE, Refused, comment, git, require, run
 
@@ -111,8 +111,9 @@ def sync_with_base(job):
     """Bring the branch up to origin/<base> with a merge commit, gate it, push it.
     Conflicts only in PLAN.md, DEVLOG.md or CHANGELOG.md resolve by script, with a PR comment
     listing the hunks. Returns True when it pushed. Refuses when the PR branch on origin isn't the local HEAD.
-    A gate with no verdict (exit 2) runs once more; a second one, a gate FAIL and a failed push undo the merge.
-    A clash or a gate FAIL goes to hand_to_owner; otherwise the job's stage doesn't change."""
+    A gate with no verdict (exit 2) runs once more. A second one, a crashed gate or a failed push undoes the merge.
+    A gate FAIL undoes an approved job's merge and goes to hand_to_owner, but a needs-human job's merge is kept and
+    pushed, and its stage doesn't change. A clash goes to hand_to_owner in either stage."""
     git(job, "fetch", "origin", BASE, job["branch"])
     head = git(job, "rev-parse", "HEAD").stdout.strip()
     remote = git(job, "rev-parse", f"origin/{job['branch']}").stdout.strip()
@@ -160,8 +161,12 @@ def sync_with_base(job):
         git(job, "reset", "--hard", head)
         raise Refused(f"The gate gave no verdict twice on the merge of origin/{BASE} into {job['branch']}, "
                       f"so it was undone: {gated.stderr.strip()}")
-    if gated.returncode != 0:
+    waiting = job["stage"] == "needs-human"
+    failed = gated.returncode == 1 and gate_failed_on(job, job["round"], git(job, "rev-parse", "HEAD").stdout.strip())
+    if gated.returncode != 0 and not (waiting and failed):
         git(job, "reset", "--hard", head)
+        require(not waiting, f"The gate gave no FAIL verdict for the merge of origin/{BASE} into {job['branch']}, "
+                             f"so it was undone: {gated.stderr.strip()}")
         hand_to_owner(job, f"The gate failed after merging origin/{BASE} into {job['branch']}, so the merge was undone. "
                            f"See round-{job['round']}/checks.md.")
     try:
@@ -208,7 +213,9 @@ def cmd_sync_base(job):
                       "and commit it, then run the rest")
     require(origin_head(job), f"{job['branch']} isn't on origin")
     if sync_with_base(job):
-        print(f"{job['id']}: pushed {git(job, 'rev-parse', '--short', 'HEAD').stdout.strip()} to {job['branch']}")
+        pushed = f"{job['id']}: pushed {git(job, 'rev-parse', '--short', 'HEAD').stdout.strip()} to {job['branch']}"
+        failed = gate_failed_on(job, job["round"], git(job, "rev-parse", "HEAD").stdout.strip())
+        print(f"{pushed} with a failing gate: see round-{job['round']}/checks.md" if failed else pushed)
     else:
         print(f"{job['id']}: up to date with {BASE}")
 
