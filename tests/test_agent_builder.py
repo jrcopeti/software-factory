@@ -84,7 +84,7 @@ class BuilderNoChangeTest(unittest.TestCase):
         self.rules = " ".join(section(self.builder, "## Answer feedback that needs no code change").split())
 
     def test_each_feedback_item_is_answered_with_its_reason(self):
-        self.assertIn("When the owner's feedback started the round and none of it needs a code change", self.rules)
+        self.assertIn("When the owner's feedback started the round, none of it needs a code change", self.rules)
         self.assertIn("Commit nothing, and write a `## No change` section in `build.md` that answers each feedback "
                       "item with the reason", self.rules)
         self.assertIn("Answer an item passed on with `job brief-add` by saying so, also a `[prose]` item that "
@@ -96,6 +96,12 @@ class BuilderNoChangeTest(unittest.TestCase):
     def test_the_section_never_skips_work_the_feedback_asks_for(self):
         self.assertIn("Never use the section to skip work the feedback asks for. When any item needs a code change, "
                       "make it, commit it and leave the section out.", self.rules)
+
+    def test_an_open_finding_is_fixed_unless_the_feedback_settles_it(self):
+        self.assertIn("and no earlier `[build]` finding is still open, unless the feedback settles that finding "
+                      '(for example "leave it as it is"):', self.rules)
+        self.assertIn("When an earlier `[build]` finding is still open and the feedback doesn't settle it, fix the "
+                      "finding, commit it and leave the section out.", self.rules)
 
     def test_a_failed_gate_is_fixed_and_the_section_kept(self):
         self.assertIn("A failed gate is the one reason to commit in such a round: the failure your prompt says the round "

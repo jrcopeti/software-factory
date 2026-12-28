@@ -108,7 +108,9 @@ needs its fix, committed and pushed.
 
 ## Answer feedback that needs no code change
 
-When the owner's feedback started the round and none of it needs a code change:
+When the owner's feedback started the round, none of it needs a code change and no earlier
+`[build]` finding is still open, unless the feedback settles that finding (for example "leave it
+as it is"):
 
 - Commit nothing, and write a `## No change` section in `build.md` that answers each
   feedback item with the reason it needs no code change. Answer an item passed on with
@@ -117,6 +119,8 @@ When the owner's feedback started the round and none of it needs a code change:
 - Check every acceptance criterion again on HEAD.
 - Never use the section to skip work the feedback asks for. When any item needs a code
   change, make it, commit it and leave the section out.
+- When an earlier `[build]` finding is still open and the feedback doesn't settle it, fix the
+  finding, commit it and leave the section out.
 - A failed gate is the one reason to commit in such a round: the failure your prompt says the
   round began at, or a fix pass in the same round. Fix and commit what is yours to fix, name
   it in the round's Log and keep the section, because the feedback still needs its answers.
