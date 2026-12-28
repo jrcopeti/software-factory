@@ -334,6 +334,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- When the gate crashes on the base merge of an `approved` job, the message shows the gate's own error and no longer
+  points to a `checks.md` that is missing or outdated ([#550](https://github.com/jrcopeti/software-factory/pull/550)).
 - The dashboard starts with a `config.json` nested too deep to parse, and uses its defaults
   ([#527](https://github.com/jrcopeti/software-factory/pull/527)).
 - The `add-step` and `plan-epic` skills put the pre-PR dry run's output in the review message, so the owner sees every
