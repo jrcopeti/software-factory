@@ -469,3 +469,14 @@ the result here.
 - **Docs:** the recheck's two other findings are in the same PR: the README's link to the Sync-base section and
   the glossary's loose sentences. The README also asks for a required CI check on the base branch, because a
   `needs-human` job's PR can hold a merge that failed the gate.
+
+## 2026-12-28: IMP-7 a feedback round can end with no code change (#551)
+
+- **Route.** A round started by the owner's feedback leaves build with no commit when its READY `build.md`, written
+  in that round, gives a reason under `## No change`. Fenced text, an empty section and a bare `None.` don't count.
+- **Unchanged.** The ticked criteria, the pushed branch, the gate and the reviewers still apply. A round started by
+  a review still needs a commit, or equivalent claims.
+- **Prompts.** The builder answers each feedback item with its reason. The spec reviewer judges each reason against
+  the feedback, and one that doesn't hold is a `[build]` finding.
+- **Tests.** The route tests drive `job next` and `job advance` for each case, and two test classes pin the prompt
+  rules. The tests for the changed files pass.
