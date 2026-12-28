@@ -155,6 +155,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- `job sync-base` keeps and pushes a `needs-human` job's merge that fails the gate, so `job feedback` can be sent
+  and the next round's agents are told to fix the failure. An `approved` job's merge is still undone
+  ([#544](https://github.com/jrcopeti/software-factory/pull/544)).
 - The base reaches a job's branch only through `job sync-base`, and a failed gate or push undoes its merge.
   `/factory` runs it before `job feedback`, which refuses a PR branch behind the base, and the build check
   refuses a round where the builder merged, rebased onto or cherry-picked the base
