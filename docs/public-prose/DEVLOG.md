@@ -297,3 +297,35 @@ and one job.
   changes.
 - **A second review found one more gap, fixed in the row:** the failed-run test must get past
   `main()`'s argument and missing-job exits, or it never reaches the stubbed `capture`.
+
+## 2026-12-28: PBP-8 to PBP-11 added, the docs after the owner's read
+
+- **Why:** the owner read the README and the two guides and marked what was wrong: too much about
+  this repo's own merges, a What it is too thin to teach anything, a Follow one issue that confused,
+  callouts for one card on the board picture, and a Sync-base section in one block.
+- **Grill, two rounds.** The steps join this plan and are not a new epic.
+- **Decided:** this repo is named once, in the README's opening, and only Follow one issue names a
+  real job. That job is 159, whose folder is committed, and no longer 170.
+- **Decided:** What it costs goes. The owner's reason: the figures depend on the models picked.
+- **Decided:** first lines keep their capitals (`APPROVE`, `ESCALATE`, `GATE: FAIL`), in the docs and
+  in the diagram, because that is what the agents and the gate write. The owner first asked for
+  lower case and changed that on hearing why.
+- **Decided:** the board picture numbers only board elements. A new `card-callouts.png` numbers one
+  card, the brain line and the links included, and the dashboard guide shows it. The README keeps
+  the plain card.
+- **Decided:** the agents guide gets one picture per board column, and its commands are grouped by
+  what they do, because the orchestrator runs most of the commands listed under the owner.
+- **Decided:** the README's `job archive` row gives the full `factory/bin/job archive`, since `job`
+  alone is not on PATH.
+- **Decided:** the diagram's stops move to the top as plain text under "Might stop at". sync-base
+  and the resolver leave that row. The owner draws it with `/diagram-viz`, outside the factory.
+- **Calls made by the planner:** the dashboard guide's pictures ride with PBP-9 and get no step of
+  their own; the Owner and Done column pictures go at Merge in the agents guide.
+- **Glossary:** Demo jobs now says the docs' screenshots, not the README's. No ADR: nothing here is
+  hard to reverse.
+- **The plan PR's review found two gaps, fixed in the rows.** Job 159 was approved and merged by the
+  factory, two days before `README.md` became an escalate path, so PBP-10's story now says that and
+  what would happen today. The close-up card is a copy over the board, so PBP-9's card selectors
+  start at the copy, and the meta line and the brain line are told apart.
+- **A third finding needed no change:** the owner's bracketed notes stay unstaged in the working
+  tree and are not part of the plan PR.
