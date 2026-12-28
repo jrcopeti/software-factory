@@ -483,3 +483,6 @@ the result here.
 - **Round 1 reviews.** A fix pass keeps the section, and the spec reviewer still judges it after the fix's commit.
   A `[prose]` item counts as answered when the builder says it was passed on. When a review only wants a missing
   answer, the builder blocks and the owner's feedback starts the round, since a review round needs a commit.
+- **Round 2 reviews.** A failure of the gate that the round began at is fixed and committed with the section kept, as
+  in a fix pass. The spec reviewer skips a section from an earlier round, which stays in `build.md` when feedback
+  goes straight to the prose-writer.
