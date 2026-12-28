@@ -39,6 +39,10 @@ and each stage leaves one file in the job folder that the next stage reads.
   refuses uncommitted or unpushed work. The one exception: when its push is rejected because origin
   has commits the worktree lacks, it doesn't take them in. It leaves its commits unpushed and writes
   `STATUS: BLOCKED`.
+- **No-change round:** a round started by the owner's feedback may end with no commit when the feedback
+  needs no code change. The builder then answers each feedback item with its reason under
+  `## No change` in `build.md`. It still checks the acceptance criteria, and the gate and the
+  reviewers still run. A round started by a review can't use the section.
 
 ## Prose
 
@@ -69,7 +73,9 @@ prose-writer.
 
 - **Code**, `.claude/agents/reviewer-code.md`: always runs. It checks the branch against the repo's
   documented standards.
-- **Spec**, `.claude/agents/reviewer-spec.md`: always runs. It checks the branch against the spec.
+- **Spec**, `.claude/agents/reviewer-spec.md`: always runs. It checks the branch against the spec. In a
+  round started by the owner's feedback where the builder made no commit, it also judges each
+  `## No change` reason against the feedback. A reason that doesn't hold goes back to the builder.
 - **Adversarial**, `.claude/agents/reviewer-adversarial.md`: always runs. It starts with a clean
   context and tries to break the branch, proving each finding with a failing test where it can.
 - **Mutant**, `.claude/agents/reviewer-mutant.md`: runs when `routing` lists it for the job's risk,
