@@ -141,7 +141,7 @@ None of them blocks the job. See [PR extras](docs/agents.md#pr-extras).
 a safe PR. See [Merge](docs/agents.md#merge).
 
 **Sync-base.** A script. When the base branch moves, it merges the base into the job's branch and
-gates it again. It also runs before your feedback is sent, so the builder starts from a branch that
+gates it again. If the gate fails on the merge, an `approved` job gets its branch back as it was and goes to `needs-human`. A `needs-human` job keeps the merge, so the next round can fix it. It also runs before your feedback is sent, so the builder starts from a branch that
 has the latest base. The builder never merges the base itself. See [Sync-base](docs/agents.md#sync-base).
 
 ## Follow one issue
@@ -259,7 +259,7 @@ The reasons are in the [ADRs](docs/adr/) and the [threat model](docs/threat-mode
   `factory/bin/job feedback <id> < feedback.txt` refuses a branch that is behind the base: run
   `factory/bin/job sync-base <id>` first. After you resolve a conflict on GitHub, both refuse until
   you run the printed command in the job's worktree: a fast-forward when it is just behind, a merge
-  and a push when it has unpushed commits. See [Commands](docs/agents.md#commands).
+  and a push when it has unpushed commits. `sync-base` can push a merge whose gate failed. Send the feedback anyway, because the next round fixes it, and don't merge the PR before that. See [Commands](docs/agents.md#commands).
 - **A job stays in one stage.** Run `factory/bin/job next <id>` to see what runs next. Then run
   `/factory run <n>` to resume it.
 - **Preflight prints FAIL.** Run `factory/bin/preflight` and fix the line it prints.
