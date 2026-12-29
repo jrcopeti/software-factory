@@ -88,6 +88,12 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Added
 
+- A job with a brain pin gets `digest.md` in its folder: the rules that apply in full, as they were at the pinned commit,
+  and each note's passages under the roles they are for. It is written when the job moves from spec to build and again
+  at the start of each later round. The move from spec is refused, with a message for the owner, when the brain can't be
+  read at that commit or a rule is in neither the commit nor the live brain. A later round only warns and keeps the
+  file. `factory/lib/digest.py` is a new core file that `software-factory update` installs
+  ([#583](https://github.com/jrcopeti/software-factory/pull/583)).
 - `factory/bin/dashboard --port <n>` binds exactly that port, a whole number from 1024 to 65535, or prints
   `dashboard: port <n> is taken` and exits 1. Without `--port` nothing changes
   ([#572](https://github.com/jrcopeti/software-factory/pull/572)).

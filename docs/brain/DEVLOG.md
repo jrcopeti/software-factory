@@ -316,3 +316,23 @@ The recheck after round 4 found that the check made an old step of the spec-writ
 for the fix here. The prompt said to add a note before reading it. The check wants a passage for every added note and no
 command removes one, so a note that turned out to hold nothing for the job forced a filler passage. The prompt now says
 to read a candidate first and to add only a note that gets a passage. The check and `job brain-add` are unchanged.
+
+## 2026-12-29: step 10, a script writes each job's digest, built (#583)
+
+`factory/lib/digest.py` writes `digest.md` in the job folder, called from `next_round`, the one function that starts
+every round. In round 1, the move from spec to build, a brain it can't read is a refusal for the owner. In a later round
+it is one warning, and the file stays as it was. The text is built in memory and replaces the file in one step.
+`check_brain_context` now returns the rules and passages it checked, so the digest has no parser of its own.
+
+Choices beyond the row:
+
+- The commit must be a full commit id that git can read, even when no rule applies.
+- A path outside the brain or through a symlink is refused, whatever the commit holds. A path that the commit holds only
+  as a symlink is read from the live brain, since git would give the link's target and not a rule.
+- Headings inside a code fence are pushed down too, and so is one after a lone carriage return.
+- The refusal names two repairs: make the commit and the named file readable again, or delete the `brain` key.
+- The demo job guard reports a `digest.md` at any depth.
+
+The tests of the spec check used a pin with no brain behind it. They now have a small fake brain, because the move to
+build reads it. One of them changed what it expects: a pin whose commit is no string is now refused. The tests of the
+changed files and their neighbours pass.

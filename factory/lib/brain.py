@@ -269,7 +269,8 @@ def context_parts(text):
 
 
 def check_rule_lists(parts, rules):
-    """Each rules file is one entry with a reason across the two lists, and nothing else is."""
+    """Each rules file is one entry with a reason across the two lists, and nothing else is. Returns the paths of
+    the rules that apply, in the spec's order."""
     listed = {}  # path: [line number, whether it has a reason]
     for h in RULE_HEADINGS:
         for i, (n, line) in enumerate(parts[h]):
@@ -289,11 +290,13 @@ def check_rule_lists(parts, rules):
     for path in rules:
         require(path in listed, f"the rules file `{path}` is listed under neither `{RULE_HEADINGS[0]}` nor "
                                 f"`{RULE_HEADINGS[1]}` in the spec's Brain context")
+    return [entry.group(1) for _, line in parts[RULE_HEADINGS[0]] if (entry := RULE_ENTRY.match(line))]
 
 
 def check_notes(lines, added):
-    """Each added note has one heading with blocks under it, each a line of known roles and a quoted passage."""
-    notes = {}  # path: its blocks, each [line number of the Roles line, whether the passage has text]
+    """Each added note has one heading with blocks under it, each a line of known roles and a quoted passage.
+    Returns each note's blocks by its path, in the spec's order."""
+    notes = {}  # path: its blocks, each (line number of the Roles line, its roles, the passage's lines)
     for n, line in lines:
         if line.startswith("#### "):
             path = line[5:].strip().strip("`")
@@ -304,32 +307,35 @@ def check_notes(lines, added):
         elif not notes:
             raise Refused(stray(n))
         elif line.startswith("Roles:"):
-            for role in (r.strip() for r in line[len("Roles:"):].split(",")):
+            roles = [r.strip() for r in line[len("Roles:"):].split(",")]
+            for role in roles:
                 require(role, f"the Roles line of the note `{path}` (line {n}) has an empty role: "
                               f"use {', '.join(ROLES)}")
                 require(role in ROLES, f"the note `{path}` has an unknown role, {shown(role, n, ROLE_FORM)}: "
                                        f"use {', '.join(ROLES)}")
-            blocks.append([n, False])
+            blocks.append((n, roles, []))
         else:
             require(line.startswith(">"), stray(n))
             require(blocks, f"the note `{path}` has a passage with no Roles line above it (line {n})")
-            blocks[-1][1] = blocks[-1][1] or bool(line[1:].strip())
+            blocks[-1][2].append(line)
     for path in added:
         require(path in notes, f"the added note `{path}` has no `#### {path}` heading under `### Notes`")
         require(notes[path], f"the note `{path}` has no Roles line and passage under its heading")
-        for n, has_text in notes[path]:
-            require(has_text, f"the note `{path}` has an empty passage under its Roles line (line {n})")
+        for n, _, passage in notes[path]:
+            require(any(line[1:].strip() for line in passage),
+                    f"the note `{path}` has an empty passage under its Roles line (line {n})")
+    return notes
 
 
 def check_brain_context(job):
     """The spec's Brain context has the shape spec-writer.md gives and matches the job's pin, and a job with no pin
-    has none. A message names a line by its number, never by its text, because the message becomes a prompt."""
+    has none. A message names a line by its number, never by its text, because the message becomes a prompt.
+    Returns the rules that apply and each note's blocks, or None for a job with no pin."""
     text = (job_dir(job["id"]) / "spec.md").read_text()
     if "brain" not in job:
         require(not re.search(r"^## Brain context", unfenced(text), re.M),
                 "spec.md has a `## Brain context` section, but job.json has no brain pin: remove the section")
-        return
+        return None
     rules, added = pinned_paths(job["brain"])
     parts = context_parts(text)
-    check_rule_lists(parts, rules)
-    check_notes(parts["### Notes"], added)
+    return check_rule_lists(parts, rules), check_notes(parts["### Notes"], added)

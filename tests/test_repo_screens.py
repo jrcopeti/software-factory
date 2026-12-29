@@ -45,6 +45,8 @@ def job_problems(folder, capture):
         rel = path.relative_to(folder).as_posix()
         if path.is_dir() and path.name == "pr-tour":
             problems.append(f"{name}: has a pr-tour/ folder")
+        elif path.name == "digest.md":
+            problems.append(f"{name}: {rel} is the brain's private text")
         elif path.is_file() and rel not in ("job.json", "events.jsonl") and path.suffix != ".md":
             problems.append(f"{name}: {rel} is not job.json, events.jsonl or a .md file")
         text = path.read_text(errors="replace") if path.is_file() else ""
@@ -127,6 +129,14 @@ class DemoJobsTest(unittest.TestCase):
     def test_a_file_that_is_not_a_report(self):
         (self.jobs / JOB / "checks.log").write_text("ok\n")
         self.assertEqual(self.check(), [f"{JOB}: checks.log is not job.json, events.jsonl or a .md file"])
+
+    def test_a_digest_at_any_depth(self):
+        for rel in ("digest.md", "round-1/digest.md"):
+            with self.subTest(rel=rel):
+                path = self.jobs / JOB / rel
+                path.write_text("DIGEST: brain 0000000\n")
+                self.assertEqual(self.check(), [f"{JOB}: {rel} is the brain's private text"])
+                path.unlink()
 
     def test_a_pr_tour_folder(self):
         (self.jobs / JOB / "pr-tour").mkdir()
@@ -396,6 +406,17 @@ class CopyJobTest(unittest.TestCase):
         self.capture.copy_job(self.source, self.dest, ("approved", 3), every_report=True)
         self.assertTrue((self.dest / "pr-body.md").exists())
         self.assertEqual(self.copied()["stage"], "approved")
+
+    def test_no_copy_holds_the_digest(self):
+        cut = self.capture.ts("2026-12-22T22:14:21.375244Z").timestamp()
+        for rel in ("digest.md", "round-1/digest.md"):
+            (self.source / rel).write_text("DIGEST: brain 0000000\n")
+            os.utime(self.source / rel, (cut - 60, cut - 60))
+        for at, every_report in ((None, False), (("approved", 3), False), (("approved", 3), True)):
+            with self.subTest(at=at, every_report=every_report):
+                self.capture.copy_job(self.source, self.dest, at, every_report=every_report)
+                self.assertTrue((self.dest / "job.json").exists())
+                self.assertEqual(list(self.dest.rglob("digest.md")), [])
 
     def test_a_cut_before_the_gate_and_the_reviews_clears_them(self):
         cut = self.capture.ts("2026-12-22T21:57:32.992215Z").timestamp()

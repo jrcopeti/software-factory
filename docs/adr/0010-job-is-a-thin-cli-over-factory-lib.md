@@ -19,7 +19,7 @@ So the code moves into a package, `factory/lib/`, and three rules hold it in sha
   server code (the HTTP handler, the port choice and the PR state cache) from `lib.dashboard_server`.
 - **Imports point one way.** The modules are in one ordered list, and a module imports only from
   modules earlier in it: `config`, `checkskey`, `leakcheck`, `reports`, `board`, `dashboard_server` and `conflicts`, then
-  `tools`, then `paths` and `store`, then `issue`, `cost`, `brain` and `reviews`, then `owners`, `stages`,
+  `tools`, then `paths` and `store`, then `issue`, `cost`, `brain`, `digest` and `reviews`, then `owners`, `stages`,
   `syncbase` and `commands`. `tests/test_repo_lib_layers.py` holds the list and fails on an import that
   points the other way, and on a module over 400 lines. `reviewers` and `round_reviewers` live in
   `reports`, so `board` can pick a round's reviewers without importing `reviews`. `reviews` imports them

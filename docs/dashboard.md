@@ -111,7 +111,8 @@ slides over the board. Escape or the close button closes it.
   on a 24-hour clock, whatever the browser's language, such as `24/12/2026 09:05:07`.
 - The cost follows the currency toggle (see Themes and font).
 - The file list is grouped: the job's files, then each round's. Click a file to read it rendered as
-  Markdown.
+  Markdown. For a job with a brain pin, the job's own files include `digest.md`, the owner's rules and note passages
+  for that job. The `brain @ <short commit>` line on the card is unchanged.
 - An open drawer asks the server for the job's file list (`job/<id>.json`) on each poll.
 - Each file's tone marker follows its first line: a dot for good, a square for a warning, a diamond
   for a stop, a hollow ring for none.

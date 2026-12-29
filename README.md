@@ -240,7 +240,11 @@ See [docs/dashboard.md](docs/dashboard.md).
 The brain is optional: private notes in a git repo outside this one, off until `brain.path` is set.
 When it is on, your rules go to every job and the spec-writer picks the notes that bear on each
 job. Each job records the brain commit and the files it used. A leak check keeps brain text out of
-the public repo. See [Configuration](templates/README.md#configuration), [INSTALL.md](INSTALL.md)
+the public repo.
+
+When a spec is accepted, a script writes the rules that apply, in full, and the picked passages
+into one file in the job folder, `digest.md`. The folder is gitignored, so the file stays on the
+local machine. See [Configuration](templates/README.md#configuration), [INSTALL.md](INSTALL.md)
 and the [threat model](docs/threat-model.md).
 
 ## Guardrails

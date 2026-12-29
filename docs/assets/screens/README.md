@@ -51,10 +51,11 @@ Every copy, the temp ones and the committed 159, goes through these steps:
 2. Each `spec.md` loses its `## Brain context` section.
 3. Each `checks` line of `events.jsonl` loses its `key` field. gitleaks flags it, and nothing reads it.
 4. Every home path becomes `~`.
+5. `digest.md` is never copied, because it holds the full text of the owner's private rules.
 
-`tests/test_repo_screens.py` checks the committed 159 for these steps, and that it names no brain
-file and holds only `job.json`, `events.jsonl` and `.md` reports. It also runs the copy, scrub and
-cut on a temp folder.
+`tests/test_repo_screens.py` checks the committed 159 for these steps, that it names no brain
+file, that it holds only `job.json`, `events.jsonl` and `.md` reports, and that a demo job never
+holds a `digest.md`. It also runs the copy, scrub and cut on a temp folder.
 
 ## Drawing the pictures again
 
