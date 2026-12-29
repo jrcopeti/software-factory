@@ -39,7 +39,19 @@ When one word is left out, the count is written `[+1 word]`. A `limit` below 1 r
 
 ## Running the tests
 
-Run them from the repo root:
+Run all of them from the repo root:
+
+```
+python3 smoke/run_tests.py
+```
+
+This runs every `test_*.py` file in `smoke/` and its subfolders. Each file runs in its own process, and several files run at the same time. To run another folder, pass it as an argument: `python3 smoke/run_tests.py <folder>`.
+
+The command prints a `PASS` or `FAIL` line for each file, then a total such as `7 of 7 test files passed`. It leaves out the output of the tests themselves. Under each `FAIL` line it prints the command that runs that file alone, and that command shows the details of the failure.
+
+The exit status is 0 when every file passed. It is 1 when a file failed, when a folder couldn't be opened, or when no test file was found. A folder that can't be opened is named in the output, and the other files still run.
+
+To run one file on its own, from the repo root:
 
 ```
 python3 -m unittest smoke/test_reports.py
