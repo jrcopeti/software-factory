@@ -43,6 +43,9 @@ class PrTourBlockTest(unittest.TestCase):
         order = [block.index(w) for w in ("diff", "notes.json", "annotate.mjs", "render", "non-empty")]
         self.assertEqual(order, sorted(order))
 
+    def test_reads_no_brain_file_and_no_digest(self):
+        self.assertIn("Read no brain file and no digest.md.", self.block)
+
     def test_block_reply(self):
         block = self.block
         self.assertIn("path of the HTML page as the first line", block)
