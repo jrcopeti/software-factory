@@ -32,9 +32,12 @@ and each stage leaves one file in the job folder that the next stage reads.
 - **After it:** `job owners` sorts the files of `## Files` into prose and build owners. `job next` and `job advance`
   refuse a spec whose Brain context breaks this shape: a missing or repeated heading, a rules file listed twice or not
   at all, a note without its heading, an unknown role, an empty passage, a line that fits no part of the shape, a code
-  fence inside the section or a second section. They name such a line by its number and never repeat its text. They
-  also refuse a spec that has the section when the job has no brain pin. The spec-writer then rewrites it. No script
-  or other agent uses the roles yet.
+  fence inside the section or a second section. Only a `## Requirements` heading may follow the Brain context: any
+  other `##` heading that ends the section is refused, and so is a spec with more than one `## Requirements` heading.
+  They name such a line by its number and never repeat its text. They also refuse a spec that has the section when the
+  job has no brain pin. The spec-writer then rewrites it. When `job.json` has a malformed brain pin, or the config has
+  lost `brain.rules` or `brain.index`, `job next` fails with a message for the owner and does not send the job to the
+  spec-writer. No script or other agent uses the roles yet.
 
 ## Build
 
