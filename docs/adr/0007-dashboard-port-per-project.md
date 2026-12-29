@@ -12,6 +12,11 @@ amended_by: DSB step 6, issue #429, 2026-12-21. `GET /pr-state/<n>` is gone; a b
 the server puts each open PR's status on `board.json` (see
 [ADR 14](0014-the-dashboard-server-builds-the-board.md)).
 
+amended_by: IMP step 9, issue #542, 2026-12-29. `factory/bin/dashboard --port <n>` binds one named port
+on `127.0.0.1` and never moves to another. When that port is taken the launcher exits 1. An agent is
+given a port, and a server on a port nobody was told about can't be found again. Without `--port`, the
+port per project below stands.
+
 The dashboard is a static page served from `factory/`. `python3 -m http.server` always starts on port
 8000, so a second project's dashboard cannot start while another one runs.
 

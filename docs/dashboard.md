@@ -11,9 +11,13 @@ Run this and open the URL it prints:
 factory/bin/dashboard
 ```
 
-- The port comes from a hash of the project's main worktree path. It stays the same for a project
-  (a job worktree gets the same one), a taken port moves to the next free one, and several
-  dashboards can run at once.
+- Without `--port`, the port comes from a hash of the project's main worktree path. It stays the
+  same for a project (a job worktree gets the same one), a taken port moves to the next free one,
+  and several dashboards can run at once.
+- `factory/bin/dashboard --port <n>` listens on exactly that port, a whole number from 1024 to
+  65535. It never moves to another port: when the port is taken, the command prints
+  `dashboard: port <n> is taken` and exits 1. Put `--port` before the project path when you give
+  both.
 - The server listens on 127.0.0.1 only, so the page is reachable from your own machine and nowhere
   else.
 - The installed version from `factory/installed.json` shows beside the logo. Nothing shows when
