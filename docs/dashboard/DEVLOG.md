@@ -920,3 +920,22 @@ The board, the cards, the chips, the drawer and the archive take the look of `DE
 - **Review, round 2:** the adversarial review showed that when the open file was deleted and the next
   file couldn't be drawn, the deleted file's text stayed under the next file's name. The drawer now
   drops the text when the open file changes, so the note stands alone.
+
+## 2026-12-29: step 15a planned
+
+The recheck of step 15's job left three follow-ups, and the owner asked for them as one step. The main one is older than
+that job: the server answers a `GET` for any `Host`. A web page that points its own domain name at 127.0.0.1 (DNS
+rebinding) counts as the dashboard's own origin, so it can read the board and every job file. The sandbox header doesn't
+stop a `fetch`, and the `Origin` check covers only `POST`.
+
+Decisions of the round:
+
+- **One PR, not two.** The `Host` check could have gone first on its own. The three stay together, as step 15's fixes did.
+- **Exactly one `Host`,** `127.0.0.1:<port>` or `localhost:<port>`, on every method. A missing or repeated one is refused.
+- **No argument that starts with `-` is a project path.** `--help` used to start a server that never ended.
+- **The note over a kept document says the text may be out of date** and stays visible while scrolled. Since step 15 the
+  old text stays on screen after a failed refresh, and a reader who has scrolled down doesn't see the small grey note.
+- **Order:** after step 15's PR (#587), whose code it changes.
+- **The plan PR's review found two gaps, fixed in the row.** The server would have answered at `localhost` and still
+  refused to archive from there, because the `Origin` check knew only 127.0.0.1: the `Origin` must now match the
+  request's `Host`. The sticky note had no background, so the document's text would have shown through it.
