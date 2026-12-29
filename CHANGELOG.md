@@ -165,6 +165,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The spec-writer searches the repo with `git grep` for text the change makes false, and lists each such file in the
+  spec, so docs, comments and prompts stop describing the old behaviour
+  ([#581](https://github.com/jrcopeti/software-factory/pull/581)).
 - `job merge` moves an approved job to `needs-human` instead of merging when the round's gate never checked its newest
   commit, or when its round is marked `unreviewed`. The owner's feedback then starts a round in which every reviewer
   runs ([#571](https://github.com/jrcopeti/software-factory/pull/571)).
