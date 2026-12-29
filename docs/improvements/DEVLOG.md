@@ -523,3 +523,11 @@ the result here.
   reasons whenever the section and the round's Log entry are there. `job next` and `job advance` now refuse a
   feedback round with no commit and no Log entry. The owner accepts that a commit for a failed gate drops the reasons
   and that an equivalent mutant may cost an extra round.
+
+## 2026-12-29: IMP-14 removed
+
+- **Why.** IMP-14 would refuse a build whose plan row isn't marked done with the job's own pull request. The
+  close-out plan stops jobs from editing that row: `job close-out` marks it after the merge.
+- **What replaces it.** CLO-2 of `docs/close-out/PLAN.md` checks the job's `bookkeeping.md` in
+  `check_build_ready`, where IMP-14's check would have been.
+- **The issue.** `sync-issues.py` closes #556 when it runs on this plan after the merge.
