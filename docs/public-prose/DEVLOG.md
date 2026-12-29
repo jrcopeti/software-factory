@@ -329,3 +329,20 @@ and one job.
   start at the copy, and the meta line and the brain line are told apart.
 - **A third finding needed no change:** the owner's bracketed notes stay unstaged in the working
   tree and are not part of the plan PR.
+
+## 2026-12-29: PBP-7 done, tests for the README legends and a failed capture (#540, PR #568)
+
+- **Built:** three tests in `tests/test_repo_screens.py`. None needs `agent-browser` or `exiftool`.
+- **Legends:** each picture in `CALLOUTS` has as many numbered lines under it in `README.md` as it
+  has callouts. The counts matched already, 8 for `dashboard-callouts` and 5 for `drawer`.
+- **Failed run:** `main()` runs on stand-in pictures with a `capture` that writes the first shot and
+  raises. Every stand-in keeps its bytes, and the exception is the stub's own.
+- **Some jobs:** `--jobs` on a folder with only job 159 names the other eleven jobs and not 159.
+- **Planted bugs, each undone:** deleting the last line of the drawer's legend failed the legends test (4
+  against 5), and so did a sixth `drawer` callout (5 against 6). Moving the copy loop into the
+  `finally` block failed the failed-run test on its byte comparison, with `dashboard.png` overwritten.
+- **Round 1's mutant review** found four gaps in what covers `main()`, so three more tests joined: a
+  whole run replaces every picture with its stripped shot, a `--jobs` folder that lacks one job is
+  refused, and so is a run without `agent-browser` or `exiftool` on PATH.
+- **Checks:** `tests.test_repo_screens` passes, also with neither tool on PATH. The gate and the
+  reviews run after this entry.

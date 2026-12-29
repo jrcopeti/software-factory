@@ -3,6 +3,7 @@ import re
 import unittest
 
 from tests.harness import SOURCE
+from tests.prompt_text import flat
 
 AGENT = ".claude/agents/conflict-resolver.md"
 SKILL = ".claude/skills/factory/SKILL.md"
@@ -20,11 +21,6 @@ def between(text, start, end):
     for anchor in (start, end):
         assert anchor in text, f"the skill has no {anchor!r}"
     return text[text.index(start) : text.index(end, text.index(start))]
-
-
-def flat(text):
-    """The text with every run of whitespace as one space, so a rewrap changes nothing."""
-    return " ".join(text.split())
 
 
 class ConflictResolverAgentTest(unittest.TestCase):
