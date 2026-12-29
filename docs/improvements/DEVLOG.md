@@ -533,3 +533,16 @@ the result here.
 - **Tests.** The 94 tests in the four files pass, and `tests/same_tests.py` finds none removed or changed. The mutant
   review found that `flat()` could leave a space at the end with no test failing, so the owner allowed one new test for
   it, in `tests/test_repo_prompt_text.py`.
+
+## 2026-12-29: IMP-9 the dashboard takes the port an agent was given (#572)
+
+- **Option.** `factory/bin/dashboard --port <n>` binds that port through `bind_exact`, beside `bind` in
+  `factory/lib/dashboard_server.py`, or exits 1 with `dashboard: port <n> is taken`. A bad value or another form,
+  such as `--port=6611`, exits 1 with the usage line. Without `--port` the URL is the same as before.
+- **Order.** The PR status refresh now starts after the port is bound, so a refused launch never calls `gh`.
+- **Recipe.** The fixture recipe runs the server in the background with its output in `dashboard.log` and its PID in
+  `dashboard.pid`. The stop command reads that file.
+- **Decided on the way.** The restart for a taken port removes the old `dashboard.log` first. Otherwise its wait could
+  end on the failed launch's line before the new server has written anything.
+- **Checks.** The full test suite passes. The recipe, the stop command and the restart were run as written, with
+  port 6611 free and with it taken.

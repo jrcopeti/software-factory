@@ -232,3 +232,14 @@ def bind(start, directory, prs):
             if err.errno not in (errno.EADDRINUSE, errno.EACCES):
                 raise
     die(f"no free port in {LOW}-{HIGH}")
+
+
+def bind_exact(port, directory, prs):
+    """Bind `port` and no other; exits 1 when it is taken. No probe first."""
+    Handler.prs = prs
+    try:
+        return ThreadingHTTPServer((HOST, port), partial(Handler, directory=str(directory)))
+    except OSError as err:
+        if err.errno not in (errno.EADDRINUSE, errno.EACCES):
+            raise
+    die(f"port {port} is taken")
