@@ -1,5 +1,6 @@
 """Tests of the spec stage of `job next` and `job advance`."""
 
+import json
 import re
 import sys
 import unittest
@@ -155,6 +156,22 @@ class BrainContextCheckTest(NextEnv):
         """The job back in spec, with these fields of its pin changed."""
         self.write_job(**{**self.job_state(), "stage": "spec", "round": 0, "brain": {**self.PIN, **fields}})
 
+    def pin_from_brain(self, index, rules):
+        """The job pinned by the real pin_brain, on a brain with two rules files and this index."""
+        brain = self.tmp / "mybrain"
+        for name in ("rules/a.md", "rules/b.md", index):
+            (brain / name).parent.mkdir(parents=True, exist_ok=True)
+            (brain / name).write_text("x\n")
+        self.run_cmd(["git", "init", "-q", brain], cwd=self.tmp)
+        self.git("add", ".", cwd=brain)
+        self.git("commit", "-q", "--allow-empty", "-m", "files", cwd=brain)
+        self.set_config(brain={"path": "~/mybrain", "rules": rules, "index": index})
+        code = ("import json, sys; sys.path.insert(0, 'factory'); from lib.brain import pin_brain; "
+                "print(json.dumps(pin_brain()))")
+        pin = json.loads(self.run_cmd([sys.executable, "-c", code], cwd=self.repo).stdout)
+        self.pin(**{**pin, "added": self.PIN["added"]})
+        return pin["files"]
+
     def write_spec(self, section):
         self.write("spec.md", f"# Spec\n\n{section}\n## Requirements\n1. It works.\n\n## Files\napp.py\n"
                               "\n## Docs brief\nnone\n\n## Acceptance criteria\n"
@@ -244,6 +261,25 @@ class BrainContextCheckTest(NextEnv):
         self.refused("`list.md`", "neither")
         self.context(others=OTHER + "- `list.md`: it only lists files.\n")
         self.passes()
+        # A glob that Python refuses doesn't hide the ones after it.
+        self.set_config(brain={"path": None, "rules": ["/abs/*.md", "*.md"], "index": "list.md"})
+        self.pin()
+        self.context()
+        self.refused("`list.md`", "neither")
+        self.context(others=OTHER + "- `list.md`: it only lists files.\n")
+        self.passes()
+
+    def test_index_not_in_the_pins_form_is_still_the_index(self):
+        for index, pinned in (("./list.md", "list.md"), ("docs//list.md", "docs/list.md")):
+            with self.subTest(index=index):
+                self.assertEqual(self.pin_from_brain(index, ["rules/*.md"]), ["rules/a.md", "rules/b.md", pinned])
+                self.context()
+                self.passes()
+
+    def test_index_not_in_the_pins_form_that_a_glob_matches_is_a_rules_file(self):
+        self.assertIn("list.md", self.pin_from_brain("./list.md", ["rules/*.md", "*.md"]))
+        self.context()
+        self.refused("`list.md`", "neither")
 
     def test_index_a_recursive_rules_glob_matches_is_a_rules_file(self):
         for index, glob in (("list.md", "**/*.md"), ("docs/deep/list.md", "docs/**/*.md")):

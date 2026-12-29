@@ -208,7 +208,8 @@ def pinned_paths(pin):
     if not (isinstance(rules, list) and all(isinstance(r, str) for r in rules) and isinstance(index, str)):
         raise ToolFailed("the job has a brain pin, but in config.json brain.rules isn't a list of globs or brain.index "
                          "isn't a string: the owner must put them back")
-    return [f for f in pin["files"] if f != index or rules_match(index, rules)], pin["added"]
+    # The pin holds normalised paths, so an index written as ./list.md is compared in that form.
+    return [f for f in pin["files"] if f != Path(index).as_posix() or rules_match(index, rules)], pin["added"]
 
 
 def shown(name, n, form):
