@@ -149,7 +149,11 @@ class BrainContextCheckTest(NextEnv):
 
     def setUp(self):
         super().setUp()
-        self.set_config(brain={"path": None, "rules": ["rules/*.md"], "index": "list.md"})
+        self.brain = self.tmp / "mybrain"  # HOME is self.tmp, so this is ~/mybrain
+        self.run_cmd(["git", "init", "-q", self.brain], cwd=self.tmp)
+        self.commit(self.brain, {name: "x\n" for name in self.PIN["files"]})
+        self.PIN = {**self.PIN, "commit": self.git("rev-parse", "HEAD", cwd=self.brain)}
+        self.set_config(brain={"path": "~/mybrain", "rules": ["rules/*.md"], "index": "list.md"})
         self.at("spec", round=0, brain=self.PIN)
 
     def pin(self, **fields):
@@ -158,13 +162,9 @@ class BrainContextCheckTest(NextEnv):
 
     def pin_from_brain(self, index, rules):
         """The job pinned by the real pin_brain, on a brain with two rules files and this index."""
-        brain = self.tmp / "mybrain"
-        for name in ("rules/a.md", "rules/b.md", index):
-            (brain / name).parent.mkdir(parents=True, exist_ok=True)
-            (brain / name).write_text("x\n")
-        self.run_cmd(["git", "init", "-q", brain], cwd=self.tmp)
-        self.git("add", ".", cwd=brain)
-        self.git("commit", "-q", "--allow-empty", "-m", "files", cwd=brain)
+        path = self.brain / index
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x\n")
         self.set_config(brain={"path": "~/mybrain", "rules": rules, "index": index})
         code = ("import json, sys; sys.path.insert(0, 'factory'); from lib.brain import pin_brain; "
                 "print(json.dumps(pin_brain()))")
@@ -256,13 +256,13 @@ class BrainContextCheckTest(NextEnv):
         self.passes()
 
     def test_index_a_rules_glob_matches_is_a_rules_file(self):
-        self.set_config(brain={"path": None, "rules": ["rules/*.md", "*.md"], "index": "list.md"})
+        self.set_config(brain={"path": "~/mybrain", "rules": ["rules/*.md", "*.md"], "index": "list.md"})
         self.context()
         self.refused("`list.md`", "neither")
         self.context(others=OTHER + "- `list.md`: it only lists files.\n")
         self.passes()
         # A glob that Python refuses doesn't hide the ones after it.
-        self.set_config(brain={"path": None, "rules": ["/abs/*.md", "*.md"], "index": "list.md"})
+        self.set_config(brain={"path": "~/mybrain", "rules": ["/abs/*.md", "*.md"], "index": "list.md"})
         self.pin()
         self.context()
         self.refused("`list.md`", "neither")
@@ -284,7 +284,7 @@ class BrainContextCheckTest(NextEnv):
     def test_index_a_recursive_rules_glob_matches_is_a_rules_file(self):
         for index, glob in (("list.md", "**/*.md"), ("docs/deep/list.md", "docs/**/*.md")):
             with self.subTest(index=index, glob=glob):
-                self.set_config(brain={"path": None, "rules": [glob], "index": index})
+                self.set_config(brain={"path": "~/mybrain", "rules": [glob], "index": index})
                 self.pin(files=["rules/a.md", "rules/b.md", index])
                 self.context()
                 self.refused(f"`{index}`", "neither")
@@ -296,13 +296,13 @@ class BrainContextCheckTest(NextEnv):
                             ("docs/list.md", "docs/rules/*.md"), ("docs/list.md", "**/"), ("list.md", "/list.md"),
                             ("list.md", "")):
             with self.subTest(index=index, glob=glob):
-                self.set_config(brain={"path": None, "rules": [glob], "index": index})
+                self.set_config(brain={"path": "~/mybrain", "rules": [glob], "index": index})
                 self.pin(files=["rules/a.md", "rules/b.md", index])
                 self.context()
                 self.passes()
 
     def test_index_under_a_glob_that_ends_in_two_stars_follows_path_glob(self):
-        self.set_config(brain={"path": None, "rules": ["docs/**"], "index": "docs/list.md"})
+        self.set_config(brain={"path": "~/mybrain", "rules": ["docs/**"], "index": "docs/list.md"})
         self.pin(files=["rules/a.md", "rules/b.md", "docs/list.md"])
         self.context()
         if sys.version_info >= (3, 13):  # an older Path.glob matches only folders with it
@@ -519,16 +519,10 @@ class BrainContextCheckTest(NextEnv):
                 self.set_config(brain=brain)
                 self.next_fails("brain.rules", "brain.index", "the owner must put them back")
 
-    def test_pin_with_a_commit_that_is_no_string_never_crashes(self):
-        brain = self.tmp / "mybrain"  # HOME is self.tmp, so this is ~/mybrain
-        self.run_cmd(["git", "init", "-q", brain], cwd=self.tmp)
-        self.git("commit", "-q", "--allow-empty", "-m", "first", cwd=brain)
-        self.set_config(brain={"path": "~/mybrain", "rules": ["rules/*.md"], "index": "list.md"})
+    def test_pin_with_a_commit_that_is_no_string_is_refused(self):
         self.pin(commit=7)
         self.context()
-        res = self.job("advance", JOB, "build")
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertNotIn("Traceback", res.stderr)
+        self.refused("commit 7", "not a full commit id", "The owner must fix it")
 
     def test_the_move_itself_checks_the_context(self):
         self.write_spec("")

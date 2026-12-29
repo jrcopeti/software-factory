@@ -18,7 +18,7 @@ STAGE_MODULES = ("intake", "spec", "build", "prose", "gate", "review", "approve"
 # so none of them imports another.
 ORDER = [
     "config", "checkskey", "leakcheck", "reports", "board", "dashboard_server", "conflicts", "tools", "paths", "store",
-    "issue", "cost", "brain", "reviews", "owners",
+    "issue", "cost", "brain", "digest", "reviews", "owners",
     "stages/shared", {f"stages/{name}" for name in STAGE_MODULES}, "stages/machine",
     "syncbase", "commands",
 ]

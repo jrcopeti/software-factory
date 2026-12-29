@@ -3,6 +3,7 @@
 import re
 
 from lib.cost import cost_and_tokens
+from lib.digest import write_digest
 from lib.paths import round_base
 from lib.reports import header, verdict
 from lib.reviews import round_reviewers
@@ -46,6 +47,7 @@ def next_round(job):
     job["last_picked"] = [r for r in (job.get("agents") or {}).get("reviewers", {}) if r in (job.get("reviews") or {})]
     job["round"] += 1
     job["round_head"] = git(job, "rev-parse", "HEAD").stdout.strip()
+    write_digest(job)  # before the round's folder is made, so a refusal leaves none
     round_dir(job).mkdir(exist_ok=True)
     job["gate"] = None
     job["reviews"] = {}
