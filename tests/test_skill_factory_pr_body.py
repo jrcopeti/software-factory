@@ -33,6 +33,10 @@ class PrBodyBlockTest(unittest.TestCase):
             self.assertIn(word.lower(), self.block.lower())
         self.assertNotIn("Call the Skill tool", self.block)
 
+    def test_says_where_the_skipped_section_ends(self):
+        self.assertIn('spec.md without its "## Brain context" section (skip it up to the next line that starts with '
+                      "two hashes and a space, whatever ### and #### headings it holds)", self.block)
+
     def test_one_step_spawns_it_for_every_decision(self):
         step = self.steps[self.steps.index("1. **PR body.**") : self.steps.index("2. **Merge**")]
         for word in ("pr_body.enabled", "pr-body agent", "job pr-body <issue>"):

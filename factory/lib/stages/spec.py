@@ -1,5 +1,6 @@
 """The spec stage: its route and its move into build."""
 
+from lib.brain import check_brain_context
 from lib.owners import check_spec_brief, check_spec_criteria, spec_owners
 from lib.stages.shared import next_round
 from lib.store import job_dir
@@ -14,6 +15,7 @@ def route(job):
         owners = spec_owners(job)
         check_spec_brief(job, owners)
         check_spec_criteria(job, owners)
+        check_brain_context(job)
     except ToolFailed:
         raise
     except Refused as e:
@@ -25,5 +27,6 @@ def move(job, to):
     owners = spec_owners(job)
     check_spec_brief(job, owners)
     check_spec_criteria(job, owners)
+    check_brain_context(job)
     job["owners"] = owners
     next_round(job)

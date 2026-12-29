@@ -23,7 +23,23 @@ and each stage leaves one file in the job folder that the next stage reads.
 - **Reads:** `issue.md`, `intake.md` (its Scope binds), the project docs and the code.
 - **Writes:** `spec.md`. It starts with its title and holds `## Files`, `## Docs brief` and
   acceptance criteria, each tagged `[prose]` or `[build]`.
-- **After it:** `job owners` sorts the files of `## Files` into prose and build owners.
+- **Brain context:** when the job has a brain pin, `spec.md` also holds a `## Brain context` section with three
+  headings, in this order: `### Rules that apply`, `### Not for this job` and `### Notes`. The first two list each of
+  the owner's rules files once, by path, with a reason. Notes holds one `####` heading for each note added with
+  `job brain-add`. Under it, each passage that bears on the job follows a `Roles:` line that names the agents it is
+  for, from builder, prose-writer, reviewer-code, reviewer-spec, reviewer-adversarial, reviewer-mutant and approver.
+  Every line of a passage starts with `> `. A heading with nothing under it says `None.`
+- **After it:** `job owners` sorts the files of `## Files` into prose and build owners. `job next` and `job advance`
+  refuse a spec whose Brain context breaks this shape: a missing or repeated heading, a rules file listed twice or not
+  at all, a note without its heading, an unknown role, an empty passage, a line that fits no part of the shape, a code
+  fence inside the section or a second section. Only a `## Requirements` heading may follow the Brain context: any
+  other `##` heading that ends the section is refused, and so is a spec with more than one `## Requirements` heading.
+  A line that fits no part of the shape is named by its line number and its text is never repeated. A missing or
+  repeated heading is named by the heading. They also refuse a spec that has the section when the
+  job has no brain pin. The spec-writer then rewrites it. When `job.json` has a malformed brain pin, or the config has
+  lost `brain.rules` or `brain.index`, `job next` fails with a message for the owner and does not send the job to the
+  spec-writer. For a malformed pin, the message tells the owner to repair it in `job.json` or to delete the `brain`
+  key to run the job without the brain. No script or other agent uses the roles yet.
 
 ## Build
 

@@ -35,6 +35,10 @@ class RecheckAgentTest(unittest.TestCase):
                        "never name, quote or link a brain note"):
             self.assertIn(phrase, self.text)
 
+    def test_says_where_the_skipped_section_ends(self):
+        self.assertIn("skip the `## Brain context` section of `spec.md` up to the next line that starts with two "
+                      "hashes and a space, whatever `###` and `####` headings it holds", self.text)
+
     def test_three_verdicts_and_the_first_line(self):
         for verdict in ("`FOLLOW-UP`", "`SKIP`", "`DONE`"):
             self.assertIn(verdict, self.text)

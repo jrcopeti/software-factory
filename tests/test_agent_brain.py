@@ -2,10 +2,14 @@
 
 import json
 import re
+import sys
 import unittest
 
 from tests.harness import SOURCE
-from tests.prompt_text import CONFIGS, brain_values, section
+from tests.prompt_text import CONFIGS, brain_values, flat, section
+
+sys.path.insert(0, str(SOURCE / "factory"))
+from lib.brain import ROLES
 
 READERS = ["builder", "reviewer-code"]
 OTHERS = [
@@ -68,10 +72,18 @@ class AgentsBrainTest(unittest.TestCase):
                 for value in values:
                     self.assertNotIn(value, text)
 
+    def test_readers_name_the_lists_they_read(self):
+        for name in READERS:
+            with self.subTest(agent=name):
+                items = read_list(name)
+                for heading in ("`### Rules that apply`", "`### Notes`"):
+                    self.assertIn(heading, items)
+
     def test_reviewer_code_fails_a_broken_guideline(self):
         text = (SOURCE / ".claude/agents/reviewer-code.md").read_text()
         looks = section(text, "## What to look for")
         self.assertIn("Brain context", looks)
+        self.assertIn("`### Rules that apply`", looks)
         self.assertIn("CHANGES", looks)
 
     def test_conventions_have_the_precedence_line(self):
@@ -115,8 +127,32 @@ class SpecWriterBrainTest(unittest.TestCase):
         self.assertNotIn("<job folder>/brain/", self.text)
         self.assertNotIn("snapshot", self.text)
 
+    def test_reads_a_note_before_adding_it_and_adds_only_one_with_a_passage(self):
+        steps = section(self.text, "## Pick the brain context")
+        step = flat(re.search(r"(?ms)^3\. (.*?)(?=^4\. )", steps).group(1))
+        read, add = step.find("Read each candidate note"), step.find("`job brain-add <job-id> <path>`")
+        self.assertNotEqual(read, -1)
+        self.assertLess(read, add)
+        self.assertIn("only for a note that gets a passage under `### Notes`", step)
+        self.assertIn("Don't add a note with nothing for the job", step)
+
     def test_template_has_the_section_heading(self):
         self.assertRegex(self.text, r"(?m)^## Brain context$")
+
+    def test_template_has_the_three_headings_in_order(self):
+        template = section(self.text, "## Brain context")
+        self.assertEqual(re.findall(r"(?m)^### .*$", template),
+                         ["### Rules that apply", "### Not for this job", "### Notes"])
+
+    def test_template_block_is_a_roles_line_then_a_quoted_passage(self):
+        notes = section(self.text, "## Brain context").split("### Notes\n")[1]
+        self.assertRegex(notes, r"\A#### <path>\nRoles: <role>, <role>\n(> .+\n)+\s*\Z")
+
+    def test_roles_are_the_ones_the_check_knows(self):
+        sentence = re.search(r"The roles are ([^.]*)\.", self.text).group(1)
+        self.assertEqual(tuple(re.split(r",\s+|\s+and\s+", sentence)), ROLES)
+        self.assertEqual(ROLES, ("builder", "prose-writer", "reviewer-code", "reviewer-spec", "reviewer-adversarial",
+                                 "reviewer-mutant", "approver"))
 
     def test_no_number_next_to_a_key(self):
         self.assertIsNone(re.search(r"brain\.max_context\W{0,4}\d", self.text))

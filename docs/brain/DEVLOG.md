@@ -280,3 +280,39 @@ reviewer still reads the live brain, so it is named as the exception.
 
 - IMP-14 was removed from the improvements plan by the close-out plan's pull request, so BRN-11 waits for
   IMP-11, IMP-12 and IMP-13 only. Nothing else in the step changed.
+
+## 2026-12-29: step 9, the spec gives the brain context a fixed shape, built (#570)
+
+The Brain context section has three headings in a fixed order, and each passage of a note is quoted under
+a line of the roles it is for. `check_brain_context` in `factory/lib/brain.py` runs last among the spec
+checks, in both `job next` and `job advance`, and compares the section with the pin in `job.json`. It never
+opens the live brain. The role names are one list there, and a test fails when the prompt's list differs.
+
+The check is stricter than the row in three places: a line that fits no part of the shape, a second
+section and a code fence inside the section are refused. An unquoted line of a note could hide in any of
+them. A refusal becomes the spec-writer's prompt, so it gives a line number and never the line's text.
+A path or role with a space in it is given by its line number too, since it may be a note's text.
+
+`capture.py` already dropped the whole section, so it only got a test. The builder and `reviewer-code`
+still read the live files until step 11. The tests of the changed files pass.
+
+The round 1 reviews changed the check. An unquoted `## ` line of a note used to end the section and leave the rest
+of the note outside it, so only `## Requirements` may now end it. A refusal repeats an unknown path or role only when
+it has the form of one, and not whenever it has no space. A broken pin, or a config whose brain block is gone, now
+fails `job next` with a message for the owner, since the spec-writer can't fix either. A reason may start on
+the wrapped line, and an index that a `**` rules glob matches counts as a rules file.
+
+The round 2 reviews changed two things. The message for a malformed pin told the owner to reject the job, which
+`job reject` refuses in `spec`, so it now says to delete the `brain` key and run the job without the brain. The check
+no longer has a glob matcher of its own: it runs `Path.glob` on a temporary folder that holds only the index's path,
+so it agrees with `pin_brain` on every Python version.
+
+The round 3 reviews left two findings, and the owner asked for one more round to fix them. An index written as
+`./list.md` in the config counted as a rules file, because the check compared it with the pin's normalised path. It
+now compares both in the pin's form. A test now covers a rules glob that Python refuses, listed before one that
+matches the index: the code was already right.
+
+The recheck after round 4 found that the check made an old step of the spec-writer's prompt harmful, and the owner asked
+for the fix here. The prompt said to add a note before reading it. The check wants a passage for every added note and no
+command removes one, so a note that turned out to hold nothing for the job forced a filler passage. The prompt now says
+to read a candidate first and to add only a note that gets a passage. The check and `job brain-add` are unchanged.

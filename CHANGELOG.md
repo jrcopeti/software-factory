@@ -82,12 +82,19 @@ under Upgrading. Each entry links to the pull request that made it.
   a model with no price. Copy `claude-opus-5-6` and `claude-sonnet-5-6` from the template into `prices_usd_per_mtok` of
   your `factory/config.json`, and keep the 5.5 entries for jobs that used them. `software-factory update` never edits
   that file ([#512](https://github.com/jrcopeti/software-factory/pull/512)).
+- For a job with a brain pin that is in `spec` when you update, `job next` and `job advance` refuse a `spec.md` with the
+  old Brain context until the spec-writer rewrites it in the new shape
+  ([#570](https://github.com/jrcopeti/software-factory/pull/570)).
 
 ### Added
 
 - `factory/bin/dashboard --port <n>` binds exactly that port, a whole number from 1024 to 65535, or prints
   `dashboard: port <n> is taken` and exits 1. Without `--port` nothing changes
   ([#572](https://github.com/jrcopeti/software-factory/pull/572)).
+- The Brain context of `spec.md` has a fixed shape: `### Rules that apply`, `### Not for this job` and `### Notes`, where
+  each passage of a note is quoted under a line of the roles it is for. `job next` and `job advance` refuse a spec that
+  breaks the shape or doesn't match the job's brain pin, and one that has the section when the job has no pin
+  ([#570](https://github.com/jrcopeti/software-factory/pull/570)).
 - The dashboard has a currency toggle just before the theme toggle. It shows `€` or `$`, the currency on screen,
   and is named for the one it switches to. It converts the card costs, the drawer header's cost and the top bar's
   total with the new `dashboard.eur_per_usd` key, which the server reads on each refresh. Euro shows until the owner
