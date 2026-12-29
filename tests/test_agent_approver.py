@@ -5,6 +5,8 @@ import re
 import unittest
 from pathlib import Path
 
+from tests import prompt_text
+
 ROOT = Path(__file__).resolve().parent.parent
 HEADING = "## Approver escalations"
 NAMES = ("README", "AGENTS.md", "GLOSSARY", "ADR", "threat model", "public prose")
@@ -78,6 +80,39 @@ class ShippedFilesTest(unittest.TestCase):
 
     def test_template_config_lists_ci_and_agents_md(self):
         self.assertEqual([], config_problems(json.loads((ROOT / "templates/config.json").read_text())))
+
+
+class RoundLimitTest(unittest.TestCase):
+    """What the approver does when the job has no round left and a review says CHANGES."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = (ROOT / ".claude/agents/approver.md").read_text()
+        cls.limit = prompt_text.flat(prompt_text.section(cls.text, "## At the round limit"))
+
+    def test_it_always_escalates(self):
+        self.assertIn("When your prompt says `Round limit reached with CHANGES from: <reviewers>.`, always write "
+                      "`ESCALATE`, also when the prompt asks you to rewrite the decision.", self.limit)
+
+    def test_it_names_each_reviewer_and_its_rounds(self):
+        self.assertIn("Read the reviews in all the `round-*/` folders and the Log in `build.md`. Then, under "
+                      "`## For the human`:", self.limit)
+        self.assertIn("Name each reviewer still at CHANGES, with every round in which that reviewer asked for changes.",
+                      self.limit)
+
+    def test_it_says_whether_an_earlier_fix_caused_each_finding(self):
+        self.assertIn("each finding of the final round's `VERDICT: CHANGES` reviews", self.limit)
+        self.assertIn("say whether the fix for an earlier round's finding caused it", self.limit)
+
+    def test_it_proposes_a_cut_and_never_decides(self):
+        self.assertIn("When one reviewer's findings follow from each other over two rounds or more, name the part of "
+                      "the change they are all about. Check with `git grep` whether anything calls it", self.limit)
+        self.assertIn("propose what could be removed from the scope", self.limit)
+        self.assertIn("You propose and never decide", self.limit)
+        self.assertIn("The owner answers with `job feedback`, merges the PR or rejects the job.", self.limit)
+
+    def test_the_description_covers_a_round_with_changes(self):
+        self.assertNotIn("all PASS", self.text)
 
 
 class OldTextsAreFlaggedTest(unittest.TestCase):

@@ -91,7 +91,8 @@ each reviewer comes from `routing`, by the job's risk, and from `surface_reviewe
 changed only prose.
 
 A finding tagged `[build]` goes back to the builder. Only a `[prose]` finding goes to the
-prose-writer.
+prose-writer. At the round limit (the last round `max_rounds` allows) a CHANGES review gets no
+next round: `job next` names the approver, which always escalates (see [Approve](#approve)).
 
 - **Code**, `.claude/agents/reviewer-code.md`: always runs. It checks the branch against the repo's
   documented standards.
@@ -118,12 +119,19 @@ prose-writer.
 ## Approve
 
 - **Runs:** `.claude/agents/approver.md`, on the model set by `models.approver`.
-- **Reads:** the spec, the gate result and the reviews.
+- **Reads:** the spec, the gate result and the reviews. At the round limit it also reads every
+  round's reviews and the Log in `build.md`.
 - **Writes:** `decision-<N>.md`. Its first line is `APPROVE` or `ESCALATE`, and the factory posts
   the whole file as a PR comment.
 - **After it:** APPROVE marks the PR ready and adds the approved label. ESCALATE marks it ready and
   parks the job in `needs-human`. A branch that touches `protected_paths` or `escalate_paths` is
-  always escalated.
+  always escalated. At the round limit the approver always escalates when that round has a CHANGES
+  review, and `job advance` refuses `approved` while a review of the round says CHANGES. A last round
+  where every review passes can be approved.
+- **At the round limit:** `## For the human` in the decision names each reviewer still at CHANGES and
+  the rounds in which it asked for changes. It says whether an earlier fix caused each open
+  finding. When one reviewer's findings follow from each other over two rounds or more, it
+  proposes what to cut. The approver proposes and the owner decides.
 
 ## PR extras
 
