@@ -165,6 +165,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- A job whose last round ends in CHANGES goes to the approver instead of straight to the owner. The approver always
+  escalates it, says which findings came from earlier fixes and proposes what to cut. `advance <id> approved` is
+  refused while a review of the round says CHANGES
+  ([#584](https://github.com/jrcopeti/software-factory/pull/584)).
 - `job merge` moves an approved job to `needs-human` instead of merging when the round's gate never checked its newest
   commit, or when its round is marked `unreviewed`. The owner's feedback then starts a round in which every reviewer
   runs ([#571](https://github.com/jrcopeti/software-factory/pull/571)).

@@ -577,3 +577,17 @@ the result here.
   `require_reviewed` now share `head_ungated`, which passes a HEAD inside the gated commit. So a retry after a failed
   push no longer marks a reviewed round, and the job merges once its checks are green. A mark set for a commit that no
   reviewer saw stays. Three new tests cover both retries and the kept mark.
+
+## 2026-12-29: IMP-12 the approver judges a job at the round limit (#584)
+
+- **Route.** When the last round has a CHANGES review, `job next` names the approver, with the reviewers still at
+  CHANGES in the prompt. The script no longer writes that decision. It still writes the ones for a missing or
+  malformed review and for a commit that reached the branch after the gate.
+- **Guard.** `advance <id> approved` is refused while a review of the round says CHANGES, and `job next` asks for an
+  `ESCALATE` instead. This check runs before the one for protected and escalate paths.
+- **Where it lives.** Both stages take the prompt from `factory/lib/stages/shared.py`, because one stage module can't
+  import another.
+- **Prompts.** The approver always escalates at the limit. It names each reviewer's rounds, says which findings an
+  earlier fix caused, and proposes what to cut. The factory skill gives the owner that text.
+- **Tests.** The stage tests drive `job next` and `job advance`, and now also check the text of the two decisions the
+  script still writes. The feedback test for the limit goes through `approve`. The tests for the changed files pass.
