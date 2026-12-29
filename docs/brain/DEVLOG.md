@@ -249,3 +249,29 @@ raises, so the gate fails and `job` posts nothing.
 `notes/idea.md`, and the preflight fixtures gained `intents/` and `inbox/` files so the template's globs match.
 
 The owner must add `brain.leak_extra` to this repo's protected `factory/config.json` after merge.
+
+## 2026-12-29: the digest, steps 9 to 11 planned
+
+The owner asked whether the agents really share the brain. The sessions of the jobs with a pin whose
+records still exist say no: the spec-writer opened the brain in 59 runs of 59, the builder in 17 of
+75, `reviewer-code` in 19 of 148, and the agents told to read nothing in none. Step 2a's pin made
+the reading a request again, and it is followed about as often as the profile's reading list was
+before ADR 8.
+
+Steps 9 to 11 bring the copy back as one file, `digest.md`, written by a script when the spec is
+accepted: the applying rules in full at the pin's commit, and the picked notes as passages under the
+roles they are for. Seven agents read it, and the builder and the code reviewer stop opening the live brain. The owner
+chose this over text in every prompt, which the orchestrator would carry for each spawn, and over
+leaving the pin as it is. ADR 16 records it with the decision on lessons.
+
+Found while writing the rows: `docs/assets/screens/capture.py` copies every report of a job into the
+demo jobs, so step 10 leaves `digest.md` out there and adds a guard. The glossary's Brain snapshot
+entry still described the copy that 2a removed. It now means the brain's part of the digest, and
+Digest is a new term. This repo's config still has no `brain.leak_extra`, which is under Needs the
+owner.
+
+The code review of the plan found three problems in these rows, all fixed. A passage copied from a note
+could hold a `## ` line, which ends the section early for everything that strips or parses it, so every
+passage line now starts with `> `. A pinned file need not be in the pinned commit, since the pin is made
+from the working tree, so the script falls back to the live file with a warning. And step 8's leak
+reviewer still reads the live brain, so it is named as the exception.

@@ -308,7 +308,18 @@ that bear on what the job builds. An agent consults it; it is not a rule.
 _Avoid_: relevant notes, extra context
 
 **Brain snapshot**:
-The copy of the brain taken for one job: its owner's rules, the brain's index, the job context
-picked for it, and which version of the brain they came from. Every stage and round reads it, so
-they all see the same brain, and it records what the job was given.
+The brain's part of a job's digest: the owner's rules that apply to the job and the passages of its
+job context, all taken from one recorded version of the brain.
 _Avoid_: brain pack, brain cache
+
+**Digest**:
+The one file a job's agents read for what comes from neither the issue nor the code: the owner's
+rules that apply, the job context and the project's lessons. A script writes it, with a part for
+every agent and a part for each role, so no agent has to go and look.
+_Avoid_: context pack, briefing, brief
+
+**Lesson**:
+A rule a project learned from its own finished jobs. It is kept in the project, names the roles it
+is for and the jobs it came from, and binds an agent only after the owner approved it. A lesson that
+holds for every project is not kept here: the owner puts it in the brain.
+_Avoid_: learning, gotcha, tip
