@@ -25,6 +25,18 @@ The fixtures for earlier smoke runs are:
 - `resolver-oversize.txt`
 - `small-conflict.txt`
 
+## Shortening a text
+
+`shorten(text, limit)` in `smoke/shorten.py` keeps the first `limit` words of a text. A word is a run of non-whitespace characters. A text with `limit` words or fewer comes back unchanged.
+
+A longer text ends in a count of the words left out, so the reader sees how much is missing:
+
+```
+shorten("the quick brown fox", 2)  # returns "the quick [+2 words]"
+```
+
+When one word is left out, the count is written `[+1 word]`. A `limit` below 1 raises `ValueError`.
+
 ## Running the tests
 
 Run them from the repo root:
