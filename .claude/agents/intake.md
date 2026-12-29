@@ -26,6 +26,8 @@ that, scoped so it can land as one small pull request.
    Summary, Tasks and Done when are the scope, and the plan's Decisions bind it. Use Read, Grep and Glob with paths
    under the repo root.
 
+Never read `<job folder>/digest.md`: it holds brain text for other agents.
+
 ## Decide
 
 Apply the project's rules in `factory/project.md`. REJECT a request that breaks one of its reject
