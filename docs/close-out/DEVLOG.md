@@ -1,0 +1,48 @@
+# Close-out devlog
+
+## 2026-12-29: the grill and the plan
+
+- **Why:** every job wrote the epic's plan row, its devlog entry and a changelog line in its own pull
+  request, so jobs with no code in common conflicted. `job sync-base` resolved those conflicts by script,
+  and then grew: four steps of the improvements plan are about the merge commit it leaves on a branch. The
+  owner asked for a way to keep the three records without that cost.
+- **What was turned down first.** One small file per job for each record, joined later, removes the
+  conflicts and adds three kinds of tracked file; the owner found it neither simpler nor useful. Reading a
+  step's status from its GitHub issue reverses the direction the owner wants: the plan is the source and
+  the issues follow it. Git's union merge is ignored by GitHub when it merges a pull request.
+- **One writer.** The builder writes `bookkeeping.md` in the job folder, an idea of the owner's, and
+  `job close-out` records merged jobs in one pull request. ADR 17 records it. The owner accepted that a row
+  says `todo` between a job's merge and the close-out's, since `job close-out` lists exactly those jobs.
+- **The move alone was not worth it.** Checked in the code: `job feedback` and `job merge` sync whenever a
+  branch is behind, conflict or not, so removing the conflicts would not remove the syncs. The gain comes
+  from the second half: once a conflict is rare and always real, the base can reach a branch by a clean
+  merge or in a round, and the command, the resolver and their state can go. ADR 18 records it.
+- **Auto-merge on or off.** The first draft let a behind branch merge while the owner merges by hand. The
+  owner refused a design that depends on a setting, so one rule holds for both: a pull request merges only
+  when its branch holds the newest base and its checks are green there. Checked: the repo's CI runs on
+  GitHub's trial merge, but not again when the base moves, and the ruleset's strict policy is off.
+- **What started IMP-5 doesn't come back.** That was feedback about a file the base had and the job's
+  worktree lacked. A feedback round now starts with a merge of the base, so the builder has the file.
+- **Checked for the plan:** the gate adds two checks to the repo's CI, protected paths and the leak check,
+  and both read only the branch's own changes, so a clean merge of the base made by GitHub loses neither.
+  `gh` here has `pr update-branch`. `CHANGELOG.md` is named by no core rule, only by this repo's plans.
+- **Changed while writing the rows.** The grill had six steps with the builder's change first. The command
+  comes first now, so no merged prompt names a command that isn't there, and the conflict work is two
+  steps. The close-out got a `--here` option, because the planning skills write into their own branch and
+  open their own pull request. The gate's leak check reads `bookkeeping.md`, and the close-out scans what
+  it writes, because that text reaches a public file without passing through a job's diff. All-prose
+  feedback on a conflicting branch goes to the builder, who has to merge first.
+- **IMP-14 is removed** from the improvements plan in this pull request. It would refuse a build whose plan
+  row doesn't cite the job's pull request, and after CLO-2 no job edits that row. CLO-2's check of
+  `bookkeeping.md` takes its place in `check_build_ready`.
+- **Not verified:** that a merge `gh pr update-branch` makes starts the repo's checks. CLO-6's Done when
+  asks the builder to show it on a pull request.
+- **The code review of the plan found nine problems in these rows, all fixed.** A job the owner merged on
+  GitHub keeps its old stage until `job queue` runs, so the close-out moves such jobs to `merged` itself.
+  The close-out's branch began like this epic's own plan branches, so it is `chore/close-out-<date>`.
+  `read_bookkeeping` can't raise `Refused` from `reports`, so it raises `ValueError`. A merge GitHub made
+  brings the base's own commits with it, so the fast-forward test follows first parents only. `job feedback`
+  tested for a conflict on a base it hadn't fetched. A job with no step could wait forever where no
+  changelog can be written. A `needs-human` job that conflicts had no route, so the skill tells the owner
+  that feedback starts the round. BRN-11 waited for IMP-14, which is gone. And CLO-7 left the dashboard
+  page reading resolver data that the board no longer sends.
