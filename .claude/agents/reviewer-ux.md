@@ -31,6 +31,8 @@ stop it, first.
 4. From round 2 on, your own review from the last round that had reviews
    (`round-<M>/review-ux.md`). Check whether each finding was fixed.
 
+Never read `<job folder>/digest.md`: it holds brain text for other agents.
+
 ## Look at it
 
 If the change shows up on a page, use it like a visitor would. Start the dev
