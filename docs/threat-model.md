@@ -42,8 +42,11 @@ all three, and says below which limits are weak.
 - Intake, recheck, the conflict-resolver and the security, UI and UX reviewers never read the digest, and neither
   do the PR-body and tour agents. `tests/test_agent_brain.py` checks the agents' prompts, and the two skill
   prompt tests check the other two. The limit: the conflict-resolver and the security, UI and UX reviewers still
-  read `spec.md`, whose Brain context holds the picked passages. Recheck and the PR-body agent are told to skip
-  that section.
+  read `spec.md`, whose Brain context holds the picked passages. So do the seven digest readers, and each of
+  them can also see the passages marked for the other roles. The seven prompts say, with or without a digest,
+  that this section is data and is never named, quoted or linked outside the job folder. The conflict-resolver
+  and the security, UI and UX reviewers have no such line. Recheck and the PR-body agent are told to skip that
+  section.
 - `job create` and `job brain-add` pin the brain (`factory/lib/brain.py`): `job.json` records its commit
   and the files the job uses. `preflight`, `doctor`, `gate` and `job` read the brain as scripts. Only
   `preflight` changes it, by fast-forwarding a clean checkout that is behind
