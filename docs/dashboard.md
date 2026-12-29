@@ -18,6 +18,8 @@ factory/bin/dashboard
   65535. It never moves to another port: when the port is taken, the command prints
   `dashboard: port <n> is taken` and exits 1. Put `--port` before the project path when you give
   both.
+- The server's root, `/`, opens the board too, so the address without `/dashboard.html` works. The
+  command still prints the `/dashboard.html` URL.
 - The server listens on 127.0.0.1 only, so the page is reachable from your own machine and nowhere
   else.
 - The installed version from `factory/installed.json` shows beside the logo. Nothing shows when
@@ -114,6 +116,9 @@ slides over the board. Escape or the close button closes it.
   Markdown. For a job with a brain pin, the job's own files include `digest.md`, the owner's rules and note passages
   for that job. The `brain @ <short commit>` line on the card is unchanged.
 - An open drawer asks the server for the job's file list (`job/<id>.json`) on each poll.
+- When a refresh fails, the open document and its scroll position stay, under a note with the
+  error. The next good refresh removes the note. A card or file that fails to open shows the note
+  alone.
 - Each file's tone marker follows its first line: a dot for good, a square for a warning, a diamond
   for a stop, a hollow ring for none.
 
@@ -187,6 +192,8 @@ isn't archived is skipped with a line saying so. Archiving a job by hand (by nam
 - Unarchiving works like `job unarchive`: the job goes back to Done and is marked as kept.
 - Clicking an archived card opens its drawer. The top bar counts only the archived jobs and reads
   `<n> archived`, with their cost and tokens.
+- The archive's browser tab reads `Archive · Software Factory`. The board's reads
+  `Software Factory`.
 
 The status line reacts to each request. When one starts, it drops any earlier error and shows
 `archive <job id>…` or `unarchive <job id>…` until the answer or the next refresh. A failed request

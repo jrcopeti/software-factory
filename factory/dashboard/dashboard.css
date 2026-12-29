@@ -141,6 +141,11 @@
   }
   .status.error { color: var(--human); }
   .status.error .dot { background: var(--human); border-radius: 0; }
+  /* The status line's errors for screen readers: invisible, but in the accessibility tree. */
+  #announce {
+    position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: clip; clip-path: inset(50%);
+    white-space: nowrap;
+  }
   /* The moon switches to light, the sun to dark. */
   .theme-toggle .sun, :root[data-theme="light"] .theme-toggle .moon { display: none; }
   :root[data-theme="light"] .theme-toggle .sun { display: block; }
@@ -332,7 +337,10 @@
   .file .v.stop { background: var(--human); border-color: var(--human); border-radius: 0; transform: rotate(45deg); }
   .file.on .v { border-color: currentColor; }
   .file.on .v.good, .file.on .v.warn, .file.on .v.stop { background: currentColor; }
-  .doc { overflow-y: auto; padding: var(--space-5) var(--space-6) var(--space-8); min-width: 0; }
+  /* No scroll anchoring, so an error note put above the text leaves scrollTop as it is. */
+  .doc {
+    overflow-y: auto; overflow-anchor: none; padding: var(--space-5) var(--space-6) var(--space-8); min-width: 0;
+  }
 
   /* Rendered markdown */
   .md { max-width: 680px; line-height: 1.65; }

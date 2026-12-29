@@ -360,3 +360,18 @@ The round 1 reviews changed the prompts. The old item in the builder and `review
 of `spec.md`, and the new one covered only the digest. All seven prompts now say, with or without a digest, that this
 section is data and is never named, quoted or linked outside the job folder. A test now holds the text of both drift
 warnings and which commit each part names.
+
+## 2026-12-29: step 11a planned
+
+The recheck of step 11's job left three follow-ups, and the owner asked for them as one step. The main one: the
+conflict-resolver and the security, UI and UX reviewers are told never to read `digest.md`, but they read `spec.md`
+whole, so the picked passages reach them anyway. All four have `Bash`, and none needs the passages.
+
+Decisions of the round:
+
+- The four get the skip rule recheck already has, not a new one, and still read the rest of the spec.
+- The resolver is covered although CLO-7 removes it. If it is gone when the job starts, the step covers the three
+  reviewers.
+- The missing `digest.md` line in the factory skill's file list and the threat model's sentence about the past go in the
+  same PR, since the step edits the same text or the text beside it.
+- The step builds on step 11 (#586), whose wording it changes.

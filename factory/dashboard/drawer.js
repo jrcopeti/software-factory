@@ -5,6 +5,7 @@ import { jobs } from './main.js'
 
 export let openJobId = null
 let openPath = null
+// The drawn file's text: null for a job with no files, undefined from a change of card or file until its draw.
 let openText = null
 let openTone = null
 // The job whose files the drawer shows, so a 404 can tell a job that went away from one never drawn.
@@ -60,7 +61,10 @@ export async function refreshDrawer() {
     const open = files.find((f) => f.path === asked) || files[0] || null
     const text = open ? await fetchText(base + open.path) : null
     if (!current()) return
-    openPath = open?.path ?? null
+    const path = open?.path ?? null
+    // The text on screen is another file's: a failure from here on must not keep it.
+    if (path !== openPath) openText = undefined
+    openPath = path
 
     if (card) drawHeader(card)
 
@@ -77,19 +81,27 @@ export async function refreshDrawer() {
         <span class="v ${f.tone || ''}"></span>${name}</button>`
     }).join('') || '<div class="empty">No files yet.</div>'
 
+    $('d-doc').querySelector('.refresh-error')?.remove()
     // The tone comes from the endpoint's read, so a first line rewritten between the two fetches redraws on the next poll.
     if (text !== openText || open?.tone !== openTone) {
+      $('d-doc').innerHTML = text === null ? '<p class="note">Intake hasn’t written anything yet.</p>' : markdown(text, open.tone)
       openText = text
       openTone = open?.tone
-      $('d-doc').innerHTML = text === null ? '<p class="note">Intake hasn’t written anything yet.</p>' : markdown(text, open.tone)
     }
   } catch (err) {
     // The current refresh's errors, from a card open, a file click or a poll, show in the document.
     if (!current()) return
-    openText = undefined
     // The note sits under the file that failed, which a file click has already made openPath.
     $('d-files').querySelectorAll('.file').forEach((b) => b.classList.toggle('on', b.dataset.file === openPath))
-    $('d-doc').innerHTML = `<p class="note">${esc(err.message)}</p>`
+    const note = `<p class="note refresh-error">${esc(err.message)}</p>`
+    if (typeof openText === 'string') {
+      // The open file's text is on screen: it stays, under one note.
+      $('d-doc').querySelector('.refresh-error')?.remove()
+      $('d-doc').insertAdjacentHTML('afterbegin', note)
+    } else {
+      openText = undefined
+      $('d-doc').innerHTML = note
+    }
   }
 }
 

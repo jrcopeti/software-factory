@@ -898,6 +898,29 @@ The board, the cards, the chips, the drawer and the archive take the look of `DE
   waits for the file's text after a failed poll, which the kept document shows at once. The row
   names it and says how it changes.
 
+## 2026-12-29: Step 15, sandboxed job files and four small page fixes (#587)
+
+- **Built:** `end_headers` in `dashboard_server.py` sends the sandbox header when the first part of
+  the resolved path is `jobs`, and `TOUR_PAGE` and `is_tour_page` are gone. `/` serves the page as
+  `/archived-jobs` does. In `drawer.js` a failed refresh keeps the open file's text and puts one
+  `.refresh-error` note above it, which the next good refresh removes. `main.js` writes the status
+  line's errors to a new hidden `#announce` element and sets the archive's tab title.
+- **Tests:** the header is checked on every kind of path under `jobs/` and on the paths outside it,
+  with `GET` and `HEAD`. The browser tests scroll a long file, fail its polls by the file request and
+  by the job request, and check the text's elements and `scrollTop`. A recorder on `#announce` checks
+  each write to it. With the sandbox line removed the new header test fails. The new branches were
+  flipped one by one, and a test failed for each.
+- **Calls made:** the path is compared with `casefold()`, because a case-insensitive macOS disk also
+  opens `jobs` spelled with a long s. `.doc` turns scroll anchoring off, or the browser would move
+  `scrollTop` when the note comes and goes. `openText` is now set after the document is drawn, so a
+  draw that fails isn't taken for a file that is on screen.
+- **Existing tests changed:** the tour page test's `/jobs/001-x/pr-tour/` moved to the sandboxed
+  list, and `test_the_next_good_poll_redraws_the_open_file_after_its_fetch_failed` waits for the note
+  to go.
+- **Review, round 2:** the adversarial review showed that when the open file was deleted and the next
+  file couldn't be drawn, the deleted file's text stayed under the next file's name. The drawer now
+  drops the text when the open file changes, so the note stands alone.
+
 ## 2026-12-29: step 15a planned
 
 The recheck of step 15's job left three follow-ups, and the owner asked for them as one step. The main one is older than

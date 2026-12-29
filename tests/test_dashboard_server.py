@@ -1,11 +1,12 @@
-"""factory/bin/dashboard's GET /board.json, /archived-jobs and /job/<id>.json, its POST /archive/<id> and
-/unarchive/<id>, its PR status refresh on the harness's fake gh, and its tour page header."""
+"""factory/bin/dashboard's GET /, /board.json, /archived-jobs and /job/<id>.json, its POST /archive/<id> and
+/unarchive/<id>, its PR status refresh on the harness's fake gh, and its sandbox header on jobs/."""
 
 import http.client
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -230,10 +231,63 @@ class TourPageHeaderTest(Env):
         tour.write_text("<script>document.title = 'tour'</script>\n")
         base = serve(self)
         for path in ("/jobs/001-x/pr-tour/tour-7.html", "/jobs/001-x/pr-tour/tour-7.html?v=1",
-                     "/jobs/001-x/pr-tour/tour%2D7.html", "/jobs/001-x/PR-TOUR/TOUR-7.HTML"):
+                     "/jobs/001-x/pr-tour/tour%2D7.html", "/jobs/001-x/PR-TOUR/TOUR-7.HTML", "/jobs/001-x/pr-tour/"):
             self.assertEqual(self.csp(base, path), "sandbox allow-scripts", path)
-        for path in ("/dashboard.html", "/jobs/001-x/pr-tour/", "/pr-state/7"):
+        for path in ("/dashboard.html", "/pr-state/7"):
             self.assertIsNone(self.csp(base, path), path)
+
+    def answer(self, base, method, path):
+        """The status and every Content-Security-Policy header of one request, with no redirect followed."""
+        conn = http.client.HTTPConnection(base.removeprefix("http://"), timeout=30)
+        try:
+            conn.request(method, path)
+            r = conn.getresponse()
+            r.read()
+            return r.status, r.headers.get_all("Content-Security-Policy")
+        finally:
+            conn.close()
+
+    def test_every_path_in_jobs_is_sandboxed_once_and_no_other_path_is(self):
+        self.write_job("001-x")
+        tour = self.job_dir("001-x") / "pr-tour" / "tour-7.html"
+        tour.parent.mkdir()
+        sibling = self.repo / "factory" / "jobs-old" / "x.html"
+        sibling.parent.mkdir()
+        (self.repo / "factory" / "dashboard.html").write_text("<!doctype html>\n")
+        for path in (tour, sibling, *(self.job_dir("001-x") / name for name in ("x.html", "x.svg", "x.md"))):
+            path.write_text("x\n")
+        base = serve(self)
+        # None where the status depends on whether the disk ignores letter case.
+        inside = {"/jobs/001-x/x.html": 200, "/jobs/001-x/x.svg": 200, "/jobs/001-x/x.md": 200,
+                  "/jobs/001-x/pr-tour/tour-7.html": 200, "/jobs/001-x/pr-tour/": 200, "/jobs/": 200, "/jobs": 301,
+                  "/jobs/001-x/nope.html": 404, "/jobs-old/../jobs/001-x/x.html": 200, "/%6Aobs/001-x/x.html?t=1": 200,
+                  "/JOBS/001-x/x.html": None, "/job%C5%BF/001-x/x.html": None}
+        outside = {"/dashboard.html": 200, "/board.json": 200, "/job/001-x.json": 200, "/": 200, "/archived-jobs": 200,
+                   "/jobs-old/x.html": 200, "/jobs/../jobs-old/x.html": 200, "/nope": 404}
+        for paths, header in ((inside, ["sandbox allow-scripts"]), (outside, None)):
+            for path, status in paths.items():
+                for method in ("GET", "HEAD"):
+                    if (method, path) == ("HEAD", "/job/001-x.json"):
+                        continue  # only GET has this route
+                    with self.subTest(method=method, path=path):
+                        got = self.answer(base, method, path)
+                        self.assertEqual(got[1], header)
+                        if status is not None:
+                            self.assertEqual(got[0], status)
+
+    def test_a_refused_or_unsupported_method_on_a_path_in_jobs_is_sandboxed_too(self):
+        base = serve(self)
+        for method, status in (("POST", 403), ("DELETE", 501)):
+            with self.subTest(method=method):
+                self.assertEqual(self.answer(base, method, "/jobs/001-x/x.html"), (status, ["sandbox allow-scripts"]))
+
+    def test_a_bad_request_line_still_gets_an_answer(self):
+        host, port = serve(self).removeprefix("http://").split(":")
+        with socket.create_connection((host, int(port)), timeout=30) as conn:
+            conn.sendall(b"GET / extra HTTP/1.1\r\n\r\n")
+            answer = b"".join(iter(lambda: conn.recv(4096), b""))
+        self.assertIn(b" 400 ", answer.splitlines()[0])
+        self.assertNotIn(b"Content-Security-Policy", answer)
 
 
 class BoardJsonTest(Env):
@@ -330,6 +384,26 @@ class ArchiveViewTest(Env):
             req = urllib.request.Request(base + path, method="HEAD")
             with urllib.request.urlopen(req) as r:
                 self.assertEqual((r.status, r.headers["Content-Type"], r.read()), (200, "text/html", b""))
+
+    def test_the_root_serves_the_page_with_its_headers_and_other_folders_are_still_listed(self):
+        page = self.repo / "factory" / "dashboard.html"
+        page.write_text("<!doctype html><title>dashboard</title>\n")
+        folder = self.repo / "factory" / "dashboard"
+        folder.mkdir(exist_ok=True)
+        (folder / "listed.css").write_text("")
+        base = serve(self)
+
+        def answer(method, path):
+            with urllib.request.urlopen(urllib.request.Request(base + path, method=method)) as r:
+                headers = {k: v for k, v in r.headers.items() if k != "Date"}
+                return r.status, r.url, headers, r.read()
+
+        for path in ("/", "/?t=1"):
+            for method, body in (("GET", page.read_bytes()), ("HEAD", b"")):
+                with self.subTest(method=method, path=path):
+                    _, _, headers, _ = answer(method, "/dashboard.html")
+                    self.assertEqual(answer(method, path), (200, base + path, headers, body))
+        self.assertIn(b"listed.css", answer("GET", "/dashboard/")[3])
 
 
 class ArchiveWriteTest(Env):
