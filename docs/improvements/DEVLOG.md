@@ -493,3 +493,8 @@ the result here.
   answer has nothing to commit, so the builder answers it in the section.
 - **Round 5 reviews.** An open equivalent mutant is still answered under `## Equivalent claims`, where the mutant
   reviewer looks, with `## No change` beside it for the feedback.
+- **Round 8, the owner's feedback.** The prompt rules above had grown too many for a rare case, so one rule replaces
+  them: the section is only for a feedback round in which nothing needs a commit. The spec reviewer judges the
+  reasons whenever the section and the round's Log entry are there. `job next` and `job advance` now refuse a
+  feedback round with no commit and no Log entry. The owner accepts that a commit for a failed gate drops the reasons
+  and that an equivalent mutant may cost an extra round.
