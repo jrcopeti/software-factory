@@ -523,3 +523,20 @@ the result here.
   reasons whenever the section and the round's Log entry are there. `job next` and `job advance` now refuse a
   feedback round with no commit and no Log entry. The owner accepts that a commit for a failed gate drops the reasons
   and that an equivalent mutant may cost an extra round.
+
+
+## 2026-12-29: IMP-6 job merge refuses commits no gate or reviewer saw (#571)
+
+- **Refusal.** `job merge` moves an approved job to `needs-human` when `unreviewed` names its round, or when HEAD isn't
+  the commit the round's `checks.md` gated and that commit doesn't contain HEAD. It runs after the path check and
+  before the PR's checks and the sync, so nothing is synced, pushed or merged.
+- **Three cases keep working.** A merge the sync gated and pushed still merges. After a failed push, `checks.md` names
+  the undone merge, which contains HEAD, so the next `job merge` syncs again. A resolver's unpushed merge leaves the
+  job `approved`. A leftover `small_conflict` lets no other commit through, nor a pushed merge of the same shape.
+- **Where it lives.** `require_reviewed` is in `syncbase.py`, because `commands.py` is close to its line cap. It adds
+  no key to `job.json`.
+- **Tests.** The merge tests drive `job merge` for each case, and a skill test pins the Auto-merge text. Three test
+  setups gained a `checks.md`. The tests for the changed files pass.
+- **Found while building.** The sync after a failed push marks the round `unreviewed`. If that `job merge` stops for
+  pending checks, the next one sends the job to the owner, although all its code was reviewed. When the sync sets
+  `unreviewed` was out of scope, so the PR proposes the fix as a follow-up.
