@@ -7,7 +7,8 @@ Serves `factory/` with `http.server` on 127.0.0.1 only. `GET /board.json` answer
 every card worked out from `jobs/`, without the archived jobs and with their count;
 `GET /board.json?view=archive` lists only the archived jobs, newest first, and any other view gets 400.
 `GET /` and `GET /archived-jobs` serve the page. `GET /job/<id>.json` answers with one job's card and its
-`.md` files in the drawer's order, each with its group and tone; an id that is not a folder name in `jobs/` gets 404.
+`.md` files in the drawer's order, each with its group and tone; an id that is not a folder name in `jobs/`
+gets 404.
 `POST /archive/<id>` and `POST /unarchive/<id>` are the only writes: each runs `factory/bin/job archive` or
 `job unarchive` as a subprocess, for an id that is a folder name in `jobs/`, and answers with the job's new
 `archived` and `kept`, 409 with `job`'s message when it refuses, or 500 when it fails. A POST whose `Origin`
@@ -17,8 +18,9 @@ The board carries each open PR's status, refreshed from `gh pr view` in the back
 listings and errors included, is served with `Content-Security-Policy: sandbox allow-scripts`: job files hold
 text agents wrote from issues and PRs, so no script in one may run on the dashboard's origin.
 Without `--port`, the port is 8000 + (sha256 of the main worktree's path) % 1000, so a job worktree gets the
-same port as the main checkout, and a taken port moves to the next one, wrapping from 8999 to 8000. `--port <n>`, a whole number from 1024 to
-65535, binds exactly that port: it exits 1 when the port is taken and never moves to another.
+same port as the main checkout, and a taken port moves to the next one, wrapping from 8999 to 8000. `--port
+<n>`, a whole number from 1024 to 65535, binds exactly that port: it exits 1 when the port is taken and never
+moves to another.
 Prints the dashboard URL, then serves until interrupted.
 <project-path> is the directory the main worktree is found from (default: this factory/).
 """
