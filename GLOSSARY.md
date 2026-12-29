@@ -178,7 +178,8 @@ _Avoid_: fix round
 
 **Auto-merge**:
 An opt-in setting, off by default, that lets `job merge` merge an approved pull request that has green
-checks and touches no protected or escalate path. Only the owner turns it on, in `config.json`.
+checks and touches no protected or escalate path. Only the owner turns it on, in `config.json`. `job merge` sends a job whose
+newest commit wasn't gated, or whose round is unreviewed, to the owner as `needs-human` instead of merging it.
 _Avoid_: automerge, auto-approve
 
 **Approval**:

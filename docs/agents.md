@@ -120,6 +120,11 @@ No agent and no model. By default the owner merges the PR on GitHub, and `job qu
 job to `merged`. When `auto_merge.enabled` is on, only `job merge` merges, and only a safe PR. See
 [ADR 4](adr/0004-only-the-owner-merges.md) and [ADR 6](adr/0006-auto-merge-is-opt-in.md).
 
+`job merge` sends an approved job to `needs-human` when its newest commit wasn't checked by the round's gate
+or its round is marked `unreviewed`. Nothing is merged, the reason is in `decision-<N>.md`, and the owner's
+feedback starts a round in which every reviewer runs. A merge that `job sync-base` or `job merge` made, gated
+and pushed itself doesn't count as an unchecked commit.
+
 ## Sync-base
 
 `job sync-base` merges the base branch into a job's branch, gates it and pushes it. It never merges
@@ -231,7 +236,7 @@ The orchestrator runs these:
 - `job route`: records the job's agent set from intake's risk and surfaces.
 - `job sync`: refreshes reviews, gate and cost from the job's files.
 - `job pr-body`: posts `pr-body.md` as the PR body, after the leak, secret and private-value checks.
-- `job merge`: merges an approved PR, only when `auto_merge.enabled` is on and the PR is safe. It first merges the base the way `job sync-base` does, so it can also exit with a `SMALL-CONFLICT` line.
+- `job merge`: merges an approved PR, only when `auto_merge.enabled` is on and the PR is safe. It first merges the base the way `job sync-base` does, so it can also exit with a `SMALL-CONFLICT` line. It sends the job to `needs-human` instead of merging when its newest commit wasn't gated or its round is unreviewed.
 - `job sync-base`: merges the base into an approved or needs-human job's branch, gates it and pushes it.
 - `job resolve-check`: checks the resolver's merge commit, gates and pushes it, then sends it to review or to prose.
 
