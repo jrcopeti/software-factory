@@ -1,6 +1,7 @@
 """Tests of the approve stage of `job next` and `job advance`."""
 
 import json
+import sys
 import unittest
 
 from tests.harness import Env
@@ -120,6 +121,20 @@ class RoundLimitTest(RouteEnv):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn(self.LIMIT, res.stderr)
         self.assertEqual(self.job_bytes(), before)
+
+    def test_a_move_without_the_route_check_is_refused_too(self):
+        """`job merge`, `job resolve-check` and others call the shared advance() without asking `job next` first."""
+        self.at_the_limit("APPROVE\n\nFine.\n")
+        before = self.job_bytes()
+        code = ("import sys; sys.path.insert(0, 'factory')\n"
+                "from lib.stages.machine import advance, sync\n"
+                "from lib.store import load, save\n"
+                "save(advance(sync(load(sys.argv[1])), 'approved'))\n")
+        res = self.run_cmd([sys.executable, "-c", code, JOB])
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(self.LIMIT, res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+        self.assertEqual([c for c in self.gh_calls() if c[:2] not in (["pr", "list"], ["pr", "view"])], [])
 
     def test_changes_come_before_an_escalate_path(self):
         self.at_the_limit("APPROVE\n\nFine.\n")
