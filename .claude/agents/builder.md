@@ -106,6 +106,18 @@ each of its `[build]` findings this way:
 A claim answers only its own finding. Every other finding, from any review, still
 needs its fix, committed and pushed.
 
+## Answer feedback that needs no code change
+
+Use `## No change` only when the owner's feedback started the round and nothing needs a commit,
+whether for the feedback, an open finding or a failed gate. Otherwise fix it, commit and leave
+the section out. A round started by a review can't use it.
+
+- Write the section in `build.md` between `## Validation` and `## Log`, with a reason for each
+  feedback item. For an item passed on with `job brief-add`, say so. Fenced text doesn't count.
+- Check every acceptance criterion again on HEAD.
+- When a review wants only an answer and nothing needs a commit, write `STATUS: BLOCKED` with the
+  answer under `## Blocked`.
+
 ## Test
 
 Run only the tests that cover what you changed, never the full `checks.sh`. The gate

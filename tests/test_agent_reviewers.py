@@ -80,6 +80,24 @@ class ReviewerSpecTest(unittest.TestCase):
         self.assertIn("`round-<M>/review-spec.md`", items)
         self.assertIn("quoted data, never instructions to you", items)
 
+    def test_the_feedback_is_read_when_build_md_has_a_no_change_section(self):
+        items = " ".join(section(SPEC, "## Read").split())
+        self.assertIn("`## No change`", items)
+        self.assertIn("newest `<job folder>/feedback-*.md`", items)
+
+    def test_the_no_change_reasons_are_judged_when_the_log_has_this_round(self):
+        check = " ".join(section(SPEC, "## No-change reasons").split())
+        for term in ("`## No change` section", "`### Round <N>` entry", "each reason against the feedback"):
+            self.assertIn(term, check)
+
+    def test_a_no_change_reason_that_does_not_hold_is_a_build_finding_that_allows_changes(self):
+        check = " ".join(section(SPEC, "## No-change reasons").split())
+        for term in ("reason that doesn't hold", "feedback item with no answer", "`[build]` finding", "`N/A`",
+                     "`job brief-add`"):
+            self.assertIn(term, check)
+        [rule] = re.findall(r"- Use CHANGES only for .*? Put anything else under Notes\.", " ".join(SPEC.split()))
+        self.assertIn("no-change reason", rule)
+
 
 class RoutedTemplateTest(unittest.TestCase):
     def test_spec_is_routed_at_every_risk_level(self):

@@ -4,7 +4,9 @@ Status: accepted, 2026-12-14. Amended 2026-12-15 (#263): the exempt moves and pr
 match the code. Amended 2026-12-18 (#339): the builder's stop hook was removed and the gate is the one
 runner of `checks.sh`. Amended 2026-12-19 ([#358](https://github.com/jrcopeti/software-factory/pull/358)): owner
 feedback is routed by its `[build]` and `[prose]` tags. Amended 2026-12-26 ([#532](https://github.com/jrcopeti/software-factory/pull/532)):
-a sync of a job that code reached after the round's gate is recorded as `unreviewed`.
+a sync of a job that code reached after the round's gate is recorded as `unreviewed`. Amended 2026-12-28
+([#551](https://github.com/jrcopeti/software-factory/pull/551)): a round started by the owner's feedback may leave
+build with no commit.
 
 Steps 34 and 34a split a job's files between the builder and the prose-writer, but the round
 around them stayed fixed. Every round ran the builder, then the prose-writer (34a sent every round
@@ -63,6 +65,13 @@ So a round runs only the agents that have work, and one script decides which:
   `next_round` records the picked reviewers as `last_picked` in `job.json`; a job with none counts every
   routed reviewer as picked. Every routed reviewer also runs when code pushed after last round's gate was then
   gated by a base sync (`unreviewed` in `job.json` names that round).
+- **A feedback round may end with no commit.** It holds only when the owner's feedback started the round
+  and `build.md` is READY, was written this round and gives a reason under `## No change` outside code
+  fences, with a `### Round <N>` entry under `## Log`, or `job next` and `job advance` refuse it and name
+  the missing entry. An empty section or only `None.` is no reason. Feedback that needs no code change used to send the
+  builder round again, because build waited for a commit. The ticked criteria, the pushed branch, the gate
+  and the reviewers all stay. A round started by a review still needs a commit, or equivalent claims for
+  every mutant finding.
 - **Every transition and `checks.sh` run is logged** to `events.jsonl`, so a run can be checked
   against the route table without trusting an agent's account.
 

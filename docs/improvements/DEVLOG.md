@@ -494,3 +494,32 @@ the result here.
 - **Not planned:** a recurring step that collects lessons, and a severity bar for the adversarial
   reviewer. Both are under Open.
 
+
+## 2026-12-28: IMP-7 a feedback round can end with no code change (#551)
+
+- **Route.** A round started by the owner's feedback leaves build with no commit when its READY `build.md`, written
+  in that round, gives a reason under `## No change`. Fenced text, an empty section and a bare `None.` don't count.
+- **Unchanged.** The ticked criteria, the pushed branch, the gate and the reviewers still apply. A round started by
+  a review still needs a commit, or equivalent claims.
+- **Prompts.** The builder answers each feedback item with its reason. The spec reviewer judges each reason against
+  the feedback, and one that doesn't hold is a `[build]` finding.
+- **Tests.** The route tests drive `job next` and `job advance` for each case, and two test classes pin the prompt
+  rules. The tests for the changed files pass.
+- **Round 1 reviews.** A fix pass keeps the section, and the spec reviewer still judges it after the fix's commit.
+  A `[prose]` item counts as answered when the builder says it was passed on. When a review only wants a missing
+  answer, the builder blocks and the owner's feedback starts the round, since a review round needs a commit.
+- **Round 2 reviews.** A failure of the gate that the round began at is fixed and committed with the section kept, as
+  in a fix pass. The spec reviewer skips a section from an earlier round, which stays in `build.md` when feedback
+  goes straight to the prose-writer.
+- **Round 3 reviews.** The builder uses the section only when no earlier `[build]` finding is still open, unless the
+  feedback settles it. Otherwise it fixes the finding and commits. This is a prompt rule: the owner kept the route
+  as it is.
+- **Round 4 reviews.** Only an open finding that needs a code change rules the section out. One that needs only an
+  answer has nothing to commit, so the builder answers it in the section.
+- **Round 5 reviews.** An open equivalent mutant is still answered under `## Equivalent claims`, where the mutant
+  reviewer looks, with `## No change` beside it for the feedback.
+- **Round 8, the owner's feedback.** The prompt rules above had grown too many for a rare case, so one rule replaces
+  them: the section is only for a feedback round in which nothing needs a commit. The spec reviewer judges the
+  reasons whenever the section and the round's Log entry are there. `job next` and `job advance` now refuse a
+  feedback round with no commit and no Log entry. The owner accepts that a commit for a failed gate drops the reasons
+  and that an equivalent mutant may cost an extra round.

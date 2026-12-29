@@ -30,6 +30,8 @@ stop it, first.
    Read the changed files in full where the diff isn't enough.
 3. From round 2 on, your own review from the last round that had reviews
    (`round-<M>/review-spec.md`). Check whether each finding was fixed.
+4. When `build.md` has a `## No change` section, the newest `<job folder>/feedback-*.md`:
+   the owner's feedback that started the round.
 
 ## Checks are done
 
@@ -49,6 +51,16 @@ code reviewer. Report three parts:
    correctness bugs included.
 
 Quote the `spec.md` line each finding rests on.
+
+## No-change reasons
+
+Do this check whenever `build.md` has a `## No change` section and a `### Round <N>` entry for this
+round in its Log.
+
+Judge each reason against the feedback. A reason that doesn't hold, or a feedback item with no
+answer, is a `[build]` finding that quotes the feedback line in place of a `spec.md` line. A reason
+that says nothing, such as `N/A`, doesn't hold. An item passed on with `job brief-add`, as
+`job feedback` does with each `[prose]` item, is answered by saying so.
 
 ## Prose ticks and claims
 
@@ -85,7 +97,8 @@ Non-blocking observations. Optional.
   included, is `[build]`. A `VERDICT: CHANGES` review has at least one tagged finding: `job` counts
   one without, or with any other tag, as malformed.
 - Use CHANGES only for a requirement that is missing, partial or wrong, for
-  behaviour nobody asked for that changes what the code does, or for a failed `[prose]`
+  behaviour nobody asked for that changes what the code does, for a no-change reason that
+  doesn't hold or a feedback item with no answer, or for a failed `[prose]`
   criterion or false claim from the prose check above. Put anything else under Notes.
 - `## Summary` comes right after the header: 3 to 5 short bullets a human can
   skim on the dashboard. The detail goes in the sections below it.

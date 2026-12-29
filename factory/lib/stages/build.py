@@ -20,8 +20,8 @@ def route(job):
     status = first_line(d / "build.md")
     earlier = [d / "spec.md", *d.glob("feedback-*.md"), *earlier_round_files(job, n), *failed]
     if (fix or status == "STATUS: BLOCKED") and not written_this_round(d / "build.md", earlier):
-        status = None  # before the failed gate, or blocked in an earlier round; a READY one needs a commit,
-        # below, except in a fix pass, where READY with no commit is the round's one re-run
+        status = None  # before the failed gate, or blocked in an earlier round; builder_ran, below, judges a READY
+        # one, except in a fix pass, where READY with no commit is the round's one re-run
     if status == "STATUS: BLOCKED":
         return "needs-human", "none", "none"
     if "owners" not in job:
@@ -83,6 +83,11 @@ def check_build_ready(job):
     require(not edited, f"the round's commits change prose files ({', '.join(edited)}): the builder must not edit them, "
                         f"so pass the facts with `job brief-add {job['id']} <path> <fact>` instead")
     require_ticked(job, "build.md", "build")
+    if feedback_round(job, job["round"]) and not committed_this_round(job):
+        log = section_in(unfenced((job_dir(job["id"]) / "build.md").read_text()), "Log") or ""
+        require(re.search(rf"^### Round {job['round']}(?!\d)", log, re.M),
+                f"build.md has no `### Round {job['round']}` under `## Log`: the builder must rewrite build.md for "
+                "this round")
     return check_owners_route(job)
 
 
@@ -119,21 +124,31 @@ def committed_this_round(job):
 
 
 def builder_ran(job, earlier):
-    """Whether this round's builder ran: a commit since the round began, or a READY build.md written after every file
-    in earlier, alone for an empty owners.build, else with an unfenced numbered `## Equivalent claims` entry for each
-    of round n-1's mutant findings, all `[SURVIVED]`, when that review alone was at CHANGES and no feedback began n."""
+    """Whether this round's builder ran: a commit since the round began, or a READY build.md newer than every file in
+    earlier that needs none, because owners.build is empty, a feedback round has a no_change_reason, or equivalent
+    claims answer a mutant review."""
     if committed_this_round(job):
         return True
     b, n = job_dir(job["id"]) / "build.md", job["round"]
     check_owners_state(job)
+    ready = first_line(b) == "STATUS: READY" and written_this_round(b, earlier)
     if not job["owners"]["build"]:
-        return first_line(b) == "STATUS: READY" and written_this_round(b, earlier)
+        return ready
+    if feedback_round(job, n):
+        return ready and no_change_reason(b.read_text())
+    # Claims count only when the mutant review alone was at CHANGES, with one for each finding, all `[SURVIVED]`.
     reviews = {p.name: verdict(p) for p in earlier_round_files(job, n) if re.fullmatch(r"review-.*\.md", p.name)}
-    if not (first_line(b) == "STATUS: READY" and written_this_round(b, earlier)
-            and reviews.pop("review-mutant.md", None) == "CHANGES"
-            and all(v == "PASS" for v in reviews.values()) and not feedback_round(job, n)):
+    if not (ready and reviews.pop("review-mutant.md", None) == "CHANGES"
+            and all(v == "PASS" for v in reviews.values())):
         return False
     findings = review_findings("mutant", round_dir(job, n - 1) / "review-mutant.md")
     claims = re.findall(r"^\d+\. ", section_in(unfenced(b.read_text()), "Equivalent claims") or "", re.M)
     return (all(re.match(r"\d+\. \[build\] \[SURVIVED\]", text) for _, _, text in findings)
             and len(claims) >= max(1, len(findings)))
+
+
+def no_change_reason(text):
+    """Whether text has a `## No change` section that says more than `None.` outside code fences."""
+    kept = [line for line, same in zip(text.split("\n"), unfenced(text).split("\n")) if line == same]
+    body = section_in("\n".join(kept), "No change") or ""
+    return body.lower() not in {"", "none", "none."}
