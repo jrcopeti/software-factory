@@ -161,9 +161,10 @@ def read_events(folder):
 
 
 def reports(source):
-    """The job's .md reports, top level and in its round-<n>/ folders, as paths relative to source."""
-    return sorted([p.name for p in source.glob("*.md")] +
-                  [f"{d.name}/{p.name}" for d in source.glob("round-*") if d.is_dir() for p in d.glob("*.md")])
+    """The job's .md reports, top level and in its round-<n>/ folders, as paths relative to source. digest.md is
+    left out: it holds the brain's private text."""
+    found = [*source.glob("*.md"), *(p for d in source.glob("round-*") if d.is_dir() for p in d.glob("*.md"))]
+    return sorted(p.relative_to(source).as_posix() for p in found if p.name != "digest.md")
 
 
 def scrubbed(value):
