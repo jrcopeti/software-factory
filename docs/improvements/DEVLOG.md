@@ -588,3 +588,6 @@ the result here.
   or gives a reason for goes first, by blast radius within each group. A thin list is only a note.
 - **No route check.** No script reads the section, so nothing under `factory/lib` or `factory/bin` changed.
 - **Checks.** The prompt tests, with eleven new ones, and the repo layout, link and config tests pass.
+- **Round 1 reviews.** Three rules got sharper. The reviewer plants first only on omissions in code that has tests. A
+  flip that another test kills is a note about the wrong test name, not a finding. A later round corrects moved lines
+  and drops items that left the diff.
