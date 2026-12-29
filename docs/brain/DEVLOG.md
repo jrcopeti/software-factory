@@ -301,3 +301,8 @@ The round 2 reviews changed two things. The message for a malformed pin told the
 `job reject` refuses in `spec`, so it now says to delete the `brain` key and run the job without the brain. The check
 no longer has a glob matcher of its own: it runs `Path.glob` on a temporary folder that holds only the index's path,
 so it agrees with `pin_brain` on every Python version.
+
+The round 3 reviews left two findings, and the owner asked for one more round to fix them. An index written as
+`./list.md` in the config counted as a rules file, because the check compared it with the pin's normalised path. It
+now compares both in the pin's form. A test now covers a rules glob that Python refuses, listed before one that
+matches the index: the code was already right.
