@@ -290,3 +290,9 @@ A path or role with a space in it is given by its line number too, since it may 
 
 `capture.py` already dropped the whole section, so it only got a test. The builder and `reviewer-code`
 still read the live files until step 11. The tests of the changed files pass.
+
+The round 1 reviews changed the check. An unquoted `## ` line of a note used to end the section and leave the rest
+of the note outside it, so only `## Requirements` may now end it. A refusal repeats an unknown path or role only when
+it has the form of one, and not whenever it has no space. A broken pin, or a config whose brain block is gone, now
+fails `job next` with a message for the owner, since the spec-writer can't fix either. A reason may start on
+the wrapped line, and an index that a `**` rules glob matches counts as a rules file.
