@@ -23,6 +23,13 @@ and each stage leaves one file in the job folder that the next stage reads.
 - **Reads:** `issue.md`, `intake.md` (its Scope binds), the project docs and the code.
 - **Writes:** `spec.md`. It starts with its title and holds `## Files`, `## Docs brief` and
   acceptance criteria, each tagged `[prose]` or `[build]`.
+- **Stale text:** before it lists the files, the spec-writer runs `git grep` over the worktree's tracked files for each
+  name the change alters, such as a command, an option, a config key or a printed message, and reads the hits. Every
+  file with text the change makes false goes in `## Files`. A file on `prose_paths` also gets its Docs brief heading
+  with the sentence to change, and any other file gets a requirement that names the sentence. A stale file on
+  `protected_paths` is named in the PR for the owner and is not edited. Devlog entries, released changelog sections
+  and the plan rows of other steps stay as written. When the search finds nothing, the spec's Assumptions say so and
+  name the terms searched. This is a rule in the prompt: no script or `job advance` checks it.
 - **Brain context:** when the job has a brain pin, `spec.md` also holds a `## Brain context` section with three
   headings, in this order: `### Rules that apply`, `### Not for this job` and `### Notes`. The first two list each of
   the owner's rules files once, by path, with a reason. Notes holds one `####` heading for each note added with

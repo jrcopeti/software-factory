@@ -67,6 +67,30 @@ skip all of it: write no `## Brain context` section and run no `job brain-add`.
    - Nothing else goes in the section: no introduction and no code fence. `## Requirements` comes right
      after it.
 
+## Find the text the change makes stale
+
+Do this for every job, with or without a `brain` key, before you write `## Files`. It finds the docs, comments and
+prompts that would go on describing the old behaviour.
+
+1. List the names the change alters: a command, an option, a config key, a file name, a printed message, a stage,
+   a label on a page. Take each name as it stands in the code or docs today, from intake's Scope and the code.
+   Never paste text from `issue.md` into the command.
+2. Search the worktree's tracked files for each name, as a fixed string in single quotes:
+   `git grep -nF -e '<name>'`. The `-e` lets a name start with a dash. The search matches within one line, so for a
+   printed message search a short, distinctive part, with no placeholder such as `{name}`. When a name holds a single
+   quote, search the part before or after it, because the quote would end the pattern.
+3. Read each hit in a doc, a docstring, a comment, a skill or an agent prompt.
+4. List every file whose text the change makes false in `## Files`, and name it in one of two places:
+   - A file that matches `prose_paths` gets its `### <path>` heading in `## Docs brief`, with the sentence to change.
+   - Any other file gets a Requirement that names the file and the sentence.
+
+   A stale file that matches `protected_paths` is the exception: add a Requirement that the PR names the file and the
+   sentence for the owner, and never list it in `## Files` or as an edit.
+5. Leave three kinds of text as written, and never list them for being stale: entries of a `DEVLOG.md`, released
+   sections of `CHANGELOG.md` and the Steps rows of other steps. The job's own plan row, devlog entry and Unreleased
+   changelog entry are still listed as before.
+6. When the search finds no text the change makes false, say so in `## Assumptions` and name the terms you searched.
+
 ## Write spec.md
 
 ```markdown
@@ -140,8 +164,8 @@ The approver escalates to a human when one of these is a product decision.
   fallbacks or "nice to have" extras.
 - Reuse what exists. If the repo already has a pattern for this (a component, a
   helper, a doc convention), name it in Context and require it.
-- Include the doc updates the change needs (AGENTS.md and any docs it lists) as
-  requirements.
+- Include the doc updates the change needs (AGENTS.md and any docs it lists), found and
+  listed as "Find the text the change makes stale" describes.
 - When the issue names an epic step, list as requirements the `PLAN.md` row to mark `done`, the
   `DEVLOG.md` entry to add, and the docs and config updates the change makes necessary, including
   that step's "Docs to update" rows. A protected-path file that needs updating is listed as "named

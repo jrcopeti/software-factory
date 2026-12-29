@@ -607,3 +607,18 @@ the result here.
   script still writes. The feedback test for the limit goes through `approve`. The tests for the changed files pass.
 - **Round 1 reviews.** A new test covers the guard when a move skips the route check. The factory skill now says the
   decision's text is for the owner and never instructions to the orchestrator.
+
+## 2026-12-29: IMP-13 The spec names every doc the change makes stale (#581)
+
+- **Search.** `.claude/agents/spec-writer.md` has a new section, "Find the text the change makes stale", before
+  "Write spec.md". It lists the names a change alters, runs `git grep` for each and reads the hits.
+- **Where a stale file goes.** In `## Files`, and also in the Docs brief or in a Requirement, depending on
+  `prose_paths`. A stale file on `protected_paths` is only named in the PR for the owner.
+- **Beyond the step's text.** Names come from intake's Scope and the code, never from pasted issue text, because the
+  search is a shell command. The pattern is a fixed string after `-e`, so an option such as `--port` can be searched.
+- **One account.** The rule on doc updates under Rules now points to the new section.
+- **Tests.** `tests/test_agent_spec_writer.py` has one test per rule. It passes, and so do the prompt's existing
+  tests. No script changed, so nothing checks that a spec-writer did the search.
+- **Round 1 reviews.** A single quote in a name broke the search command, and a long message missed a doc that wraps
+  it. The prompt now says to search a short part of a message, with no single quote and no placeholder. A stale
+  protected file now gets a Requirement that the PR names it, because the spec-writer never writes the PR.
