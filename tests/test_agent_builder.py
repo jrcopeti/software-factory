@@ -144,7 +144,13 @@ class BuilderBranchTestsTest(unittest.TestCase):
         self.assertIn("covers the job branch's whole diff against the base, so a later round keeps the list and adds "
                       "its own lines", self.bullet)
 
+    def test_a_later_round_corrects_and_drops_stale_lines(self):
+        self.assertIn("It also corrects each line number or test name that changed, and drops an item that is no "
+                      "longer in the diff.", self.bullet)
+
     def test_an_item_no_test_can_tell_gives_the_reason(self):
+        self.assertIn("List each item with its test, or the reason no test can tell, under `## Branch tests`",
+                      self.testing)
         self.assertIn("An item no test can tell from its flip gives the reason in place of the test name.", self.bullet)
 
     def test_none_without_such_an_item_or_without_tests(self):

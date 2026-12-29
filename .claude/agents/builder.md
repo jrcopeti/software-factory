@@ -137,7 +137,7 @@ has tests, has one test that fails when the item is flipped. A flip is:
 - a default or config value: changed
 
 Flip a line by hand only to check a test you are unsure of, and never commit a flip. List each item
-with its test under `## Branch tests` in `build.md`.
+with its test, or the reason no test can tell, under `## Branch tests` in `build.md`.
 
 While you test:
 
@@ -225,9 +225,10 @@ you didn't change anything.
   `build → prose` while one is missing or marked `[ ]`.
 - `## Branch tests` has one line per item of the flip rule under "Test", as
   `- <file>:<line> <what> → <test name>`. It covers the job branch's whole diff against the base, so
-  a later round keeps the list and adds its own lines. An item no test can tell from its flip gives
-  the reason in place of the test name. Write `None.` when the diff adds or changes no such item, and
-  in a project with no file matching `test_paths` in `factory/config.json`.
+  a later round keeps the list and adds its own lines. It also corrects each line number or test name
+  that changed, and drops an item that is no longer in the diff. An item no test can tell from its
+  flip gives the reason in place of the test name. Write `None.` when the diff adds or changes no such
+  item, and in a project with no file matching `test_paths` in `factory/config.json`.
 - Only when there is a claim, add a `## Equivalent claims` section between
   `## Validation` and `## Log`, one numbered entry per finding, as under "Answer a
   mutant review". With no claim, leave the heading out, and never write "None"
