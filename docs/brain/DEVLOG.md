@@ -306,3 +306,8 @@ The round 3 reviews left two findings, and the owner asked for one more round to
 `./list.md` in the config counted as a rules file, because the check compared it with the pin's normalised path. It
 now compares both in the pin's form. A test now covers a rules glob that Python refuses, listed before one that
 matches the index: the code was already right.
+
+The recheck after round 4 found that the check made an old step of the spec-writer's prompt harmful, and the owner asked
+for the fix here. The prompt said to add a note before reading it. The check wants a passage for every added note and no
+command removes one, so a note that turned out to hold nothing for the job forced a filler passage. The prompt now says
+to read a candidate first and to add only a note that gets a passage. The check and `job brain-add` are unchanged.
