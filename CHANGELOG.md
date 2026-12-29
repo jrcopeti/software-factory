@@ -155,6 +155,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- `job merge` moves an approved job to `needs-human` instead of merging when the round's gate never checked its newest
+  commit, or when its round is marked `unreviewed`. The owner's feedback then starts a round in which every reviewer
+  runs ([#571](https://github.com/jrcopeti/software-factory/pull/571)).
 - A build round started by the owner's feedback can end with no commit when `build.md` gives the reason under
   `## No change` and has a Log entry for the round. The gate and the reviewers still run, and the spec reviewer
   judges each reason
