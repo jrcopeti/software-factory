@@ -540,3 +540,5 @@ the result here.
 - **Found while building.** The sync after a failed push marks the round `unreviewed`. If that `job merge` stops for
   pending checks, the next one sends the job to the owner, although all its code was reviewed. When the sync sets
   `unreviewed` was out of scope, so the PR proposes the fix as a follow-up.
+- **Round 1 reviews.** The refusal for commits that are only on origin now says that `job merge` then sends the job to
+  `needs-human` if the round's gate never checked them. Two new tests cover the resolver exception's other conditions.
