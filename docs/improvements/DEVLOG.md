@@ -554,3 +554,26 @@ the result here.
 - **What replaces it.** CLO-2 of `docs/close-out/PLAN.md` checks the job's `bookkeeping.md` in
   `check_build_ready`, where IMP-14's check would have been.
 - **The issue.** `sync-issues.py` closes #556 when it runs on this plan after the merge.
+
+
+## 2026-12-29: IMP-6 job merge refuses commits no gate or reviewer saw (#571)
+
+- **Refusal.** `job merge` moves an approved job to `needs-human` when `unreviewed` names its round, or when HEAD isn't
+  the commit the round's `checks.md` gated and that commit doesn't contain HEAD. It runs after the path check and
+  before the PR's checks and the sync, so nothing is synced, pushed or merged.
+- **Three cases keep working.** A merge the sync gated and pushed still merges. After a failed push, `checks.md` names
+  the undone merge, which contains HEAD, so the next `job merge` syncs again. A resolver's unpushed merge leaves the
+  job `approved`. A leftover `small_conflict` lets no other commit through, nor a pushed merge of the same shape.
+- **Where it lives.** `require_reviewed` is in `syncbase.py`, because `commands.py` is close to its line cap. It adds
+  no key to `job.json`.
+- **Tests.** The merge tests drive `job merge` for each case, and a skill test pins the Auto-merge text. Three test
+  setups gained a `checks.md`. The tests for the changed files pass.
+- **Found while building.** The sync after a failed push marks the round `unreviewed`. If that `job merge` stops for
+  pending checks, the next one sends the job to the owner, although all its code was reviewed. When the sync sets
+  `unreviewed` was out of scope, so the PR proposes the fix as a follow-up.
+- **Round 1 reviews.** The refusal for commits that are only on origin now says that `job merge` then sends the job to
+  `needs-human` if the round's gate never checked them. Two new tests cover the resolver exception's other conditions.
+- **Owner's feedback, round 3.** The false `unreviewed` mark is fixed here, not in a follow-up. `sync_with_base` and
+  `require_reviewed` now share `head_ungated`, which passes a HEAD inside the gated commit. So a retry after a failed
+  push no longer marks a reviewed round, and the job merges once its checks are green. A mark set for a commit that no
+  reviewer saw stays. Three new tests cover both retries and the kept mark.

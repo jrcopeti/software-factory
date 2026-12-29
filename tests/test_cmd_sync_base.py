@@ -203,6 +203,7 @@ class SyncBaseTest(Env):
     def test_merge_resolves_then_merges_on_green_checks(self):
         self.set_config(auto_merge={"enabled": True})
         self.at_job({"CHANGELOG.md": CHANGELOG + "- job\n"})
+        (self.job_dir(JOB) / "round-1" / "checks.md").write_text(f"GATE: PASS\nCOMMIT: {self.tip()}\n")
         self.push_to_main({"CHANGELOG.md": CHANGELOG + "- base\n"})
         res = self.job("merge", JOB)
         self.assertEqual(res.returncode, 0, res.stderr)

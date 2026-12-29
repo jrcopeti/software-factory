@@ -44,6 +44,13 @@ class OrchestratorMergeSkillTest(unittest.TestCase):
         self.assertIn("failing checks", self.approve)
         self.assertNotIn("refuses\nor sends the job to `needs-human`, report it", self.approve)
 
+    def test_an_unseen_commit_is_reported_once_with_its_reason(self):
+        start = self.approve.index("**Auto-merge.**")
+        passage = " ".join(self.approve[start : self.approve.index("**Conflicts with the base.**")].split())
+        self.assertIn("When `job merge` moves the job to `needs-human` because its newest commit wasn't gated or its "
+                      "round is unreviewed, report that once with no retry too, and show the owner the reason it "
+                      "printed.", passage)
+
     def test_exit_3_follows_resolver_path(self):
         self.assertRegex(
             self.approve, r"(?is)exit 3.{0,200}SMALL-CONFLICT.{0,300}resolver"

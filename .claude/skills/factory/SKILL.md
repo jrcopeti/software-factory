@@ -284,7 +284,9 @@ Its refusal says which: "has a failing check" means failing checks, so don't ret
 still pending" and "checks are not green yet" mean wait and retry. If the message is unclear, the
 watch decides. Failing checks, any other refusal and a `needs-human` result are
 reported once with no retry; the job stays where `job merge` left it (`approved`, or
-`needs-human` if it moved it). Exit 3 (`SMALL-CONFLICT`) from `job merge` is not a retry: it
+`needs-human` if it moved it). When `job merge` moves the job to `needs-human` because its newest
+commit wasn't gated or its round is unreviewed, report that once with no retry too, and show the
+owner the reason it printed. Exit 3 (`SMALL-CONFLICT`) from `job merge` is not a retry: it
 follows the resolver path in `references/conflicts.md` (spawn the resolver, then `job resolve-check`).
 
 **Conflicts with the base.** When a PR conflicts with the base, run

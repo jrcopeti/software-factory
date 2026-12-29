@@ -6,6 +6,8 @@ amended_by: PR #288, 2026-12-17. The first version said `escalate_paths` covers 
 prose. The template's list does; this repo's leaves them out on purpose.
 amended_by: PR #293, 2026-12-17. File escalations come only from `escalate_paths`, and the template lists
 `.github/*` on both path lists.
+amended_by: PR #571, 2026-12-29. `job merge` now sends a job to the owner when its newest commit wasn't gated
+or its round is unreviewed.
 
 [ADR 4](0004-only-the-owner-merges.md) says only the owner merges. That is still the default. The owner
 may turn on `auto_merge.enabled` in `factory/config.json`, a protected path, so no agent can switch it
@@ -24,6 +26,13 @@ scripts, so a PR that changes how the factory merges goes to the owner. The appr
 only when it matches `escalate_paths`. The template's list also has the ADRs, the public prose and
 `AGENTS.md`. This repo's list leaves the ADRs and the public prose out by the owner's choice, so a PR that
 touches only those files is not escalated for the files it touches.
+
+One more case differs from those refusals: `job merge` moves the job to `needs-human` instead of leaving it
+`approved`. It does so when `unreviewed` in `job.json` names the job's round, or when HEAD isn't the commit the
+round's `checks.md` gated and that commit doesn't contain HEAD. The check runs before the PR's checks are read
+and before the sync, so nothing is synced, pushed or merged. The owner's feedback then starts a round in which
+every reviewer runs. The exception is a resolver's unpushed merge that waits for `job resolve-check`: the job
+stays `approved`.
 
 The template lists `.github/*` on both lists. The gate fails a branch that modifies or deletes a CI file,
 but it lets a new one through, and the approver reads only `escalate_paths`. With the entry on both, the
