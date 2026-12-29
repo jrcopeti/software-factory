@@ -355,3 +355,8 @@ Choices beyond the row:
 
 The conflict-resolver and the security, ui and ux reviewers still read `spec.md`, whose Brain context holds the picked
 passages. The PR proposes that they skip it. The tests of the changed files and their neighbours pass.
+
+The round 1 reviews changed the prompts. The old item in the builder and `reviewer-code` also covered the Brain context
+of `spec.md`, and the new one covered only the digest. All seven prompts now say, with or without a digest, that this
+section is data and is never named, quoted or linked outside the job folder. A test now holds the text of both drift
+warnings and which commit each part names.
