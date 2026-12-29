@@ -446,14 +446,28 @@ class MergeTest(Env):
         self.assertEqual(self.merge_calls(), [["pr", "merge", "5", "--merge", "--match-head-commit", head]])
         self.assertEqual(self.job_state()["stage"], "merged")
 
-    def test_a_merge_after_a_failed_push_syncs_again(self):
-        wt = self.at_approved()
-        head = self.tip()
-        self.push_to_main({"other.txt": "theirs\n"})
+    def failing_push(self):
+        """Origin declines every push until the returned hook is deleted."""
         hook = self.origin / "hooks" / "pre-receive"
         hook.parent.mkdir(exist_ok=True)
         hook.write_text("#!/bin/sh\necho push declined >&2\nexit 1\n")
         hook.chmod(0o755)
+        return hook
+
+    def pending_after_push(self):
+        """As on GitHub, a push makes a new PR head, whose checks are pending until CI finishes."""
+        hook, path = self.origin / "hooks" / "post-receive", self.gh_dir / "fixtures.json"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/usr/bin/env python3\nimport json\n"
+                        f"p = {str(path)!r}\nfx = json.load(open(p))\n"
+                        f"fx['prs']['5']['statusCheckRollup'] = [{IN_PROGRESS!r}]\njson.dump(fx, open(p, 'w'))\n")
+        hook.chmod(0o755)
+
+    def test_a_merge_after_a_failed_push_syncs_again(self):
+        wt = self.at_approved()
+        head = self.tip()
+        self.push_to_main({"other.txt": "theirs\n"})
+        hook = self.failing_push()
         self.assert_refused("push declined")
         self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), head)
         self.assertNotIn(head, (self.job_dir(JOB) / "round-1" / "checks.md").read_text())  # it names the undone merge
@@ -464,6 +478,46 @@ class MergeTest(Env):
         parents = self.git("rev-list", "--parents", "-n", "1", merged).split()[1:]
         self.assertEqual(parents, [head, self.git("rev-parse", "origin/main")])
         self.assertEqual(self.job_state()["stage"], "merged")
+
+    def test_a_retry_that_stops_at_pending_checks_merges_once_they_are_green(self):
+        self.at_approved()
+        self.push_to_main({"other.txt": "theirs\n"})
+        hook = self.failing_push()
+        self.assert_refused("push declined")
+        hook.unlink()
+        self.pending_after_push()
+        before = self.tip()
+        res = self.job("merge", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("run `job merge` again when its checks are green", res.stderr)
+        self.assertNotEqual(self.tip(), before)
+        self.assert_no_merge_call()
+        self.set_pr(5, checks=[GREEN])
+        res = self.job("merge", JOB)
+        self.assertEqual(self.job_state()["stage"], "merged", res.stderr)
+
+    def test_a_job_sync_base_retried_after_a_failed_push_merges(self):
+        self.at_approved()
+        self.push_to_main({"other.txt": "theirs\n"})
+        hook = self.failing_push()
+        self.assertIn("push declined", self.job("sync-base", JOB).stderr)
+        hook.unlink()
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        res = self.job("merge", JOB)
+        self.assertEqual(self.job_state()["stage"], "merged", res.stderr)
+
+    def test_a_failed_push_keeps_the_mark_of_a_commit_no_reviewer_saw(self):
+        wt = self.at_approved()
+        self.push_late(wt)
+        self.push_to_main({"other.txt": "theirs\n"})
+        hook = self.failing_push()
+        self.assertIn("push declined", self.job("sync-base", JOB).stderr)
+        hook.unlink()
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["unreviewed"], 1)
+        self.assert_sent_to_owner(wt, "Round 1 is marked unreviewed")
 
     def at_small_conflict(self):
         """An approved job whose sync stopped at a small conflict for the resolver."""

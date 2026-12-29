@@ -109,6 +109,16 @@ def require_origins_commits(job):
                   f"the push. {later}")
 
 
+def head_ungated(job):
+    """Why the round's gate never saw HEAD, or None when the commit it gated is HEAD or contains it, as the merge
+    that a failed push undid does."""
+    why, checks = head_moved(job), round_dir(job) / "checks.md"
+    gated = header(checks).get("COMMIT") if why and checks.exists() else None
+    if gated and git(job, "merge-base", "--is-ancestor", "HEAD", gated, check=False).returncode == 0:
+        return None
+    return why
+
+
 def sync_with_base(job):
     """Bring the branch up to origin/<base> with a merge commit, gate it, push it.
     Conflicts only in PLAN.md, DEVLOG.md or CHANGELOG.md resolve by script, with a PR comment
@@ -128,7 +138,7 @@ def sync_with_base(job):
         require(not git(job, "status", "--porcelain", "--untracked-files=no").stdout.strip(),
                 "the worktree has uncommitted changes, which undoing a failed merge would erase: commit and push "
                 "them, or discard them, then sync again")
-    ungated = head_moved(job)  # read before the merge's gate writes checks.md
+    ungated = head_ungated(job)  # read before the merge's gate writes checks.md
     resolved = {}
     if git(job, "merge", "--no-edit", f"origin/{BASE}", check=False).returncode != 0:
         why = f"Merging origin/{BASE} into {job['branch']} conflicts."
@@ -218,19 +228,15 @@ def resolver_merge_waits(job):
 
 def require_reviewed(job):
     """Send an approved job to the owner when its round is unreviewed or the round's gate never checked HEAD.
-    Reads the fetched origin/<branch>. A HEAD inside the gated commit passes: a failed push undid that merge.
-    So does a resolver's waiting merge, which sync_with_base refuses, because resolve-check needs the job approved."""
+    Reads the fetched origin/<branch>. A resolver's waiting merge passes: sync_with_base refuses it, and
+    resolve-check needs the job approved."""
     if resolver_merge_waits(job):
         return
     if job.get("unreviewed") == job["round"]:
         why = f"Round {job['round']} is marked unreviewed: its branch may have code that no reviewer saw."
     else:
-        why = head_moved(job)
+        why = head_ungated(job)
         if not why:
-            return
-        checks = round_dir(job) / "checks.md"
-        gated = header(checks).get("COMMIT") if checks.exists() else None
-        if gated and git(job, "merge-base", "--is-ancestor", "HEAD", gated, check=False).returncode == 0:
             return
         why += ", so no gate or reviewer of the round saw it."
     hand_to_owner(job, f"{why} The owner's feedback starts a round in which every reviewer runs.")
