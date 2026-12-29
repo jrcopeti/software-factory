@@ -296,3 +296,8 @@ of the note outside it, so only `## Requirements` may now end it. A refusal repe
 it has the form of one, and not whenever it has no space. A broken pin, or a config whose brain block is gone, now
 fails `job next` with a message for the owner, since the spec-writer can't fix either. A reason may start on
 the wrapped line, and an index that a `**` rules glob matches counts as a rules file.
+
+The round 2 reviews changed two things. The message for a malformed pin told the owner to reject the job, which
+`job reject` refuses in `spec`, so it now says to delete the `brain` key and run the job without the brain. The check
+no longer has a glob matcher of its own: it runs `Path.glob` on a temporary folder that holds only the index's path,
+so it agrees with `pin_brain` on every Python version.
