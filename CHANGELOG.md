@@ -165,6 +165,13 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The builder lists each condition, error type, boundary and default its change adds or changes under `## Branch tests`
+  in `build.md`, with the test that fails when it is flipped. The mutant reviewer plants first on what the list leaves
+  out ([#582](https://github.com/jrcopeti/software-factory/pull/582)).
+- A job whose last round ends in CHANGES goes to the approver instead of straight to the owner. The approver always
+  escalates it, says which findings came from earlier fixes and proposes what to cut. `advance <id> approved` is
+  refused while a review of the round says CHANGES
+  ([#584](https://github.com/jrcopeti/software-factory/pull/584)).
 - The spec-writer searches the repo with `git grep` for text the change makes false, and lists each such file in the
   spec, so docs, comments and prompts stop describing the old behaviour
   ([#581](https://github.com/jrcopeti/software-factory/pull/581)).

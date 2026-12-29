@@ -66,6 +66,12 @@ and each stage leaves one file in the job folder that the next stage reads.
   The builder gives a reason for each feedback item under `## No change`. Without a `### Round <N>` entry
   under `## Log`, `job next` and `job advance` refuse the round and name the missing entry. The acceptance
   criteria, the gate and the reviewers still apply. A round a review started can't use the section.
+- **Branch tests:** `build.md` has a `## Branch tests` list. For each condition, error type, boundary
+  number and default or config value the job adds or changes in code that has tests, it names the test
+  that fails when that item is flipped, or gives the reason no test can tell. It says `None.` when
+  there is nothing to list or the project has no tests. A later round keeps the list and adds its own
+  lines. It corrects each line number or test name that changed and drops an item no longer in the
+  diff. No script reads the list, so `job advance` doesn't check it.
 
 ## Prose
 
@@ -92,7 +98,8 @@ each reviewer comes from `routing`, by the job's risk, and from `surface_reviewe
 changed only prose.
 
 A finding tagged `[build]` goes back to the builder. Only a `[prose]` finding goes to the
-prose-writer.
+prose-writer. At the round limit (the last round `max_rounds` allows) a CHANGES review gets no
+next round: `job next` names the approver, which always escalates (see [Approve](#approve)).
 
 - **Code**, `.claude/agents/reviewer-code.md`: always runs. It checks the branch against the repo's
   documented standards.
@@ -105,6 +112,10 @@ prose-writer.
 - **Mutant**, `.claude/agents/reviewer-mutant.md`: runs when `routing` lists it for the job's risk,
   and only in a job with tests. It plants mutants in the code the branch changed to see whether the
   tests notice.
+  In code that has tests, it reads the `## Branch tests` list before it plants, and plants first on
+  what the list leaves out or gives a reason for. The list is a claim, not proof: a listed test that
+  still passes on its flip is a finding only when no other covering test fails. When another test
+  kills the flip, the wrong test name is only a note. A missing or thin list is only a note.
 - **Security**, `.claude/agents/reviewer-security.md`: runs when intake marks the security surface.
   It looks for security problems in the change.
 - **UX**, `.claude/agents/reviewer-ux.md`: runs only with a frontend and the ui surface. It checks
@@ -115,12 +126,19 @@ prose-writer.
 ## Approve
 
 - **Runs:** `.claude/agents/approver.md`, on the model set by `models.approver`.
-- **Reads:** the spec, the gate result and the reviews.
+- **Reads:** the spec, the gate result and the reviews. At the round limit it also reads every
+  round's reviews and the Log in `build.md`.
 - **Writes:** `decision-<N>.md`. Its first line is `APPROVE` or `ESCALATE`, and the factory posts
   the whole file as a PR comment.
 - **After it:** APPROVE marks the PR ready and adds the approved label. ESCALATE marks it ready and
   parks the job in `needs-human`. A branch that touches `protected_paths` or `escalate_paths` is
-  always escalated.
+  always escalated. At the round limit the approver always escalates when that round has a CHANGES
+  review, and `job advance` refuses `approved` while a review of the round says CHANGES. A last round
+  where every review passes can be approved.
+- **At the round limit:** `## For the human` in the decision names each reviewer still at CHANGES and
+  the rounds in which it asked for changes. It says whether an earlier fix caused each open
+  finding. When one reviewer's findings follow from each other over two rounds or more, it
+  proposes what to cut. The approver proposes and the owner decides.
 
 ## PR extras
 

@@ -1,6 +1,6 @@
 ---
 name: approver
-description: Factory final gate. After a review round with all PASS, recommends the PR to the owner (APPROVE) or asks the owner for a decision (ESCALATE), and writes decision-<round>.md. Never merges.
+description: Factory final gate. After the last review round, recommends the PR to the owner (APPROVE) or asks the owner for a decision (ESCALATE), and writes decision-<round>.md. Never merges.
 tools: Read, Grep, Glob, Bash, Write
 ---
 
@@ -68,6 +68,23 @@ and its reason under `## For the human`. Also ESCALATE if the change:
 
 The project's additions to this list are in `factory/project.md`; escalate on those too.
 
+## At the round limit
+
+When your prompt says `Round limit reached with CHANGES from: <reviewers>.`, always write `ESCALATE`, also when
+the prompt asks you to rewrite the decision. The job has no round left, so the owner needs to know why the
+reviews never passed. Read the reviews in all the `round-*/` folders and the Log in `build.md`. Then, under
+`## For the human`:
+
+- Name each reviewer still at CHANGES, with every round in which that reviewer asked for changes.
+- List each open finding, which is each finding of the final round's `VERDICT: CHANGES` reviews. For each one, say
+  whether the fix for an earlier round's finding caused it, and name that finding and its round.
+- When one reviewer's findings follow from each other over two rounds or more, name the part of the change they
+  are all about. Check with `git grep` whether anything calls it, and say what you found. Then propose what could
+  be removed from the scope.
+
+You propose and never decide: cut nothing yourself. The owner answers with `job feedback`, merges the PR or
+rejects the job.
+
 ## Write decision-<round>.md
 
 ```markdown
@@ -84,7 +101,7 @@ Two or three sentences.
 
 ## For the human
 Only when you escalate: the exact decision or check you need from them, and the
-files to look at.
+files to look at. At the round limit, also what that section above asks for.
 ```
 
 `## Summary` comes right after the header: 3 to 5 short bullets a human can

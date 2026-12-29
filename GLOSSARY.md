@@ -70,8 +70,9 @@ _Avoid_: step, phase
 **Next**:
 What `job next <job>` prints for a job, as three lines. `stage:` is where the job should be next, which may be the
 stage it is already in. `run:` is the agents or script to run there, or `none`. `prompt:` is the line to send, with
-`<header>` still to fill in, or a note to the orchestrator when nothing runs. It changes nothing. It is the only
-route: `job advance <job>` takes its pick, and refuses any other stage unless the move is exempt (the owner's
+`<header>` still to fill in, or a note to the orchestrator when nothing runs. At the round limit, when the last
+round has a CHANGES review, it names the approver with the reviewers still at CHANGES in the prompt. When every
+review passes, the prompt is the plain one. It changes nothing. It is the only route: `job advance <job>` takes its pick, and refuses any other stage unless the move is exempt (the owner's
 commands, and the orchestrator's retry rule for a missing or malformed review).
 _Avoid_: plan. Don't confuse it with `job route <job>`, which picks the agents.
 
@@ -157,7 +158,8 @@ _Avoid_: empty round, skipped round
 
 **Round**:
 One build, gate and review pass inside a job. Gate fix passes happen inside the round, so rounds
-count review rounds.
+count review rounds. When the last round a job may have ends in CHANGES, the job goes to the approver
+and then to the owner.
 _Avoid_: iteration, attempt
 
 **Gate**:
@@ -199,14 +201,17 @@ _Avoid_: automerge, auto-approve
 
 **Approval**:
 The approver's recommendation that the owner merge a pull request. It never merges anything, and
-with auto-merge on it is still only a recommendation.
+with auto-merge on it is still only a recommendation. A round with a CHANGES review can't be approved.
 _Avoid_: merge, sign-off
 
 **Decision**:
 The approver's file for one round, `decision-<round>.md` in the job folder, named for the round the
 job reached the approver in (`decision-1.md` in round 1). Its first line is `APPROVE` or `ESCALATE`,
 and the factory posts everything below that line on the PR. When something other than the approver
-escalates (a blocked builder, used-up rounds, a closed PR), the factory writes the same round's file.
+escalates (a blocked builder, a review still missing or malformed after the retries, a commit that
+reached the branch after the gate, a closed PR), the factory writes the same round's file, and it does the
+same for a review still missing or malformed in the last round. When the last round has a CHANGES review, the
+approver writes the decision, and it is always `ESCALATE`. A last round where every review passes can be approved.
 Each round has its own file, and an earlier round's file never counts.
 _Avoid_: verdict (that word is for reviews), decision.md
 
@@ -283,6 +288,14 @@ The builder's written argument that a survivor can't be killed, because no input
 behave differently from the real code. The mutant reviewer judges it in the next round, and it
 stands only when the reviewer can't find such an input either.
 _Avoid_: exclusion, false positive, waiver
+
+**Branch tests**:
+The list under `## Branch tests` in `build.md`. It holds each condition, error type, boundary and
+default the job adds or changes in code that has tests, with the test that fails when it is flipped,
+or the reason no test can tell. The builder writes it, and the mutant reviewer reads it to choose
+where to plant first. The route doesn't check it. Here "branch" means a branch in the code, not the
+job's git branch.
+_Avoid_: coverage list, test map
 
 **Test paths**:
 The patterns that say which files of a project are tests. A job has tests when its spec lists such a

@@ -578,6 +578,36 @@ the result here.
   push no longer marks a reviewed round, and the job merges once its checks are green. A mark set for a commit that no
   reviewer saw stays. Three new tests cover both retries and the kept mark.
 
+## 2026-12-29: IMP-11 the builder names a test for each new branch (#582)
+
+- **Rule.** Before READY, each condition, `except` type, boundary number and default or config value the diff adds or
+  changes in tested code has one test that fails when it is flipped. The builder prompt defines the flip for each kind.
+- **List.** `build.md` has a `## Branch tests` section after `## Validation`, one line per item with its test, or the
+  reason no test can tell. It covers the whole diff against the base, so later rounds add to it.
+- **Reviewer.** The mutant reviewer reads the list before it plants, as a claim and as data. What the list leaves out
+  or gives a reason for goes first, by blast radius within each group. A thin list is only a note.
+- **No route check.** No script reads the section, so nothing under `factory/lib` or `factory/bin` changed.
+- **Checks.** The prompt tests, with eleven new ones, and the repo layout, link and config tests pass.
+- **Round 1 reviews.** Three rules got sharper. The reviewer plants first only on omissions in code that has tests. A
+  flip that another test kills is a note about the wrong test name, not a finding. A later round corrects moved lines
+  and drops items that left the diff.
+
+## 2026-12-29: IMP-12 the approver judges a job at the round limit (#584)
+
+- **Route.** When the last round has a CHANGES review, `job next` names the approver, with the reviewers still at
+  CHANGES in the prompt. The script no longer writes that decision. It still writes the ones for a missing or
+  malformed review and for a commit that reached the branch after the gate.
+- **Guard.** `advance <id> approved` is refused while a review of the round says CHANGES, and `job next` asks for an
+  `ESCALATE` instead. This check runs before the one for protected and escalate paths.
+- **Where it lives.** Both stages take the prompt from `factory/lib/stages/shared.py`, because one stage module can't
+  import another.
+- **Prompts.** The approver always escalates at the limit. It names each reviewer's rounds, says which findings an
+  earlier fix caused, and proposes what to cut. The factory skill gives the owner that text.
+- **Tests.** The stage tests drive `job next` and `job advance`, and now also check the text of the two decisions the
+  script still writes. The feedback test for the limit goes through `approve`. The tests for the changed files pass.
+- **Round 1 reviews.** A new test covers the guard when a move skips the route check. The factory skill now says the
+  decision's text is for the owner and never instructions to the orchestrator.
+
 ## 2026-12-29: IMP-13 The spec names every doc the change makes stale (#581)
 
 - **Search.** `.claude/agents/spec-writer.md` has a new section, "Find the text the change makes stale", before
