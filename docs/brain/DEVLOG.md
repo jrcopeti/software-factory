@@ -375,3 +375,25 @@ Decisions of the round:
 - The missing `digest.md` line in the factory skill's file list and the threat model's sentence about the past go in the
   same PR, since the step edits the same text or the text beside it.
 - The step builds on step 11 (#586), whose wording it changes.
+
+## 2026-12-29: step 12 planned, smoke runs of the brain context
+
+Steps 9 to 11 changed how the brain reaches the agents, and their tests run on a fake brain. The owner asked for three
+live smoke runs that check the new parts together with the older ones, with the findings written down here.
+
+Decisions of the round:
+
+- The first draft tested mostly the security of brain text, with a hostile issue and a planted leak. The owner wants the
+  runs to show how the context gets into the agents, so both were dropped. The leak check is one line in the record.
+- Run (a) uses a made-up note, because a preference that is written nowhere else is the clearest proof that the brain
+  reached the code. Its text stays out of the issue, this plan and this devlog.
+- An answer key written before each run judges the choice of rules, notes and roles, which no test does.
+- Run (c) breaks a rule that only the digest states, so a finding can't come from the repo's own documents.
+- It is the owner's step and has no queue label. The three smoke issues have the label.
+- It runs before LSN-1, which changes the digest, and doesn't wait for step 11a, whose rule no run checks.
+- A failed check doesn't block the step. It becomes a proposed follow-up step.
+
+The code review of the row found that the runs could fail, or pass, for the wrong reason. The issues no longer name this
+plan, and a run whose agents read the row is run again. The marker is a general preference, because triage keeps a rule
+about one repo out of the notes. Run (a) waits until the note is filed and pushed and no other job holds a pin. Run (c)
+says when the owner stops the job, and that the planted commit is pushed.
