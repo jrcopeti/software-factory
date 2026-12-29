@@ -336,3 +336,18 @@ Choices beyond the row:
 The tests of the spec check used a pin with no brain behind it. They now have a small fake brain, because the move to
 build reads it. One of them changed what it expects: a pin whose commit is no string is now refused. The tests of the
 changed files and their neighbours pass.
+
+## 2026-12-29: step 11a planned
+
+The recheck of step 11's job left three follow-ups, and the owner asked for them as one step. The main one: the
+conflict-resolver and the security, UI and UX reviewers are told never to read `digest.md`, but they read `spec.md`
+whole, so the picked passages reach them anyway. All four have `Bash`, and none needs the passages.
+
+Decisions of the round:
+
+- The four get the skip rule recheck already has, not a new one, and still read the rest of the spec.
+- The resolver is covered although CLO-7 removes it. If it is gone when the job starts, the step covers the three
+  reviewers.
+- The missing `digest.md` line in the factory skill's file list and the threat model's sentence about the past go in the
+  same PR, since the step edits the same text or the text beside it.
+- The step waits for step 11's PR (#586), whose wording it changes.
