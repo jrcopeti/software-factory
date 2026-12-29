@@ -39,7 +39,12 @@ and each stage leaves one file in the job folder that the next stage reads.
   job has no brain pin. The spec-writer then rewrites it. When `job.json` has a malformed brain pin, or the config has
   lost `brain.rules` or `brain.index`, `job next` fails with a message for the owner and does not send the job to the
   spec-writer. For a malformed pin, the message tells the owner to repair it in `job.json` or to delete the `brain`
-  key to run the job without the brain. No script or other agent uses the roles yet.
+  key to run the job without the brain. Once the Spec check passes, the move to build writes `digest.md`. When the
+  brain can't be read at the job's pinned commit, or a rule is in neither that commit nor the live brain, `job advance`
+  refuses the move with a message for the owner and does not send the job back to the spec-writer. The message names the
+  pinned commit and two repairs: make the commit, and any file it names, readable in the brain again, or delete the
+  `brain` key from `job.json` to run the job without the brain. A script uses the roles to place each passage in
+  `digest.md`. No agent reads the digest yet.
 
 ## Build
 
@@ -210,6 +215,13 @@ job's folder:
 - `issue.md`: the issue, quoted as data.
 - `intake.md`: the intake agent's decision, scope, risk and surfaces.
 - `spec.md`: the spec-writer's spec.
+- `digest.md`: the owner's rules and note passages for the job, for a job with a brain pin only. `job advance` and
+  `job feedback` write it through `factory/lib/digest.py`, when the job moves from spec to build and again at the start
+  of each new round. Its first line is `DIGEST: brain <short commit>`. `## Every agent` follows, with the full text of
+  each rule that applies, then one section per role with that role's passages from `spec.md`. Every heading line of a
+  copied rule gets three more `#` signs, inside a code fence too, and a section with nothing under it says `None.`
+  Rule text comes from the pinned commit. A pinned file that the commit lacks is read from the live brain, with a
+  warning. In a later round, a brain that can't be read leaves the existing file in place and prints a warning.
 - `build.md`: the builder's `STATUS: READY` or `STATUS: BLOCKED`, with its account of the build.
 - `brief-add.md`: the facts for the prose-writer. `job advance` writes it when a job moves from build
   or review to prose, and `job feedback` writes it too.
