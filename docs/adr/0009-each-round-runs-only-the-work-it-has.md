@@ -6,7 +6,8 @@ runner of `checks.sh`. Amended 2026-12-19 ([#358](https://github.com/jrcopeti/so
 feedback is routed by its `[build]` and `[prose]` tags. Amended 2026-12-26 ([#532](https://github.com/jrcopeti/software-factory/pull/532)):
 a sync of a job that code reached after the round's gate is recorded as `unreviewed`. Amended 2026-12-28
 ([#551](https://github.com/jrcopeti/software-factory/pull/551)): a round started by the owner's feedback may leave
-build with no commit.
+build with no commit. Amended 2026-12-29 ([#584](https://github.com/jrcopeti/software-factory/pull/584)):
+at the round limit `job next` names the approver.
 
 Steps 34 and 34a split a job's files between the builder and the prose-writer, but the round
 around them stayed fixed. Every round ran the builder, then the prose-writer (34a sent every round
@@ -72,6 +73,12 @@ So a round runs only the agents that have work, and one script decides which:
   builder round again, because build waited for a commit. The ticked criteria, the pushed branch, the gate
   and the reviewers all stay. A round started by a review still needs a commit, or equivalent claims for
   every mutant finding.
+- **At the round limit, the approver judges.** When the last round `max_rounds` allows still has a
+  CHANGES review, `job next` names the approver, which always escalates, and the script no longer writes
+  that decision. An agent can say whether the findings follow from each other, which a count made by a
+  script can't. The cost is one approver run for each job that reaches the limit. A review still missing
+  or malformed after the retries, and a commit that reached the branch after the gate, still go to
+  `needs-human` with a decision the script writes.
 - **Every transition and `checks.sh` run is logged** to `events.jsonl`, so a run can be checked
   against the route table without trusting an agent's account.
 
@@ -109,6 +116,7 @@ So a round runs only the agents that have work, and one script decides which:
                              │
                              ▼
                         job next: all PASS → approver,
+                        round limit → approver,
                         else the next round's agents
 ```
 
@@ -148,7 +156,7 @@ The other routes out of `build`, `prose`, `gate` and `review`:
   gate     FAIL, max_fix_passes used                needs-human
   review   every review PASS                        approve
   review   CHANGES, rounds left                     build/prose
-  review   CHANGES, round limit reached             needs-human
+  review   CHANGES, round limit reached             approve (always escalates)
 ```
 
 `checks.sh` runs in one round (about 5.5 minutes each here):
