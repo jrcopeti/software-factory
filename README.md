@@ -244,7 +244,12 @@ the public repo.
 
 When a spec is accepted, a script writes the rules that apply, in full, and the picked passages
 into one file in the job folder, `digest.md`. The folder is gitignored, so the file stays on the
-local machine. See [Configuration](templates/README.md#configuration), [INSTALL.md](INSTALL.md)
+local machine.
+
+The builder, the prose-writer, the code, spec, adversarial and mutant reviewers
+and the approver read their part of it, and the code reviewer fails a branch that breaks a rule.
+Intake, recheck, the conflict-resolver and the security, UI and UX reviewers never read it. See
+[Configuration](templates/README.md#configuration), [INSTALL.md](INSTALL.md)
 and the [threat model](docs/threat-model.md).
 
 ## Guardrails

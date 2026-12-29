@@ -31,11 +31,19 @@ all three, and says below which limits are weak.
 - The brain is the owner's private notes, and it is off unless `brain.path` is set in
   `factory/config.json`. `brain.path` must be a `~/` path, so the public config never holds a home
   path (`factory/bin/preflight` fails an absolute one).
-- Which agents read brain files is set in their prompts. The spec-writer reads the live brain
-  (`.claude/agents/spec-writer.md`). The builder and reviewer-code read only the guidelines the spec
-  lists as applying and the notes it picked, through the files `job.json` lists
-  (`.claude/agents/builder.md`, `.claude/agents/reviewer-code.md`). Intake, the approver and the
-  other four reviewers read no brain files, and `tests/test_agent_brain.py` checks their prompts.
+- Which agents hold brain text is set in their prompts. Only the spec-writer opens the live brain
+  (`.claude/agents/spec-writer.md`). The builder, the prose-writer, the code, spec, adversarial and mutant
+  reviewers and the approver read `digest.md` in the gitignored job folder, which `factory/lib/digest.py`
+  writes: the rules that apply, in full, and the passages for their role. Before, three agents held brain text:
+  the spec-writer, the builder and reviewer-code.
+- That is a cost. The spec-writer and all seven digest readers have `Bash`, and the builder and the
+  prose-writer also push to the job branch. So private text, text that started in an issue and a way out meet
+  in more sessions than before.
+- Intake, recheck, the conflict-resolver and the security, UI and UX reviewers never read the digest, and neither
+  do the PR-body and tour agents. `tests/test_agent_brain.py` checks the agents' prompts, and the two skill
+  prompt tests check the other two. The limit: the conflict-resolver and the security, UI and UX reviewers still
+  read `spec.md`, whose Brain context holds the picked passages. Recheck and the PR-body agent are told to skip
+  that section.
 - `job create` and `job brain-add` pin the brain (`factory/lib/brain.py`): `job.json` records its commit
   and the files the job uses. `preflight`, `doctor`, `gate` and `job` read the brain as scripts. Only
   `preflight` changes it, by fast-forwarding a clean checkout that is behind
@@ -88,7 +96,7 @@ all three, and says below which limits are weak.
 - The leak check guards the way out for brain text. `factory/bin/gate` fails a branch whose added
   lines, PR body or commit messages copy a run of `brain.leak_words` words from the brain.
   `factory/bin/job` runs the same check before every issue or PR comment and posts nothing on a
-  match. Both use `factory/lib/leakcheck.py`. It sits there because the agents that read the brain
+  match. Both use `factory/lib/leakcheck.py`. It sits there because the agents that read the brain or the digest
   can also write public text, so the check watches where that text leaves.
 - The dashboard server binds to `127.0.0.1` only. It can archive and unarchive a finished job through
   `POST /archive/<job>` and `POST /unarchive/<job>`. That changes `archived` and `kept` in that job's
@@ -137,9 +145,10 @@ all three, and says below which limits are weak.
 
 9. **A paraphrase gets past the leak check.** `factory/lib/leakcheck.py` matches only verbatim runs of
    words, so brain content put in other words is not caught.
-10. **The brain read limits are prompt rules.** That the agents read only the files listed above, and
-    never write to the brain, rests only on their prompts. An agent with `Bash` can
-    still read any brain file and, per risk 2, reach the network, which the leak check does not see.
+10. **The brain read limits are prompt rules.** That the agents read only the files listed above, only their
+    sections of the digest, and never write to the brain, rests only on their prompts. An agent with `Bash` can
+    still read any brain file or any section of the digest and, per risk 2, reach the network, which the leak
+    check does not see.
 11. **The gate trusts `git status` for ignored files.** A file excluded through `.gitignore` or
     `.git/info/exclude` never shows in `git status`. So a recorded run can depend on a file the commit
     does not hold, and a later gate on the same commit reuses that PASS.
