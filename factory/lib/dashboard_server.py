@@ -22,7 +22,6 @@ FACTORY = Path(__file__).resolve().parents[1]
 HOST = "127.0.0.1"
 LOW, HIGH = 8000, 8999
 JOB_PATH = re.compile(r"/job/(.+)\.json")
-TOUR_PAGE = re.compile(r"jobs/[^/]+/pr-tour/[^/]+\.html", re.IGNORECASE)
 GH_TIMEOUT = 10
 WRITE_PATH = re.compile(r"/(archive|unarchive)/([^/]+)")
 # Ids `job` reads as an issue number, a step name or an option, not as a job id.
@@ -139,23 +138,24 @@ class PrRefresh:
 
 
 class Handler(SimpleHTTPRequestHandler):
-    """Static files, the read-only GET /board.json, /archived-jobs and /job/<id>.json, and POST /archive/<id> and
-    /unarchive/<id>, which run `job` and are refused without this server's own Origin."""
+    """Static files, the page at / and /archived-jobs, the read-only GET /board.json and /job/<id>.json, and POST
+    /archive/<id> and /unarchive/<id>, which run `job` and are refused without this server's own Origin."""
 
     prs = None
 
     def end_headers(self):
-        if self.is_tour_page():
+        if self.in_jobs():
             self.send_header("Content-Security-Policy", "sandbox allow-scripts")
         super().end_headers()
 
-    def is_tour_page(self):
-        """Decided on the file path translate_path resolves: no query, percent-decoded, any letter case."""
+    def in_jobs(self):
+        """Whether the path is jobs/ or below it, decided on the file path translate_path resolves: no query,
+        percent-decoded, `..` resolved. casefold, as a case-insensitive disk also opens jobs spelled with a long s."""
         path = getattr(self, "path", None)  # unset when the request line itself is bad
         if path is None:
             return False
         rel = os.path.relpath(self.translate_path(path), self.directory)
-        return TOUR_PAGE.fullmatch(rel.replace(os.sep, "/")) is not None
+        return rel.split(os.sep)[0].casefold() == "jobs"
 
     def do_GET(self):
         path, _, query = self.path.partition("?")
@@ -165,7 +165,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_error(400, "view must be archive")
             data = board(Path(self.directory) / "jobs", self.prs.snapshot(), archive=view is not None)
             return self.send_json({**data, "eur_per_usd": read_eur_per_usd()})
-        if path == "/archived-jobs":
+        if path in ("/", "/archived-jobs"):
             self.path = "/dashboard.html"
         if path.startswith("/job/"):
             m = JOB_PATH.fullmatch(path)
@@ -174,12 +174,12 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_HEAD(self):
-        """HEAD /board.json gets GET's headers and no body, /archived-jobs is the page's; any other path is answered as
-        before."""
+        """HEAD /board.json gets GET's headers and no body, / and /archived-jobs are the page's; any other path is
+        answered as before."""
         path = self.path.split("?", 1)[0]
         if path == "/board.json":
             return self.do_GET()
-        if path == "/archived-jobs":
+        if path in ("/", "/archived-jobs"):
             self.path = "/dashboard.html"
         super().do_HEAD()
 
