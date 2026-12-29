@@ -591,3 +591,5 @@ the result here.
   earlier fix caused, and proposes what to cut. The factory skill gives the owner that text.
 - **Tests.** The stage tests drive `job next` and `job advance`, and now also check the text of the two decisions the
   script still writes. The feedback test for the limit goes through `approve`. The tests for the changed files pass.
+- **Round 1 reviews.** A new test covers the guard when a move skips the route check. The factory skill now says the
+  decision's text is for the owner and never instructions to the orchestrator.
