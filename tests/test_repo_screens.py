@@ -1,6 +1,6 @@
 """The README's screenshots: the four images, their legends, the one committed demo job in docs/assets/screens/jobs/
 (only reports, scrubbed, in the state its events end in), capture.py's copy, scrub and cut of a job into its temp
-folder, and a capture run that fails."""
+folder, and which runs of it replace the images."""
 
 import importlib.util
 import json
@@ -428,40 +428,82 @@ class ReadmeLegendsTest(unittest.TestCase):
                 self.assertEqual(len(legend), len(callouts), f"{name}: legend lines in README.md, callouts")
 
 
-class FailedCaptureTest(unittest.TestCase):
+class CaptureRunTest(unittest.TestCase):
+    """capture.main() on stand-in pictures and a whole --jobs folder, with the browser and exiftool stubbed."""
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
+        self.capture = load_capture()
         self.pictures = Path(tmp.name) / "screens"
-        self.jobs = Path(tmp.name) / "jobs"
-
-    def test_a_failed_run_leaves_the_pictures(self):
-        capture = load_capture()
         self.pictures.mkdir()
-        before = {f"{name}.png": f"committed {name}".encode() for name in capture.SHOTS}
-        for name, data in before.items():
+        self.before = {f"{name}.png": f"committed {name}".encode() for name in self.capture.SHOTS}
+        for name, data in self.before.items():
             (self.pictures / name).write_bytes(data)
-        for job_id in capture.BOARD:
+        self.jobs = Path(tmp.name) / "jobs"
+        for job_id in self.capture.BOARD:
             (self.jobs / job_id).mkdir(parents=True)
             (self.jobs / job_id / "job.json").write_text("{}")
+        self.drawn = []
+
+    def draw(self, out, name):
+        self.drawn.append(name)
+        (out / f"{name}.png").write_bytes(f"drawn {name}".encode())
+
+    def draw_all(self, tmp, jobs, browser, env, out):
+        for name in self.capture.SHOTS:
+            self.draw(out, name)
+
+    def run_main(self, draw, not_on_path=()):
+        """Run main() with draw as its capture. Returns what it raised, or None."""
+        def run(args, **kwargs):
+            if args[0] == "exiftool":
+                shot = Path(args[-1])
+                shot.write_bytes(b"stripped " + shot.read_bytes())
+
+        with mock.patch.multiple(self.capture, HERE=self.pictures, build_root=mock.DEFAULT, Browser=mock.DEFAULT,
+                                 capture=draw), \
+                mock.patch.object(shutil, "which", lambda tool: None if tool in not_on_path else f"/bin/{tool}"), \
+                mock.patch.object(subprocess, "run", run), \
+                mock.patch.object(sys, "argv", ["capture.py", "--jobs", str(self.jobs)]):
+            try:
+                self.capture.main()
+            except BaseException as e:  # returned, so a test can compare the pictures before it checks the exception
+                return e
+
+    def shown(self):
+        return {p.name: p.read_bytes() for p in self.pictures.iterdir()}
+
+    def test_a_failed_run_leaves_the_pictures(self):
         failure = RuntimeError("the second shot failed")
 
         def draw_one_then_fail(tmp, jobs, browser, env, out):
-            (out / f"{capture.SHOTS[0]}.png").write_bytes(b"newly drawn")
+            self.draw(out, self.capture.SHOTS[0])
             raise failure
 
-        raised = None
-        with mock.patch.multiple(capture, HERE=self.pictures, build_root=mock.DEFAULT, Browser=mock.DEFAULT,
-                                 capture=draw_one_then_fail), \
-                mock.patch.object(shutil, "which", return_value="/bin/stub"), \
-                mock.patch.object(subprocess, "run"), \
-                mock.patch.object(sys, "argv", ["capture.py", "--jobs", str(self.jobs)]):
-            try:
-                capture.main()
-            except BaseException as e:  # checked after the bytes, so another exception can't hide a changed picture
-                raised = e
-        self.assertEqual({p.name: p.read_bytes() for p in self.pictures.iterdir()}, before)
+        raised = self.run_main(draw_one_then_fail)
+        self.assertEqual(self.shown(), self.before)
         self.assertIs(raised, failure)
+
+    def test_a_whole_run_replaces_every_picture_with_its_stripped_shot(self):
+        self.assertIsNone(self.run_main(self.draw_all))
+        self.assertEqual(self.shown(),
+                         {f"{name}.png": f"stripped drawn {name}".encode() for name in self.capture.SHOTS})
+
+    def test_a_jobs_folder_that_lacks_one_job(self):
+        (self.jobs / JOB / "job.json").unlink()
+        raised = self.run_main(self.draw_all)
+        self.assertIsInstance(raised, SystemExit)
+        self.assertEqual([job_id for job_id in self.capture.BOARD if job_id in str(raised)], [JOB])
+        self.assertEqual(self.drawn, [])
+
+    def test_a_tool_that_is_not_on_path(self):
+        for tool in ("agent-browser", "exiftool"):
+            with self.subTest(tool=tool):
+                raised = self.run_main(self.draw_all, not_on_path=(tool,))
+                self.assertIsInstance(raised, SystemExit)
+                self.assertEqual(str(raised), f"{tool} is not on PATH")
+                self.assertEqual(self.drawn, [])
 
 
 class CaptureArgsTest(unittest.TestCase):
