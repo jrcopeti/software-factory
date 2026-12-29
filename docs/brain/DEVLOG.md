@@ -336,3 +336,22 @@ Choices beyond the row:
 The tests of the spec check used a pin with no brain behind it. They now have a small fake brain, because the move to
 build reads it. One of them changed what it expects: a pin whose commit is no string is now refused. The tests of the
 changed files and their neighbours pass.
+
+## 2026-12-29: step 11, seven agents read the digest, built (#586)
+
+The Read lists of the seven roles have one item for `digest.md`, with the same words in each: read `## Every agent` and
+your own section, the three limits, and carry on without the file. The builder and `reviewer-code` no longer open the
+live brain. `reviewer-code` still fails a branch for a broken rule and points at its heading in the digest. Six other
+agents, and the PR-body and tour prompts, say they never read the file.
+
+Choices beyond the row:
+
+- The factory posts the approver's decision and the `## Blocked` sections of the builder and the prose-writer, so their
+  prompts say that this text counts as outside the job folder.
+- The approver was told to read everything in the job folder. For `digest.md` it now reads only its own part.
+- The approver doesn't escalate for a broken rule alone.
+- The two drift warnings in `factory/lib/brain.py` said that agents read the live brain. They now say that only the
+  spec-writer does.
+
+The conflict-resolver and the security, ui and ux reviewers still read `spec.md`, whose Brain context holds the picked
+passages. The PR proposes that they skip it. The tests of the changed files and their neighbours pass.
