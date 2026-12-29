@@ -74,7 +74,8 @@ class SpecWriterStaleTextTest(unittest.TestCase):
 
     def test_a_protected_file_gets_a_requirement_to_name_it_for_the_owner_and_is_never_listed(self):
         self.assertIn("A stale file that matches `protected_paths` is the exception: add a Requirement that the PR "
-                      "names the file and the sentence for the owner, and never list it in `## Files` or as an edit", self.search)
+                      "names the file and the sentence for the owner, and never list it in `## Files` or as an edit",
+                      self.search)
 
     def test_leaves_three_kinds_of_text_as_written(self):
         self.assertIn("Leave three kinds of text as written, and never list them for being stale: entries of a "
