@@ -6,7 +6,7 @@ import sys
 import unittest
 
 from tests.harness import SOURCE
-from tests.prompt_text import CONFIGS, brain_values, section
+from tests.prompt_text import CONFIGS, brain_values, flat, section
 
 sys.path.insert(0, str(SOURCE / "factory"))
 from lib.brain import ROLES
@@ -126,6 +126,15 @@ class SpecWriterBrainTest(unittest.TestCase):
             self.assertIn(phrase, self.text)
         self.assertNotIn("<job folder>/brain/", self.text)
         self.assertNotIn("snapshot", self.text)
+
+    def test_reads_a_note_before_adding_it_and_adds_only_one_with_a_passage(self):
+        steps = section(self.text, "## Pick the brain context")
+        step = flat(re.search(r"(?ms)^3\. (.*?)(?=^4\. )", steps).group(1))
+        read, add = step.find("Read each candidate note"), step.find("`job brain-add <job-id> <path>`")
+        self.assertNotEqual(read, -1)
+        self.assertLess(read, add)
+        self.assertIn("only for a note that gets a passage under `### Notes`", step)
+        self.assertIn("Don't add a note with nothing for the job", step)
 
     def test_template_has_the_section_heading(self):
         self.assertRegex(self.text, r"(?m)^## Brain context$")
