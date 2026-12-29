@@ -577,3 +577,14 @@ the result here.
   `require_reviewed` now share `head_ungated`, which passes a HEAD inside the gated commit. So a retry after a failed
   push no longer marks a reviewed round, and the job merges once its checks are green. A mark set for a commit that no
   reviewer saw stays. Three new tests cover both retries and the kept mark.
+
+## 2026-12-29: IMP-11 the builder names a test for each new branch (#582)
+
+- **Rule.** Before READY, each condition, `except` type, boundary number and default or config value the diff adds or
+  changes in tested code has one test that fails when it is flipped. The builder prompt defines the flip for each kind.
+- **List.** `build.md` has a `## Branch tests` section after `## Validation`, one line per item with its test, or the
+  reason no test can tell. It covers the whole diff against the base, so later rounds add to it.
+- **Reviewer.** The mutant reviewer reads the list before it plants, as a claim and as data. What the list leaves out
+  or gives a reason for goes first, by blast radius within each group. A thin list is only a note.
+- **No route check.** No script reads the section, so nothing under `factory/lib` or `factory/bin` changed.
+- **Checks.** The prompt tests, with eleven new ones, and the repo layout, link and config tests pass.
