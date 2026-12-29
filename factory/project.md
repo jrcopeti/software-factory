@@ -49,6 +49,9 @@ This project has no app and no design tokens. Its only rendered output is Markdo
 `factory/dashboard.html`, whose colours are the CSS variables at the top of
 `factory/dashboard/dashboard.css`.
 
+Before the build is READY, look at a change to the dashboard's header, drawer or cards at 360 px and
+390 px wide. Nothing overlaps, and the page does not scroll sideways.
+
 ## Approver escalations
 
 The approver escalates a file when it matches `escalate_paths` in `factory/config.json`. It also
@@ -106,6 +109,19 @@ cat "$tmp/dashboard.log"
 
 Read the URL it prints, stop this server with the same `kill` command, and name the taken port in your
 report so the owner can clear it.
+
+## Code
+
+- **Files other programs write.** Code that reads `job.json`, `config.json`, a report or a `gh`
+  answer treats every field as possibly wrong: a wrong type, `NaN` or an infinite number, a huge
+  number, deep nesting, or bytes that are not UTF-8. One bad file costs one problem line, never a
+  traceback or the whole page. A test feeds the code each kind.
+- **Late answers.** In `factory/dashboard/*.js`, after every `await`, check that the job and the
+  file are still the open ones before drawing or reporting an error. Test it with an answer held
+  back.
+- **Prompt rules stated twice.** A change to a rule in one agent prompt names every other prompt,
+  skill section and `factory/lib` check that states or enforces the same rule, and changes them
+  together. It also says which of them the route does not check.
 
 ## Tests
 
