@@ -341,5 +341,8 @@ and one job.
 - **Planted bugs, each undone:** deleting the last line of the drawer's legend failed the legends test (4
   against 5), and so did a sixth `drawer` callout (5 against 6). Moving the copy loop into the
   `finally` block failed the failed-run test on its byte comparison, with `dashboard.png` overwritten.
+- **Round 1's mutant review** found four gaps in what covers `main()`, so three more tests joined: a
+  whole run replaces every picture with its stripped shot, a `--jobs` folder that lacks one job is
+  refused, and so is a run without `agent-browser` or `exiftool` on PATH.
 - **Checks:** `tests.test_repo_screens` passes, also with neither tool on PATH. The gate and the
   reviews run after this entry.
