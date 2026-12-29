@@ -583,7 +583,7 @@ the result here.
 
 - **Search.** `.claude/agents/spec-writer.md` has a new section, "Find the text the change makes stale", before
   "Write spec.md". It lists the names a change alters, runs `git grep` for each and reads the hits.
-- **Where a stale file goes.** Always in `## Files`, then in the Docs brief or in a Requirement, depending on
+- **Where a stale file goes.** In `## Files`, and also in the Docs brief or in a Requirement, depending on
   `prose_paths`. A stale file on `protected_paths` is only named in the PR for the owner.
 - **Beyond the step's text.** Names come from intake's Scope and the code, never from pasted issue text, because the
   search is a shell command. The pattern is a fixed string after `-e`, so an option such as `--port` can be searched.
