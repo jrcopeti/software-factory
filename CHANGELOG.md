@@ -85,6 +85,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Added
 
+- `factory/bin/dashboard --port <n>` binds exactly that port, a whole number from 1024 to 65535, or prints
+  `dashboard: port <n> is taken` and exits 1. Without `--port` nothing changes
+  ([#572](https://github.com/jrcopeti/software-factory/pull/572)).
 - The dashboard has a currency toggle just before the theme toggle. It shows `€` or `$`, the currency on screen,
   and is named for the one it switches to. It converts the card costs, the drawer header's cost and the top bar's
   total with the new `dashboard.eur_per_usd` key, which the server reads on each refresh. Euro shows until the owner

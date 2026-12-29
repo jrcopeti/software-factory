@@ -7,7 +7,7 @@ import unittest
 
 from tests.git_env import clean_env
 from tests.harness import SOURCE
-from tests.prompt_text import section
+from tests.prompt_text import flat, section
 
 CODE = (SOURCE / ".claude/agents/reviewer-code.md").read_text()
 SPEC = (SOURCE / ".claude/agents/reviewer-spec.md").read_text()
@@ -165,10 +165,6 @@ PINNED = {
 
 def section_text(text, heading):
     return text.split(f"\n{heading}\n", 1)[1].split("\n## ", 1)[0]
-
-
-def flat(text):
-    return re.sub(r"\s+", " ", text)
 
 
 class AgentTextTest(unittest.TestCase):

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Serve the dashboard on a port that is stable per project.
 
-Usage: dashboard [<project-path>]
+Usage: dashboard [--port <n>] [<project-path>]
 
 Serves `factory/` with `http.server` on 127.0.0.1 only. `GET /board.json` answers with the board,
 every card worked out from `jobs/`, without the archived jobs and with their count;
@@ -15,26 +15,37 @@ header is not exactly this server's own `http://127.0.0.1:<port>` gets 403, and 
 The board carries each open PR's status, refreshed from `gh pr view` in the background every
 `dashboard.pr_state_cache_seconds`, so no request waits on `gh`. Tour pages, `jobs/<id>/pr-tour/<name>.html`,
 are served with `Content-Security-Policy: sandbox allow-scripts`: their content comes from the PR's
-diff, so their scripts must not run on the dashboard's origin. The port is 8000 + (sha256 of the main worktree's path) % 1000, so a
-job worktree gets the same port as the main checkout. A taken port moves to the next one,
-wrapping from 8999 to 8000. Prints the dashboard URL, then serves until interrupted.
+diff, so their scripts must not run on the dashboard's origin. Without `--port`, the port is
+8000 + (sha256 of the main worktree's path) % 1000, so a job worktree gets the same port as the main checkout,
+and a taken port moves to the next one, wrapping from 8999 to 8000. `--port <n>`, a whole number from 1024 to
+65535, binds exactly that port: it exits 1 when the port is taken and never moves to another.
+Prints the dashboard URL, then serves until interrupted.
 <project-path> is the directory the main worktree is found from (default: this factory/).
 """
 
+import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # factory/, for the lib package
-from lib.dashboard_server import FACTORY, HOST, PrRefresh, bind, die, main_worktree, port_for, read_cache_seconds
+from lib.dashboard_server import (FACTORY, HOST, PrRefresh, bind, bind_exact, die, main_worktree, port_for,
+                                  read_cache_seconds)
 
 
 def main(argv):
-    if len(argv) > 1:
-        die("usage: dashboard [<project-path>]")
+    usage = "usage: dashboard [--port <n>] [<project-path>]"
+    port = None
+    if argv[:1] == ["--port"]:
+        value = argv[1] if len(argv) > 1 else ""
+        if not re.fullmatch("[1-9][0-9]{3,4}", value) or not 1024 <= int(value) <= 65535:
+            die(usage)
+        port, argv = int(value), argv[2:]
+    if len(argv) > 1 or any(arg.startswith("--port") for arg in argv):
+        die(usage)
     project = main_worktree(argv[0] if argv else FACTORY)
     prs = PrRefresh(project, FACTORY / "jobs", read_cache_seconds())
+    server = bind(port_for(project), FACTORY, prs) if port is None else bind_exact(port, FACTORY, prs)
     prs.start()
-    server = bind(port_for(project), FACTORY, prs)
     print(f"http://{HOST}:{server.server_address[1]}/dashboard.html", flush=True)
     try:
         server.serve_forever()
