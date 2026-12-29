@@ -276,6 +276,11 @@ passage line now starts with `> `. A pinned file need not be in the pinned commi
 from the working tree, so the script falls back to the live file with a warning. And step 8's leak
 reviewer still reads the live brain, so it is named as the exception.
 
+## 2026-12-29: BRN-11 no longer waits for IMP-14
+
+- IMP-14 was removed from the improvements plan by the close-out plan's pull request, so BRN-11 waits for
+  IMP-11, IMP-12 and IMP-13 only. Nothing else in the step changed.
+
 ## 2026-12-29: step 9, the spec gives the brain context a fixed shape, built (#570)
 
 The Brain context section has three headings in a fixed order, and each passage of a note is quoted under

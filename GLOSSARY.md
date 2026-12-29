@@ -50,6 +50,12 @@ step with `add-step` (or the planning skill), and becomes work only when the own
 PR; agents and the factory may propose one but never file its issue.
 _Avoid_: spin-off, side task
 
+**Close-out**:
+The one step that records merged jobs in the tracked records: it marks each step's plan row done,
+appends each devlog entry and adds each changelog line, in one pull request the owner merges or in
+the branch of a plan change. It is not a job, and nothing in it is built or reviewed.
+_Avoid_: bookkeeping job, release notes
+
 ## Factory
 
 **Job**:
@@ -166,6 +172,12 @@ _Avoid_: CI, tests
 It takes an `approved` or `needs-human` job only. The orchestrator runs it before `job feedback`, and `job feedback` refuses a branch that is behind the base.
 A clash the script can't settle puts the branch back and sends the job to the owner. A gate FAIL does so only for an `approved` job. For a `needs-human` job the merge is pushed, so the owner's feedback can be sent and the next round fixes the failure. Only an `approved` job's small conflict goes to the resolver. A `git push` that reports failure is undone only when origin doesn't hold the merge.
 _Avoid_: rebase, update branch
+
+**Bookkeeping file**:
+`bookkeeping.md` in a job's folder: the devlog entry and the changelog lines the builder wrote for
+the job, which wait there until a close-out records them. The plan row's status is not in it,
+because the close-out knows the step, the pull request and the merge date.
+_Avoid_: notes, release note
 
 **Fix pass**:
 What a gate failure starts, inside the same round. `job next` pins the failure on the files changed
