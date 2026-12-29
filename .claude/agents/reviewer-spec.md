@@ -54,19 +54,13 @@ Quote the `spec.md` line each finding rests on.
 
 ## No-change reasons
 
-Do this check when `build.md` has a `## No change` section and a `### Round <N>` entry for this
-round in its Log, and the builder made no commit in the round, except to fix a failed gate. Do it
-also when `owners.prose` is empty. With no entry for this round the builder didn't run in it, so
-the section answers older feedback: skip the check.
-
-The round's commits are `git log <round_head>..HEAD`, with `round_head` from
-`<job folder>/job.json`. A prose-writer's commit, which changes only files in `owners.prose`,
-doesn't count as the builder's. A commit that fixes a failed gate is named in the round's Log entry.
+Do this check whenever `build.md` has a `## No change` section and a `### Round <N>` entry for this
+round in its Log.
 
 Judge each reason against the feedback. A reason that doesn't hold, or a feedback item with no
-answer, is a `[build]` finding that quotes the feedback line in place of a `spec.md` line.
-An item passed on with `job brief-add`, as `job feedback` does with each `[prose]` item, is
-answered by saying so.
+answer, is a `[build]` finding that quotes the feedback line in place of a `spec.md` line. A reason
+that says nothing, such as `N/A`, doesn't hold. An item passed on with `job brief-add`, as
+`job feedback` does with each `[prose]` item, is answered by saying so.
 
 ## Prose ticks and claims
 

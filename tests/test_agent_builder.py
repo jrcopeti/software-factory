@@ -83,56 +83,26 @@ class BuilderNoChangeTest(unittest.TestCase):
         self.builder = (Path(__file__).resolve().parents[1] / ".claude" / "agents" / "builder.md").read_text()
         self.rules = " ".join(section(self.builder, "## Answer feedback that needs no code change").split())
 
-    def test_each_feedback_item_is_answered_with_its_reason(self):
-        self.assertIn("When the owner's feedback started the round, none of it needs a code change", self.rules)
-        self.assertIn("Commit nothing, and write a `## No change` section in `build.md` that answers each feedback "
-                      "item with the reason", self.rules)
-        self.assertIn("Answer an item passed on with `job brief-add` by saying so, also a `[prose]` item that "
-                      "`job feedback` passed on.", self.rules)
+    def test_the_section_is_only_for_a_feedback_round_with_nothing_to_commit(self):
+        for term in ("the owner's feedback started the round", "nothing needs a commit", "an open finding",
+                     "a failed gate", "leave the section out", "started by a review can't use it"):
+            self.assertIn(term, self.rules)
+
+    def test_each_feedback_item_gets_a_reason_outside_a_fence(self):
+        for term in ("a reason for each feedback item", "`job brief-add`", "Fenced text doesn't count"):
+            self.assertIn(term, self.rules)
 
     def test_every_criterion_is_checked_again_on_head(self):
-        self.assertIn("Check every acceptance criterion again on HEAD.", self.rules)
-
-    def test_the_section_never_skips_work_the_feedback_asks_for(self):
-        self.assertIn("Never use the section to skip work the feedback asks for. When any item needs a code change, "
-                      "make it, commit it and leave the section out.", self.rules)
-
-    def test_an_open_finding_is_fixed_unless_the_feedback_settles_it(self):
-        self.assertIn("and no earlier `[build]` finding that needs a code change is still open, unless the feedback "
-                      'settles that finding (for example "leave it as it is"):', self.rules)
-        self.assertIn("When an earlier `[build]` finding that needs a code change is still open and the feedback "
-                      "doesn't settle it, fix the finding, commit it and leave the section out.", self.rules)
-
-    def test_an_open_finding_that_needs_only_an_answer_is_answered_in_the_section(self):
-        self.assertIn("An open finding that needs only an answer, such as a feedback item nobody answered, doesn't rule "
-                      "the section out: give that answer under `## No change` too.", self.rules)
-
-    def test_an_open_equivalent_mutant_is_claimed_beside_the_section(self):
-        self.assertIn("An equivalent mutant's answer goes under `## Equivalent claims` instead, where the mutant "
-                      "reviewer judges it, and `## No change` still answers the feedback.", self.rules)
-        self.assertIn("In a round the feedback started, claims alone never leave build without a commit. The answers "
-                      "under `## No change` do, with any claims beside them.", " ".join(self.builder.split()))
-
-    def test_a_failed_gate_is_fixed_and_the_section_kept(self):
-        self.assertIn("A failed gate is the one reason to commit in such a round: the failure your prompt says the round "
-                      "began at, or a fix pass in the same round.", self.rules)
-        self.assertIn("Fix and commit what is yours to fix, name it in the round's Log and keep the section", self.rules)
+        self.assertIn("every acceptance criterion again on HEAD", self.rules)
 
     def test_a_review_that_wants_only_an_answer_goes_to_the_owner(self):
-        self.assertIn("make the code change the item needs. When it needs none, give the answer in the round's Log. "
-                      "When nothing else in the round needs a commit, never make one just to leave build: write "
-                      "`STATUS: BLOCKED` with the answer under `## Blocked`", self.rules)
-
-    def test_a_review_round_and_fenced_text_do_not_count(self):
-        self.assertIn("A round started by a review can't use the section, and text inside a code fence doesn't count.",
-                      self.rules)
+        self.assertIn("wants only an answer", self.rules)
+        self.assertIn("`STATUS: BLOCKED`", self.rules)
 
     def test_the_heading_goes_before_the_log_and_never_in_the_template(self):
+        self.assertIn("between `## Validation` and `## Log`", self.rules)
         template = self.builder.split("```markdown\nSTATUS: READY", 1)[1].split("```", 1)[0]
         self.assertNotIn("## No change", template)
-        flat = " ".join(self.builder.split())
-        self.assertIn("`## No change` section between `## Validation` and `## Log`. Leave the heading out of every other "
-                      'round, including a later rewrite of `build.md`, and never write "None" under it.', flat)
 
 
 if __name__ == "__main__":

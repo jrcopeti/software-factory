@@ -108,33 +108,15 @@ needs its fix, committed and pushed.
 
 ## Answer feedback that needs no code change
 
-When the owner's feedback started the round, none of it needs a code change and no earlier
-`[build]` finding that needs a code change is still open, unless the feedback settles that finding
-(for example "leave it as it is"):
+Use `## No change` only when the owner's feedback started the round and nothing needs a commit,
+whether for the feedback, an open finding or a failed gate. Otherwise fix it, commit and leave
+the section out. A round started by a review can't use it.
 
-- Commit nothing, and write a `## No change` section in `build.md` that answers each
-  feedback item with the reason it needs no code change. Answer an item passed on with
-  `job brief-add` by saying so, also a `[prose]` item that `job feedback` passed on. The
-  spec reviewer judges each reason.
+- Write the section in `build.md` between `## Validation` and `## Log`, with a reason for each
+  feedback item. For an item passed on with `job brief-add`, say so. Fenced text doesn't count.
 - Check every acceptance criterion again on HEAD.
-- Never use the section to skip work the feedback asks for. When any item needs a code
-  change, make it, commit it and leave the section out.
-- When an earlier `[build]` finding that needs a code change is still open and the feedback
-  doesn't settle it, fix the finding, commit it and leave the section out.
-- An open finding that needs only an answer, such as a feedback item nobody answered, doesn't
-  rule the section out: give that answer under `## No change` too. An equivalent mutant's answer
-  goes under `## Equivalent claims` instead, where the mutant reviewer judges it, and
-  `## No change` still answers the feedback.
-- A failed gate is the one reason to commit in such a round: the failure your prompt says the
-  round began at, or a fix pass in the same round. Fix and commit what is yours to fix, name
-  it in the round's Log and keep the section, because the feedback still needs its answers.
-
-A round started by a review can't use the section, and text inside a code fence
-doesn't count. When that review found a reason that doesn't hold or an item with no answer,
-make the code change the item needs. When it needs none, give the answer in the round's Log.
-When nothing else in the round needs a commit, never make one just to leave build: write
-`STATUS: BLOCKED` with the answer under `## Blocked`, and the owner's feedback starts a round
-that can use the section.
+- When a review wants only an answer and nothing needs a commit, write `STATUS: BLOCKED` with the
+  answer under `## Blocked`.
 
 ## Test
 
@@ -230,13 +212,7 @@ you didn't change anything.
   under it. Only numbered entries count as claims. A READY `build.md` with claims
   leaves build without a commit only when every mutant finding has its own
   numbered claim, none is `[REASONED]`, the mutant review was the only review
-  that asked for changes, and the owner's feedback didn't start the round. In a round
-  the feedback started, claims alone never leave build without a commit. The answers under
-  `## No change` do, with any claims beside them.
-- Only in a round that "Answer feedback that needs no code change" covers, add its
-  `## No change` section between `## Validation` and `## Log`. Leave the heading out
-  of every other round, including a later rewrite of `build.md`, and never write
-  "None" under it.
+  that asked for changes, and the owner's feedback didn't start the round.
 - Write no line starting with `## Docs brief`: `advance` refuses it.
   Facts for the prose-writer go through `job brief-add`.
 

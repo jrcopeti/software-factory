@@ -82,31 +82,21 @@ class ReviewerSpecTest(unittest.TestCase):
 
     def test_the_feedback_is_read_when_build_md_has_a_no_change_section(self):
         items = " ".join(section(SPEC, "## Read").split())
-        self.assertIn("When `build.md` has a `## No change` section, the newest `<job folder>/feedback-*.md`", items)
+        self.assertIn("`## No change`", items)
+        self.assertIn("newest `<job folder>/feedback-*.md`", items)
 
-    def test_each_no_change_reason_is_judged_in_a_round_with_no_builder_commit(self):
+    def test_the_no_change_reasons_are_judged_when_the_log_has_this_round(self):
         check = " ".join(section(SPEC, "## No-change reasons").split())
-        self.assertIn("the builder made no commit in the round, except to fix a failed gate. Do it also when "
-                      "`owners.prose` is empty.", check)
-        self.assertIn("`git log <round_head>..HEAD`", check)
-        self.assertIn("A prose-writer's commit, which changes only files in `owners.prose`, doesn't count as the "
-                      "builder's.", check)
-        self.assertIn("Judge each reason against the feedback.", check)
-
-    def test_a_section_from_an_earlier_round_is_not_judged(self):
-        check = " ".join(section(SPEC, "## No-change reasons").split())
-        self.assertIn("a `### Round <N>` entry for this round in its Log", check)
-        self.assertIn("With no entry for this round the builder didn't run in it, so the section answers older "
-                      "feedback: skip the check.", check)
+        for term in ("`## No change` section", "`### Round <N>` entry", "each reason against the feedback"):
+            self.assertIn(term, check)
 
     def test_a_no_change_reason_that_does_not_hold_is_a_build_finding_that_allows_changes(self):
         check = " ".join(section(SPEC, "## No-change reasons").split())
-        self.assertIn("A reason that doesn't hold, or a feedback item with no answer, is a `[build]` finding that "
-                      "quotes the feedback line in place of a `spec.md` line.", check)
-        self.assertIn("An item passed on with `job brief-add`, as `job feedback` does with each `[prose]` item, is "
-                      "answered by saying so.", check)
+        for term in ("reason that doesn't hold", "feedback item with no answer", "`[build]` finding", "`N/A`",
+                     "`job brief-add`"):
+            self.assertIn(term, check)
         [rule] = re.findall(r"- Use CHANGES only for .*? Put anything else under Notes\.", " ".join(SPEC.split()))
-        self.assertIn("a no-change reason that doesn't hold or a feedback item with no answer", rule)
+        self.assertIn("no-change reason", rule)
 
 
 class RoutedTemplateTest(unittest.TestCase):
