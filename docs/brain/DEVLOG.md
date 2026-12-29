@@ -275,3 +275,18 @@ could hold a `## ` line, which ends the section early for everything that strips
 passage line now starts with `> `. A pinned file need not be in the pinned commit, since the pin is made
 from the working tree, so the script falls back to the live file with a warning. And step 8's leak
 reviewer still reads the live brain, so it is named as the exception.
+
+## 2026-12-29: step 9, the spec gives the brain context a fixed shape, built (#570)
+
+The Brain context section has three headings in a fixed order, and each passage of a note is quoted under
+a line of the roles it is for. `check_brain_context` in `factory/lib/brain.py` runs last among the spec
+checks, in both `job next` and `job advance`, and compares the section with the pin in `job.json`. It never
+opens the live brain. The role names are one list there, and a test fails when the prompt's list differs.
+
+The check is stricter than the row in three places: a line that fits no part of the shape, a second
+section and a code fence inside the section are refused. An unquoted line of a note could hide in any of
+them. A refusal becomes the spec-writer's prompt, so it gives a line number and never the line's text.
+A path or role with a space in it is given by its line number too, since it may be a note's text.
+
+`capture.py` already dropped the whole section, so it only got a test. The builder and `reviewer-code`
+still read the live files until step 11. The tests of the changed files pass.
