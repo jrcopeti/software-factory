@@ -542,3 +542,7 @@ the result here.
   `unreviewed` was out of scope, so the PR proposes the fix as a follow-up.
 - **Round 1 reviews.** The refusal for commits that are only on origin now says that `job merge` then sends the job to
   `needs-human` if the round's gate never checked them. Two new tests cover the resolver exception's other conditions.
+- **Owner's feedback, round 3.** The false `unreviewed` mark is fixed here, not in a follow-up. `sync_with_base` and
+  `require_reviewed` now share `head_ungated`, which passes a HEAD inside the gated commit. So a retry after a failed
+  push no longer marks a reviewed round, and the job merges once its checks are green. A mark set for a commit that no
+  reviewer saw stays. Three new tests cover both retries and the kept mark.
