@@ -60,7 +60,8 @@ skip all of it: write no `## Brain context` section and run no `job brain-add`.
    - A passage holds the lines of the note that bear on this job, copied or summed up, and never the
      whole note unless it is short. Each of its lines starts with `> `, a blank one included.
    - A heading with nothing under it says `None.`
-   - Nothing else goes in the section: no introduction and no code fence.
+   - Nothing else goes in the section: no introduction and no code fence. `## Requirements` comes right
+     after it.
 
 ## Write spec.md
 

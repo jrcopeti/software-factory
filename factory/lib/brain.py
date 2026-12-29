@@ -1,5 +1,6 @@
 """The brain: pinning it for a job, warning when it drifts, recording an added note and checking the spec's section."""
 
+import fnmatch
 import re
 import subprocess
 import sys
@@ -9,7 +10,7 @@ from lib.config import CONFIG
 from lib.paths import segments_match
 from lib.reports import unfenced
 from lib.store import job_dir, save
-from lib.tools import Refused, die, require
+from lib.tools import Refused, ToolFailed, die, require
 
 
 BRAIN_TIMEOUT = 30
@@ -20,6 +21,8 @@ RULE_HEADINGS = ("### Rules that apply", "### Not for this job")
 CONTEXT_HEADINGS = (*RULE_HEADINGS, "### Notes")
 HEADINGS_SHOWN = ", ".join(f"`{h}`" for h in CONTEXT_HEADINGS)
 RULE_ENTRY = re.compile(r"- `([^`]+)`:(.*)")
+# What a path and a role look like. A message repeats an unknown one only when it has this form.
+PATH_FORM, ROLE_FORM = re.compile(r"[!-~]+\.md"), re.compile(r"[a-z-]+")
 
 
 def brain_warn(text):
@@ -175,23 +178,35 @@ def cmd_brain_add(job, path):
     print(f"{job['id']}: added {rel} at {pin['commit'][:12]}")
 
 
+def glob_matches(parts, pattern):
+    """Whether path segments match pattern segments as Path.glob does, where `**` is any number of segments."""
+    if not pattern:
+        return not parts
+    if pattern[0] == "**":
+        return any(glob_matches(parts[i:], pattern[1:]) for i in range(len(parts) + 1))
+    return bool(parts) and fnmatch.fnmatchcase(parts[0], pattern[0]) and glob_matches(parts[1:], pattern[1:])
+
+
 def pinned_paths(pin):
     """The pin's rules files and its added notes. The index counts as a rules file only when a brain.rules glob
-    matches it."""
-    require(isinstance(pin, dict) and all(isinstance(pin.get(k), list) and all(isinstance(p, str) for p in pin[k])
-                                          for k in ("files", "added")),
-            "job.json has a malformed brain pin: it must be an object whose files and added are lists of paths")
+    matches it. A broken pin or config raises ToolFailed, so the owner sees it and not the spec-writer."""
+    if not (isinstance(pin, dict) and all(isinstance(pin.get(k), list) and all(isinstance(p, str) for p in pin[k])
+                                          for k in ("files", "added"))):
+        raise ToolFailed("job.json has a malformed brain pin: it must be an object whose files and added are lists of "
+                         "paths. The owner must repair it, or reject the job and file the issue again")
     block = CONFIG.get("brain")
     block = block if isinstance(block, dict) else {}
     rules, index = block.get("rules"), block.get("index")
-    require(isinstance(rules, list) and all(isinstance(r, str) for r in rules) and isinstance(index, str),
-            "brain.rules must be a list of globs and brain.index a string")
-    return [f for f in pin["files"] if f != index or any(segments_match(f, r) for r in rules)], pin["added"]
+    if not (isinstance(rules, list) and all(isinstance(r, str) for r in rules) and isinstance(index, str)):
+        raise ToolFailed("the job has a brain pin, but in config.json brain.rules isn't a list of globs or brain.index "
+                         "isn't a string: the owner must put them back")
+    return [f for f in pin["files"] if f != index or any(glob_matches(Path(f).parts, Path(r).parts) for r in rules)], \
+        pin["added"]
 
 
-def shown(name, n):
-    """A name from line n for a message, or only the line when the name has a space and so may be a note's text."""
-    return f"line {n}" if re.search(r"\s", name) else f"`{name}` (line {n})"
+def shown(name, n, form):
+    """A name from line n for a message, or only the line when it hasn't the form, since it may be a note's text."""
+    return f"`{name}` (line {n})" if form.fullmatch(name) else f"line {n}"
 
 
 def stray(n):
@@ -211,10 +226,16 @@ def context_parts(text):
     body = []
     for n, (line, kept) in enumerate(lines[starts[0] + 1:], starts[0] + 2):
         if kept.startswith("## "):
+            # Only the template's next heading ends the section, so an unquoted `## ` line of a note can't.
+            require(line.rstrip() == "## Requirements",
+                    f"line {n} of spec.md ends the Brain context, but only `## Requirements` may come after it: "
+                    "a passage line starts with `> `")
             break
         require(line == kept, f"line {n} of spec.md is in a code fence: the Brain context holds none")
         if line.strip():
             body.append((n, line.rstrip()))
+    require([kept.rstrip() for _, kept in lines].count("## Requirements") == 1,
+            "spec.md must have exactly one `## Requirements` heading, right after the Brain context")
     for n, line in body:
         require(not line.startswith("### ") or line in CONTEXT_HEADINGS,
                 f"line {n} of spec.md is a `###` heading the Brain context doesn't have: it holds only "
@@ -241,19 +262,22 @@ def context_parts(text):
 
 def check_rule_lists(parts, rules):
     """Each rules file is one entry with a reason across the two lists, and nothing else is."""
-    listed = []
+    listed = {}  # path: [line number, whether it has a reason]
     for h in RULE_HEADINGS:
         for i, (n, line) in enumerate(parts[h]):
             entry = RULE_ENTRY.match(line)
             if not entry:
                 # An indented line wraps the reason above it, unless it is a nested entry.
                 require(i and line[0] in " \t" and not RULE_ENTRY.match(line.strip()), stray(n))
+                listed[path][1] = True
                 continue
             path = entry.group(1)
-            require(path in rules, f"{shown(path, n)} in the spec's Brain context isn't one of the job's rules files")
+            require(path in rules, f"{shown(path, n, PATH_FORM)} in the spec's Brain context isn't one of "
+                                   "the job's rules files")
             require(path not in listed, f"`{path}` (line {n}) is listed twice in the spec's Brain context")
-            require(entry.group(2).strip(), f"`{path}` (line {n}) has no reason in the spec's Brain context")
-            listed.append(path)
+            listed[path] = [n, bool(entry.group(2).strip())]
+    for path, (n, has_reason) in listed.items():
+        require(has_reason, f"`{path}` (line {n}) has no reason in the spec's Brain context")
     for path in rules:
         require(path in listed, f"the rules file `{path}` is listed under neither `{RULE_HEADINGS[0]}` nor "
                                 f"`{RULE_HEADINGS[1]}` in the spec's Brain context")
@@ -265,7 +289,8 @@ def check_notes(lines, added):
     for n, line in lines:
         if line.startswith("#### "):
             path = line[5:].strip().strip("`")
-            require(path in added, f"{shown(path, n)} has a heading under `### Notes`, but no `job brain-add` added it")
+            require(path in added, f"{shown(path, n, PATH_FORM)} has a heading under `### Notes`, but no "
+                                   "`job brain-add` added it")
             require(path not in notes, f"the note `{path}` (line {n}) has more than one heading")
             blocks = notes[path] = []
         elif not notes:
@@ -274,7 +299,7 @@ def check_notes(lines, added):
             for role in (r.strip() for r in line[len("Roles:"):].split(",")):
                 require(role, f"the Roles line of the note `{path}` (line {n}) has an empty role: "
                               f"use {', '.join(ROLES)}")
-                require(role in ROLES, f"the note `{path}` has an unknown role, {shown(role, n)}: "
+                require(role in ROLES, f"the note `{path}` has an unknown role, {shown(role, n, ROLE_FORM)}: "
                                        f"use {', '.join(ROLES)}")
             blocks.append([n, False])
         else:

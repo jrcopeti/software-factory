@@ -22,7 +22,7 @@ class Refused(Exception):
 
 
 class ToolFailed(Refused):
-    """A gh or git command exited non-zero: an error, never a route."""
+    """A gh or git command exited non-zero, or only the owner can fix the problem: an error, never a route."""
 
 
 def die(msg):
