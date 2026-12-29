@@ -67,7 +67,8 @@ So a round runs only the agents that have work, and one script decides which:
   gated by a base sync (`unreviewed` in `job.json` names that round).
 - **A feedback round may end with no commit.** It holds only when the owner's feedback started the round
   and `build.md` is READY, was written this round and gives a reason under `## No change` outside code
-  fences. An empty section or only `None.` is no reason. Feedback that needs no code change used to send the
+  fences, with a `### Round <N>` entry under `## Log`, or `job next` and `job advance` refuse it and name
+  the missing entry. An empty section or only `None.` is no reason. Feedback that needs no code change used to send the
   builder round again, because build waited for a commit. The ticked criteria, the pushed branch, the gate
   and the reviewers all stay. A round started by a review still needs a commit, or equivalent claims for
   every mutant finding.

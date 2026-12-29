@@ -39,20 +39,14 @@ and each stage leaves one file in the job folder that the next stage reads.
   refuses uncommitted or unpushed work. The one exception: when its push is rejected because origin
   has commits the worktree lacks, it doesn't take them in. It leaves its commits unpushed and writes
   `STATUS: BLOCKED`.
-- **No-change round:** a round started by the owner's feedback may end with no commit when the feedback
-  needs no code change. The builder then answers each feedback item with its reason under
-  `## No change` in `build.md`. Only an earlier `[build]` review finding that needs a code change
-  and that the feedback doesn't settle rules the section out (for example "leave it as it is" settles
-  one). Then the builder fixes the finding and commits. An open finding that needs only an answer,
-  such as a feedback item nobody answered, is answered under `## No change` too. The exception is an
-  open finding about an equivalent mutant: its answer goes under `## Equivalent claims`, where the
-  mutant reviewer judges it, and `## No change` still answers the feedback. The route checks that
-  claims alone never let a feedback round leave build without a commit. Which open findings rule the
-  section out is a rule in the builder's prompt, and the route doesn't check it. The builder still checks the acceptance
-  criteria, and the gate and the reviewers still run. A round started by a review can't use the section. When a
-  review finds a missing or
-  wrong reason and nothing in that review round needs a commit, the builder writes `STATUS: BLOCKED` with
-  the answer, and the owner's feedback starts a round that can use the section.
+- **No-change round:** the builder uses a `## No change` section only when the owner's feedback started
+  the round and nothing needs a commit, whether for the feedback, an open finding or a failed gate;
+  otherwise it fixes and commits. The section gives a reason for each feedback item, and `build.md` also
+  needs a `### Round <N>` entry under `## Log`, or `job next` and `job advance` refuse the round and name
+  the missing entry. Equivalent claims alone never let a feedback round leave build without a commit.
+  The builder still checks the acceptance criteria, and the gate and the reviewers still run. A round
+  started by a review can't use the section: when a review finds a missing or wrong reason and nothing
+  needs a commit, the builder writes `STATUS: BLOCKED` with the answer.
 
 ## Prose
 
@@ -84,10 +78,9 @@ prose-writer.
 - **Code**, `.claude/agents/reviewer-code.md`: always runs. It checks the branch against the repo's
   documented standards.
 - **Spec**, `.claude/agents/reviewer-spec.md`: always runs. It checks the branch against the spec. In a
-  round started by the owner's feedback where the builder ran and made no commit except to fix a failed
-  gate (the failure the round began at or one in a fix pass), it also judges each `## No change` reason
-  against the feedback. A section left from an earlier round isn't judged. A reason that doesn't hold
-  goes back to the builder.
+  round started by the owner's feedback where `build.md` has a `## No change` section and a
+  `### Round <N>` log entry, it also judges each reason against the feedback, whoever committed. A
+  reason that doesn't hold goes back to the builder.
 - **Adversarial**, `.claude/agents/reviewer-adversarial.md`: always runs. It starts with a clean
   context and tries to break the branch, proving each finding with a failing test where it can.
 - **Mutant**, `.claude/agents/reviewer-mutant.md`: runs when `routing` lists it for the job's risk,
