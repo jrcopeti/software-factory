@@ -4,13 +4,9 @@ import json
 import unittest
 
 from tests.harness import SOURCE
-from tests.prompt_text import section
+from tests.prompt_text import flat, section
 
 AGENT = ".claude/agents/recheck.md"
-
-
-def flat(text):
-    return " ".join(text.split())  # a rewrap changes nothing
 
 
 class RecheckAgentTest(unittest.TestCase):

@@ -73,11 +73,39 @@ cp factory/config.json "$tmp/factory/"
 python3 -c 'import json, sys; t = json.load(open("templates/config.json")); p = sys.argv[1]; c = json.load(open(p)); c.setdefault("dashboard", {})["eur_per_usd"] = t["dashboard"]["eur_per_usd"]; json.dump(c, open(p, "w"), indent=2)' "$tmp/factory/config.json"
 cp -R factory/lib "$tmp/factory/"
 cp -R tests/fixtures/dashboard-jobs "$tmp/factory/jobs"
-python3 "$tmp/factory/bin/dashboard" "$tmp"
+python3 "$tmp/factory/bin/dashboard" --port <your port> "$tmp" > "$tmp/dashboard.log" 2>&1 &
+echo $! > "$tmp/dashboard.pid"
+until [ -s "$tmp/dashboard.log" ]; do sleep 0.1; done
+cat "$tmp/dashboard.log"
+echo "$tmp"
 ```
 
-The server prints its URL on the first line. Open it with `agent-browser`, and press Ctrl-C in that
-terminal when done. Stop only this server.
+The recipe prints the server's URL, then the temp folder. Open the URL with `agent-browser`, and note
+the folder, because `$tmp` is gone in the next shell. When done, stop the server by its PID, with the
+folder written out:
+
+```bash
+kill "$(cat <that folder>/dashboard.pid)"
+```
+
+Never find the server with an `lsof` lookup of the port, which can print another process that listens
+on the same port at another address.
+
+When the recipe prints `dashboard: port <n> is taken`, another process holds the port, perhaps a
+server an earlier round left behind. Stop nothing. Start the server again from the same folder
+without `--port`:
+
+```bash
+tmp="<that folder>"
+rm "$tmp/dashboard.log"
+python3 "$tmp/factory/bin/dashboard" "$tmp" > "$tmp/dashboard.log" 2>&1 &
+echo $! > "$tmp/dashboard.pid"
+until [ -s "$tmp/dashboard.log" ]; do sleep 0.1; done
+cat "$tmp/dashboard.log"
+```
+
+Read the URL it prints, stop this server with the same `kill` command, and name the taken port in your
+report so the owner can clear it.
 
 ## Tests
 

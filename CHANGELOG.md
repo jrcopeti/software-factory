@@ -88,6 +88,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Added
 
+- `factory/bin/dashboard --port <n>` binds exactly that port, a whole number from 1024 to 65535, or prints
+  `dashboard: port <n> is taken` and exits 1. Without `--port` nothing changes
+  ([#572](https://github.com/jrcopeti/software-factory/pull/572)).
 - The Brain context of `spec.md` has a fixed shape: `### Rules that apply`, `### Not for this job` and `### Notes`, where
   each passage of a note is quoted under a line of the roles it is for. `job next` and `job advance` refuse a spec that
   breaks the shape or doesn't match the job's brain pin, and one that has the section when the job has no pin
