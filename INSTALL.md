@@ -128,6 +128,11 @@ Then edit `brain` in `factory/config.json`:
   when a `rules` glob matches nothing.
 - Leave the other `brain` keys at the template's values unless the user asks.
 
+With the brain on, seven agents read the applying rules and picked passages from `digest.md`: the builder, the
+prose-writer, the code, spec, adversarial and mutant reviewers and the approver. All seven can run `Bash`. Intake,
+recheck, the conflict-resolver and the security, UI and UX reviewers never read it. See the
+[threat model](docs/threat-model.md).
+
 The `brain` item in `templates/README.md` says what each key does. Step 4 confirms the setup:
 `preflight` passes, and the brain line from `doctor` shows a commit, not `missing`.
 

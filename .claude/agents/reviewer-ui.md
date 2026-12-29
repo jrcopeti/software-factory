@@ -33,6 +33,8 @@ stop it, first.
 5. From round 2 on, your own review from the last round that had reviews
    (`round-<M>/review-ui.md`). Check whether each finding was fixed.
 
+Never read `<job folder>/digest.md`: it holds brain text for other agents.
+
 ## Look at it
 
 If the change shows up on a page, look at it. Start the dev server from

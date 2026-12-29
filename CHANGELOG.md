@@ -174,6 +174,11 @@ under Upgrading. Each entry links to the pull request that made it.
 - This repo's own `factory/project.md` has four new rules: files other programs write, late answers in the dashboard,
   prompt rules stated twice, and phone widths. They are this project's rules, so an installed copy doesn't change
   ([#585](https://github.com/jrcopeti/software-factory/pull/585)).
+- Seven agents read their part of `digest.md`: the builder, the prose-writer, the code, spec, adversarial and mutant
+  reviewers and the approver. The builder and `reviewer-code` no longer open the brain. Intake, recheck, the
+  conflict-resolver and the security, UI and UX reviewers never read the digest. A job already past `spec` with no
+  `digest.md` runs without the rules until its next round writes one
+  ([#586](https://github.com/jrcopeti/software-factory/pull/586)).
 - The builder lists each condition, error type, boundary and default its change adds or changes under `## Branch tests`
   in `build.md`, with the test that fails when it is flipped. The mutant reviewer plants first on what the list leaves
   out ([#582](https://github.com/jrcopeti/software-factory/pull/582)).

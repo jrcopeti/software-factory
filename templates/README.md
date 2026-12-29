@@ -197,8 +197,14 @@ Go through the keys in this order:
       `leak_extra` match.
     - `rules` is a list of globs for the owner's rules, and `index` is the file that lists the
       notes. `job create` records the files they match in the job's `job.json`. The spec-writer
-      reads them, and the builder and reviewer-code read the rules the spec says apply.
-    - `context` is a list of globs. The spec-writer may pick notes from them with `job brain-add`.
+      reads them. The builder, the prose-writer, the code, spec, adversarial and mutant reviewers and the approver get
+      the rules the spec says apply through `digest.md`. Intake, recheck, the conflict-resolver and the security,
+      UI and UX reviewers never read that file.
+    - `context` is a list of globs. The spec-writer may pick notes from them with `job brain-add`. `digest.md` gives
+      each of the seven agents that read it only the passages the spec-writer marked for its role. Every picked
+      passage is also in `spec.md` under Brain context, so any agent that reads `spec.md` whole can see them
+      all: the seven, the conflict-resolver and the security, UI and UX reviewers. See the
+      [threat model](../docs/threat-model.md).
     - `leak_extra` is an optional list of globs for private folders the jobs don't read, such as
       `intents/` and `inbox/`. Only the leak check scans the files they match. `preflight` checks
       each glob like a `rules` glob, except that one matching nothing only warns. Without the key,
