@@ -39,7 +39,7 @@ reviewers (routing, surface_reviewers)   → code + spec + adversarial always, m
                        parallel, WAIT FOR ALL; a [build] finding → builder, only [prose] findings → prose-writer; then gate → reviewers
                        (`job next` names each round's reviewers: all of them in round 1, fewer in a later round that changed only prose)
 approver (models.approver)      → APPROVE: PR ready, decision as PR comment, label labels.approved
-                       ESCALATE: PR ready, decision as PR comment, label labels.needs_human
+                       ESCALATE: PR ready, decision as PR comment, label labels.needs_human; always at the round limit with CHANGES
 pr-body (pr_body.model)     → when pr_body.enabled is on, on APPROVE, ESCALATE and the escalate_paths refusal: the PR body from the pr-body skill, applied by `job pr-body`
 pr-tour (pr_tour.model)     → on ESCALATE, and on APPROVE unless the factory merged the PR, when the PR changes more than `pr_tour.when_files_over` files: a reading tour for the owner
 recheck (recheck.model)     → when recheck.enabled is on, last, after the PR body, the merge and the tour: a report for the owner on what the job left open
@@ -50,8 +50,9 @@ conflict-resolver (conflicts.model) → only on a SMALL-CONFLICT from sync-base 
 
 A job has at most `max_rounds` rounds; a round is one pass through the builder or the
 prose-writer (or both), the gate and the reviewers. Rounds count review rounds: a gate
-failure doesn't use one, because its fix passes stay in the round. `factory/bin/job next` picks
-`needs-human` instead of another round when the last one fails, and `job advance` moves it there.
+failure doesn't use one, because its fix passes stay in the round. When the last round ends in
+CHANGES, `factory/bin/job next` names the `approver` instead of another round, and the approver
+always escalates. A job whose fix passes are used up goes to `needs-human` without the approver.
 
 ## Files
 
@@ -91,7 +92,8 @@ branch's `<slug>` is the id's slug in lowercase.
 
 Read `job.json` with `cat` when you need a field. Read agents' files only by
 their first line (`head -1`); the agents put the detail there for the next
-agent and for the human, not for you. Your context has to last the whole run.
+agent and for the human, not for you. Your context has to last the whole run. The one exception is
+the `## For the human` section of a decision made at the round limit (see **approve.**).
 
 ## Spawning agents
 
@@ -224,7 +226,14 @@ never writes, fills in or fixes a review itself: a review the reviewer didn't wr
 **approve.** These steps aren't routing: they run once `factory/bin/job advance <id>` has moved a
 job out of `approve`. The move marks the PR ready, posts the decision on it and labels the issue:
 `labels.approved` for `advance <id> approved` (the round's `decision-<N>.md` starts with `APPROVE`),
-`labels.needs_human` for the move to `needs-human` (`ESCALATE`). Then, in this order:
+`labels.needs_human` for the move to `needs-human` (`ESCALATE`).
+
+At the round limit with a CHANGES review, the approver runs before the job goes to the owner, and its
+prompt says `Round limit reached with CHANGES from: <reviewers>.` It always escalates. Once the job is
+`needs-human`, read the `## For the human` section of the round's `decision-<N>.md` and give the owner
+that text with the escalation. Steps 1, 3 and 4 below run as for any escalation.
+
+After the move, in this order:
 
 1. **PR body.** When `pr_body.enabled` is true in `config.json`, spawn the pr-body agent (the
    pr-body prompt below) and, when it returns, run `factory/bin/job pr-body <issue>` before the
@@ -253,9 +262,11 @@ job out of `approve`. The move marks the PR ready, posts the decision on it and 
 
 `advance <id> approved` is refused when the branch changes a file matching `protected_paths` or
 `escalate_paths` in `config.json`, so `job next` doesn't pick `approved` then: it names the
-`approver` with a prompt to rewrite the round's `decision-<N>.md` as `ESCALATE`, naming those files. Respawn the
-approver with it; once the job is `needs-human`, steps 1 and 3 run as for any escalation, with
-the pr-body prompt and the pr-tour prompt below, and step 4 runs for the escalation too.
+`approver` with a prompt to rewrite the round's `decision-<N>.md` as `ESCALATE`, naming those files.
+It is also refused while a review of the round says CHANGES, and the rewrite prompt then names those
+reviewers. Respawn the approver with either prompt; once the job is `needs-human`, steps 1 and 3 run
+as for any escalation, with the pr-body prompt and the pr-tour prompt below, and step 4 runs for the
+escalation too.
 
 **pr-tour prompt.** The one prompt for every pr-tour spawn, with `<header>` as for other agents
 and `<pr>`, `<id>` filled in:
