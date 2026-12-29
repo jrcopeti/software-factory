@@ -247,9 +247,9 @@ class BuildNextTest(NextEnv):
         self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}")
         self.assert_next("gate", f"factory/bin/gate {JOB}", "none")
 
-    def after_feedback(self, build_md, before=None):
+    def after_feedback(self, build_md, before=None, **job):
         """Round 2 of build with no commit, begun by feedback, with this build.md; before is one older than it."""
-        self.at("needs-human", pr=5)
+        self.at("needs-human", pr=5, **job)
         self.write("spec.md", "# Spec\n\n## Acceptance criteria\n1. [build] app.py works. Verify: run it\n")
         self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
         if before:
@@ -271,6 +271,7 @@ class BuildNextTest(NextEnv):
         self.after_feedback(None)
         for name, log in {"no log": "", "older entry": "\n## Log\n### Round 1\nBuilt it.\n",
                           "later number": LOG.replace("Round 2", "Round 20"),
+                          "entry outside the log": "\n### Round 2\nChecked it.\n\n## Log\n### Round 1\nBuilt it.\n",
                           "fenced entry": f"\n## Log\n```{LOG}```\n"}.items():
             with self.subTest(name):
                 self.write("build.md", TICKED + NO_CHANGE + log)
@@ -279,6 +280,18 @@ class BuildNextTest(NextEnv):
                 refused = self.job("advance", JOB, "gate")
                 self.assertNotEqual(refused.returncode, 0)
                 self.assertIn(missing, refused.stderr)
+
+    def test_a_no_change_round_whose_log_starts_with_an_earlier_round_goes_to_the_gate(self):
+        self.after_feedback(TICKED + NO_CHANGE + "\n## Log\n### Round 1\nBuilt it.\n\n### Round 2\nChecked the limit.\n")
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_prose_only_feedback_round_with_no_log_entry_is_refused(self):
+        self.after_feedback(TICKED, owners=PROSE_ONLY)
+        missing = "build.md has no `### Round 2` under `## Log`: the builder must rewrite build.md for this round"
+        self.assert_next("build", "builder", missing)
+        refused = self.job("advance", JOB, "prose")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn(missing, refused.stderr)
 
     def test_a_feedback_round_with_a_commit_needs_no_log_entry(self):
         self.after_feedback(TICKED)
