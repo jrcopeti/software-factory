@@ -111,7 +111,9 @@ all three, and says below which limits are weak.
   and archive a finished job. With it, such a script still runs, but in an origin of its own. It
   can't read the dashboard's data, and its `POST` fails the `Origin` check. The header doesn't block
   scripts or network requests. The page itself reads reports with `fetch`, which the header doesn't
-  change.
+  change. The header has no `allow-downloads`, so the browser also blocks a download started from a
+  folder listing under `jobs/`: a click on `events.jsonl` at `/jobs/<id>/` saves nothing and shows no
+  message, while files the browser can display, such as `checks.log`, still open.
 - Which files escalate is set by `escalate_paths` alone. The approver's prompt and the project profile
   add judgment calls only, such as a change to merging or the trust boundary. This repo's list leaves
   the ADRs and the public prose out by the owner's choice.
