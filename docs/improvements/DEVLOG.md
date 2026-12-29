@@ -578,7 +578,6 @@ the result here.
   push no longer marks a reviewed round, and the job merges once its checks are green. A mark set for a commit that no
   reviewer saw stays. Three new tests cover both retries and the kept mark.
 
-
 ## 2026-12-29: IMP-13 The spec names every doc the change makes stale (#581)
 
 - **Search.** `.claude/agents/spec-writer.md` has a new section, "Find the text the change makes stale", before
@@ -590,3 +589,6 @@ the result here.
 - **One account.** The rule on doc updates under Rules now points to the new section.
 - **Tests.** `tests/test_agent_spec_writer.py` has one test per rule. It passes, and so do the prompt's existing
   tests. No script changed, so nothing checks that a spec-writer did the search.
+- **Round 1 reviews.** A single quote in a name broke the search command, and a long message missed a doc that wraps
+  it. The prompt now says to search a short part of a message, with no single quote and no placeholder. A stale
+  protected file now gets a Requirement that the PR names it, because the spec-writer never writes the PR.
