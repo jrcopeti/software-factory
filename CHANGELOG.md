@@ -171,6 +171,11 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The dashboard serves every path under `factory/jobs/` with `Content-Security-Policy: sandbox allow-scripts`, not only
+  PR tour pages, so no job file can run a script on the dashboard's origin. A failed refresh keeps the open document
+  and its scroll position under an error note, the status line's errors reach screen readers, the archive's tab reads
+  `Archive · Software Factory`, and `/` opens the board
+  ([#587](https://github.com/jrcopeti/software-factory/pull/587)).
 - The builder lists each condition, error type, boundary and default its change adds or changes under `## Branch tests`
   in `build.md`, with the test that fails when it is flipped. The mutant reviewer plants first on what the list leaves
   out ([#582](https://github.com/jrcopeti/software-factory/pull/582)).
