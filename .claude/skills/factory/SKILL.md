@@ -264,9 +264,9 @@ After the move, in this order:
 `escalate_paths` in `config.json`, so `job next` doesn't pick `approved` then: it names the
 `approver` with a prompt to rewrite the round's `decision-<N>.md` as `ESCALATE`, naming those files.
 It is also refused while a review of the round says CHANGES, and the rewrite prompt then names those
-reviewers. Respawn the approver with either prompt; once the job is `needs-human`, steps 1 and 3 run
-as for any escalation, with the pr-body prompt and the pr-tour prompt below, and step 4 runs for the
-escalation too.
+reviewers. Respawn the approver with either prompt; once the job is `needs-human`,
+steps 1 and 3 run as for any escalation, with
+the pr-body prompt and the pr-tour prompt below, and step 4 runs for the escalation too.
 
 **pr-tour prompt.** The one prompt for every pr-tour spawn, with `<header>` as for other agents
 and `<pr>`, `<id>` filled in:
