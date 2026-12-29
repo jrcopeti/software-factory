@@ -51,12 +51,14 @@ and each stage leaves one file in the job folder that the next stage reads.
   refuses the move with a message for the owner and does not send the job back to the spec-writer. The message names the
   pinned commit and two repairs: make the commit, and any file it names, readable in the brain again, or delete the
   `brain` key from `job.json` to run the job without the brain. A script uses the roles to place each passage in
-  `digest.md`. No agent reads the digest yet.
+  `digest.md`. Seven agents read the digest: the builder, the prose-writer, reviewer-code, reviewer-spec,
+  reviewer-adversarial, reviewer-mutant and the approver. Intake, recheck, the conflict-resolver, the security, UI
+  and UX reviewers, and the PR-body and tour agents never read it.
 
 ## Build
 
 - **Runs:** `.claude/agents/builder.md`, on the model set by `models.builder`.
-- **Reads:** `spec.md`. It works in the job's worktree.
+- **Reads:** `spec.md`, and `digest.md` when the job has one. It works in the job's worktree.
 - **Writes:** commits, and `build.md`. Its first line is `STATUS: READY` or `STATUS: BLOCKED`. The
   first push opens a draft PR.
 - **Notes:** the builder never edits a file in `prose_paths`. It passes the facts a prose file needs
@@ -82,7 +84,7 @@ and each stage leaves one file in the job folder that the next stage reads.
 
 - **Runs:** `.claude/agents/prose-writer.md`, on the model set by `models.prose-writer`. It runs only
   in a round with prose work.
-- **Reads:** the spec's Docs brief and `brief-add.md`.
+- **Reads:** the spec's Docs brief, `brief-add.md`, and `digest.md` when the job has one.
 - **Writes:** the prose files, with the humanizer skill, and `prose.md`. Its first line is
   `STATUS: READY` or `STATUS: BLOCKED`.
 
@@ -107,7 +109,8 @@ prose-writer. At the round limit (the last round `max_rounds` allows) a CHANGES 
 next round: `job next` names the approver, which always escalates (see [Approve](#approve)).
 
 - **Code**, `.claude/agents/reviewer-code.md`: always runs. It checks the branch against the repo's
-  documented standards.
+  documented standards. It reads `digest.md`, and it is the only reviewer that fails a branch for breaking
+  one of the owner's rules. Its finding points at the rule's heading in the digest.
 - **Spec**, `.claude/agents/reviewer-spec.md`: always runs. It checks the branch against the spec. In a
   round started by the owner's feedback where `build.md` has a `## No change` section and a
   `### Round <N>` log entry, it also judges each reason against the feedback, whoever committed. A
@@ -128,11 +131,15 @@ next round: `job next` names the approver, which always escalates (see [Approve]
 - **UI**, `.claude/agents/reviewer-ui.md`: runs under the same condition as UX. It checks that the
   change matches the existing visual design.
 
+The spec, adversarial and mutant reviewers also read `digest.md` and use it for their own judgment: they raise
+no finding for a broken rule. The security, UX and UI reviewers never read it.
+
 ## Approve
 
 - **Runs:** `.claude/agents/approver.md`, on the model set by `models.approver`.
-- **Reads:** the spec, the gate result and the reviews. At the round limit it also reads every
-  round's reviews and the Log in `build.md`.
+- **Reads:** the spec, the gate result, the reviews, and `digest.md` when the job has one. At the round
+  limit it also reads every round's reviews and the Log in `build.md`. It uses the digest for its own judgment
+  and does not escalate for a broken rule alone.
 - **Writes:** `decision-<N>.md`. Its first line is `APPROVE` or `ESCALATE`, and the factory posts
   the whole file as a PR comment.
 - **After it:** APPROVE marks the PR ready and adds the approved label. ESCALATE marks it ready and
@@ -247,6 +254,9 @@ job's folder:
   copied rule gets three more `#` signs, inside a code fence too, and a section with nothing under it says `None.`
   Rule text comes from the pinned commit. A pinned file that the commit lacks is read from the live brain, with a
   warning. In a later round, a brain that can't be read leaves the existing file in place and prints a warning.
+  Each of the seven readers reads `## Every agent` and its own section. The rules bind, and the passages are
+  context. The repo's `AGENTS.md`, conventions and profile win over the digest. Without the file, the agent carries
+  on and does not open the brain.
 - `build.md`: the builder's `STATUS: READY` or `STATUS: BLOCKED`, with its account of the build.
 - `brief-add.md`: the facts for the prose-writer. `job advance` writes it when a job moves from build
   or review to prose, and `job feedback` writes it too.

@@ -32,6 +32,8 @@ stop it, first.
 4. From round 2 on, your own review from the last round that had reviews
    (`round-<M>/review-security.md`). Check whether each finding was fixed.
 
+Never read `<job folder>/digest.md`: it holds brain text for other agents.
+
 ## What to look for
 
 - **Access control**: every new or changed endpoint, handler or query checks who

@@ -189,13 +189,14 @@ class PinTest(Env):
         res = self.advance()
         self.assertEqual(quiet.returncode, res.returncode)
         self.assertIn("warn brain", res.stderr)
-        self.assertIn("uncommitted", res.stderr)
+        self.assertIn("the brain has uncommitted changes to tracked files; only the spec-writer reads the live brain",
+                      res.stderr)
         self.commit("second")
         res = self.advance()
         self.assertEqual(quiet.returncode, res.returncode)
         self.assertIn("warn brain", res.stderr)
-        self.assertIn(self.pin()["commit"][:7], res.stderr)
-        self.assertIn(self.head()[:7], res.stderr)
+        self.assertIn(f"the brain is at {self.head()[:7]}, not the job's pin {self.pin()['commit'][:7]}; "
+                      "only the spec-writer reads the live brain", res.stderr)
 
     def test_advance_warns_once_for_an_unreadable_brain_and_never_for_none(self):
         self.create()
