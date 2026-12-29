@@ -470,6 +470,31 @@ the result here.
   the glossary's loose sentences. The README also asks for a required CI check on the base branch, because a
   `needs-human` job's PR can hold a merge that failed the gate.
 
+## 2026-12-29: six steps from a review of the last 60 jobs (IMP-11 to IMP-16)
+
+- **Why:** the owner asked how the factory could learn from its own jobs. A review by hand of jobs 119 to 179
+  read every review that asked for changes, the owner's feedback and the gate's results: 44 of the 60 jobs
+  needed changes, 87 rounds in all. The mutant and the adversarial reviewer each asked 58 times. The gate
+  failed 10 times in 175 runs, so no step is about the checks.
+- **Twelve lessons, eleven accepted.** The owner dropped a lint on docstring length. Two lessons hold for
+  any project and are kept outside this repo. The other nine became these six steps.
+- **Where each went:** a prompt change with something to hold it to (IMP-11, IMP-12, IMP-13), a check
+  (IMP-14), the project's profile (IMP-15) and code (IMP-16).
+- **Asked of the owner:** who judges a job at the round limit (the approver, not a count by the script),
+  and how strong the builder's rule is (a rule and a list in `build.md`).
+- **Found while writing the rows:** the plan marker comes from issue text, so IMP-14 takes only a
+  `docs/<folder>/PLAN.md` path from it. And 11 Unreleased changelog entries have no PR link, so a check of
+  those links is under Open and not in IMP-14.
+- **The code review of this plan found six problems, all fixed in the rows.** IMP-14 first also checked
+  commit types. A wrong type is already pushed when the check runs, both prompts forbid a force-push, and
+  the prose-writer commits as `docs` on every branch, so the owner dropped that check. IMP-14's row check
+  would have skipped round 1, where `job.json` has no PR yet. IMP-12's prompt was lost when the approver
+  started from the `approve` stage. IMP-16 said nothing changes, while it makes the store stricter and
+  must leave a missing file's error alone.
+- **Not planned:** a recurring step that collects lessons, and a severity bar for the adversarial
+  reviewer. Both are under Open.
+
+
 ## 2026-12-28: IMP-7 a feedback round can end with no code change (#551)
 
 - **Route.** A round started by the owner's feedback leaves build with no commit when its READY `build.md`, written
