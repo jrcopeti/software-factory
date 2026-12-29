@@ -523,3 +523,11 @@ the result here.
   reasons whenever the section and the round's Log entry are there. `job next` and `job advance` now refuse a
   feedback round with no commit and no Log entry. The owner accepts that a commit for a failed gate drops the reasons
   and that an equivalent mutant may cost an extra round.
+
+## 2026-12-29: IMP-8 one flat() helper for the prompt tests (#569)
+
+- **Helper.** The four copies of `flat()` in the prompt tests are now one function in `tests/prompt_text.py`, and the
+  four test files import it.
+- **The odd copy.** The one in `tests/test_agent_reviewers.py` used to keep a space at either end of the text. No
+  assertion relied on it, so no expected string changed.
+- **Tests.** The 94 tests in the four files pass, and `tests/same_tests.py` finds no test added, removed or changed.
