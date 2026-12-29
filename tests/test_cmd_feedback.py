@@ -41,7 +41,9 @@ class FeedbackRouteTest(RouteEnv):
     def test_a_review_at_the_limit_comes_back_only_through_feedback(self):
         self.reviewed("VERDICT: CHANGES\n\n## Findings\n1. [build] app.py fix it\n", n=3)
         self.ok("advance", JOB)
-        self.assertEqual(self.stages(), ["needs-human"])
+        self.write("decision-3.md", "ESCALATE\n\nThe owner decides.\n")
+        self.ok("advance", JOB)
+        self.assertEqual(self.stages(), ["approve", "needs-human"])
         self.assert_unblocked_only_by_feedback(3)
 
     def test_feedback_before_a_second_park_does_not_unblock_it(self):

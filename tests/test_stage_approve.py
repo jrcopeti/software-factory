@@ -96,6 +96,41 @@ class ApproveRouteTest(RouteEnv):
         self.assert_route("needs-human", "none")
 
 
+class RoundLimitTest(RouteEnv):
+    """The approve stage of a job that reached the round limit with a CHANGES review."""
+
+    LIMIT = "Round limit reached with CHANGES from: code."
+
+    def at_the_limit(self, decision=None):
+        self.changes(3)
+        self.ok("advance", JOB)
+        self.assertEqual(self.job_state()["stage"], "approve")
+        if decision:
+            self.write("decision-3.md", decision)
+
+    def test_no_decision_gives_the_round_limit_prompt(self):
+        self.at_the_limit()
+        self.assert_next("approve", "approver", f"<header> PR: #5. Final round: 3. {self.LIMIT}")
+
+    def test_an_approve_is_refused_and_rewritten(self):
+        self.at_the_limit("APPROVE\n\nFine.\n")
+        self.assert_next("approve", "approver", f"Rewrite decision-3.md as ESCALATE. {self.LIMIT}")
+        before = self.job_bytes()
+        res = self.job("advance", JOB, "approved")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(self.LIMIT, res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+
+    def test_changes_come_before_an_escalate_path(self):
+        self.at_the_limit("APPROVE\n\nFine.\n")
+        self.commit(self.wt, {".claude/x.md": "x\n"})
+        self.assert_next("approve", "approver", f"Rewrite decision-3.md as ESCALATE. {self.LIMIT}")
+
+    def test_an_escalate_goes_to_needs_human(self):
+        self.at_the_limit("ESCALATE\n\nThe owner decides.\n")
+        self.assert_route("needs-human", "none")
+
+
 class EscalatePathsTest(Env):
     def at_approve(self, decision="APPROVE", **config):
         if config:

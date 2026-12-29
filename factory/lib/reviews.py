@@ -111,13 +111,14 @@ def head_moved(job):
 
 def review_target(job):
     """Where a review round goes once every routed review is in and well-formed: approve when all pass on the
-    gated commit, needs-human when all pass but HEAD moved after the gate, or at the round limit, build for any
-    [build] finding, else prose. The next round's pick names every reviewer when HEAD moved."""
+    gated commit, needs-human when all pass but HEAD moved after the gate. With findings, approve at the round
+    limit, where the approver always escalates, else build for any [build] finding, else prose. The next round's
+    pick names every reviewer when HEAD moved."""
     tags = review_tags(job, job["round"])
     if not tags:
         return "needs-human" if head_moved(job) else "approve"
     if job["round"] >= job["round_limit"]:
-        return "needs-human"
+        return "approve"
     return "build" if "[build]" in tags else "prose"
 
 

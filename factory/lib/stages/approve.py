@@ -2,6 +2,7 @@
 
 from lib.paths import path_matches
 from lib.reports import first_line
+from lib.stages.shared import approver_prompt, round_limit_reached
 from lib.store import job_dir
 from lib.tools import require
 
@@ -12,7 +13,10 @@ def route(job):
     if line == "ESCALATE":
         return "needs-human", "none", "none"
     if line != "APPROVE":
-        return "approve", "approver", f"<header> PR: #{job['pr']}. Final round: {n}."
+        return "approve", "approver", approver_prompt(job)
+    limit = round_limit_reached(job)
+    if limit:
+        return "approve", "approver", f"Rewrite decision-{n}.md as ESCALATE. {limit}"
     hits = path_matches(job)
     if hits:
         return ("approve", "approver", f"Rewrite decision-{n}.md as ESCALATE, naming {', '.join(hits)}: "
@@ -27,5 +31,7 @@ def move(job, to):
     line = first_line(d / name)
     require(line == want, f"{name} starts with {line!r}, not {want}")
     if to == "approved":
+        limit = round_limit_reached(job)
+        require(not limit, f"{limit} The owner decides, use needs-human")
         hits = path_matches(job)
         require(not hits, f"protected_paths or escalate_paths match {', '.join(hits)}: the owner decides, use needs-human")

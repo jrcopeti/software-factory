@@ -42,6 +42,17 @@ def escalate(job, why):
     (job_dir(job["id"]) / f"decision-{job['round']}.md").write_text(f"ESCALATE\n\n## Why\n{why}\n")
 
 
+def round_limit_reached(job):
+    """The sentence that names the round's reviewers at CHANGES, in routing order, or "" when there is none."""
+    changes = [r for r, v in job["reviews"].items() if v == "CHANGES"]
+    return f"Round limit reached with CHANGES from: {', '.join(changes)}." if changes else ""
+
+
+def approver_prompt(job):
+    """The approver's prompt for the round, ending with round_limit_reached's sentence when there is one."""
+    return f"<header> PR: #{job['pr']}. Final round: {job['round']}. {round_limit_reached(job)}".rstrip()
+
+
 def next_round(job):
     job["last_picked"] = [r for r in (job.get("agents") or {}).get("reviewers", {}) if r in (job.get("reviews") or {})]
     job["round"] += 1

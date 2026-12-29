@@ -1,13 +1,14 @@
 """The review stage: its route and its moves on the verdicts."""
 
 from lib.owners import start_prose, write_brief_add
-from lib.reviews import (check_reviews_done, head_moved, malformed_reviews, missing_reviews, review_tags, review_target,
-                         round_reviewers)
-from lib.stages.shared import build_prompt, escalate, next_round
+from lib.reviews import (check_reviews_done, head_moved, malformed_reviews, missing_reviews, review_target, round_reviewers)
+from lib.stages.shared import approver_prompt, build_prompt, escalate, next_round
 from lib.tools import require
 
 
 def route(job):
+    """The reviewers whose review is missing or malformed, else what review_target picks. At the round limit with
+    a CHANGES review the approver's prompt ends with `Round limit reached with CHANGES from: <reviewers>.`"""
     n = job["round"]
     missing, bad = missing_reviews(job), malformed_reviews(job)
     if missing or bad:
@@ -17,7 +18,7 @@ def route(job):
         return "review", ", ".join(f"reviewer-{r}" for r in todo), " ".join(lines)
     target = review_target(job)
     if target == "approve":
-        return "approve", "approver", f"<header> PR: #{job['pr']}. Final round: {n}."
+        return "approve", "approver", approver_prompt(job)
     if target == "needs-human":
         return "needs-human", "none", "none"
     if target == "build":
@@ -36,13 +37,9 @@ def move(job, to):
         check_reviews_done(job)
         want = review_target(job)
         require(to == want, f"round {job['round']} of {job['round_limit']}: the reviews send the job to {want}")
-        changes = [r for r, v in job["reviews"].items() if v == "CHANGES"]
-        if to == "needs-human" and not review_tags(job, job["round"]):  # code pushed during review
+        if to == "needs-human":  # code pushed during review
             escalate(job, f"{head_moved(job)}: a commit reached the branch after the gate, so the reviews passed "
                           "code that was never gated. Give feedback to build it again, or reject the job.")
-        elif to == "needs-human":
-            escalate(job, f"Review rounds exhausted. Outstanding CHANGES in round-{job['round']}/ "
-                          f"from: {', '.join(changes)}.")
         elif to in {"build", "prose"}:
             next_round(job)
         if to == "prose":
