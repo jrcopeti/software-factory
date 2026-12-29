@@ -34,10 +34,12 @@ and each stage leaves one file in the job folder that the next stage reads.
   at all, a note without its heading, an unknown role, an empty passage, a line that fits no part of the shape, a code
   fence inside the section or a second section. Only a `## Requirements` heading may follow the Brain context: any
   other `##` heading that ends the section is refused, and so is a spec with more than one `## Requirements` heading.
-  They name such a line by its number and never repeat its text. They also refuse a spec that has the section when the
+  A line that fits no part of the shape is named by its line number and its text is never repeated. A missing or
+  repeated heading is named by the heading. They also refuse a spec that has the section when the
   job has no brain pin. The spec-writer then rewrites it. When `job.json` has a malformed brain pin, or the config has
   lost `brain.rules` or `brain.index`, `job next` fails with a message for the owner and does not send the job to the
-  spec-writer. No script or other agent uses the roles yet.
+  spec-writer. For a malformed pin, the message tells the owner to repair it in `job.json` or to delete the `brain`
+  key to run the job without the brain. No script or other agent uses the roles yet.
 
 ## Build
 
