@@ -530,4 +530,6 @@ the result here.
   four test files import it.
 - **The odd copy.** The one in `tests/test_agent_reviewers.py` used to keep a space at either end of the text. No
   assertion relied on it, so no expected string changed.
-- **Tests.** The 94 tests in the four files pass, and `tests/same_tests.py` finds no test added, removed or changed.
+- **Tests.** The 94 tests in the four files pass, and `tests/same_tests.py` finds none removed or changed. The mutant
+  review found that `flat()` could leave a space at the end with no test failing, so the owner allowed one new test for
+  it, in `tests/test_repo_prompt_text.py`.
