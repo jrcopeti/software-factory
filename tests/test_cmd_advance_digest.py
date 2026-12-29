@@ -237,6 +237,44 @@ None.
         self.in_spec()
         self.refused("`rules/a.md` is not valid UTF-8")
 
+    def lose_object(self, name):
+        """Delete the brain's git object that name stands for, as a damaged repo would."""
+        sha = self.git("rev-parse", name, cwd=self.brain)
+        (self.brain / ".git" / "objects" / sha[:2] / sha[2:]).unlink()
+
+    def test_a_rule_git_cannot_read_from_the_commit_is_refused(self):
+        self.in_spec()
+        self.lose_object("HEAD:rules/a.md")
+        self.refused("git could not read `rules/a.md`")
+
+    def test_a_rule_git_cannot_look_up_in_the_commit_is_refused_and_not_read_live(self):
+        self.in_spec()
+        self.lose_object("HEAD:rules")
+        self.refused("git could not look up `rules/a.md`")
+
+    def test_an_executable_rule_comes_from_the_commit(self):
+        (self.brain / "rules/a.md").chmod(0o755)
+        self.git("commit", "-qam", "mode", cwd=self.brain)
+        self.assertIn("100755", self.git("ls-tree", "HEAD", "rules/a.md", cwd=self.brain))
+        self.pin["commit"] = self.git("rev-parse", "HEAD", cwd=self.brain)
+        self.in_spec()
+        (self.brain / "rules/a.md").write_text("Edited.\n")
+        self.assertEqual(self.warnings(self.advance()), [])
+        self.assertIn(FILES["rules/a.md"], self.digest.read_text())
+        self.assertNotIn("Edited.", self.digest.read_text())
+
+    def test_a_brain_with_sha256_commit_ids_gives_a_digest(self):
+        brain = self.tmp / "sha256brain"
+        self.git("init", "-q", "--object-format=sha256", brain, cwd=self.tmp)
+        self.commit(brain, FILES)
+        commit = self.git("rev-parse", "HEAD", cwd=brain)
+        self.assertEqual(len(commit), 64)
+        self.set_brain("~/sha256brain")
+        self.in_spec(pin={"commit": commit})
+        self.advance()
+        self.assertTrue(self.digest.read_text().startswith(f"DIGEST: brain {commit[:7]}\n"))
+        self.assertIn(FILES["rules/a.md"], self.digest.read_text())
+
     def test_an_unreadable_or_malformed_commit_is_refused_even_with_no_rules(self):
         tree = self.git("rev-parse", "HEAD^{tree}", cwd=self.brain)
         self.pin["added"] = []
@@ -372,6 +410,18 @@ class LaterRoundTest(DigestEnv):
                 else:
                     self.write("spec.md", spec)
                 self.assert_kept(self.job("advance", JOB))
+
+    def test_a_spec_that_is_not_utf8_keeps_the_file(self):
+        self.in_review()
+        (self.d / "spec.md").write_bytes(b"\xff\n")
+        self.assert_kept(self.job("advance", JOB))
+
+    def test_a_digest_that_cannot_be_put_in_place_leaves_no_temporary_file(self):
+        self.in_review(digest=None)
+        self.digest.mkdir()
+        self.assertEqual(len(self.warnings(self.advance())), 1)
+        self.assertEqual((self.job_state()["stage"], self.job_state()["round"]), ("build", 2))
+        self.assertFalse((self.d / "digest.tmp").exists())
 
     def test_a_malformed_pin_keeps_the_file(self):
         for pin in (None, "x", {**self.pin, "files": 7}, {"files": self.pin["files"], "added": self.pin["added"]}):
