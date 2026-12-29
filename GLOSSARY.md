@@ -119,7 +119,10 @@ _Avoid_: criterion owner
 What `advance spec → build` checks before it saves anything. `## Files` lists valid paths, and the Docs brief
 names exactly its prose files. Each acceptance criterion starts with exactly `[build]` or `[prose]` and has a
 `Verify:` clause. A `[prose]` criterion needs a prose file in `## Files`, and prose files need at least one
-`[prose]` criterion. A refused spec leaves `job.json` unchanged.
+`[prose]` criterion. For a job with a brain pin, the Brain context has its three headings in order, each pinned
+rules file is listed once as applying or not, each added note has its heading, and each passage is quoted under a
+line of known roles. A job with no brain pin is refused a spec that has a Brain context. A refused spec leaves
+`job.json` unchanged.
 _Avoid_: spec lint
 
 **Finding tag**:
