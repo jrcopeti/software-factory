@@ -171,6 +171,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- This repo's own `factory/project.md` has four new rules: files other programs write, late answers in the dashboard,
+  prompt rules stated twice, and phone widths. They are this project's rules, so an installed copy doesn't change
+  ([#585](https://github.com/jrcopeti/software-factory/pull/585)).
 - The dashboard serves every path under `factory/jobs/` with `Content-Security-Policy: sandbox allow-scripts`, not only
   PR tour pages, so no job file can run a script on the dashboard's origin. A failed refresh keeps the open document
   and its scroll position under an error note, the status line's errors reach screen readers, the archive's tab reads
