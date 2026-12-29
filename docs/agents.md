@@ -59,6 +59,12 @@ and each stage leaves one file in the job folder that the next stage reads.
   The builder gives a reason for each feedback item under `## No change`. Without a `### Round <N>` entry
   under `## Log`, `job next` and `job advance` refuse the round and name the missing entry. The acceptance
   criteria, the gate and the reviewers still apply. A round a review started can't use the section.
+- **Branch tests:** `build.md` has a `## Branch tests` list. For each condition, error type, boundary
+  number and default or config value the job adds or changes in code that has tests, it names the test
+  that fails when that item is flipped, or gives the reason no test can tell. It says `None.` when
+  there is nothing to list or the project has no tests. A later round keeps the list and adds its own
+  lines. It corrects each line number or test name that changed and drops an item no longer in the
+  diff. No script reads the list, so `job advance` doesn't check it.
 
 ## Prose
 
@@ -99,6 +105,10 @@ next round: `job next` names the approver, which always escalates (see [Approve]
 - **Mutant**, `.claude/agents/reviewer-mutant.md`: runs when `routing` lists it for the job's risk,
   and only in a job with tests. It plants mutants in the code the branch changed to see whether the
   tests notice.
+  In code that has tests, it reads the `## Branch tests` list before it plants, and plants first on
+  what the list leaves out or gives a reason for. The list is a claim, not proof: a listed test that
+  still passes on its flip is a finding only when no other covering test fails. When another test
+  kills the flip, the wrong test name is only a note. A missing or thin list is only a note.
 - **Security**, `.claude/agents/reviewer-security.md`: runs when intake marks the security surface.
   It looks for security problems in the change.
 - **UX**, `.claude/agents/reviewer-ux.md`: runs only with a frontend and the ui surface. It checks

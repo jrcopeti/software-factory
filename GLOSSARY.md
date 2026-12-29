@@ -289,6 +289,14 @@ behave differently from the real code. The mutant reviewer judges it in the next
 stands only when the reviewer can't find such an input either.
 _Avoid_: exclusion, false positive, waiver
 
+**Branch tests**:
+The list under `## Branch tests` in `build.md`. It holds each condition, error type, boundary and
+default the job adds or changes in code that has tests, with the test that fails when it is flipped,
+or the reason no test can tell. The builder writes it, and the mutant reviewer reads it to choose
+where to plant first. The route doesn't check it. Here "branch" means a branch in the code, not the
+job's git branch.
+_Avoid_: coverage list, test map
+
 **Test paths**:
 The patterns that say which files of a project are tests. A job has tests when its spec lists such a
 file or its branch changes one, and the mutant reviewer runs only in a job that has tests.
