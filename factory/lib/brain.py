@@ -136,9 +136,9 @@ def brain_drift(job):
         brain_warn(f"{e}; could not check the brain against the job's pin")
         return
     if head != pin:
-        brain_warn(f"the brain is at {head[:7]}, not the job's pin {pin[:7]}; agents read the live brain")
+        brain_warn(f"the brain is at {head[:7]}, not the job's pin {pin[:7]}; only the spec-writer reads the live brain")
     if status.returncode == 0 and status.stdout.strip():
-        brain_warn("the brain has uncommitted changes to tracked files; agents read the live brain")
+        brain_warn("the brain has uncommitted changes to tracked files; only the spec-writer reads the live brain")
 
 
 def cmd_brain_add(job, path):
