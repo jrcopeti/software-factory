@@ -83,6 +83,11 @@ def check_build_ready(job):
     require(not edited, f"the round's commits change prose files ({', '.join(edited)}): the builder must not edit them, "
                         f"so pass the facts with `job brief-add {job['id']} <path> <fact>` instead")
     require_ticked(job, "build.md", "build")
+    if feedback_round(job, job["round"]) and not committed_this_round(job):
+        log = section_in(unfenced((job_dir(job["id"]) / "build.md").read_text()), "Log") or ""
+        require(re.search(rf"^### Round {job['round']}(?!\d)", log, re.M),
+                f"build.md has no `### Round {job['round']}` under `## Log`: the builder must rewrite build.md for "
+                "this round")
     return check_owners_route(job)
 
 
