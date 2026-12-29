@@ -100,12 +100,13 @@ def require_origins_commits(job):
     if git(job, "merge-base", "--is-ancestor", theirs, "HEAD", check=False).returncode == 0:
         return
     lacks = f"{branch} on origin isn't the local HEAD: it has commits the worktree lacks"
+    later = "`job merge` then sends an approved job to needs-human if the round's gate never checked those commits"
     behind = git(job, "merge-base", "--is-ancestor", "HEAD", theirs, check=False).returncode == 0
-    require(not behind, f"{lacks}. Look at them, run `{by_hand(job, f'merge --ff-only {theirs}')}`, then try again")
+    require(not behind, f"{lacks}. Look at them, run `{by_hand(job, f'merge --ff-only {theirs}')}`, then try again. {later}")
     command = by_hand(job, f"merge --no-edit {theirs}", f"push origin HEAD:refs/heads/{branch}")
     raise Refused(f"{lacks}, and the worktree has commits that aren't on origin. Look at both, run `{command}`, which "
                   "keeps and pushes them all, then try again. If the merge conflicts, resolve and commit it, then run "
-                  "the push")
+                  f"the push. {later}")
 
 
 def sync_with_base(job):

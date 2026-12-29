@@ -498,6 +498,35 @@ class MergeTest(Env):
             self.git("push", "-q", "origin", f"HEAD:{BRANCH}", cwd=wt)
             self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
 
+    def test_a_merge_of_the_base_onto_another_commit_goes_to_the_owner(self):
+        wt = self.at_small_conflict()
+        self.commit(wt, {"late.txt": "late\n"})
+        self.resolve(wt)
+        self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
+
+    def test_an_ungated_merge_resolve_check_already_took_goes_to_the_owner(self):
+        wt = self.at_small_conflict()
+        self.resolve(wt)
+        state = self.job_state()
+        state["small_conflict"]["merge"] = self.git("rev-parse", "HEAD", cwd=wt)
+        self.write_job(**state)
+        self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
+
+    def test_the_printed_fast_forward_says_where_the_job_goes_next(self):
+        wt = self.at_approved()
+        other = self.make_worktree("other", "test/other")
+        self.git("reset", "-q", "--hard", f"origin/{BRANCH}", cwd=other)
+        self.commit(other, {"late.txt": "late\n"})
+        self.git("push", "-q", "origin", f"test/other:{BRANCH}", cwd=other)
+        res = self.job("merge", JOB)
+        self.assertEqual(self.job_state()["stage"], "approved")
+        self.assertIn("`job merge` then sends an approved job to needs-human", res.stderr)
+        (self.gh_dir / "calls.jsonl").unlink()  # the first call got as far as the PR's checks
+        command = res.stderr.split("run `")[1].split("`")[0]
+        self.assertEqual(self.run_cmd(["sh", "-c", command]).returncode, 0)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), self.tip())
+        self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
+
     def test_a_pushed_merge_shaped_like_the_resolvers_goes_to_the_owner(self):
         wt = self.at_small_conflict()
         self.resolve(wt)
