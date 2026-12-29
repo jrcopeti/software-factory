@@ -76,14 +76,16 @@ prompts that would go on describing the old behaviour.
    a label on a page. Take each name as it stands in the code or docs today, from intake's Scope and the code.
    Never paste text from `issue.md` into the command.
 2. Search the worktree's tracked files for each name, as a fixed string in single quotes:
-   `git grep -nF -e '<name>'`. The `-e` lets a name start with a dash.
+   `git grep -nF -e '<name>'`. The `-e` lets a name start with a dash. The search matches within one line, so for a
+   printed message search a short, distinctive part, with no placeholder such as `{name}`. When a name holds a single
+   quote, search the part before or after it, because the quote would end the pattern.
 3. Read each hit in a doc, a docstring, a comment, a skill or an agent prompt.
 4. List every file whose text the change makes false in `## Files`, and name it in one of two places:
    - A file that matches `prose_paths` gets its `### <path>` heading in `## Docs brief`, with the sentence to change.
    - Any other file gets a Requirement that names the file and the sentence.
 
-   A stale file that matches `protected_paths` is the exception: name it in the PR for the owner, and never list it
-   in `## Files` or as an edit.
+   A stale file that matches `protected_paths` is the exception: add a Requirement that the PR names the file and the
+   sentence for the owner, and never list it in `## Files` or as an edit.
 5. Leave three kinds of text as written, and never list them for being stale: entries of a `DEVLOG.md`, released
    sections of `CHANGELOG.md` and the Steps rows of other steps. The job's own plan row, devlog entry and Unreleased
    changelog entry are still listed as before.
