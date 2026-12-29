@@ -288,6 +288,15 @@ class CopyJobTest(unittest.TestCase):
                                 for p in (SCREENS / "jobs" / JOB).rglob("*") if p.is_file()))
         self.assertIn("Ran in ~/code/x.", (self.dest / "round-1" / "checks.md").read_text())
 
+    def test_the_whole_brain_context_is_dropped_and_the_sections_around_it_kept(self):
+        (self.source / "spec.md").write_text(
+            "# Spec\n\n## Context\nbefore\n\n## Brain context\n### Rules that apply\n- `rules/a.md`: secret one\n\n"
+            "### Not for this job\nNone.\n\n### Notes\n#### notes/b.md\nRoles: builder\n> secret two\n"
+            "> ## Quoted heading\n> secret three\n\n## Requirements\n1. after\n")
+        self.capture.copy_job(self.source, self.dest, None)
+        self.assertEqual((self.dest / "spec.md").read_text(),
+                         "# Spec\n\n## Context\nbefore\n\n## Requirements\n1. after\n")
+
     def edit_source_job(self, **fields):
         path = self.source / "job.json"
         path.write_text(json.dumps({**json.loads(path.read_text()), **fields}))
