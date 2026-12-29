@@ -448,6 +448,22 @@ class DashboardDrawerBrowserTest(Env):
         self.assertEqual(set(shown), {"Maximum call stack size exceeded"})
         self.assertEqual(self.page(DRAWER)["verdict"], [])
 
+    def test_a_file_that_cannot_be_drawn_after_the_open_one_is_deleted_shows_the_note_alone(self):
+        self.write_job("097-own", stage="build")
+        spec = self.job_dir("097-own") / "spec.md"
+        spec.write_text("STATUS: READY\n\nThe spec of 097-own.\n")
+        # Quotes nested this deep overflow the renderer's stack.
+        (self.job_dir("097-own") / "build.md").write_text(">" * 20000 + "\n")
+        self.open_board()
+        self.open_drawer("097-own", lambda d: "The spec of 097-own." in d["doc"])
+        self.page(SEEN)
+        spec.unlink()
+        seen = self.wait_for("JSON.stringify(window.seen)",
+                             lambda s: len([d for d in s if d["on"] == ["build.md"]]) >= 3, "three polls on build.md")
+        shown = {d["doc"] for d in seen if d["on"] == ["build.md"]}
+        self.assertEqual(shown, {"Maximum call stack size exceeded"})
+        self.assertEqual(self.page(DRAWER)["verdict"], [])
+
     def test_a_failed_card_open_after_another_job_shows_the_note_alone_until_a_good_poll_draws_the_file(self):
         for job_id in ("097-own", "098-next"):
             self.write_job(job_id, stage="build")

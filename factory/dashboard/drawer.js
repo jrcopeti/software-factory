@@ -5,7 +5,7 @@ import { jobs } from './main.js'
 
 export let openJobId = null
 let openPath = null
-// The drawn file's text: null for a job with no files, undefined from a card open or a file click until its draw.
+// The drawn file's text: null for a job with no files, undefined from a change of card or file until its draw.
 let openText = null
 let openTone = null
 // The job whose files the drawer shows, so a 404 can tell a job that went away from one never drawn.
@@ -61,7 +61,10 @@ export async function refreshDrawer() {
     const open = files.find((f) => f.path === asked) || files[0] || null
     const text = open ? await fetchText(base + open.path) : null
     if (!current()) return
-    openPath = open?.path ?? null
+    const path = open?.path ?? null
+    // The text on screen is another file's: a failure from here on must not keep it.
+    if (path !== openPath) openText = undefined
+    openPath = path
 
     if (card) drawHeader(card)
 
