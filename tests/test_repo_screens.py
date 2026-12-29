@@ -1,6 +1,6 @@
-"""The README's screenshots: the four images, the one committed demo job in docs/assets/screens/jobs/ (only
-reports, scrubbed, in the state its events end in), and capture.py's copy, scrub and cut of a job into its temp
-folder."""
+"""The README's screenshots: the four images, their legends, the one committed demo job in docs/assets/screens/jobs/
+(only reports, scrubbed, in the state its events end in), capture.py's copy, scrub and cut of a job into its temp
+folder, and a capture run that fails."""
 
 import importlib.util
 import json
@@ -415,6 +415,55 @@ class CopyJobTest(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.dest.iterdir()), ["events.jsonl", "intake-1.md", "job.json"])
 
 
+class ReadmeLegendsTest(unittest.TestCase):
+    def test_each_legend_has_a_line_per_callout(self):
+        lines = (SOURCE / "README.md").read_text().splitlines()
+        images = [i for i, line in enumerate(lines) if "![" in line or "<img" in line]
+        for name, callouts in load_capture().CALLOUTS.items():
+            with self.subTest(picture=name):
+                start = next((i for i in images if f"screens/{name}.png" in lines[i]), None)
+                self.assertIsNotNone(start, f"README.md has no image line for {name}.png")
+                end = next((i for i in images if i > start), len(lines))
+                legend = [line for line in lines[start:end] if re.match(r"[0-9]+\.", line)]
+                self.assertEqual(len(legend), len(callouts), f"{name}: legend lines in README.md, callouts")
+
+
+class FailedCaptureTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.pictures = Path(tmp.name) / "screens"
+        self.jobs = Path(tmp.name) / "jobs"
+
+    def test_a_failed_run_leaves_the_pictures(self):
+        capture = load_capture()
+        self.pictures.mkdir()
+        before = {f"{name}.png": f"committed {name}".encode() for name in capture.SHOTS}
+        for name, data in before.items():
+            (self.pictures / name).write_bytes(data)
+        for job_id in capture.BOARD:
+            (self.jobs / job_id).mkdir(parents=True)
+            (self.jobs / job_id / "job.json").write_text("{}")
+        failure = RuntimeError("the second shot failed")
+
+        def draw_one_then_fail(tmp, jobs, browser, env, out):
+            (out / f"{capture.SHOTS[0]}.png").write_bytes(b"newly drawn")
+            raise failure
+
+        raised = None
+        with mock.patch.multiple(capture, HERE=self.pictures, build_root=mock.DEFAULT, Browser=mock.DEFAULT,
+                                 capture=draw_one_then_fail), \
+                mock.patch.object(shutil, "which", return_value="/bin/stub"), \
+                mock.patch.object(subprocess, "run"), \
+                mock.patch.object(sys, "argv", ["capture.py", "--jobs", str(self.jobs)]):
+            try:
+                capture.main()
+            except BaseException as e:  # checked after the bytes, so another exception can't hide a changed picture
+                raised = e
+        self.assertEqual({p.name: p.read_bytes() for p in self.pictures.iterdir()}, before)
+        self.assertIs(raised, failure)
+
+
 class CaptureArgsTest(unittest.TestCase):
     def run_capture(self, *args):
         return subprocess.run([sys.executable, str(SCREENS / "capture.py"), *args], capture_output=True, text=True)
@@ -429,6 +478,15 @@ class CaptureArgsTest(unittest.TestCase):
             res = self.run_capture("--jobs", tmp)
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("lacks these jobs: 163-IMP-3-the-recheck-agent", res.stderr)
+
+    def test_a_jobs_folder_with_only_one_of_the_boards_jobs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(SCREENS / "jobs" / JOB, Path(tmp) / JOB)
+            res = self.run_capture("--jobs", tmp)
+        self.assertNotEqual(res.returncode, 0)
+        board = load_capture().BOARD
+        self.assertIn(JOB, board)
+        self.assertEqual([job_id for job_id in board if job_id not in res.stderr], [JOB])
 
 
 if __name__ == "__main__":
