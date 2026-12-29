@@ -275,6 +275,12 @@ class TourPageHeaderTest(Env):
                         if status is not None:
                             self.assertEqual(got[0], status)
 
+    def test_a_refused_or_unsupported_method_on_a_path_in_jobs_is_sandboxed_too(self):
+        base = serve(self)
+        for method, status in (("POST", 403), ("DELETE", 501)):
+            with self.subTest(method=method):
+                self.assertEqual(self.answer(base, method, "/jobs/001-x/x.html"), (status, ["sandbox allow-scripts"]))
+
     def test_a_bad_request_line_still_gets_an_answer(self):
         host, port = serve(self).removeprefix("http://").split(":")
         with socket.create_connection((host, int(port)), timeout=30) as conn:

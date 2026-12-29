@@ -404,6 +404,17 @@ class DashboardArchiveBrowserTest(Env):
         said = self.wait_for(SAID, lambda s: len(s["said"]) >= 3, "the second failure")
         self.assertEqual(said["said"], ["<b>nope</b>", "", "<b>nope</b>"])
 
+    def test_a_failed_request_is_exposed_to_assistive_technology_as_a_status_outside_the_drawer(self):
+        (self.repo / "factory" / "bin" / "job").write_text(FAIL_JOB)
+        self.serve()
+        self.open_board()
+        self.eval(RECORD)
+        self.click("Archive 010-merged")
+        self.wait_for(SAID, lambda s: s["text"], "the failure in the screen reader's element")
+        # The accessibility tree, which lists no element that is hidden from it.
+        self.assertRegex(self.browse("snapshot"), r'- status\b.*\n\s+- StaticText "<b>nope</b>"')
+        self.assertTrue(self.eval("JSON.stringify(document.getElementById('announce').closest('#overlay') === null)"))
+
     def test_a_failed_request_that_stays_on_screen_is_not_announced_again_by_later_polls(self):
         (self.repo / "factory" / "bin" / "job").write_text(FAIL_JOB)
         self.serve()

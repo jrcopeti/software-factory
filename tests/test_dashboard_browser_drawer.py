@@ -433,6 +433,21 @@ class DashboardDrawerBrowserTest(Env):
         self.open_drawer("097-own", lambda d: "The spec of 097-own." in d["doc"])
         self.fails_alone_until_a_good_poll("jobs/097-own/build.md", '[data-file="build.md"]', "The build of 097-own.")
 
+    def test_a_clicked_file_that_cannot_be_drawn_shows_the_note_alone_on_later_polls_too(self):
+        self.write_job("097-own", stage="build")
+        (self.job_dir("097-own") / "spec.md").write_text("STATUS: READY\n\nThe spec of 097-own.\n")
+        # Quotes nested this deep overflow the renderer's stack.
+        (self.job_dir("097-own") / "build.md").write_text(">" * 20000 + "\n")
+        self.open_board()
+        self.open_drawer("097-own", lambda d: "The spec of 097-own." in d["doc"])
+        self.page(SEEN)
+        self.click('[data-file="build.md"]')
+        seen = self.wait_for("JSON.stringify(window.seen)",
+                             lambda s: len([d for d in s if d["on"] == ["build.md"]]) >= 3, "the click and two polls")
+        shown = [d["doc"] for d in seen if d["on"] == ["build.md"]]
+        self.assertEqual(set(shown), {"Maximum call stack size exceeded"})
+        self.assertEqual(self.page(DRAWER)["verdict"], [])
+
     def test_a_failed_card_open_after_another_job_shows_the_note_alone_until_a_good_poll_draws_the_file(self):
         for job_id in ("097-own", "098-next"):
             self.write_job(job_id, stage="build")
