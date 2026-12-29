@@ -204,7 +204,7 @@ Go through the keys in this order:
       each of the seven agents that read it only the passages the spec-writer marked for its role. Every picked
       passage is also in `spec.md` under Brain context, so any agent that reads `spec.md` whole can see them
       all: the seven, the conflict-resolver and the security, UI and UX reviewers. See the
-      [threat model](docs/threat-model.md).
+      [threat model](../docs/threat-model.md).
     - `leak_extra` is an optional list of globs for private folders the jobs don't read, such as
       `intents/` and `inbox/`. Only the leak check scans the files they match. `preflight` checks
       each glob like a `rules` glob, except that one matching nothing only warns. Without the key,
