@@ -577,3 +577,16 @@ the result here.
   `require_reviewed` now share `head_ungated`, which passes a HEAD inside the gated commit. So a retry after a failed
   push no longer marks a reviewed round, and the job merges once its checks are green. A mark set for a commit that no
   reviewer saw stays. Three new tests cover both retries and the kept mark.
+
+
+## 2026-12-29: IMP-13 The spec names every doc the change makes stale (#581)
+
+- **Search.** `.claude/agents/spec-writer.md` has a new section, "Find the text the change makes stale", before
+  "Write spec.md". It lists the names a change alters, runs `git grep` for each and reads the hits.
+- **Where a stale file goes.** Always in `## Files`, then in the Docs brief or in a Requirement, depending on
+  `prose_paths`. A stale file on `protected_paths` is only named in the PR for the owner.
+- **Beyond the step's text.** Names come from intake's Scope and the code, never from pasted issue text, because the
+  search is a shell command. The pattern is a fixed string after `-e`, so an option such as `--port` can be searched.
+- **One account.** The rule on doc updates under Rules now points to the new section.
+- **Tests.** `tests/test_agent_spec_writer.py` has one test per rule. It passes, and so do the prompt's existing
+  tests. No script changed, so nothing checks that a spec-writer did the search.
