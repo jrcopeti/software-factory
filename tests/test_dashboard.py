@@ -208,8 +208,11 @@ class DashboardTest(unittest.TestCase):
 
     def launch_refused(self, *args):
         """The stderr of a launch that must exit 1 with nothing on stdout; a server that starts fails on the timeout."""
-        res = subprocess.run([sys.executable, str(self.factory / "bin" / "dashboard"), *args],
-                             capture_output=True, text=True, timeout=60)
+        try:
+            res = subprocess.run([sys.executable, str(self.factory / "bin" / "dashboard"), *args],
+                                 capture_output=True, text=True, timeout=60)
+        except subprocess.TimeoutExpired as err:
+            self.fail(f"the launch did not exit, stdout: {err.stdout}")
         self.assertEqual((res.returncode, res.stdout), (1, ""))
         return res.stderr
 
@@ -219,6 +222,13 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(url, f"http://127.0.0.1:{port}/dashboard.html")
         with urllib.request.urlopen(url) as r:
             self.assertIn("fake dashboard", r.read().decode())
+
+    def test_port_option_serves_the_board_with_the_jobs(self):
+        (self.factory / "jobs" / "job-a" / "job.json").write_text(json.dumps({"id": "job-a", "stage": "build"}))
+        url = self.launch("--port", str(self.free_ports(1)))
+        with urllib.request.urlopen(url.rsplit("/", 1)[0] + "/board.json") as r:
+            self.assertEqual(r.status, 200)
+            self.assertEqual([job["id"] for job in json.loads(r.read())["jobs"]], ["job-a"])
 
     def test_port_option_exits_when_the_port_is_taken(self):
         port = self.free_ports(1)
@@ -240,7 +250,7 @@ class DashboardTest(unittest.TestCase):
 
     def test_port_option_refuses_a_bad_value_or_form_with_the_usage_line(self):
         path = str(self.tmp)
-        for args in (["0"], ["80"], ["1023"], ["65536"], ["70000"], ["abc"], [""], ["+6611"], ["-6611"], ["6611\n"],
+        for args in (["0"], ["80"], ["1023"], ["65536"], ["70000"], ["abc"], [""], ["06611"], ["+6611"], ["-6611"], ["6611\n"],
                      ["\u0666\u0666\u0661\u0661"], ["6" * 5000], [], [path], ["6611", path, path],
                      ["6611", "--port"], ["6611", "--port=6612"]):
             with self.subTest(args=[a[:20] for a in args]):
@@ -250,13 +260,24 @@ class DashboardTest(unittest.TestCase):
                 self.assertEqual(self.launch_refused(*args), USAGE)
 
     def test_port_option_accepts_both_ends_of_its_range(self):
+        # the server class is replaced, so the test claims neither port and runs at once don't collide (ADR 11)
+        code = ("import errno, http.server, runpy, sys\n"
+                "def taken(address, handler): raise OSError(errno.EADDRINUSE, 'taken')\n"
+                "http.server.ThreadingHTTPServer = taken\n"
+                "sys.argv = sys.argv[1:]\n"
+                "runpy.run_path(sys.argv[0], run_name='__main__')\n")
         for port in (1024, 65535):
-            with self.subTest(port=port), socket.socket() as holder:
-                try:
-                    holder.bind(("127.0.0.1", port))
-                except OSError:
-                    pass  # another process holds it, which gives the same answer
-                self.assertEqual(self.launch_refused("--port", str(port)), f"dashboard: port {port} is taken\n")
+            with self.subTest(port=port):
+                res = subprocess.run([sys.executable, "-c", code, str(self.factory / "bin" / "dashboard"),
+                                      "--port", str(port)], capture_output=True, text=True, timeout=60)
+                self.assertEqual((res.returncode, res.stdout, res.stderr),
+                                 (1, "", f"dashboard: port {port} is taken\n"))
+
+    def test_exact_bind_is_loopback_only(self):
+        port = self.free_ports(1)
+        server = self.mod.bind_exact(port, self.factory, self.prs())
+        self.addCleanup(server.server_close)
+        self.assertEqual(server.server_address, ("127.0.0.1", port))
 
     def test_port_option_takes_the_project_path_after_it(self):
         project, fakebin, seen = self.tmp / "other", self.tmp / "fakebin", self.tmp / "gh-folder"
