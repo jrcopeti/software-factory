@@ -547,6 +547,14 @@ the result here.
 - **Checks.** The full test suite passes. The recipe, the stop command and the restart were run as written, with
   port 6611 free and with it taken.
 
+## 2026-12-29: IMP-14 removed
+
+- **Why.** IMP-14 would refuse a build whose plan row isn't marked done with the job's own pull request. The
+  close-out plan stops jobs from editing that row: `job close-out` marks it after the merge.
+- **What replaces it.** CLO-2 of `docs/close-out/PLAN.md` checks the job's `bookkeeping.md` in
+  `check_build_ready`, where IMP-14's check would have been.
+- **The issue.** `sync-issues.py` closes #556 when it runs on this plan after the merge.
+
 
 ## 2026-12-29: IMP-6 job merge refuses commits no gate or reviewer saw (#571)
 
