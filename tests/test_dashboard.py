@@ -1,6 +1,8 @@
 """factory/bin/dashboard: stable per-project port, localhost only, serves factory/."""
 
+import contextlib
 import errno
+import io
 import json
 import os
 import re
@@ -9,6 +11,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import urllib.request
 from pathlib import Path
@@ -16,10 +19,12 @@ from unittest import mock
 
 from tests.dashboard_page import load, source
 from tests.git_env import clean_env
+from tests.prompt_text import section
 
 SOURCE = Path(__file__).resolve().parents[1]
 SCRIPT = SOURCE / "factory" / "bin" / "dashboard"
 URL_RE = re.compile(r"^http://127\.0\.0\.1:(\d+)/dashboard\.html$")
+USAGE = "dashboard: usage: dashboard [--port <n>] [<project-path>]\n"
 
 
 def git(cwd, *args):
@@ -200,6 +205,97 @@ class DashboardTest(unittest.TestCase):
         for url in (url_a, url_b):
             with urllib.request.urlopen(url) as r:
                 self.assertEqual(r.status, 200)
+
+    def launch_refused(self, *args):
+        """The stderr of a launch that must exit 1 with nothing on stdout; a server that starts fails on the timeout."""
+        res = subprocess.run([sys.executable, str(self.factory / "bin" / "dashboard"), *args],
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual((res.returncode, res.stdout), (1, ""))
+        return res.stderr
+
+    def test_port_option_serves_the_page_on_that_port(self):
+        port = self.free_ports(1)
+        url = self.launch("--port", str(port))
+        self.assertEqual(url, f"http://127.0.0.1:{port}/dashboard.html")
+        with urllib.request.urlopen(url) as r:
+            self.assertIn("fake dashboard", r.read().decode())
+
+    def test_port_option_exits_when_the_port_is_taken(self):
+        port = self.free_ports(1)
+        holder = socket.socket()
+        self.addCleanup(holder.close)
+        holder.bind(("127.0.0.1", port))
+        self.assertEqual(self.launch_refused("--port", str(port)), f"dashboard: port {port} is taken\n")
+
+    def test_exact_bind_reads_a_refused_port_as_taken_and_raises_any_other_error(self):
+        err = io.StringIO()
+        with mock.patch.object(self.mod, "ThreadingHTTPServer", side_effect=OSError(errno.EACCES, "denied")):
+            with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+                self.mod.bind_exact(6611, self.factory, self.prs())
+        self.assertEqual((cm.exception.code, err.getvalue()), (1, "dashboard: port 6611 is taken\n"))
+        with mock.patch.object(self.mod, "ThreadingHTTPServer", side_effect=OSError(errno.EADDRNOTAVAIL, "no address")):
+            with self.assertRaises(OSError) as cm:
+                self.mod.bind_exact(6611, self.factory, self.prs())
+        self.assertEqual(cm.exception.errno, errno.EADDRNOTAVAIL)
+
+    def test_port_option_refuses_a_bad_value_or_form_with_the_usage_line(self):
+        path = str(self.tmp)
+        for args in (["0"], ["80"], ["1023"], ["65536"], ["70000"], ["abc"], [""], ["+6611"], ["-6611"], ["6611\n"],
+                     ["\u0666\u0666\u0661\u0661"], ["6" * 5000], [], [path], ["6611", path, path],
+                     ["6611", "--port"], ["6611", "--port=6612"]):
+            with self.subTest(args=[a[:20] for a in args]):
+                self.assertEqual(self.launch_refused("--port", *args), USAGE)
+        for args in (["--port=6611"], [path, "--port"], [path, "--port", "6611"], [path, path]):
+            with self.subTest(args=args):
+                self.assertEqual(self.launch_refused(*args), USAGE)
+
+    def test_port_option_accepts_both_ends_of_its_range(self):
+        for port in (1024, 65535):
+            with self.subTest(port=port), socket.socket() as holder:
+                try:
+                    holder.bind(("127.0.0.1", port))
+                except OSError:
+                    pass  # another process holds it, which gives the same answer
+                self.assertEqual(self.launch_refused("--port", str(port)), f"dashboard: port {port} is taken\n")
+
+    def test_port_option_takes_the_project_path_after_it(self):
+        project, fakebin, seen = self.tmp / "other", self.tmp / "fakebin", self.tmp / "gh-folder"
+        project.mkdir()
+        fakebin.mkdir()
+        (self.factory / "jobs" / "job-a" / "job.json").write_text(
+            json.dumps({"id": "job-a", "stage": "review", "pr": 7}))
+        gh = fakebin / "gh"
+        gh.write_text(f"#!/bin/sh\npwd -P > '{seen}.new' && mv '{seen}.new' '{seen}'\n")
+        gh.chmod(0o755)
+        port = self.free_ports(1)
+        with mock.patch.dict(os.environ, {"PATH": f"{fakebin}{os.pathsep}{os.environ['PATH']}",
+                                          "GIT_CEILING_DIRECTORIES": str(self.tmp)}):
+            url = self.launch("--port", str(port), str(project))
+        self.assertEqual(url, f"http://127.0.0.1:{port}/dashboard.html")
+        deadline = time.time() + 15
+        while not seen.exists() and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(seen.read_text().strip(), str(project))
+
+
+class FixtureRecipeTest(unittest.TestCase):
+    """The recipe in factory/project.md that agents follow to serve the fixture board."""
+
+    def test_recipe_uses_the_agents_port_and_the_text_says_how_to_stop_it(self):
+        text = section((SOURCE / "factory" / "project.md").read_text(), "## Dashboard fixtures")
+        recipe, below = re.search(r"```bash\n(.*?)```\n(.*)", text, re.S).groups()
+        self.assertIn('--port <your port> "$tmp"', recipe)
+        self.assertIn('echo $! > "$tmp/dashboard.pid"', recipe)
+        self.assertIn('kill "$(cat <that folder>/dashboard.pid)"', below)
+        self.assertNotIn("Ctrl-C", below)
+        words = " ".join(below.split())
+        for rule in ("Never find the server with an `lsof` lookup of the port", "`dashboard: port <n> is taken`",
+                     "Stop nothing.", "Start the server again from the same folder without `--port`",
+                     "name the taken port in your report"):
+            self.assertIn(rule, words)
+        restart = re.search(r'```bash\n(tmp="<that folder>"\n.*?)```', below, re.S).group(1)
+        self.assertNotIn("--port", restart)
+        self.assertIn('echo $! > "$tmp/dashboard.pid"', restart)
 
 
 def js_function(src, name):
