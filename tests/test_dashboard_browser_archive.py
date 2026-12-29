@@ -56,6 +56,12 @@ HEADER = ("JSON.stringify({items: ['views', 'repo', 'totals', 'status'].map(name
           " scroll: document.documentElement.scrollWidth <= window.innerWidth})")
 # The server runs bin/job with Python: this one refuses every request with a message that holds HTML.
 FAIL_JOB = "import sys\nsys.exit('job: <b>nope</b>')\n"
+# Notes every write to the screen reader's element from now on, and reads the notes, its text and its elements.
+RECORD = ("(() => { const el = document.getElementById('announce'); window.said = [];"
+          " new MutationObserver(() => window.said.push(el.textContent)).observe(el,"
+          " {childList: true, subtree: true, characterData: true}); return JSON.stringify('recording') })()")
+SAID = ("(() => { const el = document.getElementById('announce');"
+        " return JSON.stringify({said: window.said, text: el.textContent, elements: el.children.length}) })()")
 # Holds every later board.json fetch forever, so only an archive or unarchive request can change the status line.
 HOLD_POLL = ("(() => { const real = window.fetch;"
              " window.fetch = (url, opts) => String(url).startsWith('board.json') ? new Promise(() => {}) : real(url, opts);"
@@ -384,3 +390,62 @@ class DashboardArchiveBrowserTest(Env):
         self.open_board()
         header = self.wait_for(HEADER, lambda h: "running" in h["totals"], "the board's totals")
         self.assertEqual(header["items"][0], ["views", True], header)
+
+    def test_a_failed_request_is_announced_as_text_once_and_the_next_request_announces_it_again(self):
+        (self.repo / "factory" / "bin" / "job").write_text(FAIL_JOB)
+        self.serve()
+        self.open_board()
+        self.eval(RECORD)
+        self.eval(HOLD_POLL)
+        self.click("Archive 010-merged")
+        said = self.wait_for(SAID, lambda s: s["text"], "the failure in the screen reader's element")
+        self.assertEqual(said, {"said": ["<b>nope</b>"], "text": "<b>nope</b>", "elements": 0})
+        self.click("Archive 010-merged")
+        said = self.wait_for(SAID, lambda s: len(s["said"]) >= 3, "the second failure")
+        self.assertEqual(said["said"], ["<b>nope</b>", "", "<b>nope</b>"])
+
+    def test_a_failed_request_is_exposed_to_assistive_technology_as_a_status_outside_the_drawer(self):
+        (self.repo / "factory" / "bin" / "job").write_text(FAIL_JOB)
+        self.serve()
+        self.open_board()
+        self.eval(RECORD)
+        self.click("Archive 010-merged")
+        self.wait_for(SAID, lambda s: s["text"], "the failure in the screen reader's element")
+        # The accessibility tree, which lists no element that is hidden from it.
+        self.assertRegex(self.browse("snapshot"), r'- status\b.*\n\s+- StaticText "<b>nope</b>"')
+        self.assertTrue(self.eval("JSON.stringify(document.getElementById('announce').closest('#overlay') === null)"))
+
+    def test_a_failed_request_that_stays_on_screen_is_not_announced_again_by_later_polls(self):
+        (self.repo / "factory" / "bin" / "job").write_text(FAIL_JOB)
+        self.serve()
+        self.open_board()
+        self.eval(RECORD)
+        self.click("Archive 010-merged")
+        self.wait_for(SAID, lambda s: s["text"], "the failure in the screen reader's element")
+        time.sleep(4.5)  # more than two polls
+        self.assertEqual(self.eval(SAID)["said"], ["<b>nope</b>"])
+
+    def test_the_normal_line_empties_the_announced_error_and_is_never_announced(self):
+        broken = self.repo / "factory" / "jobs" / "095-broken"
+        broken.mkdir()
+        (broken / "job.json").write_text("{")
+        self.serve()
+        self.open_board()
+        self.wait_for("JSON.stringify(document.getElementById('announce').textContent)",
+                      lambda t: "095-broken" in t, "the board's problem in the screen reader's element")
+        self.eval(RECORD)
+        shutil.rmtree(broken)
+        self.wait_for(STATUS, lambda s: s["cls"] == "status", "the normal line")
+        time.sleep(4.5)  # two more normal lines, each with a new time
+        self.assertEqual(self.eval(SAID), {"said": [""], "text": "", "elements": 0})
+
+    def test_the_tab_title_names_the_archive_and_the_board_keeps_its_own_at_the_root_too(self):
+        self.serve()
+        title = "JSON.stringify(document.title)"
+        self.open_archive()
+        self.assertEqual(self.eval(title), "Archive · Software Factory")
+        self.open_board()
+        self.assertEqual(self.eval(title), "Software Factory")
+        self.browse("open", self.base + "/")
+        self.wait_for(CARDS, lambda c: "010-merged" in c, "the board's cards at the root")
+        self.assertEqual(self.eval(title), "Software Factory")

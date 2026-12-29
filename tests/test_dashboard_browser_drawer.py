@@ -41,6 +41,21 @@ REJECT = ("(() => { const real = window.fetch;"
           " window.fetch = (url, opts) => String(url).includes('%s')"
           " ? Promise.reject(new TypeError('Failed to fetch')) : real(url, opts);"
           " return JSON.stringify('rejecting') })()")
+# Every fetch whose URL holds this text fails with window.failure as its message until that is null; counts the failures.
+FAILING = ("(() => { const real = window.fetch; window.failure = %s; window.failures = 0;"
+           " window.fetch = (url, opts) => { if (window.failure === null || !String(url).includes(%s)) return real(url, opts);"
+           " window.failures++; return Promise.reject(new TypeError(window.failure)) };"
+           " return JSON.stringify('failing') })()")
+FAILURES = "JSON.stringify(window.failures)"
+# Scrolls the document and keeps its elements, so a redraw shows as elements that left the page.
+SCROLL = ("(() => { const doc = document.getElementById('d-doc'); window.kept = [...doc.children];"
+          " doc.parentElement.scrollTop = 500; return JSON.stringify(doc.parentElement.scrollTop) })()")
+# The document's notes, whether they come first, where it is scrolled to and whether its kept elements are all it has.
+KEPT = ("(() => { const doc = document.getElementById('d-doc'); const notes = [...doc.querySelectorAll('.note')];"
+        " const rest = [...doc.children].slice(notes.length);"
+        " return JSON.stringify({notes: notes.map(n => n.textContent), top: doc.parentElement.scrollTop,"
+        " first: notes.every((n, i) => doc.children[i] === n),"
+        " same: rest.length === window.kept.length && rest.every((e, i) => e === window.kept[i])}) })()")
 # Notes whether the status bar ever showed an error, however briefly.
 WATCH = ("(() => { const bar = document.getElementById('status'); window.sawError = '';"
          " new MutationObserver(() => { if (bar.classList.contains('error')) window.sawError = bar.textContent })"
@@ -370,8 +385,107 @@ class DashboardDrawerBrowserTest(Env):
         self.wait_for(HELD, lambda h: h["held"] > 0, "a poll's held text fetch of spec.md")
         self.page("JSON.stringify(window.releaseHeld())")
         self.wait_for(DRAWER, lambda d: "Failed to fetch" in d["doc"], "the failed poll's note")
-        shown = self.wait_for(DRAWER, lambda d: "The spec of 097-own." in d["doc"], "the spec's text again")
-        self.assertNotIn("Failed to fetch", shown["doc"])
+        shown = self.wait_for(DRAWER, lambda d: "Failed to fetch" not in d["doc"], "the failed poll's note to go")
+        self.assertIn("The spec of 097-own.", shown["doc"])
+
+    def test_a_failed_file_fetch_on_a_poll_keeps_the_text_and_its_scroll_position_under_one_note(self):
+        self.failed_polls_keep_the_document("jobs/097-long/spec.md")
+
+    def test_a_failed_job_fetch_on_a_poll_keeps_the_text_and_its_scroll_position_under_one_note(self):
+        self.failed_polls_keep_the_document("job/097-long.json")
+
+    def failed_polls_keep_the_document(self, url):
+        """Open a long file, scroll it, fail each fetch of `url` for a few polls, then let the polls through."""
+        self.write_job("097-long", stage="build")
+        (self.job_dir("097-long") / "spec.md").write_text(
+            "STATUS: READY\n\n" + "\n\n".join(f"Paragraph {n} of the spec." for n in range(200)) + "\n")
+        self.open_board()
+        self.open_drawer("097-long", lambda d: "Paragraph 199 of the spec." in d["doc"])
+        self.page(WATCH)
+        self.assertEqual(self.page(SCROLL), 500)
+        self.page(FAILING % (json.dumps("First failure"), json.dumps(url)))
+        shown = self.wait_for(KEPT, lambda k: k["notes"], "the failed poll's note")
+        self.assertEqual(shown, {"notes": ["First failure"], "top": 500, "first": True, "same": True})
+        self.page("JSON.stringify(window.failure = '<b>Second</b> failure')")
+        shown = self.wait_for(KEPT, lambda k: k["notes"] != ["First failure"], "the second failure's note")
+        self.assertEqual(shown, {"notes": ["<b>Second</b> failure"], "top": 500, "first": True, "same": True})
+        self.assertEqual(self.page(DRAWER)["on"], ["spec.md"])
+        self.page("JSON.stringify(window.failure = null)")
+        shown = self.wait_for(KEPT, lambda k: not k["notes"], "the next good poll to remove the note")
+        self.assertEqual(shown, {"notes": [], "top": 500, "first": True, "same": True})
+        self.assertEqual(self.page("JSON.stringify(window.sawError)"), "")
+
+    def fails_alone_until_a_good_poll(self, url, selector, drawn):
+        """Click with `url` failing: the note stays alone through later failed polls, then a good poll draws `drawn`."""
+        self.page(FAILING % (json.dumps("Failed to fetch"), json.dumps(url)))
+        self.click(selector)
+        self.wait_for(FAILURES, lambda n: n >= 3, "the click and two polls to fail")
+        self.assertEqual(self.page(DRAWER)["doc"], "Failed to fetch")
+        self.page("JSON.stringify(window.failure = null)")
+        shown = self.wait_for(DRAWER, lambda d: "Failed to fetch" not in d["doc"], "the note to go")
+        self.assertIn(drawn, shown["doc"])
+
+    def test_a_failed_file_click_shows_the_note_alone_until_a_good_poll_draws_the_file(self):
+        self.write_job("097-own", stage="build")
+        (self.job_dir("097-own") / "spec.md").write_text("STATUS: READY\n\nThe spec of 097-own.\n")
+        (self.job_dir("097-own") / "build.md").write_text("# Build\n\nThe build of 097-own.\n")
+        self.open_board()
+        self.open_drawer("097-own", lambda d: "The spec of 097-own." in d["doc"])
+        self.fails_alone_until_a_good_poll("jobs/097-own/build.md", '[data-file="build.md"]', "The build of 097-own.")
+
+    def test_a_clicked_file_that_cannot_be_drawn_shows_the_note_alone_on_later_polls_too(self):
+        self.write_job("097-own", stage="build")
+        (self.job_dir("097-own") / "spec.md").write_text("STATUS: READY\n\nThe spec of 097-own.\n")
+        # Quotes nested this deep overflow the renderer's stack.
+        (self.job_dir("097-own") / "build.md").write_text(">" * 20000 + "\n")
+        self.open_board()
+        self.open_drawer("097-own", lambda d: "The spec of 097-own." in d["doc"])
+        self.page(SEEN)
+        self.click('[data-file="build.md"]')
+        seen = self.wait_for("JSON.stringify(window.seen)",
+                             lambda s: len([d for d in s if d["on"] == ["build.md"]]) >= 3, "the click and two polls")
+        shown = [d["doc"] for d in seen if d["on"] == ["build.md"]]
+        self.assertEqual(set(shown), {"Maximum call stack size exceeded"})
+        self.assertEqual(self.page(DRAWER)["verdict"], [])
+
+    def test_a_file_that_cannot_be_drawn_after_the_open_one_is_deleted_shows_the_note_alone(self):
+        self.write_job("097-own", stage="build")
+        spec = self.job_dir("097-own") / "spec.md"
+        spec.write_text("STATUS: READY\n\nThe spec of 097-own.\n")
+        # Quotes nested this deep overflow the renderer's stack.
+        (self.job_dir("097-own") / "build.md").write_text(">" * 20000 + "\n")
+        self.open_board()
+        self.open_drawer("097-own", lambda d: "The spec of 097-own." in d["doc"])
+        self.page(SEEN)
+        spec.unlink()
+        seen = self.wait_for("JSON.stringify(window.seen)",
+                             lambda s: len([d for d in s if d["on"] == ["build.md"]]) >= 3, "three polls on build.md")
+        shown = {d["doc"] for d in seen if d["on"] == ["build.md"]}
+        self.assertEqual(shown, {"Maximum call stack size exceeded"})
+        self.assertEqual(self.page(DRAWER)["verdict"], [])
+
+    def test_a_failed_card_open_after_another_job_shows_the_note_alone_until_a_good_poll_draws_the_file(self):
+        for job_id in ("097-own", "098-next"):
+            self.write_job(job_id, stage="build")
+            (self.job_dir(job_id) / "spec.md").write_text(f"STATUS: READY\n\nThe spec of {job_id}.\n")
+        self.open_board()
+        self.open_drawer("097-own", lambda d: "The spec of 097-own." in d["doc"])
+        self.browse("press", "Escape")
+        self.fails_alone_until_a_good_poll("job/098-next.json", '[data-job="098-next"]', "The spec of 098-next.")
+
+    def test_a_job_with_no_files_keeps_its_own_note_and_a_failed_poll_replaces_it_until_the_next_good_one(self):
+        empty = "Intake hasn’t written anything yet."
+        self.write_job("097-empty", stage="intake")
+        self.open_board()
+        self.click('[data-job="097-empty"]')
+        self.wait_for(DRAWER, lambda d: d["doc"] == empty, "the empty job's note")
+        time.sleep(2.5)  # a good poll with nothing to redraw
+        self.assertEqual(self.page(DRAWER)["doc"], empty)
+        self.page(FAILING % (json.dumps("Failed to fetch"), json.dumps("job/097-empty.json")))
+        self.wait_for(FAILURES, lambda n: n >= 2, "two polls to fail")
+        self.assertEqual(self.page(DRAWER)["doc"], "Failed to fetch")
+        self.page("JSON.stringify(window.failure = null)")
+        self.wait_for(DRAWER, lambda d: d["doc"] == empty, "the empty job's note again")
 
     def late_answer(self, answer, scenario):
         """Hold one fetch, move the drawer on to the scenario's job and file, then let the held fetch answer late."""

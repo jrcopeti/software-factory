@@ -5,6 +5,7 @@ import { openJobId, refreshDrawer } from './drawer.js'
 const POLL_MS = 2000
 // The server serves this same page at /archived-jobs, the archive view.
 const ARCHIVE = location.pathname === '/archived-jobs'
+if (ARCHIVE) document.title = 'Archive · Software Factory'
 const CURRENCY_KEY = 'factory-currency'
 
 export let jobs = []
@@ -17,6 +18,8 @@ function showError(text) {
   const status = $('status')
   status.className = 'status error'
   status.innerHTML = `<span class="dot"></span>${esc(text)}`
+  // Screen readers announce each write here, so an error that stays on screen is written once.
+  if ($('announce').textContent !== text) $('announce').textContent = text
 }
 
 // The view switch: the archived count on the Archive link, and the view on screen marked current.
@@ -44,6 +47,7 @@ async function poll() {
     } else {
       status.className = 'status'
       status.innerHTML = `<span class="dot"></span>jobs/ · ${new Date().toLocaleTimeString()}`
+      $('announce').textContent = ''
     }
   } catch (err) {
     showError(err.message)
@@ -93,6 +97,7 @@ async function act(kind, id) {
   const status = $('status')
   status.className = 'status'
   status.innerHTML = `<span class="dot"></span>${esc(kind)} ${esc(id)}…`
+  $('announce').textContent = ''
   try {
     const res = await fetch(`${kind}/${encodeURIComponent(id)}`, { method: 'POST' })
     if (res.ok) return

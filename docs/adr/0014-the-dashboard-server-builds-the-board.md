@@ -6,6 +6,10 @@ amends: [ADR 7](0007-dashboard-port-per-project.md), which said the dashboard st
 except for one read-only endpoint, and [ADR 10](0010-job-is-a-thin-cli-over-factory-lib.md), which
 said `store` is the one module that reads `job.json`.
 
+amended_by: DSB step 15, issue #539, 2026-12-29. The sandbox header, which first covered only PR tour
+pages, covers every path under `jobs/`, and `/` serves the page as `/archived-jobs` does. Other
+folder paths still list their files.
+
 The dashboard was one static page, `factory/dashboard.html`, that worked everything out in the
 browser. Every two seconds it read the `jobs/` directory listing, fetched each `job.json`, fetched the
 first line of each stage and review file, and decided in JavaScript what each line meant. Two things
