@@ -127,6 +127,20 @@ tree clean before you hand back.
 Then verify every acceptance criterion and record the evidence in build.md: the
 command you ran and its result, or what the page showed.
 
+Before `STATUS: READY`, check the branches in the code too: each condition, `except` type,
+boundary number and default or config value that the job branch's diff adds or changes, in code that
+has tests, has one test that fails when the item is flipped. A flip is:
+
+- a condition: negated
+- an `except` type: swapped for another type
+- a boundary number: moved by one
+- a default or config value: changed
+
+Flip a line by hand only to check a test you are unsure of, and never commit a flip. List each item
+with its test under `## Branch tests` in `build.md`.
+
+While you test:
+
 - Never run a command that rewrites files across the repo, such as a lint
   `--fix` over everything.
 - For criteria you can see on a page, start the dev server from AGENTS.md in the
@@ -195,6 +209,9 @@ The files changed and what each change does.
 ## Validation
 The commands you ran and whether each one passed.
 
+## Branch tests
+- <file>:<line> <what> → <test name>
+
 ## Log
 ### Round <N>
 What you did this round. List each gate failure (one Log line per fix pass) and,
@@ -206,6 +223,11 @@ you didn't change anything.
   number, as `<n>. [x] [build] <criterion>: <evidence>`. Re-check each one this round and
   never copy a tick from an earlier round. `advance` refuses `build → gate` and
   `build → prose` while one is missing or marked `[ ]`.
+- `## Branch tests` has one line per item of the flip rule under "Test", as
+  `- <file>:<line> <what> → <test name>`. It covers the job branch's whole diff against the base, so
+  a later round keeps the list and adds its own lines. An item no test can tell from its flip gives
+  the reason in place of the test name. Write `None.` when the diff adds or changes no such item, and
+  in a project with no file matching `test_paths` in `factory/config.json`.
 - Only when there is a claim, add a `## Equivalent claims` section between
   `## Validation` and `## Log`, one numbered entry per finding, as under "Answer a
   mutant review". With no claim, leave the heading out, and never write "None"

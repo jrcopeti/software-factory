@@ -1,10 +1,10 @@
-"""Tests of the builder agent's base-branch rule and its answer to a mutant review."""
+"""Tests of the builder agent's base-branch rule, its answer to a mutant review and its branch tests list."""
 
 import re
 import unittest
 from pathlib import Path
 
-from tests.prompt_text import section
+from tests.prompt_text import flat, section
 
 
 class BuilderBaseBranchTest(unittest.TestCase):
@@ -103,6 +103,53 @@ class BuilderNoChangeTest(unittest.TestCase):
         self.assertIn("between `## Validation` and `## Log`", self.rules)
         template = self.builder.split("```markdown\nSTATUS: READY", 1)[1].split("```", 1)[0]
         self.assertNotIn("## No change", template)
+
+
+class BuilderBranchTestsTest(unittest.TestCase):
+    """The builder names, for each branch in the code it adds or changes, the test that fails when it is flipped."""
+
+    LINE = "- <file>:<line> <what> → <test name>"
+
+    def setUp(self):
+        self.builder = (Path(__file__).resolve().parents[1] / ".claude" / "agents" / "builder.md").read_text()
+        self.testing = flat(section(self.builder, "## Test"))
+        self.template, after = self.builder.split("```markdown\nSTATUS: READY", 1)[1].split("\n```\n", 1)
+        [bullet] = [b for b in re.split(r"\n(?=- )|\n\n", after) if b.startswith("- `## Branch tests`")]
+        self.bullet = flat(bullet)
+
+    def test_each_changed_item_has_a_test_that_fails_on_its_flip(self):
+        self.assertIn("Before `STATUS: READY`", self.testing)
+        self.assertIn("each condition, `except` type, boundary number and default or config value that the job "
+                      "branch's diff adds or changes, in code that has tests, has one test that fails when the item "
+                      "is flipped", self.testing)
+
+    def test_each_kind_of_item_has_its_flip(self):
+        for flip in ("- a condition: negated", "- an `except` type: swapped for another type",
+                     "- a boundary number: moved by one", "- a default or config value: changed"):
+            with self.subTest(flip):
+                self.assertIn(flip, self.testing)
+
+    def test_a_flip_by_hand_only_checks_an_unsure_test_and_is_never_committed(self):
+        self.assertIn("Flip a line by hand only to check a test you are unsure of, and never commit a flip.",
+                      self.testing)
+
+    def test_the_template_has_the_section_between_validation_and_the_log(self):
+        heads = re.findall(r"(?m)^## .+$", self.template)
+        at = heads.index("## Validation")
+        self.assertEqual(heads[at:at + 3], ["## Validation", "## Branch tests", "## Log"])
+        self.assertEqual(section(self.template, "## Branch tests").strip(), self.LINE)
+
+    def test_one_line_per_item_across_the_whole_diff_and_every_round(self):
+        self.assertIn(f"one line per item of the flip rule under \"Test\", as `{self.LINE}`", self.bullet)
+        self.assertIn("covers the job branch's whole diff against the base, so a later round keeps the list and adds "
+                      "its own lines", self.bullet)
+
+    def test_an_item_no_test_can_tell_gives_the_reason(self):
+        self.assertIn("An item no test can tell from its flip gives the reason in place of the test name.", self.bullet)
+
+    def test_none_without_such_an_item_or_without_tests(self):
+        self.assertIn("Write `None.` when the diff adds or changes no such item, and in a project with no file "
+                      "matching `test_paths`", self.bullet)
 
 
 if __name__ == "__main__":
