@@ -171,6 +171,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- This repo's own `factory/project.md` has four new rules: files other programs write, late answers in the dashboard,
+  prompt rules stated twice, and phone widths. They are this project's rules, so an installed copy doesn't change
+  ([#585](https://github.com/jrcopeti/software-factory/pull/585)).
 - The builder lists each condition, error type, boundary and default its change adds or changes under `## Branch tests`
   in `build.md`, with the test that fails when it is flipped. The mutant reviewer plants first on what the list leaves
   out ([#582](https://github.com/jrcopeti/software-factory/pull/582)).

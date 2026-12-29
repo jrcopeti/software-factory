@@ -622,3 +622,13 @@ the result here.
 - **Round 1 reviews.** A single quote in a name broke the search command, and a long message missed a doc that wraps
   it. The prompt now says to search a short part of a message, with no single quote and no placeholder. A stale
   protected file now gets a Requirement that the PR names it, because the spec-writer never writes the PR.
+
+## 2026-12-29: IMP-15 four project rules from past jobs (#585)
+
+- **Code.** `factory/project.md` has a new `## Code` section before `## Tests`, with three rules: files other programs
+  write, late answers in the dashboard, and prompt rules stated twice. The rule on files comes first, because IMP-16
+  adds to it.
+- **UI.** `## UI` now asks for a look at 360 px and 390 px wide when the dashboard's header, drawer or cards change.
+- **No script check.** The rules are text that the agents read. No script enforces them, and no code, prompt or test
+  changed. Existing code that breaks a rule stays as it is.
+- **Checks.** The config literal, link and repo layout tests pass.
