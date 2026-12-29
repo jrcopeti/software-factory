@@ -39,14 +39,10 @@ and each stage leaves one file in the job folder that the next stage reads.
   refuses uncommitted or unpushed work. The one exception: when its push is rejected because origin
   has commits the worktree lacks, it doesn't take them in. It leaves its commits unpushed and writes
   `STATUS: BLOCKED`.
-- **No-change round:** the builder uses a `## No change` section only when the owner's feedback started
-  the round and nothing needs a commit, whether for the feedback, an open finding or a failed gate;
-  otherwise it fixes and commits. The section gives a reason for each feedback item, and `build.md` also
-  needs a `### Round <N>` entry under `## Log`, or `job next` and `job advance` refuse the round and name
-  the missing entry. Equivalent claims alone never let a feedback round leave build without a commit.
-  The builder still checks the acceptance criteria, and the gate and the reviewers still run. A round
-  started by a review can't use the section: when a review finds a missing or wrong reason and nothing
-  needs a commit, the builder writes `STATUS: BLOCKED` with the answer.
+- **No-change round:** a round the owner's feedback started may end with no commit when nothing needs one.
+  The builder gives a reason for each feedback item under `## No change`. Without a `### Round <N>` entry
+  under `## Log`, `job next` and `job advance` refuse the round and name the missing entry. The acceptance
+  criteria, the gate and the reviewers still apply. A round a review started can't use the section.
 
 ## Prose
 
