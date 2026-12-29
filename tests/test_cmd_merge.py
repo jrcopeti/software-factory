@@ -24,8 +24,13 @@ class MergeTest(Env):
         self.git("push", "-q", "-u", "origin", BRANCH, cwd=wt)
         self.write_job(stage=stage, branch=BRANCH, round=1, pr=5, worktree=str(wt))
         (self.job_dir(JOB) / "round-1").mkdir()
+        self.write_checks(self.git("rev-parse", "HEAD", cwd=wt))
         self.set_pr(5, checks=checks)
         return wt
+
+    def write_checks(self, commit):
+        """The round's checks.md, as a gate that passed on commit leaves it."""
+        (self.job_dir(JOB) / "round-1" / "checks.md").write_text(f"GATE: PASS\nCOMMIT: {commit}\n")
 
     def push_to_main(self, files):
         wt = self.make_worktree("seed", "test/seed")
@@ -350,6 +355,156 @@ class MergeTest(Env):
         self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), head)
         self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
         self.assert_no_merge_call()
+
+    # ---- a commit no gate or reviewer saw
+
+    def tip(self):
+        return self.git("rev-parse", BRANCH, cwd=self.origin)
+
+    def push_late(self, wt):
+        """Someone pushes a commit to the approved branch after the gate, and the worktree is fast-forwarded to it."""
+        other = self.make_worktree("other", "test/other")
+        self.git("reset", "-q", "--hard", f"origin/{BRANCH}", cwd=other)
+        self.commit(other, {"late.txt": "late\n"})
+        self.git("push", "-q", "origin", f"test/other:{BRANCH}", cwd=other)
+        self.git("merge", "-q", "--ff-only", f"origin/{BRANCH}", cwd=wt)
+
+    def assert_sent_to_owner(self, wt, *words):
+        """job merge moves the job to needs-human for these words, and syncs, pushes and merges nothing."""
+        head, tip = self.git("rev-parse", "HEAD", cwd=wt), self.tip()
+        res = self.job("merge", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.job_state()["stage"], "needs-human", res.stderr)
+        decision = (self.job_dir(JOB) / "decision-1.md").read_text()
+        self.assertTrue(decision.startswith("ESCALATE"), decision)
+        for word in (*words, "The owner's feedback starts a round in which every reviewer runs"):
+            self.assertIn(word, decision)
+        self.assertNotIn(str(self.tmp), decision)
+        self.assert_no_merge_call()
+        self.assertEqual([c for c in self.gh_calls() if "statusCheckRollup" in c], [], "the PR's checks were read")
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), head)
+        self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
+        self.assertEqual(self.tip(), tip)
+        return decision
+
+    def test_a_commit_pushed_after_the_gate_goes_to_the_owner(self):
+        wt = self.at_approved()
+        gated = self.tip()
+        self.push_late(wt)
+        self.assertNotEqual(self.tip(), gated)
+        self.assert_sent_to_owner(wt, f"HEAD isn't the commit round 1's checks.md gated ({gated[:7]})")
+
+    def test_an_ungated_commit_is_refused_before_the_checks_and_the_sync(self):
+        wt = self.at_approved(checks=[{"status": "COMPLETED", "conclusion": "FAILURE"}])
+        self.push_late(wt)
+        self.push_to_main({"other.txt": "theirs\n"})
+        self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
+
+    def test_an_unreviewed_round_goes_to_the_owner(self):
+        wt = self.at_approved()
+        self.write_job(**{**self.job_state(), "unreviewed": 1})
+        self.assert_sent_to_owner(wt, "Round 1 is marked unreviewed")
+
+    def test_an_unreviewed_round_is_named_before_an_ungated_commit(self):
+        wt = self.at_approved()
+        self.write_job(**{**self.job_state(), "unreviewed": 1})
+        self.push_late(wt)
+        decision = self.assert_sent_to_owner(wt, "Round 1 is marked unreviewed")
+        self.assertNotIn("HEAD isn't the commit", decision)
+
+    def test_an_earlier_unreviewed_round_merges(self):
+        self.at_approved()
+        (self.job_dir(JOB) / "round-1").rename(self.job_dir(JOB) / "round-2")
+        self.write_job(**{**self.job_state(), "round": 2, "unreviewed": 1})
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.job_state()["stage"], "merged")
+
+    def test_a_round_with_no_gated_commit_goes_to_the_owner(self):
+        checks = {"no checks.md": None, "no COMMIT": "GATE: PASS\n",
+                  "an unknown commit": f"GATE: PASS\nCOMMIT: {'0' * 40}\n"}
+        wt = self.at_approved()
+        approved, path = self.job_state(), self.job_dir(JOB) / "round-1" / "checks.md"
+        for name, text in checks.items():
+            with self.subTest(name):
+                self.write_job(**approved)
+                path.unlink(missing_ok=True)
+                if text:
+                    path.write_text(text)
+                self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
+
+    def test_a_merge_sync_base_gated_and_pushed_merges(self):
+        wt = self.at_approved()
+        before = self.tip()
+        self.push_to_main({"other.txt": "theirs\n"})
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        head = self.git("rev-parse", "HEAD", cwd=wt)
+        self.assertNotEqual(head, before)
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.merge_calls(), [["pr", "merge", "5", "--merge", "--match-head-commit", head]])
+        self.assertEqual(self.job_state()["stage"], "merged")
+
+    def test_a_merge_after_a_failed_push_syncs_again(self):
+        wt = self.at_approved()
+        head = self.tip()
+        self.push_to_main({"other.txt": "theirs\n"})
+        hook = self.origin / "hooks" / "pre-receive"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\necho push declined >&2\nexit 1\n")
+        hook.chmod(0o755)
+        self.assert_refused("push declined")
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), head)
+        self.assertNotIn(head, (self.job_dir(JOB) / "round-1" / "checks.md").read_text())  # it names the undone merge
+        hook.unlink()
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        merged = self.merge_calls()[0][-1]
+        parents = self.git("rev-list", "--parents", "-n", "1", merged).split()[1:]
+        self.assertEqual(parents, [head, self.git("rev-parse", "origin/main")])
+        self.assertEqual(self.job_state()["stage"], "merged")
+
+    def at_small_conflict(self):
+        """An approved job whose sync stopped at a small conflict for the resolver."""
+        wt = self.at_approved()
+        self.push_to_main({"notes.txt": "theirs\n"})
+        res = self.job("sync-base", JOB)
+        self.assertEqual(res.returncode, 3, res.stderr)
+        self.assertNotIn("merge", self.job_state()["small_conflict"])
+        return wt
+
+    def resolve(self, wt):
+        """What the resolver agent does: merge the base, fix the file, commit the merge."""
+        self.assertNotEqual(self.run_cmd(["git", "merge", "--no-edit", "origin/main"], cwd=wt).returncode, 0)
+        self.commit(wt, {"notes.txt": "mine\ntheirs\n"}, "merge")
+
+    def test_a_resolver_merge_waiting_for_resolve_check_stays_approved(self):
+        wt = self.at_small_conflict()
+        self.resolve(wt)
+        for unreviewed in ({}, {"unreviewed": 1}):
+            with self.subTest(unreviewed):
+                self.write_job(**{**self.job_state(), **unreviewed})
+                self.assert_refused("isn't the local HEAD")
+
+    def test_a_leftover_small_conflict_lets_no_ungated_commit_through(self):
+        with self.subTest("an unpushed ordinary commit"):
+            wt = self.at_small_conflict()
+            approved = self.job_state()
+            self.commit(wt, {"late.txt": "late\n"})
+            self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
+        with self.subTest("a pushed ordinary commit"):
+            self.write_job(**approved)
+            self.git("push", "-q", "origin", f"HEAD:{BRANCH}", cwd=wt)
+            self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
+
+    def test_a_pushed_merge_shaped_like_the_resolvers_goes_to_the_owner(self):
+        wt = self.at_small_conflict()
+        self.resolve(wt)
+        self.git("push", "-q", "origin", f"HEAD:{BRANCH}", cwd=wt)
+        sc = self.job_state()["small_conflict"]
+        self.assertEqual(self.git("rev-list", "--parents", "-n", "1", "HEAD", cwd=wt).split()[1:], [sc["head"], sc["base"]])
+        self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
 
 
 if __name__ == "__main__":

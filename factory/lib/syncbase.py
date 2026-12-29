@@ -10,10 +10,11 @@ from pathlib import Path
 from lib.config import BIN, CONFIG
 from lib.conflicts import (BASE_MARKER, CLOSE_MARKER, OPEN_MARKER, Unresolvable, conflict_hunks, count_conflicted_lines,
                            count_marker_lines, fence, resolve_appends, resolve_rows, table_header)
+from lib.reports import header
 from lib.reviews import head_moved
 from lib.stages.machine import advance, hand_to_owner, route_next
 from lib.stages.shared import gate_failed_on, origin_head, sync
-from lib.store import check_conflicts, save
+from lib.store import check_conflicts, round_dir, save
 from lib.tools import BASE, Refused, comment, git, require, run
 
 
@@ -202,6 +203,38 @@ def require_synced(job):
     require_origins_commits(job)
 
 
+def head_parents(job):
+    return git(job, "rev-list", "--parents", "-n", "1", "HEAD").stdout.split()[1:]
+
+
+def resolver_merge_waits(job):
+    """Whether HEAD is a resolver's unpushed merge that `job resolve-check` hasn't taken yet."""
+    sc = job.get("small_conflict")
+    if not sc or "merge" in sc or head_parents(job) != [sc["head"], sc["base"]]:
+        return False
+    return git(job, "rev-parse", "HEAD").stdout != git(job, "rev-parse", f"origin/{job['branch']}").stdout
+
+
+def require_reviewed(job):
+    """Send an approved job to the owner when its round is unreviewed or the round's gate never checked HEAD.
+    Reads the fetched origin/<branch>. A HEAD inside the gated commit passes: a failed push undid that merge.
+    So does a resolver's waiting merge, which sync_with_base refuses, because resolve-check needs the job approved."""
+    if resolver_merge_waits(job):
+        return
+    if job.get("unreviewed") == job["round"]:
+        why = f"Round {job['round']} is marked unreviewed: its branch may have code that no reviewer saw."
+    else:
+        why = head_moved(job)
+        if not why:
+            return
+        checks = round_dir(job) / "checks.md"
+        gated = header(checks).get("COMMIT") if checks.exists() else None
+        if gated and git(job, "merge-base", "--is-ancestor", "HEAD", gated, check=False).returncode == 0:
+            return
+        why += ", so no gate or reviewer of the round saw it."
+    hand_to_owner(job, f"{why} The owner's feedback starts a round in which every reviewer runs.")
+
+
 def cmd_sync_base(job):
     """Merge the base into the branch of a job the owner will merge, without merging the PR."""
     require(job["stage"] in {"approved", "needs-human"}, f"{job['id']} is in {job['stage']}, not approved or needs-human")
@@ -231,7 +264,7 @@ def resolve_refused(job, why):
 
 def check_resolution(job, sc):
     """Why the merge commit at HEAD can't be accepted, or None."""
-    parents = git(job, "rev-list", "--parents", "-n", "1", "HEAD").stdout.split()[1:]
+    parents = head_parents(job)
     if parents != [sc["head"], sc["base"]]:
         return f"HEAD isn't a merge commit of {sc['base'][:7]} into {sc['head'][:7]}"
     files, worktree = sc["files"], Path(job["worktree"])

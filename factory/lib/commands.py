@@ -19,7 +19,7 @@ from lib.stages.shared import slugify, sync
 from lib.stages.waiting import resolved
 from lib.store import (TERMINAL, WAITING, job_dir, save, all_jobs, running, check_concurrency, check_conflicts,
                        require_finished, require_slot, resolve, set_archived)
-from lib.syncbase import require_synced, sync_with_base
+from lib.syncbase import require_reviewed, require_synced, sync_with_base
 from lib.tools import (BASE, CONCURRENCY, LABELS, Refused, comment, die, gh, gh_json, git, leak_refusal, now, operator,
                        pr_state, require, scan_refusal)
 
@@ -258,15 +258,16 @@ def checks_green(job):
 
 def cmd_merge(job):
     """The only place the factory merges a PR (ADR 6). Off unless the owner enables auto_merge.
-    The config requires and the fetch come first, then paths, then failing checks. Missing or
-    pending checks go on to the sync only when the branch conflicts with its base. The merge needs
-    green checks: after the sync, or before it when nothing was synced."""
+    The config requires and the fetch come first, then paths, then require_reviewed, which sends unseen code to
+    the owner, then failing checks. Missing or pending checks go on to the sync only when the branch conflicts with
+    its base. The merge needs green checks: after the sync, or before it when nothing was synced."""
     require(job["stage"] == "approved", f"{job['id']} is in {job['stage']}, not approved")
     require((CONFIG.get("auto_merge") or {}).get("enabled") is True, "auto_merge.enabled isn't true in config.json")
     require(CONFIG.get("escalate_paths"), "escalate_paths is missing or empty in config.json")
     git(job, "fetch", "origin", BASE, job["branch"])
     hits = path_matches(job)
     require(not hits, f"protected_paths or escalate_paths match {', '.join(hits)}: the owner merges this PR")
+    require_reviewed(job)
     state = checks_state(job)
     require(state != "failing", f"PR #{job['pr']} has a failing check")
     if state == "open":  # GitHub runs no CI on a PR that conflicts with its base: let that PR reach the sync
