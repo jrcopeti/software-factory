@@ -115,8 +115,9 @@ next round: `job next` names the approver, which always escalates (see [Approve]
   the whole file as a PR comment.
 - **After it:** APPROVE marks the PR ready and adds the approved label. ESCALATE marks it ready and
   parks the job in `needs-human`. A branch that touches `protected_paths` or `escalate_paths` is
-  always escalated. At the round limit the approver always escalates, and `job advance` refuses
-  `approved` while a review of the round says CHANGES.
+  always escalated. At the round limit the approver always escalates when that round has a CHANGES
+  review, and `job advance` refuses `approved` while a review of the round says CHANGES. A last round
+  where every review passes can be approved.
 - **At the round limit:** `## For the human` in the decision names each reviewer still at CHANGES and
   the rounds in which it asked for changes. It says whether an earlier fix caused each open
   finding. When one reviewer's findings follow from each other over two rounds or more, it

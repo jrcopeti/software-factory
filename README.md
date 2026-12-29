@@ -132,8 +132,8 @@ Its first line is `GATE: PASS` or `GATE: FAIL`. See [Gate](docs/agents.md#gate).
 for the builder. See [Review](docs/agents.md#review).
 
 **Approve.** The approver writes `decision-<N>.md` and recommends the PR or escalates it to you.
-When a job runs out of rounds with changes still open, it always escalates. Its decision tells you
-which findings came from earlier fixes and what could be cut. See [Approve](docs/agents.md#approve).
+When a job runs out of rounds with changes still open, the approver always escalates the job.
+Its decision tells you which findings came from earlier fixes and what could be cut. See [Approve](docs/agents.md#approve).
 
 **PR extras.** Three optional steps follow: a PR body, a reading tour and a recheck of open items.
 None of them blocks the job. See [PR extras](docs/agents.md#pr-extras).
