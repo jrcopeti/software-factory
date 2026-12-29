@@ -157,7 +157,8 @@ class BrainContextCheckTest(NextEnv):
 
     def write_spec(self, section):
         self.write("spec.md", f"# Spec\n\n{section}\n## Requirements\n1. It works.\n\n## Files\napp.py\n"
-                              "\n## Docs brief\nnone\n\n## Acceptance criteria\n1. [build] app.py works. Verify: run it\n")
+                              "\n## Docs brief\nnone\n\n## Acceptance criteria\n"
+                              "1. [build] app.py works. Verify: run it\n")
 
     def context(self, applies=RULE, others=OTHER, notes=NOTE):
         self.write_spec(f"## Brain context\n### Rules that apply\n{applies}\n### Not for this job\n{others}\n"
@@ -254,10 +255,24 @@ class BrainContextCheckTest(NextEnv):
                 self.context(others=OTHER + f"- `{index}`: it only lists files.\n")
                 self.passes()
 
-    def test_index_a_recursive_rules_glob_does_not_match_is_no_rules_file(self):
-        self.set_config(brain={"path": None, "rules": ["rules/**/*.md"], "index": "list.md"})
+    def test_index_no_rules_glob_matches_is_no_rules_file(self):
+        for index, glob in (("list.md", "rules/**/*.md"), ("docs/deep/list.md", "docs/*"),
+                            ("docs/list.md", "docs/rules/*.md"), ("docs/list.md", "**/"), ("list.md", "/list.md"),
+                            ("list.md", "")):
+            with self.subTest(index=index, glob=glob):
+                self.set_config(brain={"path": None, "rules": [glob], "index": index})
+                self.pin(files=["rules/a.md", "rules/b.md", index])
+                self.context()
+                self.passes()
+
+    def test_index_under_a_glob_that_ends_in_two_stars_follows_path_glob(self):
+        self.set_config(brain={"path": None, "rules": ["docs/**"], "index": "docs/list.md"})
+        self.pin(files=["rules/a.md", "rules/b.md", "docs/list.md"])
         self.context()
-        self.passes()
+        if sys.version_info >= (3, 13):  # an older Path.glob matches only folders with it
+            self.refused("`docs/list.md`", "neither")
+        else:
+            self.passes()
 
     # ---- the section and its headings
 
@@ -390,7 +405,7 @@ class BrainContextCheckTest(NextEnv):
         self.assertNotIn("quartz", res.stderr + res.stdout)
 
     def test_unquoted_section_heading_of_a_note_is_refused_by_its_line(self):
-        for heading in ("## The quartz meeting", "## Context"):
+        for heading in ("## The quartz meeting", "## Context", "## Requirements of the quartz meeting"):
             with self.subTest(heading=heading):
                 self.context(notes=NOTE + f"{heading}\nQuartz moved to Friday.\n")
                 res = self.refused(f"line {self.line_of(heading)} ", "only `## Requirements`")
@@ -401,8 +416,19 @@ class BrainContextCheckTest(NextEnv):
         res = self.refused("exactly one `## Requirements`")
         self.assertNotIn("Quartz", res.stderr)
 
+    def test_spec_with_no_requirements_heading_is_refused(self):
+        self.write("spec.md", "# Spec\n\n## Files\napp.py\n\n## Docs brief\nnone\n\n## Acceptance criteria\n"
+                              "1. [build] app.py works. Verify: run it\n\n## Brain context\n"
+                              f"### Rules that apply\n{RULE}\n### Not for this job\n{OTHER}\n### Notes\n{NOTE}")
+        self.refused("exactly one `## Requirements`")
+
+    def test_capitalised_word_that_is_no_role_is_refused_by_its_line(self):
+        self.context(notes=NOTE.replace("builder", "builder, Quartz"))
+        res = self.refused("unknown role", f"line {self.line_of('Roles: builder, Quartz')}")
+        self.assertNotIn("Quartz", res.stderr + res.stdout)
+
     def test_note_text_in_place_of_a_name_is_refused_by_its_line(self):
-        for text in ("the quartz meeting moved", "会議は金曜日に移動しました"):
+        for text in ("the quartz meeting moved.md", "the quartz meeting moved", "会議は金曜日に移動しました"):
             for bad, parts in ((f"Roles: builder, {text}", {"notes": NOTE.replace("builder", f"builder, {text}")}),
                                (f"- `{text}`: x", {"applies": f"- `{text}`: x\n" + RULE}),
                                (f"#### {text}", {"notes": NOTE + f"#### {text}\n"})):
@@ -437,9 +463,22 @@ class BrainContextCheckTest(NextEnv):
                 self.write_job(**{**self.job_state(), "brain": pin})
                 self.next_fails("malformed brain pin", "The owner must repair it")
 
+    def test_deleting_a_malformed_pin_lets_the_job_go_on(self):
+        self.context()
+        self.write_job(**{**self.job_state(), "brain": None})
+        self.next_fails("delete the `brain` key")
+        state = self.job_state()
+        del state["brain"]
+        self.write_job(**state)
+        self.assert_next("spec", "spec-writer", "spec.md has a `## Brain context` section, but job.json has no brain "
+                                                "pin: remove the section")
+        self.write_spec("")
+        self.passes()
+
     def test_config_without_rules_or_index_fails_for_the_owner(self):
         self.context()
-        for brain in (None, {"path": None, "index": "list.md"}, {"path": None, "rules": ["rules/*.md"]}):
+        for brain in (None, {"path": None, "index": "list.md"}, {"path": None, "rules": ["rules/*.md"]},
+                      {"path": None, "rules": [7], "index": "list.md"}):
             with self.subTest(brain=brain):
                 self.set_config(brain=brain)
                 self.next_fails("brain.rules", "brain.index", "the owner must put them back")

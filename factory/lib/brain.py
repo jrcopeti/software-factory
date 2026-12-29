@@ -1,9 +1,9 @@
 """The brain: pinning it for a job, warning when it drifts, recording an added note and checking the spec's section."""
 
-import fnmatch
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from lib.config import CONFIG
@@ -178,13 +178,20 @@ def cmd_brain_add(job, path):
     print(f"{job['id']}: added {rel} at {pin['commit'][:12]}")
 
 
-def glob_matches(parts, pattern):
-    """Whether path segments match pattern segments as Path.glob does, where `**` is any number of segments."""
-    if not pattern:
-        return not parts
-    if pattern[0] == "**":
-        return any(glob_matches(parts[i:], pattern[1:]) for i in range(len(parts) + 1))
-    return bool(parts) and fnmatch.fnmatchcase(parts[0], pattern[0]) and glob_matches(parts[1:], pattern[1:])
+def rules_match(index, rules):
+    """Whether a rules glob matches the index's path, by the same Path.glob that pin_brain uses. The path is made in
+    an empty temporary folder, so the live brain stays closed."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / index
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+        for pattern in rules:
+            try:
+                if path in Path(tmp).glob(pattern):
+                    return True
+            except (NotImplementedError, ValueError):
+                continue  # pin_brain takes a glob Python refuses as one that matches nothing
+    return False
 
 
 def pinned_paths(pin):
@@ -193,15 +200,15 @@ def pinned_paths(pin):
     if not (isinstance(pin, dict) and all(isinstance(pin.get(k), list) and all(isinstance(p, str) for p in pin[k])
                                           for k in ("files", "added"))):
         raise ToolFailed("job.json has a malformed brain pin: it must be an object whose files and added are lists of "
-                         "paths. The owner must repair it, or reject the job and file the issue again")
+                         "paths. The owner must repair it there, or delete the `brain` key to run the job without "
+                         "the brain")
     block = CONFIG.get("brain")
     block = block if isinstance(block, dict) else {}
     rules, index = block.get("rules"), block.get("index")
     if not (isinstance(rules, list) and all(isinstance(r, str) for r in rules) and isinstance(index, str)):
         raise ToolFailed("the job has a brain pin, but in config.json brain.rules isn't a list of globs or brain.index "
                          "isn't a string: the owner must put them back")
-    return [f for f in pin["files"] if f != index or any(glob_matches(Path(f).parts, Path(r).parts) for r in rules)], \
-        pin["added"]
+    return [f for f in pin["files"] if f != index or rules_match(index, rules)], pin["added"]
 
 
 def shown(name, n, form):
@@ -285,7 +292,7 @@ def check_rule_lists(parts, rules):
 
 def check_notes(lines, added):
     """Each added note has one heading with blocks under it, each a line of known roles and a quoted passage."""
-    notes = {}
+    notes = {}  # path: its blocks, each [line number of the Roles line, whether the passage has text]
     for n, line in lines:
         if line.startswith("#### "):
             path = line[5:].strip().strip("`")
