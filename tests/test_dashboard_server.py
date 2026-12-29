@@ -278,9 +278,10 @@ class TourPageHeaderTest(Env):
     def test_a_bad_request_line_still_gets_an_answer(self):
         host, port = serve(self).removeprefix("http://").split(":")
         with socket.create_connection((host, int(port)), timeout=30) as conn:
-            conn.sendall(b"nonsense\r\n\r\n")
+            conn.sendall(b"GET / extra HTTP/1.1\r\n\r\n")
             answer = b"".join(iter(lambda: conn.recv(4096), b""))
-        self.assertIn(b"400", answer)
+        self.assertIn(b" 400 ", answer.splitlines()[0])
+        self.assertNotIn(b"Content-Security-Policy", answer)
 
 
 class BoardJsonTest(Env):
