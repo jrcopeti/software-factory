@@ -581,6 +581,23 @@ class MergeTest(Env):
         self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), self.tip())
         self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
 
+    def test_the_refusal_when_both_sides_have_commits_says_where_the_job_goes_next(self):
+        wt = self.at_approved()
+        other = self.make_worktree("other", "test/other")
+        self.git("reset", "-q", "--hard", f"origin/{BRANCH}", cwd=other)
+        self.commit(other, {"late.txt": "late\n"})
+        self.git("push", "-q", "origin", f"test/other:{BRANCH}", cwd=other)
+        self.commit(wt, {"local.txt": "local\n"})
+        res = self.job("sync-base", JOB)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("the worktree has commits that aren't on origin", res.stderr)
+        self.assertIn("`job merge` then sends an approved job to needs-human if the round's gate never checked those "
+                      "commits", res.stderr)
+        (self.gh_dir / "calls.jsonl").unlink(missing_ok=True)
+        command = res.stderr.split("run `")[1].split("`")[0]
+        self.assertEqual(self.run_cmd(["sh", "-c", command]).returncode, 0)
+        self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
+
     def test_a_pushed_merge_shaped_like_the_resolvers_goes_to_the_owner(self):
         wt = self.at_small_conflict()
         self.resolve(wt)
