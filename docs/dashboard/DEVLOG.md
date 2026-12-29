@@ -917,3 +917,6 @@ The board, the cards, the chips, the drawer and the archive take the look of `DE
 - **Existing tests changed:** the tour page test's `/jobs/001-x/pr-tour/` moved to the sandboxed
   list, and `test_the_next_good_poll_redraws_the_open_file_after_its_fetch_failed` waits for the note
   to go.
+- **Review, round 2:** the adversarial review showed that when the open file was deleted and the next
+  file couldn't be drawn, the deleted file's text stayed under the next file's name. The drawer now
+  drops the text when the open file changes, so the note stands alone.
