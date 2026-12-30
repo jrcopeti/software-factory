@@ -36,8 +36,8 @@ on the base branch already holds and `brain.leak_allow` doesn't cover (see leakc
 one line per tracked file, the 10 with most runs first, then a line counting the rest. --leaks prints
 every `file:line` instead. That reads local refs only, so --offline runs it too, and it never fails.
 
-With a brain set it also warns, and never fails, when git's hooks folder has no `pre-push` file that names
-`leak-push`, the script that checks a push for brain text.
+With a brain set it also warns, and never fails, when git's hooks folder has no executable `pre-push` file
+that names `leak-push`, the script that checks a push for brain text.
 """
 
 import glob
@@ -248,19 +248,19 @@ def brain_checks(offline):
 
 
 def push_hook():
-    """Warn when a brain is set and git's hooks folder has no pre-push file that names leak-push."""
+    """Warn when a brain is set and git's hooks folder has no executable pre-push file that names leak-push."""
     block = CONFIG.get("brain")
     if not isinstance(block, dict) or block.get("path") is None:
         return
     # git expands a relative or ~/ core.hooksPath here
     hook = REPO / run_git(REPO, "rev-parse", "--git-path", "hooks").stdout.strip() / "pre-push"
     try:
-        named = b"leak-push" in hook.read_bytes()
+        named = os.access(hook, os.X_OK) and b"leak-push" in hook.read_bytes()  # git skips one it can't execute
     except OSError:
         named = False
     if not named:
-        warn(f"pre-push hook: {hook} doesn't call leak-push, so a push is not checked for brain text; add an "
-             "executable pre-push file there that runs factory/bin/leak-push, as the factory's INSTALL.md shows")
+        warn(f"pre-push hook: {hook} isn't an executable file that calls leak-push, so a push is not checked for brain "
+             "text. Add an executable pre-push file there that runs factory/bin/leak-push, as the factory's INSTALL.md shows")
 
 
 def brain_leaks(all_leaks):

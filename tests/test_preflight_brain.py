@@ -44,6 +44,7 @@ class BrainTest(Env):
         hooks = self.repo / ".git" / "hooks"  # and so does the one about a missing pre-push hook
         hooks.mkdir(exist_ok=True)
         (hooks / "pre-push").write_text("#!/bin/sh\nexec factory/bin/leak-push\n")
+        (hooks / "pre-push").chmod(0o755)
 
     def commit(self, repo, name, text):
         (repo / name).write_text(text)

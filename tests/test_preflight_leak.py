@@ -13,20 +13,25 @@ class PushHookWarningTest(LeakBase):
         self.assertNotIn("Traceback", res.stderr)
         return [l for l in res.stdout.splitlines() if "leak-push" in l], res.returncode
 
-    def add_hook(self, folder, text="#!/bin/sh\nexec factory/bin/leak-push\n"):
+    def add_hook(self, folder, text="#!/bin/sh\nexec factory/bin/leak-push\n", mode=0o755):
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "pre-push").write_text(text)
+        (folder / "pre-push").chmod(mode)
 
     def test_no_hook_warns_and_changes_no_exit_code(self):
         lines, code = self.hook_lines()
         self.assertEqual(len(lines), 1, lines)
         self.assertTrue(lines[0].startswith("warn "), lines)
-        self.assertIn("add an executable pre-push file", lines[0])
+        self.assertIn("Add an executable pre-push file", lines[0])
         self.add_hook(self.repo / ".git" / "hooks")
         self.assertEqual(self.hook_lines(), ([], code))
 
     def test_a_hook_that_does_not_name_leak_push_warns(self):
         self.add_hook(self.repo / ".git" / "hooks", "#!/bin/sh\nexit 0\n")
+        self.assertEqual(len(self.hook_lines()[0]), 1)
+
+    def test_a_hook_git_skips_because_it_is_not_executable_warns(self):
+        self.add_hook(self.repo / ".git" / "hooks", mode=0o644)
         self.assertEqual(len(self.hook_lines()[0]), 1)
 
     def test_core_hooks_path_is_followed(self):
