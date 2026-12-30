@@ -48,7 +48,8 @@ class RunTestsCase(unittest.TestCase):
 class FindTest(RunTestsCase):
     def test_nested_files_run_and_other_names_do_not(self):
         self.write({"checks/test_a.py": PASSING, "checks/nested/deep/test_b.py": PASSING,
-                    "checks/helper.py": FAILING, "checks/my_test_c.py": FAILING, "checks/test_notes.txt": "text"})
+                    "checks/helper.py": FAILING, "checks/my_test_c.py": FAILING, "checks/test_notes.txt": "text",
+                    "checks/test_d.copy": FAILING})
         self.assert_run(self.run_script("checks"), 0,
                         "PASS checks/nested/deep/test_b.py", "PASS checks/test_a.py", "2 of 2 test files passed")
 
@@ -85,6 +86,11 @@ class ResultTest(RunTestsCase):
         self.write({"smoke/test_a.py": PASSING, "smoke/test_b.py": FAILING, "smoke/test_c.py": PASSING})
         self.assert_run(self.run_script(), 1, "PASS smoke/test_a.py", "FAIL smoke/test_b.py",
                         "  python3 -m unittest smoke/test_b.py", "PASS smoke/test_c.py", "2 of 3 test files passed")
+
+    def test_a_file_that_exits_with_status_2_fails(self):
+        self.write({"smoke/test_a.py": case_file(["os._exit(2)"], "import os"), "smoke/test_b.py": PASSING})
+        self.assert_run(self.run_script(), 1, "FAIL smoke/test_a.py", "  python3 -m unittest smoke/test_a.py",
+                        "PASS smoke/test_b.py", "1 of 2 test files passed")
 
     def test_the_printed_command_shows_the_failure(self):
         for path in ("smoke/test_plain.py", "smoke/with space/test_spaced.py"):
