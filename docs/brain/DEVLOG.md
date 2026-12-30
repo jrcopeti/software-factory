@@ -420,3 +420,20 @@ Decisions of the round:
 The code review of the row found two places in the factory skill where the orchestrator writes a reviewer's line itself, so
 the step changes them too. It also found that all reviewers of a round share one prompt. The sentence therefore tells
 every other agent not to open the file. Run (c) has no prose file, so it can't prove the fix for the prose-writer.
+
+## 2026-12-30: step 11b, the starting line names the digest, built (#600)
+
+`route_next` in `factory/lib/stages/machine.py` ends the `<header>` prompt of each digest reader with one sentence. It
+names the readers in `run:`, tells each to read `## Every agent` and its own section of `digest.md` before anything else,
+and says that no other agent opens the file. The factory skill has the same sentence in the two places where the
+orchestrator writes a reviewer's line itself. No agent prompt changed.
+
+Choices beyond the row:
+
+- The `brain` key counts whatever its value, so a malformed pin gets the sentence too.
+- One fixed sentence serves one reader and a list, so it says "the section with your own name" and not a heading.
+- The readers are named in the order `run:` gives them, after any failed-gate or round-limit sentence.
+- No route checks the skill's two copies. A test holds each one with its condition.
+
+The exact-prompt tests of the digest and of the spec check now expect the sentence for a job with a pin, and the old
+prompt for a job without one. The tests of the changed files and their neighbours pass.
