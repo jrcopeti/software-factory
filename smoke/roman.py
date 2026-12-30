@@ -18,15 +18,8 @@ NUMERALS = (
 
 
 def to_roman(number):
-    """Return the Roman numeral for a number.
-
-    We first thought about a lookup table for every number, but that felt
-    like far too much data for such a small helper, so it was dropped.
-    Then we looked at building the string digit by digit, which may well
-    be fine too, although it seemed a little harder to follow at the time.
-    In the end this walks through the values from large to small, and it
-    probably covers everything anybody would want from it for now.
-    """
+    """Return the Roman numeral for a whole number from 1 to 3999, in capitals and in the short form: 4 is `IV`.
+    A `number` outside that range raises `ValueError`."""
     if number < 1 or number > 3999:
         raise ValueError(f"number must be from 1 to 3999, got {number}")
     roman = ""
