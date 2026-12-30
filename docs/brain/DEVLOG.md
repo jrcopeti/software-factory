@@ -582,7 +582,7 @@ Choices beyond the row:
 
 - A text given to `check` may be a function. The gate must not read a PR body when no brain is set or the brain can't be
   loaded, and this keeps that without loading the brain twice.
-- `leak-push` checks all pushed refs in one call and names each text with its short commit. It never prints a ref, which
+- `leak-push` checks all pushed refs in one call and names each text with its commit. It never prints a ref, which
   can hold words of its own.
 - A refused title drops the job's record of its prose run. Without that, plain feedback sent the next round from build
   to the gate with no PR, because only the prose stage opens the PR of a job with no build files.
@@ -594,3 +594,13 @@ build to the gate with no PR after untagged feedback.
 Each changed condition was flipped by hand. Five flips survived at first and got a test. This PR was opened with
 `gh pr create`, since the main checkout has no `job open-pr` until the merge, after its title and body passed the new
 check. The pre-push hook is the owner's to add.
+
+Changed after the round 1 reviews:
+
+- The public comment for a refused title says that it copies a brain file and no longer names the file. The owner
+  decided this, over the row as first written. `job advance` prints the name on the local machine only.
+- `preflight` also warns about a hook that isn't executable, because git skips one and pushes.
+- The mutant review found seven gaps in the tests, among them the two commit ranges, git's colour setting and a `gh`
+  answer of the wrong shape. Each has a test now. The code was right.
+- A job worktree whose branch began before the hook was merged pushes unchecked, because git reads a relative
+  `core.hooksPath` from the worktree. The docs say so. The gate still checks those jobs.

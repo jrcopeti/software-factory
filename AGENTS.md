@@ -11,7 +11,8 @@ it builds its own issues.
   gitleaks on the full history. A repo that sets `brain.path` also needs a `pre-push` hook that calls
   `factory/bin/leak-push`, which refuses a push that copies the brain. The owner adds it, since
   the hooks are under `protected_paths`, and `preflight` warns until it is there. `git push --no-verify`
-  and a clone with no `core.hooksPath` skip it.
+  and a clone with no `core.hooksPath` skip it, and so does a job worktree whose branch began before the
+  hook was on the base branch.
 - **No secrets or personal data:** no keys, webhook URLs, email addresses, IP addresses, home paths
   or private repo names.
 

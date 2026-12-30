@@ -100,9 +100,10 @@ under Upgrading. Each entry links to the pull request that made it.
   ([#614](https://github.com/jrcopeti/software-factory/pull/614)).
 - `job open-pr <job> --title <title> --body-file <file>` opens a job's draft PR once the leak check, gitleaks and the
   private-values check pass on both texts. The builder and the prose stage open every PR this way. A job with no build
-  files whose title is refused goes to `needs-human`
+  files whose title is refused goes to `needs-human`, with a public comment that doesn't name the brain file
   ([#614](https://github.com/jrcopeti/software-factory/pull/614)).
-- With a brain set, `preflight` warns when git's hooks folder has no `pre-push` file that names `leak-push`
+- With a brain set, `preflight` warns when git's hooks folder has no executable `pre-push` file that names
+  `leak-push`
   ([#614](https://github.com/jrcopeti/software-factory/pull/614)).
 - A job with a brain pin gets `digest.md` in its folder: the rules that apply in full, as they were at the pinned commit,
   and each note's passages under the roles they are for. It is written when the job moves from spec to build and again
