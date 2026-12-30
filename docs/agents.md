@@ -252,9 +252,10 @@ writes that file yet: a later step of the close-out plan makes the builder write
 Close-out is not a job. It has no issue, agent, model, gate or review. The owner merges its pull request,
 and `job merge` never does ([ADR 17](adr/0017-jobs-dont-write-shared-records.md)).
 
-The command prints one line per job. A `record` line says what it will write. A `warn` line names a job it
-won't write and why, and the others go on. A `skip` line says the changelog has no `## Unreleased`
-section, so no changelog line is written.
+The command prints one line for each job it will write (`record`) and for each job it won't (`warn`, with
+the reason), and the others go on. A job that is already recorded prints nothing. One `skip` line per run
+says no changelog line is written, because `CHANGELOG.md` has no `## Unreleased` section, is missing or
+isn't UTF-8. With nothing to record, it prints `close-out: nothing to record`.
 
 - `--yes` works in `.worktrees/close-out` on a `chore/close-out-<date>` branch. It refuses while another
   close-out pull request is open, or when an open pull request that isn't a job's changes the same file.

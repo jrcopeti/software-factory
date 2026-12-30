@@ -97,7 +97,7 @@ all three, and says below which limits are weak.
 - `concurrency` is a positive whole number read from `factory/config.json`, so only the owner changes it
   ([ADR 5](adr/0005-one-job-at-a-time.md)). `templates/config.json` starts an install at one job at a
   time with auto-merge off; this repo's own values are the owner's choices, and its config shows them.
-- The leak check guards the way out for brain text. It runs in four places. `factory/bin/leak-push`
+- The leak check guards the way out for brain text. It runs in five places. `factory/bin/leak-push`
   checks the added lines and the commit messages of each pushed commit, and refuses a push it
   can't judge. `factory/bin/job` checks a PR's title and body before it opens the PR, and every issue
   or PR comment before it posts one, and posts nothing on a match. It also checks the text a close-out
