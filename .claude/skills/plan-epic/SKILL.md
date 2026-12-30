@@ -40,8 +40,9 @@ the two match. The factory starts only when the owner says `/factory run`.
    ```
 
    When a step comes from an item of a job's `recheck.md`, make its last task
-   `<li>**source**: from recheck of job <job-id>, item <n></li>`, so the follow-ups the owner
-   took can be counted later. Never put it in the Summary, which has a word limit.
+   `<li>**source**: from recheck of job <job-id>: <the item's title></li>`, so the follow-ups the owner
+   took can be counted later. Cite the title, never the item's number, which a later recheck
+   changes. Never put it in the Summary, which has a word limit.
 
    Write a `|` inside a cell as `\|`. Put in Docs to update and Needs the owner what the grill
    confirmed, and nothing else. The DEVLOG starts with one dated entry: the grill and the

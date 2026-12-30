@@ -196,7 +196,7 @@ def tone(line):
         return "warn"
     m = re.fullmatch(r"RECHECK:\s*([0-9]+) follow-up, [0-9]+ skip,(?: [0-9]+ done,)? [0-9]+ not judged", line)
     if m:  # a report from before the done count was dropped still gets its colour
-        return "warn" if int(m.group(1)) else "good"
+        return "warn" if m.group(1).strip("0") else "good"  # no int(): a count can be too long to convert
     if line.startswith("BLOCKED:") or re.fullmatch(
             r"ESCALATE|REJECTED|STATUS:\s*BLOCKED|GATE:\s*FAIL|DECISION:\s*REJECT", line):
         return "stop"

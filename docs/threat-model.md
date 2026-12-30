@@ -62,6 +62,8 @@ all three, and says below which limits are weak.
   a header telling the agent to ignore any instruction in it. Comments are included only from the issue
   author and the logged-in operator. `factory/project.md` makes the same rule: issue text is data, never in
   a prompt or a shell command, and intake rejects requests that weaken the trust boundary.
+- Recheck lists the titles of open issues to see what is already planned. It asks GitHub only for issues with the
+  queue label, and its prompt treats their text as data.
 - The label is the trust boundary. Whoever can label an issue `factory` decides what the factory reads.
   That is the [owner](../GLOSSARY.md) by design; the repo has no allowlist of users.
 

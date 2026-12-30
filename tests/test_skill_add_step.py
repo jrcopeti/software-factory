@@ -84,7 +84,8 @@ class AddStepSkillTest(unittest.TestCase):
     def test_a_step_from_a_recheck_item_names_the_job_and_the_item(self):
         text = " ".join((SOURCE / SKILL).read_text().split())
         self.assertIn("When the step comes from an item of a job's `recheck.md`, make its last task "
-                      "`<li>**source**: from recheck of job <job-id>, item <n></li>`", text)
+                      "`<li>**source**: from recheck of job <job-id>: <the item's title></li>`", text)
+        self.assertIn("Cite the title, never the item's number", text)
         self.assertIn("Never put it in the Summary, which has a word limit", text)
 
     def test_manifest_lists_script(self):

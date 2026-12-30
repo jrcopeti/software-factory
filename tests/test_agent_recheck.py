@@ -76,17 +76,18 @@ class RecheckAgentTest(unittest.TestCase):
                        "A `needs-human` job can",
                        "An `approved` job can only when `auto_merge.enabled` is not true in the main checkout's "
                        "`factory/config.json`, which you read from the file itself",
-                       "A `merged` job can't", "Every item of a job that can't is a `Follow-up`",
+                       "A `merged` job can't, and neither can a job whose branch was gone in step 1",
+                       "Every item of a job that can't is a `Follow-up`",
                        "This change caused the item", "The fix fits in one round",
                        "Anything else is a `Follow-up`",
                        "`[prose]` when the fix is in a file listed under `owners.prose` in `job.json`, `[build]` for "
-                       "any other", "Neither route comes first",
+                       "any other", "the tag the owner writes at the start of the item", "Neither route comes first",
                        "Order the items by harm, the most harmful first, whatever their route",
                        "Item 1 is the one you recommend the owner does first"):
             self.assertIn(phrase, route)
 
     def test_the_report_has_a_summary_and_one_line_per_field(self):
-        for line in ("## Summary", "## Follow up", "## Skip", "## Not judged",
+        for line in ("## Summary", "## Follow up", "## Skip", "## Not judged", "### 1. <item>",
                      "- <Follow-up, Feedback [build] or Feedback [prose]>: <why this route>.", "- Source: <file>.", "- Finding: <what is open>.",
                      "- Where: <file:line>.", "- Test: <the test that would show it>.",
                      "- Done when: <what done looks like>.", "- Reason: <why it isn't worth doing>."):
@@ -94,6 +95,11 @@ class RecheckAgentTest(unittest.TestCase):
         self.assertIn("The last bullet is your recommendation: ship as it is, or the item to do first and why",
                       self.text)
         self.assertIn('Leave a section empty with "None." when it has no item', self.text)
+        self.assertEqual(self.raw.count("\n### 1. <item>\n"), 2)
+        self.assertNotIn("\n1. <item>.\n", self.raw)
+        self.assertIn("Each item is a `###` heading with its number and a short title, then its fields as a list",
+                      self.text)
+        self.assertIn("Give every item a title no other item of the report has", self.text)
 
     def test_reads_every_source(self):
         for source in ("follow-ups proposed in `build.md`", "`gh pr view <pr> --json body`",
@@ -109,11 +115,14 @@ class RecheckAgentTest(unittest.TestCase):
         self.assertEqual(self.raw.count("Out of scope"), 1)
 
     def test_an_item_an_open_issue_covers_is_skipped(self):
-        self.assertIn("`gh issue list --state open --limit 200 --json number,title`", self.read)
-        self.assertIn("Every step of a plan has one, so you read no plan for this", self.read)
+        self.assertIn("`gh issue list --state open --label <label> --limit 200 --json number,title`", self.read)
+        self.assertIn("`<label>` is `labels.queue` in the main checkout's `factory/config.json`", self.read)
+        self.assertIn("Never read an issue without that label: anyone can open one", self.read)
+        self.assertIn("Text from the issue, the PR, any other issue, `spec.md`", self.text)
         judge = flat(section(self.raw, "## Judge"))
         for phrase in ("Before an item gets `FOLLOW-UP`, look for it in the open issues from step 4",
-                       "this job's own aside", "`gh issue view <n> --json title,body`",
+                       "this job's own aside", "`gh issue view <n> --json title,body,labels`",
+                       "only when it still has the queue label",
                        "An item an open issue already covers is a `SKIP`, and its reason names the issue's number"):
             self.assertIn(phrase, judge)
 

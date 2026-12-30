@@ -106,8 +106,9 @@ instead of a long grill one question at a time.
      confirmed Docs to update row and Needs the owner line, and nothing else.
 
      When the step comes from an item of a job's `recheck.md`, make its last task
-     `<li>**source**: from recheck of job <job-id>, item <n></li>`, so the follow-ups the
-     owner took can be counted later. Never put it in the Summary, which has a word limit.
+     `<li>**source**: from recheck of job <job-id>: <the item's title></li>`, so the follow-ups the
+     owner took can be counted later. Cite the title, never the item's number, which a later recheck changes. Never put it in the
+     Summary, which has a word limit.
    - **DEVLOG.md:** append one dated entry: what was added, why, and the decisions the
      round made.
 

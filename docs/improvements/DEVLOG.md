@@ -681,7 +681,7 @@ the result here.
 - **Judging.** Recheck now asks of each open item "would this block shipping?", never "could this be better?". An
   item the code already handles is dropped with no line and no count, so the `DONE` verdict and its section are gone.
 - **Sources.** The spec's Out of scope section is no longer read, because the spec settled those. Recheck lists the
-  open issues once, and an item one of them covers is a `SKIP` that names the issue. It reads no plan for this: every
+  open issues with the queue label once, and an item one of them covers is a `SKIP` that names the issue. It reads no plan for this: every
   step of a plan has an issue.
 - **Route.** Each `FOLLOW-UP` item gets a recommended route with a one-sentence reason: feedback on this job, or a
   follow-up job through `add-step`. Feedback is recommended only when the job can take it, this change caused the
@@ -691,10 +691,17 @@ the result here.
 - **No feedback count.** The first line counts both routes as follow-ups, and the items are ordered by harm, never by
   route. A count or a first place for feedback would push the agent to find some.
 - **Report.** The first line is `RECHECK: <f> follow-up, <s> skip, <n> not judged`. A `## Summary` of 3 to 5 bullets
-  follows it, and its last bullet is the recommendation. Each field of an item is on its own line.
+  follows it, and its last bullet is the recommendation. Each item is a `###` heading with its fields as a list.
 - **Dashboard.** `tone` in `factory/lib/board.py` colours the first line: good with no follow-up, a warning with one
   or more. It reads the old line with its done count too, so the earlier reports get a colour.
 - **Step 3a, by hand.** The owner made this change in a session, with no issue and no job, and the row was added
   to the plan with it, already done. ADR 15 has an `amended_by` line and the changelog an entry under Changed.
   `add-step` and `plan-epic` mark a step taken from a recheck item, and LSN-3 collects the marks.
+- **Review.** A code review and an adversarial pass found that the dashboard drew a numbered item followed by dashes
+  as one numbered list, so item 2 showed as 8: items became headings. A count too long for `int()` took a job's drawer
+  down: `tone` no longer converts it. Recheck read any open issue, against the threat model: it now reads only those
+  with the queue label. A step cites an item's title, since a later recheck changes the numbers. A job whose branch
+  is gone counts as merged for feedback.
+- **Left open.** An `approved` job the factory could not merge, with auto-merge on, gets no feedback route, by the
+  owner's choice. A step in a plan PR that is not merged has no issue yet, so recheck can recommend it again.
 - **Checks.** `tests/test_agent_recheck.py` and the tone test in `tests/test_dashboard_board.py` cover it.
