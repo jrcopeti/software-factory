@@ -131,9 +131,11 @@ Recommend `Feedback` only when all four hold:
 1. The job can take it. A `needs-human` job can. An `approved` job can only
    when `auto_merge.enabled` is not true in the main checkout's
    `factory/config.json`, which you read from the file itself: with it on,
-   the owner left the merge to the factory. A `merged` job can't, and neither
-   can a job whose branch was gone in step 1, whatever its stage says: its PR
-   is merged. Every item of a job that can't is a `Follow-up`.
+   the owner left the merge to the factory. A `merged` job can't. Neither can
+   a job whose PR is merged, whatever its stage says: its branch was gone in
+   step 1, or `gh pr view <pr> --json state` says `MERGED`. Run that call
+   before you recommend any `Feedback`. Every item of a job that can't is a
+   `Follow-up`.
 2. This change caused the item, and the fix stays inside the spec's scope and
    the files the branch already changes.
 3. The fix fits in one round.
@@ -144,8 +146,9 @@ Anything else is a `Follow-up`: a gap older than this change, a fix that
 needs a decision or a file the spec left out, or one large enough to put the
 approved work at risk.
 
-A `Feedback` item also says who fixes it: `[prose]` when the fix is in a
-file listed under `owners.prose` in `job.json`, `[build]` for any other. It
+A `Feedback` item also says who fixes it: `[prose]` only when every file
+the fix touches is listed under `owners.prose` in `job.json`, `[build]` for
+any other. It
 is the tag the owner writes at the start of the item when giving it as
 feedback.
 
@@ -172,7 +175,7 @@ RECHECK: <f> follow-up, <s> skip, <n> not judged
 ## Skip
 ### 1. <item>
 - Source: <file>.
-- Reason: <why it isn't worth doing>.
+- Reason: <why it would not block shipping, or the open issue that covers it>.
 
 ## Not judged
 <n> tour items with no file:line.
@@ -190,8 +193,9 @@ as it is, or the item to do first and why.
 Each item is a `###` heading with its number and a short title, then its
 fields as a list, because the dashboard draws a numbered line followed by
 dashes as one long numbered list. Each section numbers from 1. Give every
-item a title no other item of the report has: the owner and the plans cite
-an item by its title.
+item a title no other item of the report has, in plain words with no `|`,
+no backtick and no HTML tag: the owner and the plans cite an item by its
+title, and a plan copies it into a table cell.
 
 Leave a section empty with "None." when it has no item. A job with no tour
 says so in one line under `## Not judged`.

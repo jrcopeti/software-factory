@@ -700,8 +700,9 @@ the result here.
 - **Review.** A code review and an adversarial pass found that the dashboard drew a numbered item followed by dashes
   as one numbered list, so item 2 showed as 8: items became headings. A count too long for `int()` took a job's drawer
   down: `tone` no longer converts it. Recheck read any open issue, against the threat model: it now reads only those
-  with the queue label. A step cites an item's title, since a later recheck changes the numbers. A job whose branch
-  is gone counts as merged for feedback.
+  with the queue label. A step cites an item's title, since a later recheck changes the numbers. A job whose PR
+  is merged takes no feedback, whatever its stage says: recheck asks GitHub for the PR's state. A `[prose]` tag needs
+  every file of the fix to be a prose file, and an item's title has no markup, since a plan copies it into a cell.
 - **Left open.** An `approved` job the factory could not merge, with auto-merge on, gets no feedback route, by the
   owner's choice. A step in a plan PR that is not merged has no issue yet, so recheck can recommend it again.
 - **Checks.** `tests/test_agent_recheck.py` and the tone test in `tests/test_dashboard_board.py` cover it.

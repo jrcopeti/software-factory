@@ -76,21 +76,26 @@ class RecheckAgentTest(unittest.TestCase):
                        "A `needs-human` job can",
                        "An `approved` job can only when `auto_merge.enabled` is not true in the main checkout's "
                        "`factory/config.json`, which you read from the file itself",
-                       "A `merged` job can't, and neither can a job whose branch was gone in step 1",
+                       "A `merged` job can't", "Neither can a job whose PR is merged, whatever its stage says",
+                       "its branch was gone in step 1, or `gh pr view <pr> --json state` says `MERGED`",
+                       "Run that call before you recommend any `Feedback`",
                        "Every item of a job that can't is a `Follow-up`",
                        "This change caused the item", "The fix fits in one round",
                        "Anything else is a `Follow-up`",
-                       "`[prose]` when the fix is in a file listed under `owners.prose` in `job.json`, `[build]` for "
-                       "any other", "the tag the owner writes at the start of the item", "Neither route comes first",
+                       "`[prose]` only when every file the fix touches is listed under `owners.prose` in `job.json`, "
+                       "`[build]` for any other", "the tag the owner writes at the start of the item",
+                       "Neither route comes first",
                        "Order the items by harm, the most harmful first, whatever their route",
                        "Item 1 is the one you recommend the owner does first"):
             self.assertIn(phrase, route)
 
     def test_the_report_has_a_summary_and_one_line_per_field(self):
         for line in ("## Summary", "## Follow up", "## Skip", "## Not judged", "### 1. <item>",
-                     "- <Follow-up, Feedback [build] or Feedback [prose]>: <why this route>.", "- Source: <file>.", "- Finding: <what is open>.",
+                     "- <Follow-up, Feedback [build] or Feedback [prose]>: <why this route>.", "- Source: <file>.",
+                     "- Finding: <what is open>.",
                      "- Where: <file:line>.", "- Test: <the test that would show it>.",
-                     "- Done when: <what done looks like>.", "- Reason: <why it isn't worth doing>."):
+                     "- Done when: <what done looks like>.",
+                     "- Reason: <why it would not block shipping, or the open issue that covers it>."):
             self.assertIn("\n" + line + "\n", self.raw)
         self.assertIn("The last bullet is your recommendation: ship as it is, or the item to do first and why",
                       self.text)
@@ -99,7 +104,9 @@ class RecheckAgentTest(unittest.TestCase):
         self.assertNotIn("\n1. <item>.\n", self.raw)
         self.assertIn("Each item is a `###` heading with its number and a short title, then its fields as a list",
                       self.text)
-        self.assertIn("Give every item a title no other item of the report has", self.text)
+        self.assertIn("Give every item a title no other item of the report has, in plain words with no `|`, no "
+                      "backtick and no HTML tag", self.text)
+        self.assertNotIn("worth doing", self.raw)
 
     def test_reads_every_source(self):
         for source in ("follow-ups proposed in `build.md`", "`gh pr view <pr> --json body`",
