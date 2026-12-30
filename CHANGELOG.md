@@ -171,6 +171,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The brain line on a dashboard card counts the rules that apply to the job plus the notes added for it, not every file
+  in its pin. `job advance <id> build` stores the count's rules in `job.json`, so a job without them shows
+  `brain @ <short commit>` alone. The tooltip that listed the files is gone
+  ([#613](https://github.com/jrcopeti/software-factory/pull/613)).
 - The line that starts each of the seven digest readers names `digest.md` and tells the agent to read its own section
   before anything else. It does so when `job.json` has a `brain` key or the job folder has a `digest.md`
   ([#600](https://github.com/jrcopeti/software-factory/pull/600)).
