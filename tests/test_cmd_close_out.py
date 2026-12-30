@@ -250,6 +250,16 @@ class MoveTest(CloseOutEnv):
         self.done()
         self.assertEqual(self.job_state("001-a")["stage"], "approved")
 
+    def test_job_queue_still_hands_only_an_approved_job_with_a_closed_pull_request_to_the_owner(self):
+        for stage, state, ends in (("approved", "CLOSED", "needs-human"), ("approved", "OPEN", "approved"),
+                                   ("review", "CLOSED", "review")):
+            with self.subTest(stage=stage, state=state):
+                self.merged(stage=stage)
+                self.set_pr(7, state)
+                res = self.job("queue")
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(self.job_state("001-a")["stage"], ends)
+
     def test_a_job_whose_state_is_unknown_is_left_out_and_the_next_goes_on(self):
         self.merged("002-b", pr=8, step=2)
         for name, answer in (("no state", {}), ("a list", []), ("null", None), ("a number", {"state": 5}),
