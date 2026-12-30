@@ -62,14 +62,28 @@ class LeakPushTest(LeakPushBase):
     def test_the_second_of_two_refs_refuses_the_push(self):
         clean = self.branch({"a.txt": "clean\n"})[1]
         leaking = self.branch({"a.txt": f"{self.secret}\n"}, name="other", branch="test/other")[1]
-        self.assert_leak(self.leak_push(self.line(clean) + self.line(leaking)), f"added lines of {leaking[:7]}")
+        self.assert_leak(self.leak_push(self.line(clean) + self.line(leaking)), f"added lines of {leaking}")
+
+    def test_a_message_of_the_first_of_two_refs_refuses_the_push(self):
+        leaking = self.branch({"a.txt": "clean\n"}, message=self.secret)[1]
+        clean = self.branch({"b.txt": "clean\n"}, name="other", branch="test/other")[1]
+        self.assert_leak(self.leak_push(self.line(leaking) + self.line(clean)), f"commit messages of {leaking}")
+
+    def test_an_added_line_refuses_the_push_when_git_always_colours(self):
+        commit = self.branch({"a.txt": f"{self.secret}\n"})[1]
+        self.git("config", "color.ui", "always")
+        self.assert_leak(self.leak_push(self.line(commit)), "added lines")
 
     def test_every_leak_gets_a_line(self):
         commit = self.branch({"a.txt": f"{self.secret}\n{self.source_words}\n"}, message=self.secret)[1]
         res = self.leak_push(self.line(commit))
         self.assertEqual(res.returncode, 1)
-        self.assertEqual(["added lines notes/idea.md", "added lines sources/paper.md", "commit messages notes/idea.md"],
-                         [" ".join([*line.split()[5:7], line.split()[-1]]) for line in res.stderr.splitlines()])
+        lines = res.stderr.splitlines()
+        self.assertEqual(len(lines), 3, lines)
+        for line, text, rel in zip(lines, ("added lines", "added lines", "commit messages"),
+                                   ("notes/idea.md", "sources/paper.md", "notes/idea.md")):
+            self.assertIn(f"{text} of {commit}", line)
+            self.assertIn(rel, line)
 
     def test_a_local_ref_with_spaces_is_read(self):
         commit = self.branch({"a.txt": f"{self.secret}\n"})[1]
@@ -95,6 +109,26 @@ class LeakPushTest(LeakPushBase):
         self.git("push", "-q", "origin", "main")
         self.git("fetch", "-q", "origin")
         self.assert_passes(self.leak_push(self.line(self.branch({"a.txt": f"{self.secret}\n"})[1])))
+
+    def on_base(self, files, message="base change"):
+        self.commit(self.repo, files, message)
+        self.git("push", "-q", "origin", "main")
+        self.git("fetch", "-q", "origin")
+
+    def test_a_clean_branch_passes_after_the_base_removes_a_file_it_started_with(self):
+        self.on_base({"old.txt": f"{self.secret}\n"})
+        commit = self.branch({"a.txt": "clean\n"})[1]
+        self.on_base({"old.txt": None})
+        self.assert_passes(self.leak_push(self.line(commit)))
+
+    def test_a_clean_branch_passes_when_a_newer_base_commit_message_leaks(self):
+        commit = self.branch({"a.txt": "clean\n"})[1]
+        self.on_base({"b.txt": "clean\n"}, message=self.secret)
+        self.assert_passes(self.leak_push(self.line(commit)))
+
+    def test_a_ref_with_a_unicode_line_separator_passes(self):
+        commit = self.branch({"a.txt": "clean\n"})[1]
+        self.assert_passes(self.leak_push(self.line(commit, ref="refs/heads/a\u2028b")))
 
     def test_a_delete_and_an_empty_push_pass_even_with_a_missing_brain(self):
         self.set_brain("~/nowhere")
