@@ -2,6 +2,7 @@
 
 import unittest
 
+from tests.prompt_text import digest_line
 from tests.stage_env import GATE, JOB, PROSE_OWNERS, NextEnv, RouteEnv
 
 
@@ -119,6 +120,152 @@ class NextRouteTest(RouteEnv):
     def test_feedback_without_a_brief_add_goes_to_gate(self):
         self.feedback_round()
         self.assert_next("gate", GATE, "none")
+
+
+class NextDigestTest(RouteEnv):
+    """The prompt of a digest reader ends with the sentence that names digest.md, and no other prompt has it."""
+
+    PIN = {"commit": "0" * 40, "files": ["rules/a.md"], "added": []}
+    GATE_FAILED = (" The gate failed on the commit this round began at: read round-1/checks.md and checks.log, "
+                   "and fix what is yours to fix.")
+    LIMIT = " Round limit reached with CHANGES from: code."
+
+    def pin(self, value=PIN):
+        self.write_job(**{**self.job_state(), "brain": value})
+
+    def assert_prompt(self, stage, run, prompt, *readers):
+        """next's whole prompt is this one, then the sentence that names readers when there are any."""
+        self.assert_next(stage, run, " ".join([prompt, *([digest_line(*readers)] if readers else [])]), advance=False)
+
+    def reviewers(self, *names):
+        """A job whose gate passed, with these reviewers routed in this order."""
+        self.set_config(test_paths=["app.py"])
+        self.at("gate", pr=5, agents={"reviewers": {r: "opus" for r in names}})
+        self.checks("PASS")
+        return ", ".join(f"reviewer-{r}" for r in names)
+
+    def failed_start(self):
+        """A job in build round 2, which began at the commit round 1's gate failed on."""
+        self.at("build", pr=5, round=2)
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.checks("FAIL")
+
+    # ---- the readers, on a job with a pin and no digest.md
+
+    def test_the_builder_in_round_1(self):
+        self.set_config(brain={"path": "~/mybrain", "rules": ["rules/*.md"], "index": "list.md"})
+        self.spec()
+        self.pin()
+        context = ("## Brain context\n### Rules that apply\n- `rules/a.md`: it applies.\n\n### Not for this job\nNone.\n"
+                   "\n### Notes\nNone.\n\n## Requirements\n1. It works.\n\n")
+        self.write("spec.md", (self.d / "spec.md").read_text().replace("## Files", context + "## Files"))
+        self.assert_prompt("build", "builder", "<header> Build round 1.", "builder")
+
+    def test_the_builder_in_a_later_round(self):
+        self.changes(1)
+        self.pin()
+        self.assert_prompt("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address every "
+                                               "VERDICT: CHANGES, push, and update build.md for round 2.", "builder")
+
+    def test_the_builder_in_a_fix_pass(self):
+        self.at("gate", pr=5)
+        self.pin()
+        self.checks("FAIL")
+        self.assert_prompt("build", "builder",
+                           "<header> Build round 1, fix pass 1. The gate failed: read round-1/checks.md and checks.log, "
+                           "fix it, push, and update build.md. It is yours because of the files changed "
+                           f"since the merge base {self.git('rev-parse', 'origin/main')[:7]}.", "builder")
+
+    def test_the_prose_writer(self):
+        self.to_prose()
+        self.pin()
+        self.assert_prompt("prose", "prose-writer", "<header> Prose round 1.", "prose-writer")
+
+    def test_the_approver(self):
+        self.at("approve", pr=5)
+        self.pin()
+        self.assert_prompt("approve", "approver", "<header> PR: #5. Final round: 1.", "approver")
+
+    def test_a_list_of_reviewers_is_named_in_the_order_of_run(self):
+        run = self.reviewers("mutant", "adversarial", "spec", "code")
+        self.pin()
+        self.assert_prompt("review", run, "<header> Review round 1.",
+                           "reviewer-mutant", "reviewer-adversarial", "reviewer-spec", "reviewer-code")
+
+    def test_a_mixed_list_names_only_the_readers(self):
+        run = self.reviewers("security", "code", "ux", "adversarial", "ui")
+        self.pin()
+        self.assert_prompt("review", run, "<header> Review round 1.", "reviewer-code", "reviewer-adversarial")
+
+    def test_the_sentence_comes_after_the_failed_gate_one(self):
+        self.failed_start()
+        self.pin()
+        self.assert_prompt("build", "builder", "<header> Build round 2." + self.GATE_FAILED, "builder")
+
+    def test_the_sentence_comes_after_the_round_limit_one(self):
+        self.changes(3)
+        self.pin()
+        self.assert_prompt("approve", "approver", "<header> PR: #5. Final round: 3." + self.LIMIT, "approver")
+
+    def test_a_brain_key_counts_whatever_its_value(self):
+        self.at("approve", pr=5)
+        for value in (None, "x", {}, 7):
+            with self.subTest(brain=value):
+                self.pin(value)
+                self.assert_prompt("approve", "approver", "<header> PR: #5. Final round: 1.", "approver")
+
+    def test_a_digest_with_no_brain_key_counts(self):
+        self.at("approve", pr=5)
+        self.write("digest.md", "DIGEST: lessons\n")
+        self.assert_prompt("approve", "approver", "<header> PR: #5. Final round: 1.", "approver")
+
+    # ---- no sentence
+
+    def test_a_list_with_no_reader_has_no_sentence(self):
+        run = self.reviewers("security", "ui", "ux")
+        self.pin()
+        self.assert_prompt("review", run, "<header> Review round 1.")
+
+    def test_the_spec_writers_line_has_no_sentence(self):
+        self.at("spec", round=0)
+        self.pin()
+        self.assert_prompt("spec", "spec-writer", "<header>")
+
+    def test_a_request_to_write_or_rewrite_a_review_has_no_sentence(self):
+        self.at("review", pr=5)
+        self.pin()
+        self.review("code", "VERDICT: CHANGES\n\n## Findings\n1. fix it\n")
+        self.assert_prompt("review", "reviewer-code, reviewer-adversarial",
+                           "reviewer-code: Rewrite round-1/review-code.md: finding 1 has tag none, not [build] or "
+                           "[prose]. reviewer-adversarial: Write round-1/review-adversarial.md now.")
+
+    def test_a_request_to_rewrite_a_decision_has_no_sentence(self):
+        self.changes(3)
+        self.ok("advance", JOB)
+        self.pin()
+        self.write("decision-3.md", "APPROVE\n\nFine.\n")
+        self.assert_prompt("approve", "approver", "Rewrite decision-3.md as ESCALATE." + self.LIMIT)
+
+    def test_a_refused_report_has_no_sentence(self):
+        self.at("build", pr=5)
+        self.pin()
+        self.write("build.md", "STATUS: DONE\n")
+        self.assert_prompt("build", "builder", "build.md starts with 'STATUS: DONE', not STATUS: READY")
+
+    def test_a_job_with_no_brain_key_and_no_digest_has_no_sentence_at_any_stage(self):
+        self.spec()
+        self.assert_prompt("build", "builder", "<header> Build round 1.")
+        self.write_job(**{**self.job_state(), "stage": "prose", "round": 1, "pr": 5})
+        (self.d / "round-1").mkdir()
+        self.assert_prompt("prose", "prose-writer", "<header> Prose round 1.")
+        self.write_job(**{**self.job_state(), "stage": "gate"})
+        self.checks("PASS")
+        self.assert_prompt("review", "reviewer-code, reviewer-adversarial", "<header> Review round 1.")
+        self.write_job(**{**self.job_state(), "stage": "approve"})
+        self.assert_prompt("approve", "approver", "<header> PR: #5. Final round: 1.")
+        self.write_job(**{**self.job_state(), "stage": "build", "round": 2, "round_head": self.head()})
+        self.checks("FAIL")
+        self.assert_prompt("build", "builder", "<header> Build round 2." + self.GATE_FAILED)
 
 
 if __name__ == "__main__":

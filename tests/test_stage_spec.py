@@ -6,6 +6,7 @@ import sys
 import unittest
 
 from tests.harness import Env
+from tests.prompt_text import digest_line
 from tests.stage_env import BRANCH, JOB, NextEnv, RouteEnv
 from tests.stage_env import ROUTED
 
@@ -185,7 +186,9 @@ class BrainContextCheckTest(NextEnv):
         return (self.d / "spec.md").read_text().split("\n").index(text) + 1
 
     def passes(self):
-        self.assert_next("build", "builder", "<header> Build round 1.")
+        """next goes to the builder, whose prompt names the digest only when the job has a pin."""
+        sentence = f" {digest_line('builder')}" if "brain" in self.job_state() else ""
+        self.assert_next("build", "builder", f"<header> Build round 1.{sentence}")
 
     def refused(self, *words):
         before = self.job_bytes()
