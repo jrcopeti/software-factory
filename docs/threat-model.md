@@ -161,7 +161,10 @@ all three, and says below which limits are weak.
    rights on the repo, is trusted by construction. Intake rejects some requests, but it is a model.
 7. **Hooks are local.** The pre-commit hooks can be skipped with `--no-verify` and need `git config
    core.hooksPath .githooks` once per clone. CI is the backstop for secrets and image metadata. The
-   pre-push check skips the same way. The gate still catches the text, but after it is public.
+   pre-push check skips the same way. The gate still catches the text, but after it is public. A job
+   worktree whose branch began before the hook was merged to the base branch also pushes unchecked,
+   because git reads a relative `core.hooksPath` from the worktree, and `preflight` gives no warning
+   for it.
 8. **Parallel jobs.** Above `concurrency` 1, jobs build on a base that may be stale. `job` does not check
    for conflicts when starting them (ADR 5); a conflict is found when `job merge` syncs the branch.
 

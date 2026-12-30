@@ -147,8 +147,13 @@ prose-writer, the code, spec, adversarial and mutant reviewers and the approver.
 recheck, the conflict-resolver and the security, UI and UX reviewers never read it. See the
 [threat model](docs/threat-model.md).
 
-Then add the hook that checks each push for brain text. Create an executable `.githooks/pre-push`
-whose content is `#!/bin/sh` and this one command, and tell git to read the folder once per clone:
+Then add the hook that checks each push for brain text. First look at `git config core.hooksPath`,
+the files in `.git/hooks` and `.githooks/pre-push`. When any of them is in use, stop and ask the
+user: setting `core.hooksPath` makes git ignore everything in `.git/hooks` and replaces a value
+such as `.husky`, and the `cat` below overwrites an existing `.githooks/pre-push`. In that case the
+`exec` line is added to the hook they already have. When none is in use, create an executable
+`.githooks/pre-push` whose content is `#!/bin/sh` and this one command, and tell git to read the
+folder once per clone:
 
 ```sh
 mkdir -p .githooks
@@ -160,9 +165,12 @@ chmod +x .githooks/pre-push
 git config core.hooksPath .githooks
 ```
 
-The hook runs the main checkout's copy of `leak-push`, also when the push comes from a job's
-worktree. `preflight` warns until the hook is there. `git push --no-verify` and a clone with no
-`core.hooksPath` skip it, and the gate checks the branch again after the push.
+The hook runs the main checkout's copy of `leak-push`. Git reads a relative `core.hooksPath` from
+the worktree that pushes, so the hook file must be committed and merged to the base branch. A job
+worktree whose branch began before that has no hook file, and its pushes are not checked.
+`preflight` looks only in the main checkout, so it gives no warning for those worktrees. It warns
+until the hook is there. `git push --no-verify` and a clone with no `core.hooksPath` skip the check
+too. The gate checks every job's branch again after the push.
 
 The `brain` item in `templates/README.md` says what each key does. Step 4 confirms the setup:
 `preflight` passes, and the brain line from `doctor` shows a commit, not `missing`.

@@ -89,7 +89,9 @@ and each stage leaves one file in the job folder that the next stage reads.
   `STATUS: READY` or `STATUS: BLOCKED`.
 - **Notes:** a job with no build files gets its PR when it leaves prose. When a check refuses the spec's
   title, the job goes to `needs-human` with no PR. The owner changes the first line of `spec.md` and
-  gives feedback, and the next round runs the prose stage again, which opens the PR.
+  gives feedback, and the next round runs the prose stage again, which opens the PR. The public comment
+  says that the title copies a brain file and does not name the file. The local output of `job advance`
+  names it.
 
 ## Gate
 
@@ -329,7 +331,7 @@ The other scripts:
   - After a fast-forward that changed anything under `.claude`, `CLAUDE.md` or `AGENTS.md`, the factory skill stops and asks for a new session, because this session loaded the old skill, agents and project instructions.
   - On a fetch-failed or can't-compare line, the factory skill goes on with the checkout as it is and shows the line.
   - `--offline` skips the fetch and the behind check but still warns on another branch.
-  - With a brain set, it warns when git's hooks folder has no `pre-push` file that calls `leak-push`.
+  - With a brain set, it warns when git's hooks folder has no executable `pre-push` file that names `leak-push`, since git skips a hook that is not executable.
 - `factory/bin/leak-push`: git's pre-push hook runs it. It checks the added lines and commit messages of each pushed commit for brain text and refuses the push on a copy. It refuses a push it can't check too.
 - `factory/bin/dashboard`: the owner runs it to open the board. See [the dashboard](dashboard.md).
 - `sync-issues.py`: the owner or `plan-epic` runs it to file and sync the issues of a plan.
