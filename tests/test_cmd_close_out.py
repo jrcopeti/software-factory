@@ -625,6 +625,16 @@ class HereTest(CloseOutEnv):
                 self.assert_refused(["--here"], "uncommitted changes", name)
                 self.git("reset", "-q", "--hard")
 
+    def test_a_file_git_ignores_is_a_refusal(self):
+        self.merged()
+        self.on_branch()
+        self.git("rm", "-q", "--cached", D)
+        self.git("commit", "-q", "-m", "untrack")
+        (self.repo / ".git" / "info" / "exclude").write_text(f"{D}\n")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assert_refused(["--here"], "uncommitted changes", D)
+        self.assertEqual(self.read(D), DEVLOG)
+
     def test_uncommitted_changes_elsewhere_are_not(self):
         self.merged()
         self.on_branch()
