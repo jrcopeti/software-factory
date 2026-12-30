@@ -1,6 +1,7 @@
 """The prose stage: its route, its moves and the check before gate."""
 
 import re
+import sys
 
 from lib.owners import require_ticked
 from lib.paths import changed_paths
@@ -44,6 +45,7 @@ def move(job, to):
             try:
                 pr = draft_pr(job)
             except TextRefused as e:
+                print(f"job: {e}", file=sys.stderr)  # only here: the comment is public and names no brain file
                 escalate(job, f"No PR was opened: {e.reason}. The PR title is the first line of the job's `spec.md`: "
                               "change it before you give feedback.")
                 del job["prose"]  # so the next round runs prose again, the only stage that opens this job's PR

@@ -113,8 +113,10 @@ class ProseTitleTest(LeakBase, RouteEnv):
         return [c for c in self.gh_calls() if c[:2] == ["pr", "create"]]
 
     def assert_escalated(self, *words):
-        """advance sends the job to needs-human with no PR; returns the comment posted on the issue."""
-        self.ok("advance", JOB)
+        """advance sends the job to needs-human with no PR; returns the comment posted on the issue and what advance
+        printed on stderr."""
+        res = self.job("advance", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
         state = self.job_state()
         self.assertEqual((state["stage"], state["pr"], self.creates()), ("needs-human", None, []))
         self.assertEqual(self.stages(), ["needs-human"])
@@ -122,17 +124,21 @@ class ProseTitleTest(LeakBase, RouteEnv):
         self.assertIn(["issue", "edit", "1", "--add-label", "factory:needs-human"], self.gh_calls())
         for word in (*words, "first line of the job's `spec.md`"):
             self.assertIn(word, comment)
-        return comment
+        return comment, res.stderr
 
-    def test_a_copied_title_goes_to_needs_human_without_the_words(self):
+    def test_a_copied_title_goes_to_needs_human_and_only_the_local_output_names_the_file(self):
         self.ready(f"Docs {self.secret}")
-        comment = self.assert_escalated("PR title copies the brain", "notes/idea.md")
+        comment, printed = self.assert_escalated("the PR title copies a brain file")
+        self.assertNotIn("idea", comment)
         self.assertNotIn(self.run_words[0], comment)
+        self.assertIn("notes/idea.md", printed)
 
     def test_a_scanner_that_refuses_goes_to_needs_human_without_its_output(self):
         self.ready("Dark mode docs")
         self.set_scanners(gitleaks=1)
-        self.assertNotIn("gitleaks output", self.assert_escalated("gitleaks refused the PR title"))
+        comment, printed = self.assert_escalated("gitleaks refused the PR title")
+        self.assertNotIn("gitleaks output", comment)
+        self.assertIn("gitleaks output", printed)
 
     def test_a_marker_in_the_title_goes_to_needs_human(self):
         self.ready("Docs gitleaks:allow")

@@ -31,7 +31,7 @@ class ToolFailed(Refused):
 
 class TextRefused(Refused):
     """A check refused a text. `reason` says which one, fit for a public comment: it never holds the copied
-    words or a scanner's output."""
+    words, a brain file's name or a scanner's output. The message may hold all three, so print it only locally."""
 
     def __init__(self, msg, reason):
         super().__init__(msg)
@@ -86,7 +86,7 @@ def leak_refusal(body, what):
     if hits:
         raise TextRefused(f"nothing was posted: the {what} copies the brain: "
                           + "; ".join(f'{rel} ("{run}")' for _, rel, run in hits),
-                          f"the {what} copies the brain: {', '.join(rel for _, rel, _ in hits)}")
+                          f"the {what} copies a brain file")
 
 
 def comment(kind, number, body):
