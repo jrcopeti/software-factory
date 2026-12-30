@@ -206,6 +206,45 @@ class BrainContextCheckTest(NextEnv):
         for w in words:
             self.assert_fails(w)
 
+    def accepted(self):
+        """The job's brain key after `advance <id> build` takes the spec."""
+        self.ok("advance", JOB, "build")
+        return self.job_state().get("brain")
+
+    # ---- what an accepted spec stores
+
+    def test_accepting_a_spec_stores_the_rules_that_apply_in_the_specs_order(self):
+        self.context(applies=OTHER + RULE, others="None.\n")
+        self.assertEqual(self.accepted(), {**self.PIN, "applies": ["rules/b.md", "rules/a.md"]})
+
+    def test_accepting_a_spec_with_no_applying_rule_stores_an_empty_list(self):
+        self.context(applies="None.\n", others=RULE + OTHER)
+        self.assertEqual(self.accepted(), {**self.PIN, "applies": []})
+
+    def test_accepting_a_spec_replaces_an_earlier_applies(self):
+        self.pin(applies=["rules/b.md"])
+        self.context()
+        self.assertEqual(self.accepted(), {**self.PIN, "applies": ["rules/a.md"]})
+
+    def test_next_stores_nothing(self):
+        self.context()
+        before = self.job_bytes()
+        self.ok("next", JOB)
+        self.assertEqual(self.job_bytes(), before)
+
+    def test_a_spec_refused_after_the_brain_check_stores_nothing(self):
+        self.context()
+        (self.d / "digest.tmp").mkdir()  # the digest can't be written
+        self.refused("digest.md could not be written")
+
+    def test_accepting_a_spec_without_a_pin_adds_no_brain_key(self):
+        job = self.job_state()
+        del job["brain"]
+        self.write_job(**job)
+        self.write_spec("")
+        self.accepted()
+        self.assertNotIn("brain", self.job_state())
+
     # ---- the right shape
 
     def test_right_shape_with_an_unlisted_index_passes(self):

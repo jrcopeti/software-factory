@@ -165,6 +165,23 @@ class DashboardBoardBrowserTest(Env):
         self.assertTrue(any(text.startswith("$") for text in intake), intake)
         self.assertFalse(any(title.startswith("input ") for _, title in meta["001-intake"]), meta["001-intake"])
 
+    def test_the_brain_line_shows_its_count_and_has_no_title(self):
+        self.write_job("097-brain", stage="build", brain={"commit": "abcdef0123", "files": ["a.md", "b.md", "c.md"],
+                                                          "applies": ["a.md"], "added": ["n.md"]})
+        self.open_board()
+        lines = ("JSON.stringify([...document.querySelectorAll('[data-job=\"097-brain\"] .meta')]"
+                 ".filter(m => m.textContent.startsWith('brain @'))"
+                 ".map(m => [m.textContent, m.hasAttribute('title'), !!m.querySelector('[title]')]))")
+        shown = self.wait_for(lines, lambda found: found, "the brain line of 097-brain")
+        self.assertEqual(shown, [["brain @ abcdef0, 2 files used", False, False]])
+
+    def test_markup_in_the_brain_line_shows_as_text_and_every_card_is_drawn(self):
+        self.write_job("097-brain", stage="build", brain={"commit": "<!--abc", "applies": ["a.md"], "added": []})
+        self.open_board()
+        meta = self.wait_for(META, lambda m: "097-brain" in m, "the card of 097-brain")
+        self.assertIn("brain @ <!--abc, 1 file used", [text for text, _ in meta["097-brain"]])
+        self.assertEqual(set(meta), {j["id"] for j in board(self.repo / "factory" / "jobs")["jobs"]})
+
     def test_the_token_figure_switches_unit_at_1000_and_at_999950(self):
         figures = {"090-zero": (0, "0"), "091-999": (999, "999"), "092-1000": (1000, "1.0k"),
                    "093-999949": (999_949, "999.9k"), "094-999950": (999_950, "1.0M")}
