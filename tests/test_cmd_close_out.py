@@ -1,0 +1,1020 @@
+"""`job close-out`: lists the merged jobs no record shows yet, and writes their records with --yes or --here."""
+
+import importlib.util
+import json
+import os
+import shlex
+import shutil
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+from tests.harness import SOURCE, shared_gh
+from tests.leak_env import LeakBase
+
+sys.path.insert(0, str(SOURCE / "factory"))
+from lib.closeout import is_done
+from lib.reports import read_bookkeeping
+
+BOOK = "## Devlog\n\n- **Built.** It works.\n  More of it.\n- Checked.\n\n## Changelog\n\n### Added\n- A thing\n  on two lines.\n"
+NO_DEVLOG = "## Devlog\n\nNone.\n\n## Changelog\n\n### Fixed\n- A fix.\n"
+NO_CHANGELOG = "## Devlog\n\n- Built.\n\n## Changelog\n\nNone.\n"
+PLAN = """# Plan
+
+| Prefix | # | Status |
+|---|---|---|
+| NOT | 1 | the steps table |
+
+## Steps
+
+| Prefix | # | Step | Tasks | Status |
+|---|---|---|---|---|
+| ABC | 1 | The `a \\| b` step | run `x \\| y` | todo |
+| ABC | 2 | Second | more | todo |
+| ABC | 3 | Third | more | done 2026-01-01 (#3) |
+
+## Open
+
+| ABC | 1 | after the table | x | todo |
+"""
+DEVLOG = "# Devlog\n\n## 2026-01-01: ABC-3 Third (#3)\n\n- Old.\n"
+CHANGELOG = """# Changelog
+
+## Unreleased
+
+### Added
+- Old thing ([#3](https://example.invalid/pull/3)).
+
+### Fixed
+- Old fix ([#4](https://example.invalid/pull/4)).
+
+## 0.1.0
+
+### Added
+- First.
+"""
+P, D = "docs/abc/PLAN.md", "docs/abc/DEVLOG.md"
+LINK = "([#7](https://example.invalid/pull/7))"
+NOTHING = "close-out: nothing to record\n"
+
+
+def marker(step, plan=P):
+    return f"<!-- epic:{plan} step:{step} -->"
+
+
+def today():
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+class CloseOutEnv(LeakBase):
+    """A repo whose base has a plan, a devlog and a changelog, and no brain unless a test sets one."""
+
+    def setUp(self):
+        super().setUp()
+        path = self.repo / "factory" / "config.json"
+        config = json.loads(path.read_text())
+        config.pop("brain")
+        path.write_text(json.dumps(config, indent=2) + "\n")
+        self.set_scanners()
+        self.publish({P: PLAN, D: DEVLOG, "CHANGELOG.md": CHANGELOG,
+                      ".gitignore": "factory/jobs/\n.worktrees/\n__pycache__/\n"})
+
+    def publish(self, files, message="records"):
+        """Commit files in the main checkout and push them to the base. None deletes one."""
+        for name, content in files.items():
+            path = self.repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if content is None:
+                path.unlink()
+            else:
+                path.write_bytes(content if isinstance(content, bytes) else content.encode())
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+        self.git("push", "-q", "origin", "HEAD:main")
+
+    def merged(self, job_id="001-a", pr=7, step=1, book=BOOK, at="2026-02-03T10:00:00Z", first=None, **fields):
+        """A merged job, with the epic marker of step on the first line of its issue's body, or `first` there."""
+        self.write_job(job_id, **{"stage": "merged", "round": 1, "pr": pr, "branch": f"feat/issue-{pr}-x",
+                                  "pr_url": f"https://example.invalid/pull/{pr}", **fields})
+        first = first or (marker(step) if step else "Do it.")
+        (self.job_dir(job_id) / "issue.md").write_text(f"# Issue #1: T\n\n## Body\n\n> {first}\n> \n> More.\n")
+        if book is not None:
+            (self.job_dir(job_id) / "bookkeeping.md").write_text(book)
+        self.fixtures["prs"][str(pr)] = {"state": "MERGED", "mergedAt": at}
+        self.save_fixtures()
+
+    def open_pr(self, number, branch, files=()):
+        self.fixtures["pr_list"].append({"number": number, "headRefName": branch})
+        self.fixtures.setdefault("pr_files", {})[str(number)] = list(files)
+        self.save_fixtures()
+
+    def close_out(self, *args, cwd=None):
+        return self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "job", "close-out", *args], cwd=cwd)
+
+    def done(self, *args, cwd=None):
+        """The stdout of a run that must exit 0."""
+        res = self.close_out(*args, cwd=cwd)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        return res.stdout
+
+    def creates(self):
+        return [c for c in self.gh_calls() if c[:2] == ["pr", "create"]]
+
+    def state(self, cwd=None):
+        """What a refusal must leave alone."""
+        return (self.git("status", "--porcelain", "--untracked-files=all", cwd=cwd), self.git("diff", "HEAD", cwd=cwd),
+                self.git("worktree", "list"), self.git("for-each-ref", "refs/heads"),
+                self.git("ls-remote", "origin"), self.creates())
+
+    def assert_refused(self, args, *words, cwd=None):
+        """The command refuses with these words and changes nothing. Returns the result."""
+        before = self.state(cwd)
+        res = self.close_out(*args, cwd=cwd)
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertNotIn("record\t", res.stdout)
+        for word in words:
+            self.assertIn(word, res.stderr)
+        self.assertEqual(self.state(cwd), before)
+        return res
+
+    def pushed(self, name, branch=None):
+        """A file's bytes on origin's close-out branch."""
+        res = self.run_cmd(["git", "--git-dir", self.origin, "show", f"{branch or self.branch()}:{name}"])
+        self.assertEqual(res.returncode, 0, res.stderr)
+        return res.stdout
+
+    def branch(self):
+        return f"chore/close-out-{today()}"
+
+    def on_branch(self, name="plans"):
+        self.git("switch", "-q", "-c", name)
+
+    def read(self, name, top=None):
+        return ((top or self.repo) / name).read_bytes().decode()
+
+
+class ListTest(CloseOutEnv):
+    def test_a_merged_epic_job_is_listed_and_nothing_changes(self):
+        self.merged()
+        before = self.state()
+        self.assertEqual(self.done(), "record\t001-a\tABC-1\t#7\n")
+        self.assertEqual(self.state(), before)
+        self.assertFalse((self.repo / ".worktrees" / "close-out").exists())
+
+    def test_no_jobs(self):
+        self.assertEqual(self.done(), NOTHING)
+
+    def test_an_archived_job_is_listed(self):
+        self.merged(archived="2026-03-01T00:00:00Z")
+        self.assertIn("record\t001-a", self.done())
+
+    def test_a_done_row_is_recorded_and_its_file_is_not_read(self):
+        self.merged(step=3, pr=3, book="broken")
+        self.assertEqual(self.done(), NOTHING)
+
+    def test_only_merged_jobs_are_looked_at(self):
+        for stage, state in (("rejected", "CLOSED"), ("approved", "OPEN"), ("needs-human", "CLOSED")):
+            with self.subTest(stage=stage):
+                self.merged(stage=stage)
+                self.set_pr(7, state)
+                self.assertEqual(self.done(), NOTHING)
+                self.assertEqual(self.job_state("001-a")["stage"], stage)
+
+    def test_the_base_is_fetched(self):
+        self.merged()
+        other = self.tmp / "other"
+        self.git("clone", "-q", str(self.origin), str(other))
+        path = other / P
+        path.write_text(path.read_text().replace("| todo |", "| done |", 1))
+        self.git("commit", "-qam", "done", cwd=other)
+        self.git("push", "-q", "origin", "main", cwd=other)
+        self.assertEqual(self.done(), NOTHING)
+
+    def test_the_time_is_asked_only_for_a_job_that_waits(self):
+        self.merged()
+        self.merged("002-b", pr=3, step=3)
+        self.done()
+        self.assertEqual([c[2] for c in self.gh_calls() if c[:2] == ["pr", "view"]], ["7"])
+
+    def test_the_marker_counts_only_on_the_first_body_line(self):
+        self.merged(first="No marker here.")
+        issue = self.job_dir("001-a") / "issue.md"
+        issue.write_text(issue.read_text() + f"> {marker(1)}\n\n## Comments\n\n> {marker(2)}\n")
+        self.assertEqual(self.done(), "record\t001-a\tno step\t#7\n")
+
+    def test_other_arguments_are_refused(self):
+        for args in (["--nope"], ["--yes", "--here"], ["001-a"], ["--yes", "--yes"]):
+            with self.subTest(args=args):
+                self.assertIn("bad arguments", self.assert_refused(args).stderr)
+
+    def test_the_usage_has_the_three_forms(self):
+        usage = [line.strip() for line in self.job().stdout.splitlines()]
+        for form in ("job close-out  ", "job close-out --yes  ", "job close-out --here  "):
+            self.assertTrue(any(line.startswith(form) for line in usage), form)
+
+    def test_a_table_in_another_section_is_not_the_steps_table(self):
+        self.publish({P: PLAN.replace("## Steps\n", "## Steps\n\n## Notes\n")})
+        self.merged()
+        self.assertIn("warn\t001-a\tdocs/abc/PLAN.md has no Steps table", self.done())
+
+
+class MoveTest(CloseOutEnv):
+    def test_a_job_merged_on_github_is_moved_and_recorded(self):
+        for n, args in enumerate(([], ["--yes"], ["--here"]), 1):
+            with self.subTest(args=args):
+                self.merged(stage="needs-human")
+                if args == ["--here"]:
+                    self.fixtures["pr_list"] = []  # the --yes run's PR
+                    self.save_fixtures()
+                    self.on_branch()
+                self.assertIn("record\t001-a\tABC-1\t#7\n", self.done(*args))
+                job = self.job_state("001-a")
+                self.assertEqual((job["stage"], job["merged_by"]), ("merged", "owner"))
+
+    def test_a_merge_the_factory_began_keeps_its_name(self):
+        self.merged(stage="approved", merged_by="factory")
+        self.done()
+        self.assertEqual(self.job_state("001-a")["merged_by"], "factory")
+
+    def test_a_job_with_no_pull_request_is_not_asked_about(self):
+        self.write_job(stage="build", round=1)
+        self.assertEqual(self.done(), NOTHING)
+        self.assertEqual([c for c in self.gh_calls() if c[:2] == ["pr", "view"]], [])
+
+    def test_a_closed_pull_request_moves_nothing(self):
+        self.merged(stage="approved")
+        self.set_pr(7, "CLOSED")
+        self.done()
+        self.assertEqual(self.job_state("001-a")["stage"], "approved")
+
+    def test_a_job_whose_state_is_unknown_is_left_out_and_the_next_goes_on(self):
+        self.merged("002-b", pr=8, step=2)
+        for name, answer in (("no state", {}), ("a list", []), ("null", None), ("a number", {"state": 5}),
+                             ("a nested list", {"state": ["MERGED"]}), ("another word", {"state": "merged"})):
+            with self.subTest(name):
+                self.merged(stage="approved")
+                self.fixtures["prs"]["7"] = answer
+                self.save_fixtures()
+                out = self.done().splitlines()
+                self.assertEqual(len(out), 2, out)
+                self.assertTrue(out[0].startswith("warn\t001-a\t"), out)
+                self.assertEqual(out[1], "record\t002-b\tABC-2\t#8")
+                self.assertEqual(self.job_state("001-a")["stage"], "approved")
+
+    def test_a_failed_move_is_left_out_and_the_next_goes_on(self):
+        self.merged("002-b", pr=8, step=2)
+        for name, setup in (("gh fails", lambda: self.fixtures.update(fail=[["pr", "view", "7", "--json", "state"]])),
+                            ("the label fails", lambda: self.fixtures.update(fail=[["issue", "edit"]])),
+                            ("no branch", lambda: self.write_job("001-a", stage="needs-human", pr=7, round=1))):
+            with self.subTest(name):
+                self.merged(stage="needs-human")
+                setup()
+                self.save_fixtures()
+                out = self.done().splitlines()
+                self.assertEqual(len(out), 2, out)
+                self.assertTrue(out[0].startswith("warn\t001-a\t"), out)
+                self.assertEqual(out[1], "record\t002-b\tABC-2\t#8")
+                self.assertEqual(self.job_state("001-a")["stage"], "needs-human")
+
+
+class YesTest(CloseOutEnv):
+    def test_yes_writes_the_records_and_opens_one_pull_request(self):
+        self.merged()
+        main = self.git("rev-parse", "origin/main")
+        out = self.done("--yes")
+        self.assertEqual(out, "record\t001-a\tABC-1\t#7\nhttps://example.invalid/pull/8\n")
+        self.assertEqual(self.pushed(P), PLAN.replace("| todo |", "| done 2026-02-03 (#7) |", 1))
+        self.assertEqual(self.pushed(D), DEVLOG + "\n## 2026-02-03: ABC-1 The `a | b` step (#7)\n\n"
+                                                  "- **Built.** It works.\n  More of it.\n- Checked.\n")
+        self.assertEqual(self.pushed("CHANGELOG.md"), CHANGELOG.replace(
+            "pull/3)).\n", f"pull/3)).\n- A thing\n  on two lines. {LINK}\n"))
+        self.assertEqual(self.creates(), [["pr", "create", "--base", "main", "--head", self.branch(),
+                                           "--title=chore: close out 1 jobs", "--body=- 001-a: ABC-1, #7\n"]])
+        worktree = self.repo / ".worktrees" / "close-out"
+        self.assertEqual(self.git("status", "--porcelain", cwd=worktree), "")
+        self.assertEqual(self.git("branch", "--show-current", cwd=worktree), self.branch())
+        self.assertEqual(self.git("log", "--format=%s", f"{main}..HEAD", cwd=worktree), "chore: close out 1 jobs")
+        self.assertEqual(self.git("diff", "--name-only", main, "HEAD", cwd=worktree).split(), ["CHANGELOG.md", D, P])
+        self.assertEqual(self.git("ls-remote", "origin", "refs/heads/main").split()[0], main)
+        self.assertEqual(self.read(P), PLAN)
+        self.assert_no_merge_call()
+
+    def test_the_oldest_merge_is_written_first(self):
+        self.merged("001-a", pr=7, step=1, at="2026-02-04T00:30:00+02:00")  # 3 February in UTC
+        self.merged("002-b", pr=8, step=2, at="2026-02-03T10:00:00Z")
+        self.merged("003-c", pr=10, step=None, book=NO_DEVLOG, at="2026-02-05T10:00:00Z")
+        self.merged("004-d", pr=9, step=None, book=NO_DEVLOG, at="2026-02-05T10:00:00Z")
+        out = self.done("--yes").splitlines()
+        self.assertEqual([line.split("\t")[1:] for line in out[:4]],
+                         [["002-b", "ABC-2", "#8"], ["001-a", "ABC-1", "#7"],
+                          ["004-d", "no step", "#9"], ["003-c", "no step", "#10"]])
+        self.assertEqual([line for line in self.pushed(D).splitlines() if line.startswith("## ")][1:],
+                         ["## 2026-02-03: ABC-2 Second (#8)", "## 2026-02-03: ABC-1 The `a | b` step (#7)"])
+        added = self.pushed("CHANGELOG.md")
+        self.assertLess(added.index("[#8]"), added.index("[#7]"))
+        self.assertLess(added.index("[#9]"), added.index("[#10]"))
+        self.assertEqual(self.creates()[0][-2:], [
+            "--title=chore: close out 4 jobs",
+            "--body=- 002-b: ABC-2, #8\n- 001-a: ABC-1, #7\n- 004-d: no step, #9\n- 003-c: no step, #10\n"])
+
+    def test_a_second_run_records_nothing(self):
+        self.merged()
+        self.merged("002-b", pr=9, step=None, book=NO_DEVLOG)
+        self.done("--yes")
+        self.git("push", "-q", "origin", f"{self.branch()}:main")
+        self.fixtures["pr_list"] = []
+        self.save_fixtures()
+        before = self.state()
+        self.assertEqual(self.done(), NOTHING)
+        self.assertEqual(self.done("--yes"), NOTHING)
+        self.assertEqual(self.state(), before)
+
+    def test_two_jobs_of_one_row_or_one_pull_request_write_it_once(self):
+        self.merged("001-a", pr=7, at="2026-02-04T10:00:00Z")
+        self.merged("002-b", pr=8, at="2026-02-03T10:00:00Z")
+        self.merged("003-c", pr=9, step=None, book=NO_DEVLOG)
+        self.merged("004-d", pr=9, step=None, book=NO_DEVLOG)
+        out = self.done("--yes")
+        self.assertEqual([line.split("\t")[1] for line in out.splitlines()[:-1]], ["002-b", "003-c"])
+        self.assertIn("done 2026-02-03 (#8)", self.pushed(P))
+        self.assertEqual(self.pushed("CHANGELOG.md").count("[#9]"), 1)
+
+    def test_a_taken_name_gives_the_next_number(self):
+        self.merged()
+        self.git("push", "-q", "origin", f"main:refs/heads/{self.branch()}")
+        self.git("branch", f"{self.branch()}-2")
+        self.done("--yes")
+        self.assertEqual(self.creates()[0][5], f"{self.branch()}-3")
+        self.assertIn("(#7)", self.pushed(P, f"{self.branch()}-3"))
+
+    def test_a_clean_leftover_worktree_is_replaced_and_its_branch_kept(self):
+        self.merged()
+        self.make_worktree("close-out", "chore/close-out-2026-01-01")
+        self.done("--yes")
+        self.assertEqual(self.git("branch", "--show-current", cwd=self.repo / ".worktrees" / "close-out"), self.branch())
+        self.git("rev-parse", "--verify", "refs/heads/chore/close-out-2026-01-01")
+
+    def test_a_leftover_worktree_whose_folder_is_gone_is_pruned(self):
+        self.merged()
+        shutil.rmtree(self.make_worktree("close-out", "chore/close-out-2026-01-01"))
+        self.done("--yes")
+
+    def test_a_leftover_that_is_not_clean_is_a_refusal(self):
+        self.merged()
+        path = self.make_worktree("close-out", "chore/close-out-2026-01-01")
+        (path / "note.txt").write_text("mine\n")
+        self.assert_refused(["--yes"], ".worktrees/close-out has uncommitted changes")
+        self.assertEqual((path / "note.txt").read_text(), "mine\n")
+        (path / "note.txt").unlink()
+        (path / P).write_text("changed\n")
+        self.assert_refused(["--yes"], ".worktrees/close-out has uncommitted changes")
+        self.assertEqual((path / P).read_text(), "changed\n")
+
+    def test_a_leftover_that_is_no_worktree_is_a_refusal(self):
+        self.merged()
+        path = self.repo / ".worktrees" / "close-out"
+        path.mkdir(parents=True)
+        self.assert_refused(["--yes"], "isn't a worktree of this repo")
+        path.rmdir()
+        path.symlink_to(self.make_worktree("another", "feat/another"))
+        self.assert_refused(["--yes"], "isn't a worktree of this repo")
+        self.assertTrue(path.is_symlink())
+
+    def test_an_open_close_out_is_a_refusal(self):
+        self.merged()
+        self.open_pr(20, "chore/close-out-2026-01-01")
+        self.assert_refused(["--yes"], "#20", "still open")
+        self.assertIn("record\t001-a", self.done())  # the list doesn't care
+
+    def test_an_open_pull_request_on_the_same_file_is_a_refusal(self):
+        self.merged()
+        for name, file in (("changed", {"filename": D, "previous_filename": None}),
+                           ("renamed", {"filename": "docs/abc/OLD.md", "previous_filename": P})):
+            with self.subTest(name):
+                self.fixtures["pr_list"] = []
+                self.open_pr(20, "docs/plan-abc", [{"filename": "a.md", "previous_filename": None}, file])
+                self.assert_refused(["--yes"], "#20", D if name == "changed" else P)
+
+    def test_a_job_branch_and_other_files_are_no_refusal(self):
+        self.merged()
+        self.open_pr(20, "feat/issue-3-x", [{"filename": P}])
+        self.open_pr(21, "docs/plan-abc", [{"filename": "a.md"}])
+        self.done("--yes")
+
+    def test_a_branch_that_only_looks_like_a_jobs_is_checked(self):
+        self.merged()
+        for branch in ("other/issue-3-x", "feat/issue-x", "my/feat/issue-3-x"):
+            with self.subTest(branch=branch):
+                self.fixtures["pr_list"] = []
+                self.open_pr(20, branch, [{"filename": P}])
+                self.assert_refused(["--yes"], "#20", P)
+
+    def test_an_answer_that_cannot_be_read_is_a_refusal(self):
+        self.merged()
+        for prs in ({"a": 1}, None, [5], [{"number": 20}], [{"headRefName": "a"}], [{"number": "20", "headRefName": "a"}],
+                    [{"number": True, "headRefName": "a"}], [{"number": 20, "headRefName": None}], [{"number": 20, "headRefName": ""}]):
+            with self.subTest(prs=prs):
+                self.fixtures["pr_list"] = prs
+                self.save_fixtures()
+                self.assert_refused(["--yes"], "can't read the open pull requests")
+        for files in ([5], [{}], [{"filename": None}], [{"filename": ["a"]}], [{"filename": 5}],
+                      [{"filename": "a", "previous_filename": 5}]):
+            with self.subTest(files=files):
+                self.fixtures["pr_list"] = []
+                self.open_pr(20, "docs/x", files)
+                self.assert_refused(["--yes"], "can't read the files of the open pull request #20")
+
+    def test_a_failed_answer_is_a_refusal(self):
+        self.merged()
+        self.open_pr(20, "docs/x")
+        for call in (["pr", "list"], ["api", "--paginate"]):
+            with self.subTest(call=call):
+                self.fixtures["fail"] = [call]
+                self.save_fixtures()
+                self.assert_refused(["--yes"], "can't read", "HTTP 401")
+
+    def test_more_than_the_default_page_of_pull_requests_is_asked_for(self):
+        self.merged()
+        self.done("--yes")
+        call = next(c for c in self.gh_calls() if c[:2] == ["pr", "list"])
+        self.assertGreater(int(call[call.index("--limit") + 1]), 200)
+
+    def test_a_failed_fetch_is_a_refusal(self):
+        self.merged()
+        self.git("remote", "set-url", "origin", str(self.tmp / "gone.git"))
+        res = self.close_out("--yes")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("fetch", res.stderr)
+        self.assertEqual(self.creates(), [])
+
+
+class FailureTest(CloseOutEnv):
+    def setUp(self):
+        super().setUp()
+        self.merged()
+
+    def hook(self, name, text):
+        path = self.origin / "hooks" / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(f"#!/bin/sh\n{text}\n")
+        path.chmod(0o755)
+
+    def assert_undone(self, res, before):
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertIn("the close-out was undone", res.stderr)
+        self.assertNotIn("record\t", res.stdout)
+        self.assertEqual(self.state()[:4], before[:4])
+        self.assertFalse(os.path.lexists(self.repo / ".worktrees" / "close-out"))
+
+    def test_a_failed_push_is_undone(self):
+        self.hook("pre-receive", "echo no thanks >&2; exit 1")
+        before = self.state()
+        res = self.close_out("--yes")
+        self.assert_undone(res, before)
+        self.assertIn("no thanks", res.stderr)
+        self.assertNotIn("on origin", res.stderr)
+        self.assertEqual(self.state(), before)
+
+    def test_a_failed_pr_create_is_undone_and_names_the_branch_on_origin(self):
+        self.fixtures["fail"] = [["pr", "create"]]
+        self.save_fixtures()
+        before = self.state()
+        res = self.close_out("--yes")
+        self.assert_undone(res, before)
+        self.assertIn("HTTP 401", res.stderr)
+        self.assertIn(f"The branch {self.branch()} is on origin", res.stderr)
+        self.assertIn(self.branch(), self.git("ls-remote", "origin"))
+
+    def test_an_origin_that_cannot_be_asked_may_have_the_branch(self):
+        self.hook("pre-receive", 'mv "$PWD" "$PWD.gone"; exit 1')
+        before = self.state()
+        res = self.close_out("--yes")
+        (self.tmp / "origin.git.gone").rename(self.origin)
+        self.assert_undone(res, before)
+        self.assertIn(f"The branch {self.branch()} may be on origin", res.stderr)
+
+    def test_a_failed_commit_is_undone(self):
+        hook = self.repo / ".git" / "hooks" / "pre-commit"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\necho hook says no >&2\nexit 1\n")
+        hook.chmod(0o755)
+        before = self.state()
+        res = self.close_out("--yes")
+        self.assert_undone(res, before)
+        self.assertIn("hook says no", res.stderr)
+        self.assertEqual(self.state(), before)
+
+    def test_an_interrupted_run_is_undone(self):
+        gh = self.tmp / "fakebin" / "gh"
+        gh.unlink()
+        gh.write_text('#!/bin/sh\nif [ "$1 $2" = "pr create" ]; then kill -INT $PPID; sleep 5; fi\n'
+                      f'exec {shlex.quote(str(shared_gh()))} "$@"\n')
+        gh.chmod(0o755)
+        before = self.state()
+        res = self.close_out("--yes")
+        self.assert_undone(res, before)
+        self.assertIn(f"The branch {self.branch()} is on origin", res.stderr)
+
+
+class ScanTest(CloseOutEnv):
+    """A match refuses both writing forms, names the check and the job, and leaves nothing written."""
+
+    def assert_both_refuse(self, *words):
+        self.assert_refused(["--yes"], *words)
+        self.on_branch()
+        self.assert_refused(["--here"], *words)
+
+    def leaking(self, text):
+        self.merged("002-b", pr=8, step=2)
+        self.merged(book=BOOK.replace("Checked.", text))
+
+    def test_a_copy_of_the_brain(self):
+        self.set_brain("~/mybrain")
+        self.leaking(self.secret)
+        self.assert_both_refuse("001-a", "copies the brain", "notes/idea.md")
+
+    def test_a_gitleaks_match(self):
+        self.set_scanners(gitleaks=1)
+        self.merged()
+        self.assert_both_refuse("001-a", "gitleaks refused")
+
+    def test_a_private_value(self):
+        self.set_private_value("secret-repo")
+        self.leaking("See secret-repo.")
+        self.assert_both_refuse("001-a", "the private-values check refused")
+
+    def test_a_private_value_in_a_changelog_item(self):
+        self.set_private_value("secret-repo")
+        self.merged(book=BOOK.replace("on two lines", "on secret-repo"))
+        self.assert_both_refuse("001-a", "the private-values check refused")
+
+    def test_a_private_value_in_the_step_cell(self):
+        self.set_private_value("second")
+        self.merged("002-b", pr=8, step=2)
+        self.assert_both_refuse("002-b", "the private-values check refused")
+
+    def test_a_private_value_in_the_title_or_the_body_of_the_pull_request(self):
+        self.merged()
+        for value, where in (("chore", "PR title"), ("001-a", "PR body")):
+            with self.subTest(where):
+                self.set_private_value(value)
+                self.assert_refused(["--yes"], f"refused the close-out's {where}")
+
+
+class HereTest(CloseOutEnv):
+    def test_here_writes_into_the_checkout_and_commits_nothing(self):
+        self.merged()
+        self.on_branch()
+        head, refs = self.git("rev-parse", "HEAD"), self.git("ls-remote", "origin")
+        self.assertEqual(self.done("--here"), "record\t001-a\tABC-1\t#7\n")
+        self.assertIn("done 2026-02-03 (#7)", self.read(P))
+        self.assertIn("## 2026-02-03: ABC-1", self.read(D))
+        self.assertIn(LINK, self.read("CHANGELOG.md"))
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.git("ls-remote", "origin")), (head, refs))
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+        self.assertEqual(self.git("diff", "--name-only").split(), ["CHANGELOG.md", D, P])
+        self.assertEqual(self.creates(), [])
+        self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)
+
+    def test_here_writes_into_a_linked_worktree_from_a_subfolder_and_reads_it_there(self):
+        self.merged()
+        self.merged("002-b", pr=8, step=2)
+        worktree = self.make_worktree("plans", "docs/plans")
+        self.commit(worktree, {P: PLAN.replace("| todo |", "| done |", 1)})
+        self.assertEqual(self.done("--here", cwd=worktree / "docs"), "record\t002-b\tABC-2\t#8\n")
+        self.assertIn("done 2026-02-03 (#8)", self.read(P, worktree))
+        self.assertEqual(self.read(P), PLAN)
+
+    def test_here_writes_on_a_detached_head(self):
+        self.merged()
+        self.git("switch", "-q", "--detach")
+        self.assertIn("record\t001-a", self.done("--here"))
+
+    def test_here_with_nothing_to_record(self):
+        self.on_branch()
+        self.assertEqual(self.done("--here"), NOTHING)
+
+    def test_the_base_branch_is_a_refusal(self):
+        self.merged()
+        self.assert_refused(["--here"], "main")
+
+    def test_an_open_close_out_is_a_refusal(self):
+        self.merged()
+        self.on_branch()
+        self.open_pr(20, "chore/close-out-2026-01-01")
+        self.assert_refused(["--here"], "#20", "still open")
+
+    def test_another_open_pull_request_on_the_same_file_is_not(self):
+        self.merged()
+        self.on_branch()
+        self.open_pr(20, "docs/x", [{"filename": P}])
+        self.done("--here")
+
+    def test_uncommitted_changes_in_a_file_it_would_write_are_a_refusal(self):
+        self.merged()
+        self.on_branch()
+        for name, stage in ((D, False), ("CHANGELOG.md", True)):
+            with self.subTest(name):
+                (self.repo / name).write_text(self.read(name) + "\n- Mine.\n")
+                if stage:
+                    self.git("add", name)
+                self.assert_refused(["--here"], "uncommitted changes", name)
+                self.git("reset", "-q", "--hard")
+
+    def test_uncommitted_changes_elsewhere_are_not(self):
+        self.merged()
+        self.on_branch()
+        (self.repo / "other.txt").write_text("mine\n")
+        self.done("--here")
+
+    def test_a_folder_of_no_checkout_or_of_another_repo_is_a_refusal(self):
+        self.merged()
+        other = self.tmp / "other"
+        self.git("clone", "-q", str(self.origin), str(other))
+        self.git("switch", "-q", "-c", "plans", cwd=other)
+        for cwd in (self.tmp, other):
+            with self.subTest(cwd=cwd.name):
+                before = self.state()
+                res = self.close_out("--here", cwd=cwd)
+                self.assertEqual(res.returncode, 1, res.stdout)
+                self.assertIn("isn't in a checkout of this repo", res.stderr)
+                self.assertEqual(self.state(), before)
+        self.assertEqual(self.git("status", "--porcelain", cwd=other), "")
+
+    def test_the_worktree_of_a_job_moved_to_merged_is_gone(self):
+        worktree = self.make_worktree("001-a", "feat/issue-7-x")
+        self.merged(stage="needs-human", worktree=str(worktree))
+        res = self.close_out("--here", cwd=worktree)
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertIn("is gone", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+
+    def test_a_write_that_fails_part_way_puts_the_files_back(self):
+        self.merged()
+        self.on_branch()
+        (self.repo / D).chmod(0o444)
+        self.assert_refused(["--here"], "the close-out was undone")
+        self.assertEqual(self.read(P), PLAN)
+
+
+class WarnTest(CloseOutEnv):
+    """Job 001-a has a problem in its own plan's folder, and 002-b is recorded all the same."""
+
+    ONE, ONE_LOG = "docs/one/PLAN.md", "docs/one/DEVLOG.md"
+
+    def setUp(self):
+        super().setUp()
+        self.publish({self.ONE: PLAN, self.ONE_LOG: DEVLOG})
+        self.on_branch()
+        self.merged("002-b", pr=8, step=2)
+
+    def one(self, first=None, **fields):
+        self.merged(first=first or marker(1, self.ONE), **fields)
+
+    def assert_warns(self, reason):
+        out = self.done("--here").splitlines()
+        self.assertEqual(len(out), 2, out)
+        self.assertTrue(out[0].startswith("warn\t001-a\t"), out)
+        self.assertIn(reason, out[0])
+        self.assertNotIn(str(self.tmp), out[0])
+        self.assertEqual(out[1], "record\t002-b\tABC-2\t#8")
+        changed = self.git("diff", "--name-only").split()
+        self.assertEqual(changed, ["CHANGELOG.md", D, P])
+        self.assertNotIn("#7", self.git("diff"))
+        self.git("reset", "-q", "--hard")
+
+    def test_job_files(self):
+        issue, book = self.job_dir("001-a") / "issue.md", self.job_dir("001-a") / "bookkeeping.md"
+
+        def link_book():
+            book.rename(self.tmp / "book.md")
+            book.symlink_to(self.tmp / "book.md")
+
+        for name, reason, change in (
+            ("a refused file", "bookkeeping.md needs exactly two", lambda: book.write_text("## Devlog\n")),
+            ("Devlog None.", "Devlog of bookkeeping.md is None.", lambda: book.write_text(NO_DEVLOG)),
+            ("no file", "has no bookkeeping.md", book.unlink),
+            ("a linked file", "has no bookkeeping.md", link_book),
+            ("no issue.md", "issue.md is missing", issue.unlink),
+            ("issue.md in other bytes", "issue.md is missing or can't be read", lambda: issue.write_bytes(b"## Body\n\n> \xff\n")),
+            ("issue.md with no body", "issue.md is missing or can't be read", lambda: issue.write_text("# Issue\n")),
+        ):
+            with self.subTest(name):
+                shutil.rmtree(self.job_dir("001-a"), ignore_errors=True)
+                self.one()
+                change()
+                self.assert_warns(reason)
+
+    def test_a_marker_of_another_form(self):
+        for first in (marker(1, "docs/../PLAN.md"), marker(1, "docs/./PLAN.md"), marker(1, "docs/a/b/PLAN.md"),
+                      marker(1, "PLAN.md"), marker(1, "docs/one/OTHER.md"), marker(1, "docs/o ne/PLAN.md"),
+                      marker("1A", self.ONE), marker("a", self.ONE), marker("", self.ONE), marker(1, self.ONE) + " x",
+                      "<!-- epic:"):
+            with self.subTest(first):
+                self.one(first=first)
+                self.assert_warns("the epic marker")
+
+    def test_the_plan_and_the_devlog(self):
+        row = next(line for line in PLAN.splitlines() if line.startswith("| ABC | 1 |"))
+        for name, reason, files in (
+            ("no plan", f"{self.ONE} is missing", {self.ONE: None}),
+            ("no row", "has no row for step 1", {self.ONE: PLAN.replace(row + "\n", "")}),
+            ("two rows", "has 2 rows for step 1", {self.ONE: PLAN.replace(row, f"{row}\n{row}")}),
+            ("a cell too many", "has 6 cells, the header 5", {self.ONE: PLAN.replace(row, row + " x |")}),
+            ("a cell too few", "has 4 cells, the header 5", {self.ONE: PLAN.replace(row, "| ABC | 1 | Step | todo |")}),
+            ("no Status column", "no Steps table", {self.ONE: PLAN.replace("Tasks | Status", "Tasks | State")}),
+            ("a plan in other bytes", f"{self.ONE} isn't UTF-8", {self.ONE: PLAN.encode() + b"\xff\n"}),
+            ("a plan with a NUL", f"{self.ONE} isn't UTF-8", {self.ONE: PLAN + "\0\n"}),
+            ("no devlog", f"{self.ONE_LOG} is missing", {self.ONE_LOG: None}),
+            ("a devlog in other bytes", f"{self.ONE_LOG} isn't UTF-8", {self.ONE_LOG: b"\xff\n"}),
+        ):
+            with self.subTest(name):
+                self.one()
+                start = self.git("rev-parse", "HEAD")
+                self.publish(files)
+                self.assert_warns(reason)
+                self.assertIn("record\t002-b", self.done())  # the same from the base commit
+                self.assertIn(reason, self.done())
+                self.git("reset", "-q", "--hard", start)
+                self.git("push", "-q", "--force", "origin", "HEAD:main")
+
+    def test_a_linked_file_or_folder_counts_as_missing_and_is_not_written(self):
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        (outside / "PLAN.md").write_text(PLAN)
+        (outside / "DEVLOG.md").write_text(DEVLOG)
+        folder = self.repo / "docs" / "one"
+        for name, reason in (("PLAN.md", f"{self.ONE} is missing"), ("DEVLOG.md", f"{self.ONE_LOG} is missing"),
+                             (None, f"{self.ONE} is missing")):
+            with self.subTest(name):
+                self.one()
+                start = self.git("rev-parse", "HEAD")
+                if name:
+                    (folder / name).unlink()
+                    (folder / name).symlink_to(outside / name)
+                else:
+                    shutil.rmtree(folder)
+                    folder.symlink_to(outside)
+                self.git("add", "-A")
+                self.git("commit", "-q", "-m", "link")
+                self.git("push", "-q", "origin", "HEAD:main")
+                self.assert_warns(reason)
+                self.assertIn(reason, self.done())
+                self.assertEqual(((outside / "PLAN.md").read_text(), (outside / "DEVLOG.md").read_text()), (PLAN, DEVLOG))
+                self.git("reset", "-q", "--hard", start)
+                self.git("push", "-q", "--force", "origin", "HEAD:main")
+
+    def test_the_pull_request(self):
+        good = "https://example.invalid/pull/7"
+        for name, fields in (("no pr", {"pr": None}), ("pr 0", {"pr": 0}), ("a negative pr", {"pr": -7})):
+            with self.subTest(name):
+                self.one()
+                self.write_job("001-a", **{"stage": "merged", "pr_url": good, **fields})
+                self.assert_warns("has no pull request")
+        for url in (None, 7, "http://example.invalid/pull/7", "https://example.invalid/pull/77",
+                    "https://example.invalid/pull/7/files", "https://exa mple.invalid/pull/7",
+                    "https://example.invalid/(x/pull/7", good + "\n"):
+            with self.subTest(url=url):
+                self.one(pr_url=url)
+                self.assert_warns("pr_url in job.json")
+
+    def test_the_merge_time(self):
+        for at in (None, 5, "soon", "2026-02-03", "2026-02-03T10:00:00", ["2026-02-03T10:00:00Z"],
+                   "0001-01-01T00:00:00+02:00"):
+            with self.subTest(at=at):
+                self.one(at=at)
+                self.assert_warns("gh gave no merge time for #7")
+        self.fixtures["prs"]["7"] = {"state": "MERGED"}
+        self.save_fixtures()
+        self.assert_warns("gh gave no merge time for #7")
+        self.fixtures["fail"] = [["pr", "view", "7"]]
+        self.save_fixtures()
+        self.assert_warns("HTTP 401")
+
+    def test_an_old_job_with_no_file_whose_plan_is_gone_is_silent(self):
+        for first in (marker(1, "docs/gone/PLAN.md"), marker(9, self.ONE), "<!-- epic:other -->"):
+            with self.subTest(first):
+                self.one(first=first, book=None)
+                self.assertEqual(self.done(), "record\t002-b\tABC-2\t#8\n")
+
+
+class WriteTest(CloseOutEnv):
+    """What the files hold after a run, written with --here."""
+
+    def setUp(self):
+        super().setUp()
+        self.on_branch()
+
+    def here(self, files=None):
+        if files:
+            self.publish(files)
+        return self.done("--here")
+
+    def test_only_the_status_cell_changes_in_a_plan_with_crlf(self):
+        plan = PLAN.replace("\n", "\r\n").replace("| todo |\r\n", "|  todo   |\r\n", 1)
+        self.merged(book=NO_CHANGELOG)
+        self.here({P: plan})
+        self.assertEqual(self.read(P), plan.replace("  todo   ", "  done 2026-02-03 (#7)   ", 1))
+
+    def test_an_empty_status_cell(self):
+        plan = PLAN.replace("| todo |", "||", 1)
+        self.merged(book=NO_CHANGELOG)
+        self.here({P: plan})
+        self.assertEqual(self.read(P), plan.replace("||", "| done 2026-02-03 (#7) |", 1))
+
+    def test_the_devlog_keeps_its_line_ends_and_gets_a_missing_newline(self):
+        entry = "\n## 2026-02-03: ABC-1 The `a | b` step (#7)\n\n- Built.\n"
+        self.merged(book=NO_CHANGELOG)
+        for name, old, new in (("no newline", "# Devlog\n\n- Old.", f"# Devlog\n\n- Old.\n{entry}"),
+                               ("crlf", "# Devlog\r\n\r\n- Old.", "# Devlog\r\n\r\n- Old.\r\n" + entry.replace("\n", "\r\n"))):
+            with self.subTest(name):
+                self.here({D: old})
+                self.assertEqual(self.read(D), new)
+                self.git("reset", "-q", "--hard")
+
+    def test_a_devlog_that_names_the_pull_request_is_left_alone(self):
+        self.merged()
+        devlog = DEVLOG + "\n## 2026-02-03: by hand (#7)\n\n- Mine.\n"
+        self.assertIn("record\t001-a", self.here({D: devlog}))
+        self.assertEqual(self.read(D), devlog)
+        self.assertIn("done 2026-02-03 (#7)", self.read(P))
+        self.assertIn(LINK, self.read("CHANGELOG.md"))
+
+    def test_a_pull_request_named_elsewhere_in_the_devlog_does_not_count(self):
+        self.merged()
+        for text in ("- See (#7)\n", "### Sub (#7)\n", "```\n## x (#7)\n```\n", "## x (#17)\n", "## x (#7) y\n"):
+            with self.subTest(text):
+                self.here({D: DEVLOG + text})
+                self.assertIn("## 2026-02-03: ABC-1", self.read(D))
+                self.git("reset", "-q", "--hard")
+
+    def test_a_changelog_that_links_the_pull_request_is_left_alone(self):
+        self.merged()
+        self.merged("002-b", pr=9, step=None, book=NO_DEVLOG)
+        changelog = CHANGELOG.replace("- First.", f"- First {LINK}, ([#9](https://example.invalid/pull/9)).")
+        self.assertEqual(self.here({"CHANGELOG.md": changelog}), "record\t001-a\tABC-1\t#7\n")
+        self.assertEqual(self.read("CHANGELOG.md"), changelog)
+        self.assertIn("done 2026-02-03 (#7)", self.read(P))
+        self.assertIn("## 2026-02-03: ABC-1", self.read(D))
+
+    def test_a_link_to_another_number_does_not_count(self):
+        self.merged(pr=1, book=BOOK)
+        self.here({"CHANGELOG.md": CHANGELOG.replace("- First.", "- First ([#11](https://example.invalid/pull/11)).")})
+        self.assertIn("([#1](https://example.invalid/pull/1))", self.read("CHANGELOG.md"))
+
+    def test_a_job_with_no_marker_gets_changelog_items_only(self):
+        self.merged(step=None)
+        self.assertEqual(self.here(), "record\t001-a\tno step\t#7\n")
+        self.assertEqual(self.git("diff", "--name-only"), "CHANGELOG.md")
+
+    def test_a_job_with_no_marker_and_nothing_to_write_is_silent(self):
+        self.merged(step=None, book=NO_CHANGELOG)
+        self.merged("002-b", pr=8, step=None, book=None)
+        self.assertEqual(self.here(), NOTHING)
+
+    def test_no_changelog_to_write(self):
+        self.merged()
+        self.merged("002-b", pr=9, step=None, book=NO_DEVLOG)
+        for name, content in (("missing", None), ("no heading", "# Changelog\n\n## 0.1.0\n"),
+                              ("in a fence", "```\n## Unreleased\n```\n"), ("other bytes", b"## Unreleased\n\xff\n")):
+            with self.subTest(name):
+                start = self.git("rev-parse", "HEAD")
+                self.publish({"CHANGELOG.md": content})
+                out = self.done("--here").splitlines()
+                self.assertEqual(len(out), 2, out)
+                self.assertTrue(out[0].startswith("skip\t"), out)
+                self.assertEqual(out[1], "record\t001-a\tABC-1\t#7")
+                self.assertEqual(self.git("diff", "--name-only").split(), [D, P])
+                self.git("reset", "-q", "--hard")
+                self.assertEqual(self.done().splitlines(), out)
+                self.git("reset", "-q", "--hard", start)
+                self.git("push", "-q", "--force", "origin", "HEAD:main")
+
+    def changelog_with(self, unreleased, sections, tail="\n## 0.1.0\n\n### Added\n- First.\n"):
+        """The Unreleased part after a job adds one item to each of the sections."""
+        book = "## Devlog\nNone.\n## Changelog\n" + "".join(f"### {s}\n- New {s}.\n" for s in sections)
+        self.merged(step=None, book=book)
+        self.here({"CHANGELOG.md": f"## Unreleased\n{unreleased}{tail}"})
+        text = self.read("CHANGELOG.md")
+        self.git("reset", "-q", "--hard")
+        self.assertTrue(text.startswith("## Unreleased\n") and text.endswith(tail), text)
+        return text.removeprefix("## Unreleased\n").removesuffix(tail)
+
+    def test_a_missing_section_goes_in_its_place(self):
+        def new(*sections):
+            return [f"### {s}\n\n- New {s}. {LINK}\n" for s in sections]
+
+        self.assertEqual(self.changelog_with("", ["Added"]), "\n### Added\n\n" + f"- New Added. {LINK}\n")
+        self.assertEqual(self.changelog_with("\n### Added\n- a\n\n### Fixed\n- f\n", ["Fixed", "Changed", "Upgrading"]),
+                         f"\n{new('Upgrading')[0]}\n### Added\n- a\n\n{new('Changed')[0]}\n### Fixed\n- f\n- New Fixed. {LINK}\n")
+        self.assertEqual(self.changelog_with("\n### Added\n- a\n### Changed\n- c\n", ["Fixed", "Upgrading"]),
+                         f"\n{new('Upgrading')[0]}\n### Added\n- a\n### Changed\n- c\n\n{new('Fixed')[0]}")
+        self.assertEqual(self.changelog_with("\n### Upgrading\n- u\n### Fixed\n- f\n", ["Added"]),
+                         f"\n### Upgrading\n- u\n\n{new('Added')[0]}\n### Fixed\n- f\n")
+
+    def test_an_empty_section_takes_the_item(self):
+        self.assertEqual(self.changelog_with("\n### Added\n\n### Fixed\n- f\n", ["Added"]),
+                         f"\n### Added\n\n- New Added. {LINK}\n\n### Fixed\n- f\n")
+
+    def test_a_heading_in_a_fence_ends_no_section(self):
+        old = "\n### Added\n- a\n  ```\n  x\n## y\n### z\n  ```\n"
+        self.assertEqual(self.changelog_with(old, ["Added"]), old + f"- New Added. {LINK}\n")
+
+    def test_a_changelog_that_ends_after_unreleased(self):
+        self.assertEqual(self.changelog_with("\n### Added\n- a", ["Added", "Fixed"], tail=""),
+                         f"\n### Added\n- a\n- New Added. {LINK}\n\n### Fixed\n\n- New Fixed. {LINK}\n")
+
+    def test_the_changelog_keeps_its_crlf(self):
+        self.merged(step=None)
+        self.here({"CHANGELOG.md": CHANGELOG.replace("\n", "\r\n")})
+        self.assertEqual(self.read("CHANGELOG.md"), CHANGELOG.replace(
+            "pull/3)).\n", f"pull/3)).\n- A thing\n  on two lines. {LINK}\n").replace("\n", "\r\n"))
+
+
+class BookkeepingShapeTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "bookkeeping.md"
+
+    def read(self, content):
+        self.path.write_bytes(content if isinstance(content, bytes) else content.encode())
+        return read_bookkeeping(self.path)
+
+    def test_accepted_shapes(self):
+        fence = "- a\n  ```\n  ## x\n\n  ### y\n  ```\n  end"
+        for name, text, expected in (
+            ("both None.", "## Devlog\nNone.\n## Changelog\nNone.\n", ([], {})),
+            ("no last newline", "## Devlog\nNone.\n## Changelog\nNone.", ([], {})),
+            ("the usual file", BOOK, (["- **Built.** It works.\n  More of it.", "- Checked."],
+                                      {"Added": ["- A thing\n  on two lines."]})),
+            ("crlf", BOOK.replace("\n", "\r\n"), (["- **Built.** It works.\n  More of it.", "- Checked."],
+                                                  {"Added": ["- A thing\n  on two lines."]})),
+            ("blank lines", "\n\n## Devlog\n\n- a\n\n  b\n\n\n- c\n\n## Changelog\n\nNone.\n\n", (["- a\n\n  b", "- c"], {})),
+            ("tab indent", "## Devlog\n- a\n\t- b\n## Changelog\nNone.\n", (["- a\n\t- b"], {})),
+            ("a fence", f"## Devlog\n{fence}\n## Changelog\n### Fixed\n{fence}\n", ([fence], {"Fixed": [fence]})),
+            ("a Devlog item that ends in a fence", "## Devlog\n- a\n  ~~~\n  x\n  ~~~\n## Changelog\nNone.\n",
+             (["- a\n  ~~~\n  x\n  ~~~"], {})),
+            ("inline code at the start", "## Devlog\n- ```x``` y\n## Changelog\nNone.\n", (["- ```x``` y"], {})),
+            ("any order, one section twice",
+             "## Devlog\nNone.\n## Changelog\n### Fixed\n- a\n### Upgrading\n- b\n### Changed\n- c\n### Fixed\n- d\n",
+             ([], {"Fixed": ["- a", "- d"], "Upgrading": ["- b"], "Changed": ["- c"]})),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.read(text), expected)
+
+    def test_refused_shapes(self):
+        log, end = "## Devlog\n- a\n", "## Changelog\nNone.\n"
+        for name, text in (
+            ("empty", ""), ("no Changelog", log), ("no Devlog", end), ("the other order", end + log),
+            ("a third heading", log + end + "## More\n"), ("a heading twice", log + log + end),
+            ("text before", "Hello\n" + log + end), ("a heading with more", "## Devlog x\n- a\n" + end),
+            ("an empty Devlog", "## Devlog\n\n" + end), ("an empty Changelog", log + "## Changelog\n"),
+            ("text in the Devlog", "## Devlog\nBuilt.\n" + end), ("text after an item", log + "more\n" + end),
+            ("None. and an item", "## Devlog\nNone.\n- a\n" + end), ("None. twice", "## Devlog\nNone.\nNone.\n" + end),
+            ("none in lowercase", "## Devlog\nnone.\n" + end), ("an indented None.", "## Devlog\n None.\n" + end),
+            ("an indented line first", "## Devlog\n  a\n- b\n" + end), ("an item with no text", "## Devlog\n- \n" + end),
+            ("a star item", "## Devlog\n* a\n" + end), ("no space", "## Devlog\n-a\n" + end),
+            ("a ### in the Devlog", "## Devlog\n### Added\n- a\n" + end), ("a # heading", log + "# x\n" + end),
+            ("items with no section", log + "## Changelog\n- a\n"), ("another section", log + "## Changelog\n### Removed\n- a\n"),
+            ("an empty section", log + "## Changelog\n### Added\n### Fixed\n- a\n"),
+            ("None. and a section", log + "## Changelog\nNone.\n### Added\n- a\n"),
+            ("None. in a section", log + "## Changelog\n### Added\nNone.\n"),
+            ("an open fence", log + "  ```\n  x\n" + end), ("an open fence at the end", log + "## Changelog\n### Added\n- a\n  ```\n"),
+            ("a fence with no indent", log + "```\nx\n```\n" + end),
+            ("a line with no indent in a fence", log + "  ```\n## x\n  ```\n" + end),
+            ("an item that starts with a fence", "## Devlog\n- ```\n  x\n  ```\n  ```\n" + end),
+            ("a Changelog item that ends in a fence", log + "## Changelog\n### Added\n- a\n  ```\n  x\n  ```\n\n- b\n"),
+            ("other bytes", (log + end).encode() + b"\xff"), ("a NUL", log + "- \0\n" + end),
+            ("a bare carriage return", log + "- a\r## x\n" + end),
+        ):
+            with self.subTest(name), self.assertRaises(ValueError) as caught:
+                self.read(text)
+            self.assertNotIn(str(self.path.parent), str(caught.exception))
+
+    def test_a_file_that_cannot_be_read(self):
+        for path in (self.path, self.path.parent):
+            with self.assertRaises(ValueError) as caught:
+                read_bookkeeping(path)
+            self.assertNotIn(str(self.path.parent), str(caught.exception))
+
+
+class DoneTest(unittest.TestCase):
+    def test_the_same_answer_as_sync_issues(self):
+        path = SOURCE / ".claude" / "skills" / "plan-epic" / "scripts" / "sync-issues.py"
+        spec = importlib.util.spec_from_file_location("sync_issues", path)
+        sync_issues = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sync_issues)
+        for status, done in (("done 2026-01-01 (#3)", True), ("Done", True), ("**done**", True), ("✅ done", True),
+                             ("done.", True), ("todo", False), ("", False), ("not done", False), ("in progress", False),
+                             ("donee", False), ("undone", False), ("todo, half done", False)):
+            with self.subTest(status):
+                self.assertEqual((is_done(status), sync_issues.is_done(status)), (done, done))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -20,7 +20,7 @@ ORDER = [
     "config", "checkskey", "leakcheck", "reports", "board", "dashboard_server", "conflicts", "tools", "paths", "store",
     "issue", "cost", "brain", "digest", "reviews", "owners",
     "stages/shared", {f"stages/{name}" for name in STAGE_MODULES}, "stages/machine",
-    "syncbase", "commands",
+    "syncbase", "closeout", "commands",
 ]
 RANK = {name: i for i, entry in enumerate(ORDER) for name in (entry if isinstance(entry, set) else [entry])}
 
