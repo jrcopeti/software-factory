@@ -171,6 +171,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The line that starts each of the seven digest readers names `digest.md` and tells the agent to read its own section
+  before anything else. It does so when `job.json` has a `brain` key or the job folder has a `digest.md`
+  ([#600](https://github.com/jrcopeti/software-factory/pull/600)).
 - This repo's own `factory/project.md` has four new rules: files other programs write, late answers in the dashboard,
   prompt rules stated twice, and phone widths. They are this project's rules, so an installed copy doesn't change
   ([#585](https://github.com/jrcopeti/software-factory/pull/585)).

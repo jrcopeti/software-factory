@@ -4,6 +4,7 @@ import os
 import re
 import unittest
 
+from tests.prompt_text import digest_line
 from tests.stage_env import ADVERSARIAL_PASS, JOB, NextEnv
 
 ROLES = ("builder", "prose-writer", "reviewer-code", "reviewer-spec", "reviewer-adversarial", "reviewer-mutant",
@@ -67,7 +68,7 @@ class SpecToBuildTest(DigestEnv):
             self.assertIn(word, res.stderr)
         self.assertEqual(self.job_bytes(), before)
         self.assertEqual(sorted(p.name for p in self.d.iterdir()), [".lock", "job.json", "spec.md"])
-        self.assert_next("build", "builder", "<header> Build round 1.", advance=False)
+        self.assert_next("build", "builder", f"<header> Build round 1. {digest_line('builder')}", advance=False)
         return res
 
     def test_the_whole_file_at_the_pins_version_after_the_brain_moved_on(self):

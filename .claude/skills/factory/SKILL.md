@@ -218,9 +218,12 @@ finished, run `job next`. When it names reviewers again, each with
 (malformed: no verdict on the first line, or a finding not tagged exactly `[build]` or `[prose]`,
 or a `[prose]` finding naming no `owners.prose` file), resume that reviewer once with
 `SendMessage` and its part of the prompt. If it is still missing or malformed, spawn a fresh
-`reviewer-<r>` once for the same round with `<header> Review round <N>.` If it is still missing
-or malformed, run `factory/bin/job advance <id> needs-human` and tell the owner which review is
-missing or malformed. Count the resume and the respawn per reviewer per round. The orchestrator
+`reviewer-<r>` once for the same round with `<header> Review round <N>.` When `<r>` is code, spec,
+adversarial or mutant, and `job.json` has a `brain` key or the job folder has a `digest.md`, end that
+line with this sentence:
+`Before anything else, reviewer-<r>: read "## Every agent" and the section with your own name in digest.md in the job folder, and no other agent ever opens that file.`
+If it is still missing or malformed, run `factory/bin/job advance <id> needs-human` and tell the
+owner which review is missing or malformed. Count the resume and the respawn per reviewer per round. The orchestrator
 never writes, fills in or fixes a review itself: a review the reviewer didn't write isn't a review.
 
 **approve.** These steps aren't routing: they run once `factory/bin/job advance <id>` has moved a
@@ -375,9 +378,12 @@ the slot.
 **Resuming.** State lives in files, so a new session picks up where a dead one
 stopped. For a `resume` job, run `factory/bin/job next <id>` and follow it as **Advancing a job**
 says. Agents this session never spawned are spawned fresh, told they are resuming: a new builder
-reads `build.md` and `git log` to see how far the last one got, and a reviewer `job next` names
-gets `<header> Review round <N>.` A `needs-info` job the author has answered shows as `resume`:
-run `factory/bin/job advance <id> intake`, then `job next`.
+reads `build.md` and `git log` to see how far the last one got, and a `reviewer-<r>` that `job next`
+names gets `<header> Review round <N>.` When `<r>` is code, spec, adversarial or mutant, and
+`job.json` has a `brain` key or the job folder has a `digest.md`, end that line with this sentence:
+`Before anything else, reviewer-<r>: read "## Every agent" and the section with your own name in digest.md in the job folder, and no other agent ever opens that file.`
+A `needs-info` job the author has answered shows as `resume`: run
+`factory/bin/job advance <id> intake`, then `job next`.
 
 An `approved` job with a `resume` row noted `resolver merge waiting for resolve-check` is a small
 conflict whose session died. Read `references/conflicts.md` (**Conflicts with the base** says

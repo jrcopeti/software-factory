@@ -1,7 +1,7 @@
 import unittest
 
 from tests.harness import SOURCE
-from tests.prompt_text import flat, section
+from tests.prompt_text import digest_line, flat, section
 
 SKILL = ".claude/skills/factory/SKILL.md"
 
@@ -143,6 +143,25 @@ class OrchestratorSpecWriterSkillTest(unittest.TestCase):
     def test_spec_writer_with_no_spec_is_spawned_once_more(self):
         self.assertRegex(self.retries, r"(?s)spec-writer that returns with no `spec.md`.{0,120}once more with `<header>`")
         self.assertRegex(self.retries, r"(?s)second time with no\s+`spec.md`, stop the job and tell the owner")
+
+
+class DigestLineSkillTest(unittest.TestCase):
+    """The two places where the orchestrator writes a reviewer's line itself."""
+
+    LINE = ("`<header> Review round <N>.` When `<r>` is code, spec, adversarial or mutant, and `job.json` has a `brain` "
+            "key or the job folder has a `digest.md`, end that line with this sentence: "
+            f"`{digest_line('reviewer-<r>')}`")
+
+    def part(self, start, end):
+        text = (SOURCE / SKILL).read_text()
+        at = text.index(start)
+        return flat(text[at : text.index(end, at)])
+
+    def test_a_respawned_reviewers_line_names_the_digest(self):
+        self.assertIn(self.LINE, self.part("**Reviewers.**", "**approve.**"))
+
+    def test_a_resumed_jobs_reviewer_line_names_the_digest(self):
+        self.assertIn(self.LINE, self.part("**Resuming.**", "An `approved` job with a `resume` row"))
 
 
 class FeedbackSyncSkillTest(unittest.TestCase):

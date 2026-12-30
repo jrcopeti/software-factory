@@ -4,6 +4,7 @@ import re
 import shutil
 from pathlib import Path
 
+from lib.brain import ROLES
 from lib.config import REPO
 
 from lib.owners import no_owners
@@ -114,12 +115,20 @@ def remove_scratch(job):
 def route_next(job):
     """The stage a synced job should be next, what runs there and its one-line prompt: the only route.
     Reads files, git and gh; writes nothing, moves nothing, and never fetches: it reads origin with ls-remote.
-    A gh or git failure raises ToolFailed, never a route."""
+    A gh or git failure raises ToolFailed, never a route.
+    The `<header>` prompt of a digest reader ends with the sentence that tells it to read digest.md."""
     old = job["stage"]
     stage, agent, prompt = STAGES[old].route(job) if old in STAGES else (old, "none", "none")
     if "owners" not in job and job["stage"] in {"build", "prose", "gate", "review"} and stage != "needs-human":
         stage, agent, prompt = job["stage"], "none", no_owners(job)
-    return stage, agent, re.sub(r"\s*\n\s*", " ", prompt)
+    prompt = re.sub(r"\s*\n\s*", " ", prompt)
+    readers = [name for name in agent.split(", ") if name in ROLES]
+    has_digest = "brain" in job or (job_dir(job["id"]) / "digest.md").exists()  # round 1's is written after `job next`
+    if readers and has_digest and prompt.startswith("<header>"):
+        # The factory skill has two copies of this sentence, for the reviewer lines the orchestrator writes itself.
+        prompt += (f' Before anything else, {", ".join(readers)}: read "## Every agent" and the section with your own '
+                   "name in digest.md in the job folder, and no other agent ever opens that file.")
+    return stage, agent, prompt
 
 
 def exempt(job, stage):

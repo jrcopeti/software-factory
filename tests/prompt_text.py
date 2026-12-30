@@ -15,6 +15,12 @@ def brain_values(value):
         yield value
 
 
+def digest_line(*names):
+    """The sentence that ends the starting line of these digest readers."""
+    return (f'Before anything else, {", ".join(names)}: read "## Every agent" and the section with your own name in '
+            "digest.md in the job folder, and no other agent ever opens that file.")
+
+
 def flat(text):
     """The text with every run of whitespace as one space and none at either end, so a rewrap changes nothing."""
     return " ".join(text.split())

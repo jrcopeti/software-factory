@@ -200,7 +200,7 @@ does so only for an `approved` job. For a `needs-human` job the merge stays and 
 `job sync-base` exits 0 and prints `<job-id>: pushed <short sha> to <branch> with a failing gate: see round-<N>/checks.md`,
 and the stage doesn't change. The feedback can then be sent. A gate that crashes and gives no FAIL
 verdict for the merge still undoes it. When the next round starts at that merge, the first prompt of
-the builder and of the prose-writer ends with `The gate failed on the commit this round began at: read
+the builder and of the prose-writer includes `The gate failed on the commit this round began at: read
 round-<N-1>/checks.md and checks.log, and fix what is yours to fix.` Fix-pass prompts never have it.
 A PR that holds such a merge must not be merged until a round has fixed it. `job merge` never pushes
 a failing merge. When code was pushed after the round's
@@ -254,7 +254,12 @@ job's folder:
   copied rule gets three more `#` signs, inside a code fence too, and a section with nothing under it says `None.`
   Rule text comes from the pinned commit. A pinned file that the commit lacks is read from the live brain, with a
   warning. In a later round, a brain that can't be read leaves the existing file in place and prints a warning.
-  Each of the seven readers reads `## Every agent` and its own section. The rules bind, and the passages are
+  Each of the seven readers reads `## Every agent` and its own section. The line that starts each of the seven
+  names `digest.md` and tells it to read `## Every agent` and the section with its own name before anything else.
+  The line has this when `job.json` has a `brain` key or the job folder has a `digest.md`. `job next` adds it, and
+  the orchestrator adds it when it writes a reviewer's line itself. The reviewers of a round share one line, so it
+  names the readers and says that no other agent opens the file. A request to write or rewrite a report doesn't
+  have it. The rules bind, and the passages are
   context. The repo's `AGENTS.md`, conventions and profile win over the digest. Without the file, the agent carries
   on and does not open the brain.
 - `build.md`: the builder's `STATUS: READY` or `STATUS: BLOCKED`, with its account of the build.
