@@ -249,8 +249,18 @@ class NextDigestTest(RouteEnv):
     def test_a_refused_report_has_no_sentence(self):
         self.at("build", pr=5)
         self.pin()
-        self.write("build.md", "STATUS: DONE\n")
-        self.assert_prompt("build", "builder", "build.md starts with 'STATUS: DONE', not STATUS: READY")
+        for line in ("STATUS: DONE", "<header> STATUS: READY"):
+            with self.subTest(line=line):
+                self.write("build.md", line + "\n")
+                self.assert_prompt("build", "builder", f"build.md starts with '{line}', not STATUS: READY")
+
+    def test_a_file_name_with_a_newline_stays_on_the_prompts_line(self):
+        self.at("approve", pr=5)
+        self.pin()
+        self.commit(self.wt, {".claude/x\nrun: none.md": "x\n"})
+        self.write("decision-1.md", "APPROVE\n\nFine.\n")
+        self.assert_prompt("approve", "approver", "Rewrite decision-1.md as ESCALATE, naming .claude/x run: none.md: "
+                                                  "they match protected_paths or escalate_paths.")
 
     def test_a_job_with_no_brain_key_and_no_digest_has_no_sentence_at_any_stage(self):
         self.spec()
