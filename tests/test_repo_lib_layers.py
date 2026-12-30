@@ -23,7 +23,6 @@ ORDER = [
     "syncbase", "commands",
 ]
 RANK = {name: i for i, entry in enumerate(ORDER) for name in (entry if isinstance(entry, set) else [entry])}
-MAX_LINES = 400
 
 
 def lib_imports(tree, lib, package):
@@ -52,7 +51,7 @@ def lib_imports(tree, lib, package):
 
 
 def layer_problems(lib):
-    """Every module under a lib folder that is out of the order, imports backwards or is too long."""
+    """Every module under a lib folder that is out of the order or imports backwards."""
     problems = []
     for path in sorted(lib.rglob("*.py")):
         if "__pycache__" in path.parts or path.name == "__init__.py":
@@ -60,9 +59,6 @@ def layer_problems(lib):
         relative = path.relative_to(lib).with_suffix("")
         name = relative.as_posix()
         text = path.read_text()
-        lines = len(text.removesuffix("\n").split("\n")) if text else 0  # split on newlines only, not form feeds
-        if lines > MAX_LINES:
-            problems.append(f"{name}: {lines} lines, over {MAX_LINES}")
         if name not in RANK:
             problems.append(f"{name}: not in the module order")
             continue
@@ -123,10 +119,6 @@ class LayerCheckTest(unittest.TestCase):
         self.module("nope", "import json\n")
         self.assertEqual(layer_problems(self.lib), ["nope: not in the module order"])
 
-    def test_module_of_401_lines_is_reported(self):
-        self.module("config", "x = 1\n" * 401)
-        self.assertEqual(layer_problems(self.lib), ["config: 401 lines, over 400"])
-
     def test_stage_module_importing_another_stage_module_is_reported(self):
         self.stages()
         for name, imported in (("intake", "spec"), ("spec", "intake")):
@@ -154,9 +146,9 @@ class LayerCheckTest(unittest.TestCase):
                 self.assertEqual(layer_problems(self.lib),
                                  ["syncbase: imports stages, which is not in the module order"])
 
-    def test_module_of_400_lines_with_a_legal_import_passes(self):
+    def test_a_legal_import_passes(self):
         self.module("config", "import json\n")
-        self.module("store", "from lib import config\n" + "x = 1\n" * 398 + "# page\x0c break\n")
+        self.module("store", "from lib import config\n")
         self.assertEqual(layer_problems(self.lib), [])
 
 

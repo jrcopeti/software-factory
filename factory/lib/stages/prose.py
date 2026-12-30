@@ -6,10 +6,10 @@ from lib.owners import require_ticked
 from lib.paths import changed_paths
 from lib.reports import first_line, section
 from lib.reviews import fix_pin, fix_prompt, is_rerun, start_rerun
-from lib.stages.shared import (earlier_round_files, escalate, open_pr, prose_prompt, pushed_refusal,
-                               written_this_round)
+from lib.stages.shared import (create_pr, earlier_round_files, escalate, open_pr, open_prs, prose_prompt,
+                               pushed_refusal, written_this_round)
 from lib.store import job_dir, round_dir
-from lib.tools import BASE, Refused, ToolFailed, gh, gh_json, git, require
+from lib.tools import BASE, Refused, TextRefused, ToolFailed, git, require
 
 
 def route(job):
@@ -35,12 +35,19 @@ def route(job):
 
 
 def move(job, to):
+    """Make the move, and return the stage entered when it isn't `to`: a refused PR title or body escalates."""
     d = job_dir(job["id"])
     if to == "gate":
         check_prose_ready(job)
         rerun = is_rerun(job, "prose")
         if not job["pr"]:
-            pr = draft_pr(job)
+            try:
+                pr = draft_pr(job)
+            except TextRefused as e:
+                escalate(job, f"No PR was opened: {e.reason}. The PR title is the first line of the job's `spec.md`: "
+                              "change it before you give feedback.")
+                del job["prose"]  # so the next round runs prose again, the only stage that opens this job's PR
+                return "needs-human"
             job["pr"], job["pr_url"] = pr["number"], pr["url"]
         if rerun:
             start_rerun(job, "prose")
@@ -72,9 +79,8 @@ def check_prose_ready(job):
 
 def draft_pr(job):
     """The one open PR from the job's branch, opened first as a draft titled from spec.md when none is open."""
-    if not gh_json("pr", "list", "--head", job["branch"], "--state", "open", "--json", "number,url"):
+    if not open_prs(job):
         title = first_line(job_dir(job["id"]) / "spec.md") or ""
         require(title.startswith("# "), f"spec.md's first line is {title!r}, not a `# ` title for the PR")
-        gh("pr", "create", "--draft", "--base", BASE, "--head", job["branch"], f"--title={title[2:]}",
-           f"--body=Closes #{job['issue']}")
+        return create_pr(job, title[2:], f"Closes #{job['issue']}")
     return open_pr(job)

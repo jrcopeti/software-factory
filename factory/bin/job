@@ -20,6 +20,9 @@ Usage:
   job brief-add <job> <path> <fact>
                                  in build only: append one fact for a prose_paths file to brief_add in job.json, for the prose-writer
   job route <job>                record the job's agent set from intake's risk and surfaces
+  job open-pr <job> --title <title> --body-file <file>
+                                 open the draft PR of the job's branch, after the leak, secret and private-value checks on
+                                 both texts; adds a missing `Closes #<issue>` and refuses a branch with an open PR
   job pr-body <job>              post the job's pr-body.md as the PR body of an approved or needs-human job, after the leak, secret and private-value checks
   job merge <job>                merge an approved PR, only when auto_merge.enabled and the PR is safe
   job sync-base <job>            merge the base into an approved or needs-human job's branch, gate and push it, never merge the PR;
@@ -48,8 +51,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # factory/, for the lib package
 from lib.brain import cmd_brain_add
 from lib.commands import (cmd_advance, cmd_archive, cmd_archive_all, cmd_archive_auto, cmd_brief_add, cmd_create,
-                          cmd_feedback, cmd_merge, cmd_next, cmd_owners, cmd_pr_body, cmd_queue, cmd_reject, cmd_route,
-                          cmd_summary, cmd_sync)
+                          cmd_feedback, cmd_merge, cmd_next, cmd_open_pr, cmd_owners, cmd_pr_body, cmd_queue, cmd_reject,
+                          cmd_route, cmd_summary, cmd_sync)
 from lib.stages.shared import sync
 from lib.store import issue_for_step, resolve, step_name
 from lib.syncbase import SmallConflict, cmd_resolve_check, cmd_sync_base
@@ -82,6 +85,8 @@ def main(argv):
             cmd_reject(resolve(args[0]), sys.stdin.read())
         elif cmd == "route" and len(args) == 1:
             cmd_route(args[0])
+        elif cmd == "open-pr" and len(args) == 5 and args[1] == "--title" and args[3] == "--body-file":
+            cmd_open_pr(resolve(args[0]), args[2], args[4])
         elif cmd == "pr-body" and len(args) == 1:
             cmd_pr_body(resolve(args[0]))
         elif cmd == "merge" and len(args) == 1:

@@ -1,6 +1,7 @@
 import json
+import shutil
 
-from tests.harness import Env
+from tests.harness import SOURCE, Env
 
 JOB = "001-add-dark-mode"
 
@@ -41,6 +42,39 @@ class GateTest(Env):
 
     def test_gate_pass_on_added_protected_path_file(self):
         self.assert_gate("PASS", {".github/workflows/new.yml": "name: new\n"})
+
+    def test_an_unreadable_pr_body_stops_no_gate_without_a_loaded_brain(self):
+        self.fixtures["fail"] = [["pr", "view"]]
+        self.save_fixtures()
+        worktree = self.make_worktree(JOB)
+        brain = json.loads((SOURCE / "templates" / "config.json").read_text())["brain"]
+        self.write_job(JOB, stage="gate", round=1, branch="test/issue-1-x", worktree=str(worktree), pr=7)
+        (self.job_dir(JOB) / "round-1").mkdir()
+        for path, code, verdict in ((None, 0, "GATE: PASS"), ("~/nowhere", 1, "GATE: FAIL")):
+            with self.subTest(brain=path):
+                self.set_config(brain={**brain, "path": path})
+                res = self.gate(JOB)
+                self.assertEqual(res.returncode, code, res.stderr)
+                checks = (self.job_dir(JOB) / "round-1" / "checks.md").read_text()
+                self.assertTrue(checks.startswith(verdict), checks)
+                self.assertEqual("is not a directory" in checks, path is not None)
+                self.assertEqual(self.gh_calls(), [])
+
+    def test_a_failing_git_call_in_the_leak_check_gives_no_verdict(self):
+        worktree = self.make_worktree(JOB)
+        self.commit(worktree, {"notes.txt": "hi\n"})
+        self.write_job(JOB, stage="gate", round=1, branch="test/issue-1-x", worktree=str(worktree))
+        (self.job_dir(JOB) / "round-1").mkdir()
+        brain = json.loads((SOURCE / "templates" / "config.json").read_text())["brain"]
+        (self.tmp / "mybrain").mkdir()
+        self.set_config(brain={**brain, "path": "~/mybrain"})
+        git = self.tmp / "fakebin" / "git"
+        git.write_text(f'#!/bin/sh\nif [ "$1" = log ]; then echo broken >&2; exit 1; fi\n'
+                       f'exec "{shutil.which("git")}" "$@"\n')
+        git.chmod(0o755)
+        res = self.gate(JOB)
+        self.assertEqual((res.returncode, res.stderr), (2, "gate: `git log` failed: broken\n"), res.stdout)
+        self.assertFalse((self.job_dir(JOB) / "round-1" / "checks.md").exists())
 
     def test_hook_flag_exits_2_with_usage(self):
         res = self.gate("--hook")

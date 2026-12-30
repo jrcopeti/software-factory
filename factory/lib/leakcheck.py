@@ -1,11 +1,11 @@
-"""The leak check shared by gate, job and preflight: does a text copy the private brain?
+"""The leak check shared by gate, job, leak-push and preflight: does a text copy the private brain?
 
 A text leaks when it holds a run of config.json `brain.leak_words` consecutive words that also
 appears in a text file that `brain.rules`, `brain.index`, `brain.context` or `brain.leak_extra` matches under
 `brain.path`, not in every text file there. Texts and files are lowercased and split on whitespace
 first, so case, line breaks and extra spaces don't hide a copy. A run is let through when the base
 branch's tracked files already hold it, or when it holds a phrase in `brain.leak_allow`. With no
-brain set, `load` returns None and the callers do nothing. Everything is read from local state.
+brain set, `load` and `check` return None and the callers do nothing. Everything is read from local state.
 """
 
 import subprocess
@@ -14,6 +14,10 @@ from pathlib import Path
 
 class LeakCheckError(Exception):
     pass
+
+
+class GitFailed(LeakCheckError):
+    """A git call failed, so no text was judged. Any other LeakCheckError is a brain that can't be loaded."""
 
 
 def normalize(text):
@@ -121,10 +125,48 @@ def load(config):
     return Brain(root, block["leak_words"], block.get("leak_allow", []), scan_files(root, block))
 
 
+def check(config, repo, base, texts):
+    """(name, brain file, run) for each copy of the brain in texts, or None with no brain set.
+    texts maps a name to a text, or to a function that returns it. The functions are called only once the
+    brain and the base's runs are read, and every text is read before any is matched."""
+    brain = load(config)
+    if not brain:
+        return None
+    in_base = brain.base_runs(repo, base)
+    read = {name: text() if callable(text) else text for name, text in texts.items()}
+    return [(name, rel, run) for name, text in read.items() for rel, run in brain.matches(text, in_base)]
+
+
+def git_text(repo, *args):
+    res = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, errors="replace")
+    if res.returncode != 0:
+        raise GitFailed(f"`git {args[0]}` failed: {res.stderr.strip()}")
+    return res.stdout
+
+
+def added_lines(repo, base, commit):
+    """The lines commit adds against origin/<base>, joined; removed and context lines don't count."""
+    added, in_hunk = [], False
+    for line in git_text(repo, "diff", "--unified=0", "--no-color", "--no-ext-diff",
+                         f"origin/{base}...{commit}").splitlines():
+        if line.startswith("@@"):
+            in_hunk = True
+        elif line.startswith("diff --git "):
+            in_hunk = False
+        elif in_hunk and line.startswith("+"):
+            added.append(line[1:])
+    return "\n".join(added)
+
+
+def commit_messages(repo, base, commit):
+    """The messages of the commits up to commit that origin/<base> lacks."""
+    return git_text(repo, "log", f"origin/{base}..{commit}", "--format=%B")
+
+
 def git_bytes(repo, *args, stdin=None):
     res = subprocess.run(["git", *args], cwd=repo, input=stdin, capture_output=True)
     if res.returncode != 0:
-        raise LeakCheckError(f"`git {' '.join(args)}` failed: {res.stderr.decode(errors='replace').strip()}")
+        raise GitFailed(f"`git {' '.join(args)}` failed: {res.stderr.decode(errors='replace').strip()}")
     return res.stdout
 
 

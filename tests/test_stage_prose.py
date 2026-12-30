@@ -4,6 +4,7 @@ import json
 import unittest
 
 from tests.harness import Env
+from tests.leak_env import LeakBase
 from tests.stage_env import BRANCH, GATE, JOB, NO_OWNERS, PR, PROSE_ONLY, NextEnv, RouteEnv
 
 
@@ -93,6 +94,79 @@ class ProseRouteTest(RouteEnv):
                          "round-2/checks.md and checks.log, and fix what is yours to fix.")
 
 
+class ProseTitleTest(LeakBase, RouteEnv):
+    """A prose-only job whose PR title, the first line of its spec, a check refuses."""
+
+    def ready(self, title):
+        """A prose-only job ready for gate, with this spec title and no PR."""
+        self.set_scanners()
+        self.at("prose", owners=PROSE_ONLY, prose={"head": self.git("rev-parse", "origin/main"),
+                                                   "files": ["README.md", "app.py"], "mode": "brief", "round": 1,
+                                                   "briefed": 0})
+        self.fixtures["pr_list"] = []
+        self.save_fixtures()
+        self.write("spec.md", f"# {title}\n\n## Acceptance criteria\n1. [prose] says so\n")
+        self.write("prose.md", "STATUS: READY\n\n## Acceptance criteria\n1. [x] [prose] says so: it does\n\n"
+                               "## Log\n### Round 1\nchecked\n")
+
+    def creates(self):
+        return [c for c in self.gh_calls() if c[:2] == ["pr", "create"]]
+
+    def assert_escalated(self, *words):
+        """advance sends the job to needs-human with no PR; returns the comment posted on the issue."""
+        self.ok("advance", JOB)
+        state = self.job_state()
+        self.assertEqual((state["stage"], state["pr"], self.creates()), ("needs-human", None, []))
+        self.assertEqual(self.stages(), ["needs-human"])
+        (comment,) = [c[-1] for c in self.gh_calls() if c[:3] == ["issue", "comment", "1"]]
+        self.assertIn(["issue", "edit", "1", "--add-label", "factory:needs-human"], self.gh_calls())
+        for word in (*words, "first line of the job's `spec.md`"):
+            self.assertIn(word, comment)
+        return comment
+
+    def test_a_copied_title_goes_to_needs_human_without_the_words(self):
+        self.ready(f"Docs {self.secret}")
+        comment = self.assert_escalated("PR title copies the brain", "notes/idea.md")
+        self.assertNotIn(self.run_words[0], comment)
+
+    def test_a_scanner_that_refuses_goes_to_needs_human_without_its_output(self):
+        self.ready("Dark mode docs")
+        self.set_scanners(gitleaks=1)
+        self.assertNotIn("gitleaks output", self.assert_escalated("gitleaks refused the PR title"))
+
+    def test_a_marker_in_the_title_goes_to_needs_human(self):
+        self.ready("Docs gitleaks:allow")
+        self.assert_escalated("the PR title has a gitleaks:allow marker")
+
+    def test_a_new_title_after_untagged_feedback_runs_prose_again_and_opens_the_pr(self):
+        self.ready(f"Docs {self.secret}")
+        self.assert_escalated()
+        self.write("spec.md", "# Dark mode docs\n\n## Acceptance criteria\n1. [prose] says so\n")
+        self.ok("feedback", JOB, stdin="The title is changed.\n")
+        self.write("build.md", "STATUS: READY\n\n# Build\n\n## Log\n### Round 2\nchecked\n\n"
+                               "## No change\nThe owner changed the title.\n")
+        self.ok("advance", JOB, "prose")
+        self.write("prose.md", "STATUS: READY\n\n## Acceptance criteria\n1. [x] [prose] says so: it does\n\n"
+                               "## Log\n### Round 2\nchecked\n")
+        self.ok("advance", JOB, "gate")
+        self.assertEqual([c[-2] for c in self.creates()], ["--title=Dark mode docs"])
+
+    def test_a_check_that_cannot_run_leaves_the_job_in_prose(self):
+        for name in ("scanner", "brain"):
+            with self.subTest(missing=name):
+                if name == "scanner":
+                    self.ready("Dark mode docs")
+                    (self.repo / ".githooks" / "private-values").unlink()
+                else:
+                    self.set_brain("~/nowhere")
+                res = self.job("advance", JOB)
+                self.assertEqual(res.returncode, 1, res.stdout)
+                self.assertIn("could not run", res.stderr)
+                self.assertNotIn("Traceback", res.stderr)
+                self.assertEqual((self.job_state()["stage"], self.creates()), ("prose", []))
+                self.assertFalse((self.d / "decision-1.md").exists())
+
+
 class ProseTest(Env):
     def setUp(self):
         super().setUp()
@@ -171,6 +245,7 @@ class ProseTest(Env):
         return [c for c in self.gh_calls() if c[:2] == ["pr", "create"]]
 
     def test_prose_to_gate_opens_the_draft_pr_of_a_prose_only_job(self):
+        self.set_scanners()
         self.prose_only()
         self.commit(self.wt, {"README.md": "# Dark mode\n"})
         self.push()

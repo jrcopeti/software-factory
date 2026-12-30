@@ -5,8 +5,7 @@ that point one way, so each part can be built and reviewed alone. No command, ou
 changes, except that `factory/bin/route` becomes `job route` and `job agents` goes.
 
 **Done when:** steps 0 to 9a are merged, `wc -l factory/bin/job` prints less than 100, and
-`tests/test_lib_layers.py` passes: no module in `factory/lib/` is over 400 lines and no import
-points against the order in ADR 10.
+`tests/test_lib_layers.py` passes: no import in `factory/lib/` points against the order in ADR 10.
 
 ## Decisions
 

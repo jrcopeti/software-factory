@@ -214,6 +214,18 @@ class Env(unittest.TestCase):
         path.write_text(f"#!/usr/bin/env bash\nexit {code}\n")
         path.chmod(0o755)
 
+    def set_scanners(self, gitleaks=0):
+        """A fake gitleaks that prints its arguments and exits with this code, and the real private-values script."""
+        path = self.tmp / "fakebin" / "gitleaks"
+        path.write_text(f"#!/bin/sh\necho \"gitleaks output $*\" >&2\nexit {gitleaks}\n")
+        path.chmod(0o755)
+        shutil.copy2(SOURCE / ".githooks" / "private-values", self.repo / ".githooks" / "private-values")
+
+    def set_private_value(self, value):
+        info = self.repo / ".git" / "info"
+        info.mkdir(exist_ok=True)
+        (info / "private-values").write_text(f"{value}\n")
+
     def patch_job(self, old, new):
         factory = self.repo / "factory"
         paths = [factory / "bin" / "job", *(factory / "lib").rglob("*.py")]
