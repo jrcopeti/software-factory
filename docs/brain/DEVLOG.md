@@ -561,6 +561,9 @@ Decisions of the grill, with the owner:
 - **All seven readers are checked**, not only the five that failed. One rule is easier to explain.
 - **No import in `AGENTS.md`.** It was planned and then dropped: every session in the repo would load both files, and
   the instructions would pass the length the Claude Code docs advise. `job rules` gives them to the seven roles only.
+- **No new modules, and no line limit.** The review of the rows found `factory/lib/commands.py` at 393 of the 400
+  lines ADR 10's test allows, and the rows first named two new modules. The owner chose the other way: the new
+  commands go in `commands.py`, and step 14 removes the limit from the test. The import order stays.
 - **The notes read and not picked are recorded**, as a step and not under Open, because the repeated run (b) can
   check it.
 - **The card's count** was the owner's addition: it showed every file of the pin, which stopped being what a job
