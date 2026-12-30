@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/factory/bin/leak-push" "$@"
