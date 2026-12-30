@@ -497,11 +497,13 @@ class FailureTest(CloseOutEnv):
         super().setUp()
         self.merged()
 
-    def in_python(self, code):
-        """Run code at the start of the command's own Python process."""
+    def in_python(self, code=""):
+        """Run code at the start of the command's own Python process, which takes an interrupt even when the tests run
+        in the background, where a shell makes every child ignore it."""
         folder = self.tmp / "site"
         folder.mkdir()
-        (folder / "sitecustomize.py").write_text(code)
+        (folder / "sitecustomize.py").write_text(
+            f"import signal\nsignal.signal(signal.SIGINT, signal.default_int_handler)\n{code}")
         self.env["PYTHONPATH"] = str(folder)
 
     def commit_hook(self, text):
@@ -597,6 +599,7 @@ sys.addaudithook(hook)
         self.assertEqual(res.stdout, "")
 
     def test_an_interrupted_run_is_undone(self):
+        self.in_python()
         gh = self.tmp / "fakebin" / "gh"
         gh.unlink()
         gh.write_text('#!/bin/sh\nif [ "$1 $2" = "pr create" ]; then kill -INT $PPID; sleep 5; fi\n'
