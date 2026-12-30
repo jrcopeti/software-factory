@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import re
 import shlex
 import shutil
 import sys
@@ -215,6 +216,11 @@ class ListTest(CloseOutEnv):
         for form in ("job close-out  ", "job close-out --yes  ", "job close-out --here  "):
             self.assertTrue(any(line.startswith(form) for line in usage), form)
 
+    def test_a_second_table_under_steps_is_not_read(self):
+        self.publish({P: PLAN.replace("\n## Open", "\nNotes:\n\n| ABC | 1 | x | x | todo |\n\n## Open")})
+        self.merged()
+        self.assertEqual(self.done(), "record\t001-a\tABC-1\t#7\n")
+
     def test_a_table_in_another_section_is_not_the_steps_table(self):
         self.publish({P: PLAN.replace("## Steps\n", "## Steps\n\n## Notes\n")})
         self.merged()
@@ -239,6 +245,25 @@ class MoveTest(CloseOutEnv):
         self.done()
         self.assertEqual(self.job_state("001-a")["merged_by"], "factory")
 
+    def test_a_model_with_no_price_is_a_failed_move_of_its_job_only(self):
+        self.merged(stage="needs-human")
+        self.merged("002-b", pr=8, step=2, issue=2)
+        project = re.sub(r"[^A-Za-z0-9]", "-", str(self.repo))
+        agent = self.tmp / "claude" / "projects" / project / "s" / "subagents" / "agent-1.jsonl"
+        agent.parent.mkdir(parents=True)
+        agent.write_text("".join(json.dumps(line) + "\n" for line in (
+            {"type": "user", "message": {"content": f"Job folder: {self.job_dir('001-a')}/"}},
+            {"type": "assistant", "message": {"id": "m1", "model": "brand-new-model",
+                                              "usage": {"input_tokens": 10, "output_tokens": 5}}})))
+        out = self.done().splitlines()
+        self.assertEqual(len(out), 2, out)
+        self.assertTrue(out[0].startswith("warn\t001-a\t"), out)
+        self.assertIn("no price for model brand-new-model", out[0])
+        self.assertEqual(out[1], "record\t002-b\tABC-2\t#8")
+        res = self.job("queue")
+        self.assertEqual((res.returncode, res.stderr), (1, "job: no price for model brand-new-model in "
+                                                           "factory/config.json prices_usd_per_mtok\n"))
+
     def test_a_job_with_no_pull_request_is_not_asked_about(self):
         self.write_job(stage="build", round=1)
         self.assertEqual(self.done(), NOTHING)
@@ -262,7 +287,7 @@ class MoveTest(CloseOutEnv):
 
     def test_a_job_whose_state_is_unknown_is_left_out_and_the_next_goes_on(self):
         self.merged("002-b", pr=8, step=2)
-        for name, answer in (("no state", {}), ("a list", []), ("null", None), ("a number", {"state": 5}),
+        for name, answer in (("no state", {}), ("a list", []), ("null", None), ("a number", {"state": 5}), ("a null state", {"state": None}),
                              ("a nested list", {"state": ["MERGED"]}), ("another word", {"state": "merged"})):
             with self.subTest(name):
                 self.merged(stage="approved")
@@ -414,6 +439,12 @@ class YesTest(CloseOutEnv):
         self.open_pr(21, "docs/plan-abc", [{"filename": "a.md"}])
         self.done("--yes")
 
+    def test_a_pull_request_after_a_jobs_own_is_checked(self):
+        self.merged()
+        self.open_pr(20, "feat/issue-3-x")
+        self.open_pr(21, "docs/plan-abc", [{"filename": P}])
+        self.assert_refused(["--yes"], "#21", P)
+
     def test_a_branch_that_only_looks_like_a_jobs_is_checked(self):
         self.merged()
         for branch in ("other/issue-3-x", "feat/issue-x", "my/feat/issue-3-x"):
@@ -466,6 +497,19 @@ class FailureTest(CloseOutEnv):
         super().setUp()
         self.merged()
 
+    def in_python(self, code):
+        """Run code at the start of the command's own Python process."""
+        folder = self.tmp / "site"
+        folder.mkdir()
+        (folder / "sitecustomize.py").write_text(code)
+        self.env["PYTHONPATH"] = str(folder)
+
+    def commit_hook(self, text):
+        path = self.repo / ".git" / "hooks" / "pre-commit"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(f"#!/bin/sh\n{text}\n")
+        path.chmod(0o755)
+
     def hook(self, name, text):
         path = self.origin / "hooks" / name
         path.parent.mkdir(exist_ok=True)
@@ -508,15 +552,49 @@ class FailureTest(CloseOutEnv):
         self.assertIn(f"The branch {self.branch()} may be on origin", res.stderr)
 
     def test_a_failed_commit_is_undone(self):
-        hook = self.repo / ".git" / "hooks" / "pre-commit"
-        hook.parent.mkdir(exist_ok=True)
-        hook.write_text("#!/bin/sh\necho hook says no >&2\nexit 1\n")
-        hook.chmod(0o755)
+        self.commit_hook("echo hook says no >&2\nexit 1")
         before = self.state()
         res = self.close_out("--yes")
         self.assert_undone(res, before)
         self.assertIn("hook says no", res.stderr)
         self.assertEqual(self.state(), before)
+
+    def test_a_failure_before_the_push_says_nothing_about_origin(self):
+        self.commit_hook(f"mv {shlex.quote(str(self.origin))} {shlex.quote(str(self.origin))}.gone\nexit 1")
+        before = self.state()
+        res = self.close_out("--yes")
+        (self.tmp / "origin.git.gone").rename(self.origin)
+        self.assert_undone(res, before)
+        self.assertNotIn("on origin", res.stderr)
+
+    def test_an_interrupt_while_the_worktree_is_made_is_undone(self):
+        pid = self.tmp / "pid"
+        # the fake gh is a Python process too, and only the first one is the command
+        self.in_python(f"import os\nif not os.path.exists({str(pid)!r}):\n    open({str(pid)!r}, 'w').write(str(os.getpid()))\n")
+        self.git("config", "filter.stop.smudge", f"kill -INT $(cat {shlex.quote(str(pid))}); sleep 1; exit 1")
+        self.git("config", "filter.stop.required", "true")
+        (self.repo / ".git" / "info").mkdir(exist_ok=True)
+        (self.repo / ".git" / "info" / "attributes").write_text("CHANGELOG.md filter=stop\n")
+        before = self.git("worktree", "list"), self.git("for-each-ref", "refs/heads")
+        res = self.close_out("--yes")
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertIn("the close-out was undone: KeyboardInterrupt", res.stderr)
+        self.assertEqual((self.git("worktree", "list"), self.git("for-each-ref", "refs/heads")), before)
+        self.assertEqual(self.creates(), [])
+
+    def test_an_interrupt_between_two_writes_of_here_puts_the_files_back(self):
+        self.on_branch()
+        self.in_python(f"""import sys
+fired = []
+def hook(event, args):
+    if event == "open" and str(args[0]).endswith({D!r}) and "w" in (args[1] or "") and not fired:
+        fired.append(1)
+        raise KeyboardInterrupt
+sys.addaudithook(hook)
+""")
+        res = self.assert_refused(["--here"], "the close-out was undone: KeyboardInterrupt")
+        self.assertEqual((self.read(P), self.read(D), self.read("CHANGELOG.md")), (PLAN, DEVLOG, CHANGELOG))
+        self.assertEqual(res.stdout, "")
 
     def test_an_interrupted_run_is_undone(self):
         gh = self.tmp / "fakebin" / "gh"
@@ -729,6 +807,21 @@ class WarnTest(CloseOutEnv):
                 change()
                 self.assert_warns(reason)
 
+    def test_a_file_that_cannot_be_opened(self):
+        for path, reason in ((self.job_dir("001-a") / "issue.md", "issue.md is missing or can't be read"),
+                             (self.repo / self.ONE, f"{self.ONE} is missing")):
+            with self.subTest(reason):
+                self.one()
+                path.chmod(0)
+                out = self.done("--here").splitlines()
+                path.chmod(0o644)
+                self.assertEqual(len(out), 2, out)
+                self.assertTrue(out[0].startswith("warn\t001-a\t"), out)
+                self.assertIn(reason, out[0])
+                self.assertEqual(out[1], "record\t002-b\tABC-2\t#8")
+                self.assertEqual(self.git("diff", "--name-only").split(), ["CHANGELOG.md", D, P])
+                self.git("reset", "-q", "--hard")
+
     def test_a_marker_of_another_form(self):
         for first in (marker(1, "docs/../PLAN.md"), marker(1, "docs/./PLAN.md"), marker(1, "docs/a/b/PLAN.md"),
                       marker(1, "PLAN.md"), marker(1, "docs/one/OTHER.md"), marker(1, "docs/o ne/PLAN.md"),
@@ -797,7 +890,7 @@ class WarnTest(CloseOutEnv):
                 self.assert_warns("has no pull request")
         for url in (None, 7, "http://example.invalid/pull/7", "https://example.invalid/pull/77",
                     "https://example.invalid/pull/7/files", "https://exa mple.invalid/pull/7",
-                    "https://example.invalid/(x/pull/7", good + "\n"):
+                    "https://example.invalid/(x/pull/7", good + "\n", "https://exa\ud800mple.invalid/pull/7"):
             with self.subTest(url=url):
                 self.one(pr_url=url)
                 self.assert_warns("pr_url in job.json")
@@ -936,6 +1029,27 @@ class WriteTest(CloseOutEnv):
         self.assertEqual(self.changelog_with("\n### Upgrading\n- u\n### Fixed\n- f\n", ["Added"]),
                          f"\n### Upgrading\n- u\n\n{new('Added')[0]}\n### Fixed\n- f\n")
 
+    def test_text_that_belongs_to_no_section_stays_at_the_end(self):
+        item, new = f"- New Fixed. {LINK}\n", f"\n### Fixed\n\n- New Fixed. {LINK}\n"
+        for name, foot in (("a rule", "\n---\n"), ("a link reference", "\n[docs]: https://example.invalid/docs\n"),
+                           ("both", "\n[docs]: https://example.invalid/docs\n\n* * *\n"), ("a paragraph", "\nThanks to all.\n")):
+            with self.subTest(name):
+                fixed = "\n### Fixed\n- f\n  more\n\n  and more\n"
+                self.assertEqual(self.changelog_with(fixed + foot, ["Fixed"]), fixed + item + foot)
+                if name != "a paragraph":
+                    self.assertEqual(self.changelog_with("\n### Added\n- a\n" + foot, ["Fixed"]), "\n### Added\n- a\n" + new + foot)
+                    self.assertEqual(self.changelog_with("\n### Fixed\n" + foot, ["Fixed"]), new + foot)
+                    self.assertEqual(self.changelog_with(foot, ["Fixed"]), new + foot)
+
+    def test_a_section_goes_after_the_text_above_it(self):
+        for old in ("\n### Added\n- a\n\nThanks to all.\n", "\nSoon\n---\n"):
+            with self.subTest(old):
+                self.assertEqual(self.changelog_with(old, ["Fixed"]), f"{old}\n### Fixed\n\n- New Fixed. {LINK}\n")
+
+    def test_an_item_that_goes_on_with_no_indent_is_kept_whole(self):
+        old = "\n### Fixed\n- f\nmore\n"
+        self.assertEqual(self.changelog_with(old + "---\n", ["Fixed"]), old + f"- New Fixed. {LINK}\n---\n")
+
     def test_an_empty_section_takes_the_item(self):
         self.assertEqual(self.changelog_with("\n### Added\n\n### Fixed\n- f\n", ["Added"]),
                          f"\n### Added\n\n- New Added. {LINK}\n\n### Fixed\n- f\n")
@@ -1007,6 +1121,7 @@ class BookkeepingShapeTest(unittest.TestCase):
             ("an open fence", log + "  ```\n  x\n" + end), ("an open fence at the end", log + "## Changelog\n### Added\n- a\n  ```\n"),
             ("a fence with no indent", log + "```\nx\n```\n" + end),
             ("a line with no indent in a fence", log + "  ```\n## x\n  ```\n" + end),
+            ("an item with no indent in a fence", "## Devlog\n- a\n  ```\n- x\n  ```\n" + end),
             ("an item that starts with a fence", "## Devlog\n- ```\n  x\n  ```\n  ```\n" + end),
             ("a Changelog item that ends in a fence", log + "## Changelog\n### Added\n- a\n  ```\n  x\n  ```\n\n- b\n"),
             ("other bytes", (log + end).encode() + b"\xff"), ("a NUL", log + "- \0\n" + end),

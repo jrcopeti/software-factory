@@ -17,13 +17,17 @@ from lib.config import JOBS, REPO
 from lib.leakcheck import LeakCheckError, git_bytes, read_text
 from lib.reports import CHANGELOG_SECTIONS, read_bookkeeping, unfenced
 from lib.stages.machine import take_merged
-from lib.store import all_jobs, job_dir
+from lib.store import TERMINAL, all_jobs, job_dir
 from lib.tools import BASE, BRANCH_TYPES, Refused, gh, gh_json, pr_text_refusal, require, run
 
 CHANGELOG = "CHANGELOG.md"
 BRANCH_PREFIX = "chore/close-out-"
 WORKTREE = REPO / ".worktrees" / "close-out"
 JOB_BRANCH = re.compile(rf"(?:{'|'.join(map(re.escape, BRANCH_TYPES))})/issue-[0-9]+-")
+PR_URL = r"https://[!-'*-~]+/pull/"  # printable ASCII with no space or parenthesis
+ITEM = re.compile(r"[-*+] ")
+RULE = re.compile(r"(?:(?:- *){3,}|(?:\* *){3,}|(?:_ *){3,})$")
+LINK_REFERENCE = re.compile(r"\[[^\]]+\]:")
 MARKER_START = "<!-- epic:"
 STEP_MARKER = re.compile(r"<!-- epic:(docs/(?!\.{1,2}/)[A-Za-z0-9._-]+/PLAN\.md) step:([0-9]+[a-z]*) -->")
 # what a failed call or a value of the wrong type in a gh answer or a job file raises
@@ -192,7 +196,7 @@ def find_record(job, files):
     pr, url = job["pr"], job.get("pr_url")
     if pr is None or pr < 1:
         raise ValueError("job.json has no pull request")
-    if not isinstance(url, str) or not re.fullmatch(rf"https://[^\s()]+/pull/{pr}", url):
+    if not isinstance(url, str) or not re.fullmatch(f"{PR_URL}{pr}", url):
         raise ValueError(f"pr_url in job.json isn't an https:// URL that ends /pull/{pr}")
     linked = links is None or f"/pull/{pr})" in links
     if linked and not row:
@@ -237,13 +241,34 @@ def with_last_line_ended(text):
     return text if not text or text.endswith("\n") else text + line_end(text)
 
 
-def insert_block(text, stop, block):
-    """text with block's lines after the last line with text before line stop. When block begins with a blank line,
-    one also follows it."""
-    lines, end = text.split("\n"), line_end(text).removesuffix("\n")
+def before_footer(shown, stop):
+    """The line number after the last text before line stop, passing over blank lines, link references and rules, which
+    belong to no section. A `---` right under a paragraph is its heading mark, so it is text."""
     at = stop
-    while not lines[at - 1].strip():
+    while not shown[at - 1] or LINK_REFERENCE.match(shown[at - 1]) or (
+            RULE.match(shown[at - 1]) and not re.match(r"[^\s#-]", shown[at - 2])):
         at -= 1
+    return at
+
+
+def after_last_item(shown, start, stop):
+    """The line number after the last item between two lines, its continuation lines included, or None with no item."""
+    first = max((i for i in range(start, stop) if ITEM.match(shown[i]) and not RULE.match(shown[i])), default=None)
+    if first is None:
+        return None
+    at = first + 1
+    for i in range(first + 1, stop):
+        # an indented line, or a line with no indent right under the item's text
+        if shown[i].startswith((" ", "\t")) or shown[i] and shown[i - 1] and not RULE.match(shown[i]):
+            at = i + 1
+        elif shown[i]:
+            break
+    return at
+
+
+def insert_block(text, at, block):
+    """text with block's lines before line at. When block begins with a blank line, one also follows it."""
+    lines, end = text.split("\n"), line_end(text).removesuffix("\n")
     if not block[0] and at < len(lines) and lines[at].strip():
         block = [*block, ""]
     lines[at:at] = [line + end for part in block for line in part.split("\n")]
@@ -260,11 +285,11 @@ def add_to_changelog(text, section, items):
     start = found.get(f"### {section}")
     if start is not None:
         stop = min((i for i in range(start + 1, bottom) if shown[i].startswith("### ")), default=bottom)
-        empty = not any(line.strip() for line in shown[start + 1:stop])
-        return insert_block(text, stop, ["", *items] if empty else items)
+        at = after_last_item(shown, start + 1, stop)
+        return insert_block(text, at, items) if at else insert_block(text, before_footer(shown, stop), ["", *items])
     later = CHANGELOG_SECTIONS[CHANGELOG_SECTIONS.index(section) + 1:]
     stop = min((found[f"### {name}"] for name in later if f"### {name}" in found), default=bottom)
-    return insert_block(text, stop, ["", f"### {section}", "", *items])
+    return insert_block(text, before_footer(shown, stop), ["", f"### {section}", "", *items])
 
 
 def write_record(record, day, files):
@@ -298,8 +323,9 @@ def merged_jobs():
     merged = []
     for job in all_jobs():
         try:
+            asked = job["stage"] not in TERMINAL and job["pr"]
             state = take_merged(job)
-            if state not in (None, "OPEN", "CLOSED", "MERGED"):
+            if asked and state not in ("OPEN", "CLOSED", "MERGED"):
                 raise ValueError("gh gave no state for its pull request")
         except UNREADABLE as e:
             say("warn", job["id"], f"can't tell whether its pull request is merged, or move it: {e}")

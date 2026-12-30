@@ -8,7 +8,7 @@ from pathlib import Path
 
 from lib.config import CONFIG, REPO
 from lib.store import job_dir
-from lib.tools import die
+from lib.tools import Refused
 
 
 def transcripts_dir():
@@ -179,7 +179,7 @@ def cost_and_tokens(job):
             if sum(c[k] for k in TOKEN_KEYS) == 0:
                 continue
             if model not in prices:
-                die(f"no price for model {model} in factory/config.json prices_usd_per_mtok")
+                raise Refused(f"no price for model {model} in factory/config.json prices_usd_per_mtok")
             p = prices[model]
             write_5m = c["cache_creation_input_tokens"] - c["write_1h"]
             total += (c["input_tokens"] * p["input"]
