@@ -187,7 +187,8 @@ what was built.
   rejected push of the Build section: nothing was pushed, and origin has nothing you lack. For a copy,
   rewrite the text in your own words and redo the unpushed commits, so that none of them holds it in
   its lines or its message, then push again. When the check could not run and you can't fix the reason
-  it gives, write `STATUS: BLOCKED` with it. Never use `--no-verify`.
+  it gives, write `STATUS: BLOCKED` and say so without any path or brain file name, since that text is
+  posted. Never use `--no-verify`.
 - If the branch has no PR yet (`gh pr view <branch>` fails), open its draft with
   `<main checkout>/factory/bin/job open-pr <job-id> --title "<spec title>" --body-file <file>`.
   Run the main checkout's script, never the worktree's copy. `<file>` is a temporary file outside the

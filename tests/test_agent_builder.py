@@ -43,6 +43,7 @@ class BuilderOpenPrTest(unittest.TestCase):
         self.assertIn("A push refused with a `leak-push:` line", self.part)
         self.assertIn("It is not the rejected push of the Build section: nothing was pushed", self.part)
         self.assertIn("redo the unpushed commits, so that none of them holds it", self.part)
+        self.assertIn("without any path or brain file name", self.part)
         self.assertIn("Never use `--no-verify`.", self.part)
 
 
