@@ -26,6 +26,7 @@ WORKTREE = REPO / ".worktrees" / "close-out"
 JOB_BRANCH = re.compile(rf"(?:{'|'.join(map(re.escape, BRANCH_TYPES))})/issue-[0-9]+-")
 PR_URL = r"https://[!-'*-~]+/pull/"  # printable ASCII with no space or parenthesis
 ITEM = re.compile(r"[-*+] ")
+HEADING = re.compile(r"#{1,6}(\s|$)")
 RULE = re.compile(r"(?:(?:- *){3,}|(?:\* *){3,}|(?:_ *){3,})$")
 LINK_REFERENCE = re.compile(r"\[[^\]]+\]:")
 MARKER_START = "<!-- epic:"
@@ -241,12 +242,20 @@ def with_last_line_ended(text):
     return text if not text or text.endswith("\n") else text + line_end(text)
 
 
+def is_rule(shown, i):
+    """Whether line i draws a rule. A `---` right under a paragraph marks it as a heading, unless an item holds it."""
+    top = i
+    while shown[top - 1] and not any(kind.match(shown[top - 1]) for kind in (ITEM, HEADING, RULE, LINK_REFERENCE)):
+        top -= 1
+    in_paragraph = top < i and not ITEM.match(shown[top - 1]) and not shown[top].startswith((" ", "\t"))
+    return RULE.match(shown[i]) is not None and not (in_paragraph and set(shown[i]) == {"-"})
+
+
 def before_footer(shown, stop):
     """The line number after the last text before line stop, passing over blank lines, link references and rules, which
-    belong to no section. A `---` right under a paragraph is its heading mark, so it is text."""
+    belong to no section."""
     at = stop
-    while not shown[at - 1] or LINK_REFERENCE.match(shown[at - 1]) or (
-            RULE.match(shown[at - 1]) and not re.match(r"[^\s#-]", shown[at - 2])):
+    while not shown[at - 1] or LINK_REFERENCE.match(shown[at - 1]) or is_rule(shown, at - 1):
         at -= 1
     return at
 
@@ -259,7 +268,8 @@ def after_last_item(shown, start, stop):
     at = first + 1
     for i in range(first + 1, stop):
         # an indented line, or a line with no indent right under the item's text
-        if shown[i].startswith((" ", "\t")) or shown[i] and shown[i - 1] and not RULE.match(shown[i]):
+        if shown[i].startswith((" ", "\t")) or (
+                shown[i] and shown[i - 1] and not RULE.match(shown[i]) and not HEADING.match(shown[i])):
             at = i + 1
         elif shown[i]:
             break
@@ -524,7 +534,10 @@ def current_checkout():
     def ask(cwd, *args):
         return run(["git", *args], cwd=cwd, check=False).stdout.removesuffix("\n")
 
-    here = Path.cwd()
+    try:
+        here = Path.cwd()
+    except OSError:
+        raise Refused("the current folder is gone: change to a checkout of this repo, then try again") from None
     top = ask(here, "rev-parse", "--show-toplevel")
     common = ("rev-parse", "--path-format=absolute", "--git-common-dir")
     require(top and os.path.realpath(ask(here, *common)) == os.path.realpath(ask(REPO, *common)),

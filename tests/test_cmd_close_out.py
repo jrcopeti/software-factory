@@ -754,6 +754,17 @@ class HereTest(CloseOutEnv):
         self.assertIn("is gone", res.stderr)
         self.assertNotIn("Traceback", res.stderr)
 
+    def test_a_current_folder_that_is_gone_is_a_refusal(self):
+        self.merged()
+        gone = self.tmp / "gone"
+        gone.mkdir()
+        before = self.state()
+        job = shlex.join([sys.executable, str(self.repo / "factory" / "bin" / "job"), "close-out", "--here"])
+        res = self.run_cmd(["sh", "-c", f"rmdir ../gone && {job}"], cwd=gone)
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertEqual(res.stderr, "job: the current folder is gone: change to a checkout of this repo, then try again\n")
+        self.assertEqual(self.state(), before)
+
     def test_a_write_that_fails_part_way_puts_the_files_back(self):
         self.merged()
         self.on_branch()
@@ -1048,6 +1059,30 @@ class WriteTest(CloseOutEnv):
         for old in ("\n### Added\n- a\n\nThanks to all.\n", "\nSoon\n---\n"):
             with self.subTest(old):
                 self.assertEqual(self.changelog_with(old, ["Fixed"]), f"{old}\n### Fixed\n\n- New Fixed. {LINK}\n")
+
+    def test_an_item_goes_right_after_the_last_one(self):
+        refs = "\n[a]: https://example.invalid/a\n[b]: https://example.invalid/b\n"
+        for name, items, rest in (("two lines after it", "- f\n", refs), ("blank lines between items", "- a\n\n- b\n", ""),
+                                  ("a tab-indented paragraph", "- a\n\n\tmore\n", ""), ("a star", "* f\n", "\nThanks.\n"),
+                                  ("a plus", "+ f\n", "\nThanks.\n"), ("a lower heading under it", "- f\n", "#### Later\n")):
+            with self.subTest(name):
+                self.assertEqual(self.changelog_with(f"\n### Fixed\n{items}{rest}", ["Fixed"]),
+                                 f"\n### Fixed\n{items}- New Fixed. {LINK}\n{rest}")
+
+    def test_a_section_goes_above_a_rule_and_below_text(self):
+        new = f"\n### Fixed\n\n- New Fixed. {LINK}\n"
+        for above, rule in (("- a\n", "\n___\n"), ("- a\n", "---\n"), ("* a\n", "---\n"), ("+ a\n", "---\n"),
+                            ("- a\nmore\n", "---\n"), ("- a\n  more\n", "---\n"), ("- a\n\n  more\n", "---\n"),
+                            ("- a\n\nThanks.\n", "***\n"), ("- a\n\n[a]: https://example.invalid/a\n\nThanks.\n", "\n---\n"),
+                            ("", "---\n")):
+            with self.subTest(above=above, rule=rule):
+                old = f"\n### Added\n{above}"
+                gap = "" if rule.startswith("\n") else "\n"
+                self.assertEqual(self.changelog_with(old + rule, ["Fixed"]), old + new + gap + rule)
+        for text in ("[Docs](https://example.invalid/d) help.\n", "*Soon*\n---\n", "Soon\n  or later\n---\n"):
+            with self.subTest(text=text):
+                old = f"\n### Added\n- a\n\n{text}"
+                self.assertEqual(self.changelog_with(old, ["Fixed"]), old + new)
 
     def test_an_item_that_goes_on_with_no_indent_is_kept_whole(self):
         old = "\n### Fixed\n- f\nmore\n"
