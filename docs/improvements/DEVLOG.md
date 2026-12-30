@@ -694,6 +694,7 @@ the result here.
   follows it, and its last bullet is the recommendation. Each field of an item is on its own line.
 - **Dashboard.** `tone` in `factory/lib/board.py` colours the first line: good with no follow-up, a warning with one
   or more. It reads the old line with its done count too, so the earlier reports get a colour.
-- **Not a step.** The owner made this change by hand, with no issue and no job. ADR 15 has an `amended_by` line and the
-  changelog an entry under Changed. `add-step` and `plan-epic` mark a step taken from a recheck item, and LSN-3 collects the marks.
+- **Step 3a, by hand.** The owner made this change in a session, with no issue and no job, and the row was added
+  to the plan with it, already done. ADR 15 has an `amended_by` line and the changelog an entry under Changed.
+  `add-step` and `plan-epic` mark a step taken from a recheck item, and LSN-3 collects the marks.
 - **Checks.** `tests/test_agent_recheck.py` and the tone test in `tests/test_dashboard_board.py` cover it.
