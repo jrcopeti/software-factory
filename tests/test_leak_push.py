@@ -10,6 +10,15 @@ HOOK = '''#!/bin/sh
 exec "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/factory/bin/leak-push" "$@"
 '''
 
+# The lines INSTALL.md gives for a hook the project already has. They go right after its `#!` line.
+EXISTING_HOOK_LINES = '''refs=$(cat)
+leak_push="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/factory/bin/leak-push"
+printf '%s\\n' "$refs" | "$leak_push" "$@" || exit 1
+exec <<EOF
+$refs
+EOF
+'''
+
 
 class LeakPushBase(LeakBase):
     def branch(self, files, message="change", name=JOB, branch=BRANCH):
@@ -63,6 +72,11 @@ class LeakPushTest(LeakPushBase):
         clean = self.branch({"a.txt": "clean\n"})[1]
         leaking = self.branch({"a.txt": f"{self.secret}\n"}, name="other", branch="test/other")[1]
         self.assert_leak(self.leak_push(self.line(clean) + self.line(leaking)), f"added lines of {leaking}")
+
+    def test_an_added_line_of_the_first_of_two_refs_refuses_the_push(self):
+        leaking = self.branch({"a.txt": f"{self.secret}\n"})[1]
+        clean = self.branch({"b.txt": "clean\n"}, name="other", branch="test/other")[1]
+        self.assert_leak(self.leak_push(self.line(leaking) + self.line(clean)), f"added lines of {leaking}")
 
     def test_a_message_of_the_first_of_two_refs_refuses_the_push(self):
         leaking = self.branch({"a.txt": "clean\n"}, message=self.secret)[1]
@@ -165,18 +179,24 @@ class LeakPushTest(LeakPushBase):
 
     def test_a_malformed_brain_block_refuses_without_a_traceback(self):
         commit = self.branch({"a.txt": "clean\n"})[1]
-        block = {k: v for k, v in self.block.items() if k != "leak_words"}
-        self.set_config(brain={**block, "path": "~/mybrain"})
-        self.assert_cannot_check(self.leak_push(self.line(commit)), "leak_words")
+        whole = {**self.block, "path": "~/mybrain"}
+        for name, block in (("no leak_words", {k: v for k, v in whole.items() if k != "leak_words"}),
+                            ("leak_words null", {**whole, "leak_words": None}),
+                            ("leak_words text", {**whole, "leak_words": "12"}),
+                            ("leak_allow null", {**whole, "leak_allow": None})):
+            with self.subTest(name):
+                self.set_config(brain=block)
+                self.assert_cannot_check(self.leak_push(self.line(commit)), "the leak check could not run: ")
 
 
 class PrePushHookTest(LeakPushBase):
     """A real `git push` from a linked worktree, through the hook the docs give."""
+    TEXT = HOOK
 
     def setUp(self):
         super().setUp()
         hook = self.repo / ".githooks" / "pre-push"
-        hook.write_text(HOOK)
+        hook.write_text(self.TEXT)
         hook.chmod(0o755)
         self.git("add", ".githooks")
         self.git("commit", "-q", "-m", "add the hook")
@@ -203,6 +223,22 @@ class PrePushHookTest(LeakPushBase):
         res = self.push(worktree)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.on_origin(), commit)
+
+
+class ExistingHookTest(PrePushHookTest):
+    """The same pushes when the project's own hook reads git's lines from stdin, as Git LFS does."""
+    TEXT = f"#!/bin/sh\n{EXISTING_HOOK_LINES}cat > \"$HOME/project-hook\"\n"
+
+    def test_the_projects_own_commands_still_get_gits_lines(self):
+        worktree, commit = self.branch({"a.txt": "clean\n"})
+        self.assertEqual(self.push(worktree).returncode, 0)
+        self.assertEqual((self.tmp / "project-hook").read_text(), self.line(commit))
+
+    def test_a_push_with_nothing_new_passes(self):
+        worktree = self.branch({"a.txt": "clean\n"})[0]
+        for _ in range(2):
+            res = self.push(worktree)
+            self.assertEqual(res.returncode, 0, res.stderr)
 
 
 if __name__ == "__main__":
