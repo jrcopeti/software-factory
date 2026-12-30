@@ -120,7 +120,7 @@ accept, needs info or reject. It also sets the job's risk. See [Intake](docs/age
 acceptance criteria. See [Spec](docs/agents.md#spec).
 
 **Build.** The builder works in the job's own worktree and writes `build.md`. It opens a draft PR
-on its first push. See [Build](docs/agents.md#build).
+with `job open-pr` on its first push. See [Build](docs/agents.md#build).
 
 **Prose.** The prose-writer writes the public docs from the spec's brief and the builder's facts,
 and then writes `prose.md`. It runs only when there is prose work. See [Prose](docs/agents.md#prose).
@@ -239,8 +239,12 @@ See [docs/dashboard.md](docs/dashboard.md).
 
 The brain is optional: private notes in a git repo outside this one, off until `brain.path` is set.
 When it is on, your rules go to every job and the spec-writer picks the notes that bear on each
-job. Each job records the brain commit and the files it used. A leak check keeps brain text out of
-the public repo.
+job. Each job records the brain commit and the files it used.
+
+A leak check keeps brain text out of the public repo. It runs before a push, through a pre-push
+hook the owner adds, and before a PR is opened. The gate checks again after the push.
+`git push --no-verify` and a clone with no `core.hooksPath` skip the hook, and `preflight` warns
+until it is there. [INSTALL.md](INSTALL.md) shows how to add it.
 
 When a spec is accepted, a script writes the rules that apply, in full, and the picked passages
 into one file in the job folder, `digest.md`. The folder is gitignored, so the file stays on the

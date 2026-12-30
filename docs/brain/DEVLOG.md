@@ -585,3 +585,50 @@ shows its commit alone. The tooltip and the entry's `paths` are gone.
 - At 360 px and 390 px wide the line fits its card and the page doesn't scroll sideways.
 - The board, spec-stage and browser tests pass. `dashboard.png`, `dashboard-callouts.png` and `card.png` in
   `docs/assets/screens/` show the old count until the owner runs `capture.py`.
+
+## 2026-12-30: step 14, a push and a new PR are checked before they are public, built (#614)
+
+`check` in `factory/lib/leakcheck.py` is now the one leak check behind the gate, `job` and the new `factory/bin/leak-push`.
+`create_pr` in `factory/lib/stages/shared.py` is the only code that opens a PR, for `job open-pr` and for the prose stage.
+`preflight` warns while no pre-push hook calls the script, and the line limit is gone from the layer test.
+
+Choices beyond the row:
+
+- A text given to `check` may be a function. The gate must not read a PR body when no brain is set or the brain can't be
+  loaded, and this keeps that without loading the brain twice.
+- `leak-push` checks all pushed refs in one call and names each text with its commit. It never prints a ref, which
+  can hold words of its own.
+- A refused title drops the job's record of its prose run. Without that, plain feedback sent the next round from build
+  to the gate with no PR, because only the prose stage opens the PR of a job with no build files.
+- A scanner that can't start, or a brain that can't be loaded, leaves the job in prose. Only a refused text escalates.
+
+Found on the way and not changed: a prose-only job whose writer was blocked before any PR was open can still go from
+build to the gate with no PR after untagged feedback.
+
+Each changed condition was flipped by hand. Five flips survived at first and got a test. This PR was opened with
+`gh pr create`, since the main checkout has no `job open-pr` until the merge, after its title and body passed the new
+check. The pre-push hook is the owner's to add.
+
+Changed after the round 1 reviews:
+
+- The public comment for a refused title says that it copies a brain file and no longer names the file. The owner
+  decided this, over the row as first written. `job advance` prints the name on the local machine only.
+- `preflight` also warns about a hook that isn't executable, because git skips one and pushes.
+- The mutant review found seven gaps in the tests, among them the two commit ranges, git's colour setting and a `gh`
+  answer of the wrong shape. Each has a test now. The code was right.
+- A job worktree whose branch began before the hook was merged pushes unchecked, because git reads a relative
+  `core.hooksPath` from the worktree. The docs say so. The gate still checks those jobs.
+
+Changed after the round 2 reviews:
+
+- The prose-writer's prompt has the builder's rule for a push that `leak-push` refuses. It pushes too, and its blocked
+  report is posted, so it could have named a brain file in public.
+- `INSTALL.md` got lines to paste into a pre-push hook a project already has, and a test that pushed through them.
+
+Changed after the round 3 reviews, by the owner's decision:
+
+- Those lines, the husky advice and their test were taken out again. The advice on existing hooks had failed two review
+  rounds, this repo does not use it and no requirement asks for it. The installer stops and asks the user of a project
+  with its own git hooks. Support for existing hooks and for husky is proposed as an issue of its own.
+- The changelog gives the hook steps only for a project with no git hooks yet, since `core.hooksPath` can turn off the
+  hooks a project has.

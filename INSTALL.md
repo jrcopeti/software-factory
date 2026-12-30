@@ -30,6 +30,8 @@ All of these must hold before you change anything:
    before you install it, since it goes into their home directory. A project with `frontend` true
    also needs `agent-browser` on PATH: `npm install -g agent-browser`, then `agent-browser install`
    for the browser. Ask before you install that too. Step 4 checks all of these with `preflight`.
+7. `gitleaks` is on PATH. `job open-pr` scans the title and body of every PR with it, and refuses to
+   open the PR when it can't run.
 
 Pick the release: the newest `v*` tag, unless the user names one.
 
@@ -107,6 +109,18 @@ tell you, most often:
 Leave `concurrency` and `auto_merge.enabled` at the template's values unless the user asks.
 `factory/config.json` becomes owner-only once it is committed, so get it right now.
 
+Every target also needs `.githooks/private-values`, executable, because `job open-pr` and `job
+pr-body` run it on each PR's title and body. Without the script no PR can be opened. Download it
+from the release:
+
+```sh
+mkdir -p .githooks && curl -fsSL <raw>/.githooks/private-values -o .githooks/private-values &&
+  chmod +x .githooks/private-values
+```
+
+The script checks text against the owner's list at `.git/info/private-values`. Without that list it
+passes everything and says so.
+
 ### Optional: the brain
 
 The brain is the user's private notes repo. This step is optional. Ask the user whether they have
@@ -132,6 +146,35 @@ With the brain on, seven agents read the applying rules and picked passages from
 prose-writer, the code, spec, adversarial and mutant reviewers and the approver. All seven can run `Bash`. Intake,
 recheck, the conflict-resolver and the security, UI and UX reviewers never read it. See the
 [threat model](docs/threat-model.md).
+
+Then add the hook that checks each push for brain text. First look at `git config core.hooksPath`,
+the files in `.git/hooks` and `.githooks/pre-push`. When any of them is in use, stop and ask the
+user: setting `core.hooksPath` makes git ignore everything in `.git/hooks` and replaces a value
+such as `.husky`, and the `cat` below overwrites an existing `.githooks/pre-push`. In that case the
+user decides how to add the `leak-push` call. When none is in use,
+create an executable `.githooks/pre-push` whose content is `#!/bin/sh` and this one command, and
+tell git to read the folder once per clone:
+
+```sh
+mkdir -p .githooks
+cat > .githooks/pre-push <<'EOF'
+#!/bin/sh
+exec "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/factory/bin/leak-push" "$@"
+EOF
+chmod +x .githooks/pre-push
+git config core.hooksPath .githooks
+```
+
+Do not add the `exec` line to a hook the project already has. After commands that read stdin, such
+as Git LFS, `leak-push` would get nothing and a leaking push would land with no warning. Before the
+project's commands, `exec` would stop them from running.
+
+The hook runs the main checkout's copy of `leak-push`. Git reads a relative `core.hooksPath` from
+the worktree that pushes, so the hook file must be committed and merged to the base branch. A job
+worktree whose branch began before that has no hook file, and its pushes are not checked.
+`preflight` looks only in the main checkout, so it gives no warning for those worktrees. It warns
+until the hook is there. `git push --no-verify` and a clone with no `core.hooksPath` skip the check
+too. The gate checks every job's branch again after the push.
 
 The `brain` item in `templates/README.md` says what each key does. Step 4 confirms the setup:
 `preflight` passes, and the brain line from `doctor` shows a commit, not `missing`.

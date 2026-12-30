@@ -183,10 +183,18 @@ what was built.
   --porcelain` should print nothing when you finish.
 - Push with `git push -u origin <branch>`. Push only the job branch, never
   anything else.
-- If the branch has no PR yet (`gh pr view <branch>` fails), open it as a draft:
-  `gh pr create --draft --base <base> --head <branch> --title "<spec title>" --body "Closes #<issue>"`
-  followed by a blank line and your Summary. Once it exists, just push; the PR
-  updates itself. Never mark the PR ready and never merge it.
+- A push refused with a `leak-push:` line copies the brain, or could not be checked. It is not the
+  rejected push of the Build section: nothing was pushed, and origin has nothing you lack. For a copy,
+  rewrite the text in your own words and redo the unpushed commits, so that none of them holds it in
+  its lines or its message, then push again. When the check could not run and you can't fix the reason
+  it gives, write `STATUS: BLOCKED` and say so without any path or brain file name, since that text is
+  posted. Never use `--no-verify`.
+- If the branch has no PR yet (`gh pr view <branch>` fails), open its draft with
+  `<main checkout>/factory/bin/job open-pr <job-id> --title "<spec title>" --body-file <file>`.
+  Run the main checkout's script, never the worktree's copy. `<file>` is a temporary file outside the
+  worktree and the job folder that holds `Closes #<issue>`, a blank line and your Summary. The command
+  checks both texts first, and a refusal opens nothing: reword the text it names and run it again.
+  Once the PR exists, just push; the PR updates itself. Never mark the PR ready and never merge it.
 - When `owners.build` in `job.json` is empty, the job has no build files: check
   the `[build]` acceptance criteria, commit nothing, push nothing, open no PR,
   and write a READY `build.md`. The prose stage opens the PR.

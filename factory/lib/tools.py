@@ -1,12 +1,16 @@
 """Helpers every part of job uses: the gh and git calls, the refusal errors and the config constants.
 
-Also the issue and PR comment and label calls, with the leak check that guards a posted comment.
+Also the issue and PR comment and label calls, the leak check that guards a posted comment, and the checks
+that guard a PR's title and body.
 """
 
 import json
+import re
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
+from pathlib import Path
 
 from lib import leakcheck
 from lib.config import CONFIG, MARKER, REPO
@@ -23,6 +27,15 @@ class Refused(Exception):
 
 class ToolFailed(Refused):
     """A gh or git command exited non-zero, or only the owner can fix the problem: an error, never a route."""
+
+
+class TextRefused(Refused):
+    """A check refused a text. `reason` says which one, fit for a public comment: it never holds the copied
+    words, a brain file's name or a scanner's output. The message may hold all three, so print it only locally."""
+
+    def __init__(self, msg, reason):
+        super().__init__(msg)
+        self.reason = reason
 
 
 def die(msg):
@@ -67,13 +80,13 @@ def quote(text):
 def leak_refusal(body, what):
     """Refuse, with nothing posted, when `body` copies the brain (config.json `brain`)."""
     try:
-        brain = leakcheck.load(CONFIG)
-        hits = brain.matches(body, brain.base_runs(REPO, BASE)) if brain else []
+        hits = leakcheck.check(CONFIG, REPO, BASE, {what: body})
     except leakcheck.LeakCheckError as e:
         raise Refused(f"the leak check could not run, so nothing was posted: {e}")
     if hits:
-        raise Refused(f"nothing was posted: the {what} copies the brain: "
-                      + "; ".join(f'{rel} ("{run}")' for rel, run in hits))
+        raise TextRefused(f"nothing was posted: the {what} copies the brain: "
+                          + "; ".join(f'{rel} ("{run}")' for _, rel, run in hits),
+                          f"the {what} copies a brain file")
 
 
 def comment(kind, number, body):
@@ -104,12 +117,35 @@ def pr_state(job):
     return gh_json("pr", "view", str(job["pr"]), "--json", "state")["state"]
 
 
-def scan_refusal(cmd, name):
-    """Run one scanner of the PR body. A scanner that is missing, can't run or exits non-zero is a refusal."""
+def scan_refusal(cmd, name, what):
+    """Run one scanner of a PR's title or body, named by `what`. A scanner that is missing, can't run or exits
+    non-zero is a refusal."""
     try:
         res = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
     except OSError as e:
         raise Refused(f"{name} could not run, so nothing was posted: {e}")
     if res.returncode != 0:
-        raise Refused(f"{name} refused the PR body (exit {res.returncode}), so nothing was posted: "
-                      + (res.stderr or res.stdout).strip())
+        reason = f"{name} refused the {what}"
+        raise TextRefused(f"{reason} (exit {res.returncode}), so nothing was posted: "
+                          + (res.stderr or res.stdout).strip(), reason)
+
+
+def pr_text_refusal(text, what, source):
+    """Refuse, with nothing posted, a PR title or body that hides text from a scanner, copies the brain, or
+    fails gitleaks or private-values. `what` names the text and `source` where it came from."""
+    for hidden, why in (("gitleaks:allow" in text.lower(), "a gitleaks:allow marker, which hides a line from the scan"),
+                        (re.search(r" -{24} >8 -{24}$", text, re.M),
+                         "a scissors line, which hides the text after it from private-values")):
+        if hidden:
+            raise TextRefused(f"{source} has {why}", f"the {what} has {why}")
+    leak_refusal(text, what)
+    # The copy goes in a temporary folder that is removed even on a refusal, since it may hold the flagged text.
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / "pr-text.md"
+        copy.write_text(text, encoding="utf-8")
+        gitleaks = ["gitleaks", "dir", str(copy), "--no-banner", "--redact"]
+        if (REPO / ".gitleaks.toml").exists():
+            gitleaks += ["--config", str(REPO / ".gitleaks.toml")]
+        scan_refusal(gitleaks, "gitleaks", what)
+        scan_refusal([str(REPO / ".githooks" / "private-values"), "--message", str(copy)],
+                     "the private-values check", what)

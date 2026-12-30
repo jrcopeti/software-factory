@@ -8,7 +8,7 @@ from lib.paths import round_base
 from lib.reports import header, verdict
 from lib.reviews import round_reviewers
 from lib.store import job_dir, round_dir
-from lib.tools import gh_json, git, require
+from lib.tools import BASE, gh, gh_json, git, pr_text_refusal, require
 
 
 def sync(job):
@@ -77,11 +77,23 @@ def pushed_refusal(job):
     require(head == remote, f"{job['branch']} isn't pushed: local {head[:7]}, origin {remote[:7] or 'missing'}")
 
 
+def open_prs(job):
+    return gh_json("pr", "list", "--head", job["branch"], "--state", "open", "--json", "number,url")
+
+
 def open_pr(job):
     """The one open PR from the job's branch, or refuse."""
-    prs = gh_json("pr", "list", "--head", job["branch"], "--state", "open", "--json", "number,url")
+    prs = open_prs(job)
     require(len(prs) == 1, f"expected one open PR from {job['branch']}, found {len(prs)}")
     return prs[0]
+
+
+def create_pr(job, title, body):
+    """Open the job's draft PR with this title and body and return it. A text a check refuses opens nothing."""
+    pr_text_refusal(title, "PR title", "the PR title")
+    pr_text_refusal(body, "PR body", "the PR body")
+    gh("pr", "create", "--draft", "--base", BASE, "--head", job["branch"], f"--title={title}", f"--body={body}")
+    return open_pr(job)
 
 
 def earlier_round_files(job, n):

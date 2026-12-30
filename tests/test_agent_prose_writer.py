@@ -3,6 +3,8 @@
 import unittest
 from pathlib import Path
 
+from tests.prompt_text import flat
+
 
 class ProseStatusWordsTest(unittest.TestCase):
     ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +26,13 @@ class ProseStatusWordsTest(unittest.TestCase):
         self.assertNotIn("finish with `STATUS: READY` while `checks.sh` fails", builder)
         self.assertIn("never the full `checks.sh`", builder)
         self.assertNotIn("After a gate failure whose output", builder)
+
+    def test_writer_rewrites_a_push_leak_push_refuses_and_names_no_brain_file(self):
+        writer = flat((self.ROOT / ".claude" / "agents" / "prose-writer.md").read_text())
+        self.assertIn("A push refused with a `leak-push:` line", writer)
+        self.assertIn("redo the unpushed commits, so that none of them holds it", writer)
+        self.assertIn("without any path or brain file name, since that text is posted", writer)
+        self.assertIn("Never use `--no-verify`.", writer)
 
     def test_writer_never_runs_full_checks_and_blocks_on_an_unsupported_brief_item(self):
         writer = (self.ROOT / ".claude" / "agents" / "prose-writer.md").read_text()

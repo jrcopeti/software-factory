@@ -7,6 +7,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from lib import leakcheck
 from lib.brain import brain_drift, pin_brain
 from lib.config import CONFIG, JOBS, REPO
 from lib.cost import elapsed
@@ -15,13 +16,13 @@ from lib.owners import check_owners_state, check_path, feedback_items, no_owners
 from lib.paths import matching, path_matches
 from lib.reports import first_line
 from lib.stages.machine import advance, route_next, route_target
-from lib.stages.shared import slugify, sync
+from lib.stages.shared import create_pr, open_prs, slugify, sync
 from lib.stages.waiting import resolved
 from lib.store import (TERMINAL, WAITING, job_dir, save, all_jobs, running, check_concurrency, check_conflicts,
                        require_finished, require_slot, resolve, set_archived)
 from lib.syncbase import require_reviewed, require_synced, sync_with_base
-from lib.tools import (BASE, CONCURRENCY, LABELS, Refused, comment, die, gh, gh_json, git, leak_refusal, now, operator,
-                       pr_state, require, scan_refusal)
+from lib.tools import (BASE, CONCURRENCY, LABELS, Refused, comment, die, gh, gh_json, git, now, operator, pr_state,
+                       pr_text_refusal, require)
 
 
 def cmd_owners(job):
@@ -209,6 +210,27 @@ def cmd_sync(job_ref):
     print(f"{job['id']}: {job['stage']} round {job['round']} gate {job['gate'] or '-'} {reviews}".rstrip())
 
 
+def with_closes(job, body):
+    """The body, with `Closes #<issue>` appended when no line of it starts with that."""
+    if re.search(rf"^\s*closes #{job['issue']}(?!\d)", body, re.I | re.M):
+        return body
+    return body.rstrip("\n") + f"\n\nCloses #{job['issue']}\n"
+
+
+def cmd_open_pr(job, title, file):
+    """Open the draft PR of a job's branch, once the title and the body pass the checks `job pr-body` runs."""
+    require(job["branch"], f"{job['id']} has no branch")
+    try:
+        body = leakcheck.read_text(Path(file).read_bytes())
+    except OSError as e:
+        raise Refused(f"the body file can't be read: {e}")
+    require(body is not None, f"the body file {file} is not UTF-8 text")
+    prs = open_prs(job)
+    require(not prs, f"{job['branch']} already has an open PR: "
+            + ", ".join(f"#{pr['number']} {pr['url']}" for pr in prs))
+    print(create_pr(job, title, with_closes(job, body))["url"])
+
+
 def cmd_pr_body(job):
     """Post pr-body.md as the job's PR body, after the leak, gitleaks and private-values checks all pass."""
     require(job["pr"], f"{job['id']} has no PR")
@@ -219,20 +241,11 @@ def cmd_pr_body(job):
     except (OSError, UnicodeDecodeError) as e:
         raise Refused(f"pr-body.md can't be read: {e}")
     require(body.strip(), "pr-body.md is empty")
-    require("gitleaks:allow" not in body.lower(), "pr-body.md has a gitleaks:allow marker, which hides a line from the scan")
-    require(not re.search(r" -{24} >8 -{24}$", body, re.M), "pr-body.md has a scissors line, which hides the text after it from private-values")
-    if not re.search(rf"^\s*closes #{job['issue']}(?!\d)", body, re.I | re.M):
-        body = body.rstrip("\n") + f"\n\nCloses #{job['issue']}\n"
-    # The copy goes outside the job folder and is removed even on a refusal, since it holds the flagged text.
-    with tempfile.TemporaryDirectory() as tmp:
+    body = with_closes(job, body)
+    pr_text_refusal(body, "PR body", "pr-body.md")
+    with tempfile.TemporaryDirectory() as tmp:  # outside the job folder, so nothing is left beside pr-body.md
         final = Path(tmp) / "pr-body.md"
         final.write_text(body, encoding="utf-8")
-        leak_refusal(body, "PR body")
-        gitleaks = ["gitleaks", "dir", str(final), "--no-banner", "--redact"]
-        if (REPO / ".gitleaks.toml").exists():
-            gitleaks += ["--config", str(REPO / ".gitleaks.toml")]
-        scan_refusal(gitleaks, "gitleaks")
-        scan_refusal([str(REPO / ".githooks" / "private-values"), "--message", str(final)], "the private-values check")
         gh("pr", "edit", str(job["pr"]), "--body-file", str(final))
     print(f"{job['id']}: PR #{job['pr']} body updated")
 

@@ -66,7 +66,7 @@ def advance(job, stage, why=None):
         label("issue", job["issue"], remove=LABELS["approved"])
 
     else:
-        STAGES[old].move(job, stage)
+        stage = STAGES[old].move(job, stage) or stage  # a move that escalates returns the stage it entered
 
     if stage in {"needs-human", "approved"}:
         heading = "needs a human" if stage == "needs-human" else "approved, the owner merges"

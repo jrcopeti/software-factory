@@ -9,7 +9,7 @@ from pathlib import Path
 from tests.harness import TRANSITIONS
 
 SOURCE = Path(__file__).resolve().parents[1]
-PREFIXES = ("test_stage_", "test_cmd_", "test_gate", "test_preflight", "test_install",
+PREFIXES = ("test_stage_", "test_cmd_", "test_gate", "test_leak_push", "test_preflight", "test_install",
             "test_dashboard", "test_config_", "test_agent_", "test_skill_", "test_repo_")
 STAGES = set(TRANSITIONS) | {"waiting"}
 

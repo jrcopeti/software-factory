@@ -25,6 +25,28 @@ class BuilderBaseBranchTest(unittest.TestCase):
         self.assertIn("leave it unpushed, and write `STATUS: BLOCKED` with that reason", flat)
 
 
+class BuilderOpenPrTest(unittest.TestCase):
+    AGENTS = Path(__file__).resolve().parents[1] / ".claude" / "agents"
+
+    def setUp(self):
+        self.part = flat(section((self.AGENTS / "builder.md").read_text(), "## Commit, push, PR"))
+
+    def test_the_pr_is_opened_with_the_main_checkouts_job(self):
+        self.assertIn('`<main checkout>/factory/bin/job open-pr <job-id> --title "<spec title>" --body-file <file>`', self.part)
+        self.assertIn("Run the main checkout's script, never the worktree's copy.", self.part)
+        self.assertIn("reword the text it names and run it again", self.part)
+
+    def test_no_agent_prompt_names_the_gh_command(self):
+        self.assertEqual([p.name for p in self.AGENTS.glob("*.md") if "gh pr create" in flat(p.read_text())], [])
+
+    def test_a_push_leak_push_refuses_is_rewritten_and_not_blocked_as_foreign_commits(self):
+        self.assertIn("A push refused with a `leak-push:` line", self.part)
+        self.assertIn("It is not the rejected push of the Build section: nothing was pushed", self.part)
+        self.assertIn("redo the unpushed commits, so that none of them holds it", self.part)
+        self.assertIn("without any path or brain file name", self.part)
+        self.assertIn("Never use `--no-verify`.", self.part)
+
+
 class BuilderMutantAnswerTest(unittest.TestCase):
     ROOT = Path(__file__).resolve().parents[1]
 

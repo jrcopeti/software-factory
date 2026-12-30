@@ -25,6 +25,7 @@
     "factory/bin/dashboard",
     "factory/bin/gate",
     "factory/bin/job",
+    "factory/bin/leak-push",
     "factory/bin/preflight",
     "factory/conventions.md",
     "factory/dashboard.html",

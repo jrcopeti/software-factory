@@ -27,7 +27,8 @@ all three, and says below which limits are weak.
   `.gitleaks.toml`, `.githooks/private-values` blocks the values in `.git/info/private-values`,
   `.githooks/commit-msg` applies the same list to commit messages, and `.githooks/image-metadata` blocks
   image metadata. CI runs gitleaks and the image check over the full history
-  (`.github/workflows/ci.yml`), because a hook can be skipped with `--no-verify`.
+  (`.github/workflows/ci.yml`), because a hook can be skipped with `--no-verify`. With a brain, a
+  `pre-push` hook that the owner adds calls `factory/bin/leak-push`, which checks each push for brain text.
 - The brain is the owner's private notes, and it is off unless `brain.path` is set in
   `factory/config.json`. `brain.path` must be a `~/` path, so the public config never holds a home
   path (`factory/bin/preflight` fails an absolute one).
@@ -96,11 +97,17 @@ all three, and says below which limits are weak.
 - `concurrency` is a positive whole number read from `factory/config.json`, so only the owner changes it
   ([ADR 5](adr/0005-one-job-at-a-time.md)). `templates/config.json` starts an install at one job at a
   time with auto-merge off; this repo's own values are the owner's choices, and its config shows them.
-- The leak check guards the way out for brain text. `factory/bin/gate` fails a branch whose added
-  lines, PR body or commit messages copy a run of `brain.leak_words` words from the brain.
-  `factory/bin/job` runs the same check before every issue or PR comment and posts nothing on a
-  match. Both use `factory/lib/leakcheck.py`. It sits there because the agents that read the brain or the digest
+- The leak check guards the way out for brain text. It runs in four places. `factory/bin/leak-push`
+  checks the added lines and the commit messages of each pushed commit, and refuses a push it
+  can't judge. `factory/bin/job` checks a PR's title and body before it opens the PR, and every issue
+  or PR comment before it posts one, and posts nothing on a match. `factory/bin/gate` checks again
+  after the push and fails a branch whose added lines, PR body or commit messages copy a run of
+  `brain.leak_words` words from the brain. The gate is the second check. All of them use
+  `factory/lib/leakcheck.py`. It sits there because the agents that read the brain or the digest
   can also write public text, so the check watches where that text leaves.
+- The builder opens its PR with `job open-pr`, which also runs gitleaks and the private-values check
+  on the title and body. That an agent opens PRs only this way is a prompt rule, since it could still
+  run `gh`.
 - The dashboard server binds to `127.0.0.1` only. It can archive and unarchive a finished job through
   `POST /archive/<job>` and `POST /unarchive/<job>`. That changes `archived` and `kept` in that job's
   `job.json`, plus one line in its `events.jsonl`, and nothing else. The write goes through
@@ -153,12 +160,19 @@ all three, and says below which limits are weak.
 6. **A mislabeled issue is trusted.** An issue given the queue label by mistake, or by anyone with triage
    rights on the repo, is trusted by construction. Intake rejects some requests, but it is a model.
 7. **Hooks are local.** The pre-commit hooks can be skipped with `--no-verify` and need `git config
-   core.hooksPath .githooks` once per clone. CI is the backstop for secrets and image metadata.
+   core.hooksPath .githooks` once per clone. CI is the backstop for secrets and image metadata. The
+   pre-push check skips the same way. The gate still catches the text, but after it is public. A job
+   worktree whose branch began before the hook was merged to the base branch also pushes unchecked,
+   because git reads a relative `core.hooksPath` from the worktree, and `preflight` gives no warning
+   for it.
 8. **Parallel jobs.** Above `concurrency` 1, jobs build on a base that may be stale. `job` does not check
    for conflicts when starting them (ADR 5); a conflict is found when `job merge` syncs the branch.
 
 9. **A paraphrase gets past the leak check.** `factory/lib/leakcheck.py` matches only verbatim runs of
-   words, so brain content put in other words is not caught.
+   words, so brain content put in other words is not caught. `leak-push` also reads only the net added
+   lines of a push, so text added in one commit and removed in a later commit of the same push goes
+   out in the history unseen. It checks the messages of commits and the added lines, not the message of an
+   annotated tag, a ref name or a file name, so a copy in one of those is not caught.
 10. **The brain read limits are prompt rules.** That the agents read only the files listed above, only their
     sections of the digest, and never write to the brain, rests only on their prompts. An agent with `Bash` can
     still read any brain file or any section of the digest and, per risk 2, reach the network, which the leak

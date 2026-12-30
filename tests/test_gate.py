@@ -1,6 +1,7 @@
 import json
+import shutil
 
-from tests.harness import Env
+from tests.harness import SOURCE, Env
 
 JOB = "001-add-dark-mode"
 
@@ -41,6 +42,64 @@ class GateTest(Env):
 
     def test_gate_pass_on_added_protected_path_file(self):
         self.assert_gate("PASS", {".github/workflows/new.yml": "name: new\n"})
+
+    def test_an_unreadable_pr_body_stops_no_gate_without_a_loaded_brain(self):
+        self.fixtures["fail"] = [["pr", "view"]]
+        self.save_fixtures()
+        worktree = self.make_worktree(JOB)
+        brain = json.loads((SOURCE / "templates" / "config.json").read_text())["brain"]
+        self.write_job(JOB, stage="gate", round=1, branch="test/issue-1-x", worktree=str(worktree), pr=7)
+        (self.job_dir(JOB) / "round-1").mkdir()
+        for path, code, verdict in ((None, 0, "GATE: PASS"), ("~/nowhere", 1, "GATE: FAIL")):
+            with self.subTest(brain=path):
+                self.set_config(brain={**brain, "path": path})
+                res = self.gate(JOB)
+                self.assertEqual(res.returncode, code, res.stderr)
+                checks = (self.job_dir(JOB) / "round-1" / "checks.md").read_text()
+                self.assertTrue(checks.startswith(verdict), checks)
+                self.assertEqual("is not a directory" in checks, path is not None)
+                self.assertEqual(self.gh_calls(), [])
+
+    def leak_checked_gate(self, **fields):
+        """The gate's result on a clean branch with a brain set, which must write no checks.md."""
+        worktree = self.make_worktree(JOB)
+        self.commit(worktree, {"notes.txt": "hi\n"})
+        self.write_job(JOB, stage="gate", round=1, branch="test/issue-1-x", worktree=str(worktree), **fields)
+        (self.job_dir(JOB) / "round-1").mkdir()
+        brain = json.loads((SOURCE / "templates" / "config.json").read_text())["brain"]
+        (self.tmp / "mybrain").mkdir()
+        self.set_config(brain={**brain, "path": "~/mybrain"})
+        return self.gate(JOB)
+
+    def assert_no_verdict(self, res, reason):
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertTrue(res.stderr.startswith(f"gate: {reason}"), res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertFalse((self.job_dir(JOB) / "round-1" / "checks.md").exists())
+
+    def break_git(self, command):
+        git = self.tmp / "fakebin" / "git"
+        git.write_text(f'#!/bin/sh\nif [ "$1" = {command} ]; then echo broken >&2; exit 1; fi\n'
+                       f'exec "{shutil.which("git")}" "$@"\n')
+        git.chmod(0o755)
+
+    def test_a_failing_git_log_in_the_leak_check_gives_no_verdict(self):
+        self.break_git("log")
+        self.assert_no_verdict(self.leak_checked_gate(), "`git log` failed: broken")
+
+    def test_a_git_that_cannot_list_the_base_gives_no_verdict(self):
+        self.break_git("ls-tree")
+        self.assert_no_verdict(self.leak_checked_gate(), "`git ls-tree -r -z origin/main` failed: broken")
+
+    def test_a_pr_view_that_is_a_list_gives_no_verdict(self):
+        self.fixtures["prs"]["7"] = []
+        self.save_fixtures()
+        self.assert_no_verdict(self.leak_checked_gate(pr=7), "PR body can't be read")
+
+    def test_a_pr_view_with_no_body_gives_no_verdict(self):
+        self.fixtures["prs"]["7"] = {}
+        self.save_fixtures()
+        self.assert_no_verdict(self.leak_checked_gate(pr=7), "PR body can't be read")
 
     def test_hook_flag_exits_2_with_usage(self):
         res = self.gate("--hook")

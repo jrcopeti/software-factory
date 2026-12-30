@@ -211,8 +211,12 @@ Go through the keys in this order:
       the check scans no extra files.
     - `max_context` is how many notes `job brain-add` allows per job.
     - `leak_words` is how many words in a row, copied from the brain, the leak check treats as a
-      leak. The check runs in `gate`, in `job` before every comment and in `preflight`, which prints how many files it scanned and groups its warnings to one line per
+      leak. The check runs in `gate`, in `job` before it opens a PR, posts a PR body or posts a comment, in
+      `factory/bin/leak-push` before a push, and in `preflight`, which prints how many files it scanned and groups its warnings to one line per
       file. `preflight --leaks` lists every line.
+    - The pre-push hook that runs `leak-push` is the owner's to add. `preflight` warns while it is
+      missing. `git push --no-verify` and a clone with no `core.hooksPath` skip it. See
+      [INSTALL.md](../INSTALL.md) for how to add it.
     - `leak_allow` lists phrases the leak check lets through. Only the owner edits it.
 18. **`dashboard`**: how the dashboard and `/factory run` treat finished jobs.
     - `pr_state_cache_seconds` is how often the dashboard asks `gh` for PR status.

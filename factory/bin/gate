@@ -72,57 +72,30 @@ def protected_changes(worktree):
     return hits
 
 
-def added_lines(worktree):
-    """The lines the branch adds against the base, joined; removed and context lines don't count."""
-    diff = subprocess.run(["git", "diff", "--unified=0", "--no-color", "--no-ext-diff",
-                           f"origin/{CONFIG['base_branch']}...HEAD"],
-                          cwd=worktree, capture_output=True, text=True, errors="replace")
-    if diff.returncode != 0:
-        die(f"`git diff` failed: {diff.stderr.strip()}")
-    added, in_hunk = [], False
-    for line in diff.stdout.splitlines():
-        if line.startswith("@@"):
-            in_hunk = True
-        elif line.startswith("diff --git "):
-            in_hunk = False
-        elif in_hunk and line.startswith("+"):
-            added.append(line[1:])
-    return "\n".join(added)
+def pr_body(worktree, pr):
+    view = subprocess.run(["gh", "pr", "view", str(pr), "--json", "body"], cwd=worktree, capture_output=True, text=True)
+    try:
+        if view.returncode != 0:
+            raise ValueError(view.stderr.strip() or "gh failed")
+        return json.loads(view.stdout)["body"] or ""
+    except (ValueError, KeyError, TypeError) as e:
+        die(f"PR body can't be read for the leak check: {e}")
 
 
 def leak_check(worktree, job):
     """(findings, checked): findings are lines naming where and what leaked; checked is False with no brain set."""
     base = CONFIG["base_branch"]
+    texts = {"added lines": lambda: leakcheck.added_lines(worktree, base, "HEAD"),
+             "commit messages": lambda: leakcheck.commit_messages(worktree, base, "HEAD")}
+    if job.get("pr"):
+        texts["PR body"] = lambda: pr_body(worktree, job["pr"])
     try:
-        brain = leakcheck.load(CONFIG)
+        found = leakcheck.check(CONFIG, worktree, base, texts)
+    except leakcheck.GitFailed as e:
+        die(str(e))
     except leakcheck.LeakCheckError as e:
         return [str(e)], True
-    if not brain:
-        return [], False
-    findings = []
-    try:
-        in_base = brain.base_runs(worktree, base)
-        sources = {"added lines": added_lines(worktree)}
-        log = subprocess.run(["git", "log", f"origin/{base}..HEAD", "--format=%B"], cwd=worktree,
-                             capture_output=True, text=True, errors="replace")
-        if log.returncode != 0:
-            die(f"`git log` failed: {log.stderr.strip()}")
-        sources["commit messages"] = log.stdout
-        if job.get("pr"):
-            view = subprocess.run(["gh", "pr", "view", str(job["pr"]), "--json", "body"],
-                                  cwd=worktree, capture_output=True, text=True)
-            try:
-                if view.returncode != 0:
-                    raise ValueError(view.stderr.strip() or "gh failed")
-                sources["PR body"] = json.loads(view.stdout)["body"] or ""
-            except (ValueError, KeyError, TypeError) as e:
-                die(f"PR body can't be read for the leak check: {e}")
-    except leakcheck.LeakCheckError as e:
-        die(str(e))
-    for where, text in sources.items():
-        for rel, run in brain.matches(text, in_base):
-            findings.append(f'{where}: brain file {rel}, phrase "{run}"')
-    return findings, True
+    return [f'{where}: brain file {rel}, phrase "{run}"' for where, rel, run in found or []], found is not None
 
 
 def run_checks(worktree):

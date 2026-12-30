@@ -115,6 +115,11 @@ its last pass.
 - Push HEAD to the job branch only: `git push origin HEAD:refs/heads/<branch>`. Push
   even when you made no commit, so the branch on origin is HEAD. Never force-push,
   never push the base, never run `gh`, and never merge.
+- A push refused with a `leak-push:` line copies the brain, or could not be checked, and nothing was
+  pushed. For a copy, rewrite the text in your own words and redo the unpushed commits, so that none
+  of them holds it in its lines or its message, then push again. When the check could not run and you
+  can't fix the reason it gives, write `STATUS: BLOCKED` and say so without any path or brain file
+  name, since that text is posted. Never use `--no-verify`.
 
 ## Write prose.md
 
