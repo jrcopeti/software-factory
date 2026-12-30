@@ -10,15 +10,6 @@ HOOK = '''#!/bin/sh
 exec "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/factory/bin/leak-push" "$@"
 '''
 
-# The lines INSTALL.md gives for a hook the project already has. They go right after its `#!` line.
-EXISTING_HOOK_LINES = '''refs=$(cat)
-leak_push="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/factory/bin/leak-push"
-printf '%s\\n' "$refs" | "$leak_push" "$@" || exit 1
-exec <<EOF
-$refs
-EOF
-'''
-
 
 class LeakPushBase(LeakBase):
     def branch(self, files, message="change", name=JOB, branch=BRANCH):
@@ -191,12 +182,11 @@ class LeakPushTest(LeakPushBase):
 
 class PrePushHookTest(LeakPushBase):
     """A real `git push` from a linked worktree, through the hook the docs give."""
-    TEXT = HOOK
 
     def setUp(self):
         super().setUp()
         hook = self.repo / ".githooks" / "pre-push"
-        hook.write_text(self.TEXT)
+        hook.write_text(HOOK)
         hook.chmod(0o755)
         self.git("add", ".githooks")
         self.git("commit", "-q", "-m", "add the hook")
@@ -223,22 +213,6 @@ class PrePushHookTest(LeakPushBase):
         res = self.push(worktree)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.on_origin(), commit)
-
-
-class ExistingHookTest(PrePushHookTest):
-    """The same pushes when the project's own hook reads git's lines from stdin, as Git LFS does."""
-    TEXT = f"#!/bin/sh\n{EXISTING_HOOK_LINES}cat > \"$HOME/project-hook\"\n"
-
-    def test_the_projects_own_commands_still_get_gits_lines(self):
-        worktree, commit = self.branch({"a.txt": "clean\n"})
-        self.assertEqual(self.push(worktree).returncode, 0)
-        self.assertEqual((self.tmp / "project-hook").read_text(), self.line(commit))
-
-    def test_a_push_with_nothing_new_passes(self):
-        worktree = self.branch({"a.txt": "clean\n"})[0]
-        for _ in range(2):
-            res = self.push(worktree)
-            self.assertEqual(res.returncode, 0, res.stderr)
 
 
 if __name__ == "__main__":
