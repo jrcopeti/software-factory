@@ -292,8 +292,11 @@ _Avoid_: exclusion, false positive, waiver
 **Branch tests**:
 The list under `## Branch tests` in `build.md`. It holds each condition, error type, boundary and
 default the job adds or changes in code that has tests, with the test that fails when it is flipped,
-or the reason no test can tell. The builder writes it, and the mutant reviewer reads it to choose
-where to plant first. The route doesn't check it. Here "branch" means a branch in the code, not the
+or the reason no test can tell. A line can end with a `flipped` mark, which names the change the
+builder made and says the named test failed on it. The list can also hold a flipped item of another
+kind, such as a computed value or text a person reads. The builder writes it. The mutant reviewer reads
+it to choose where to plant, and spot-checks two of the marks. A mark is a claim, not proof, and the
+route doesn't check the list. Here "branch" means a branch in the code, not the
 job's git branch.
 _Avoid_: coverage list, test map
 

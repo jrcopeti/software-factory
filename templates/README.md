@@ -108,7 +108,7 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `recheck.model` | `opus` | Model for the recheck agent |
 | `routing` | `code`, `spec` and `adversarial` reviewers on `sonnet` for low, medium and high risk, plus `mutant` on `sonnet` for medium and high | Reviewers and models per risk |
 | `surface_reviewers` | `ui`: `ux` and `ui`; `security`: `security`; all `sonnet` | Extra reviewers for the surfaces a PR touches |
-| `mutant.max_mutants` | `10` | Most new mutants the mutant reviewer plants in one round; replanted survivors and judged claims don't count |
+| `mutant.max_mutants` | `10` | Most new mutants the mutant reviewer plants in one round, and the most items the builder flips in one round; replanted survivors and judged claims don't count |
 | `protected_paths` | `factory/checks.sh`, `factory/config.json`, `.github/*` | Paths no job may change, or the gate fails |
 | `escalate_paths` | `.claude/*`, `factory/project.md`, `CLAUDE.md`, `factory/bin/*`, `factory/lib/*`, `docs/adr/*`, `GLOSSARY.md`, `README.md`, `docs/threat-model.md`, `.github/*`, `AGENTS.md` | A PR that touches one goes to you |
 | `ports.base`, `ports.step` | `5100`, `10` | Port for a job's builder is `base + step * job number` |
@@ -250,7 +250,9 @@ tests.
   `templates/config.json` already lists patterns for common layouts, so start there and don't copy
   them into other files. A pattern that is too loose only costs an extra review: the reviewer runs
   in a job that has no real tests and finds nothing to plant against.
-- **`mutant.max_mutants`** is the most new mutants the reviewer plants in one round. Survivors it
+- **`mutant.max_mutants`** is the most new mutants the reviewer plants in one round, and also the
+  most items the builder flips in one round. It is a limit, not a number to reach, and without a valid
+  value the builder flips nothing. The reviewer's spot check counts against its own limit. Survivors it
   plants again and claims it judges don't count against it. The default is in
   `templates/config.json`.
 - **Routing.** To run the reviewer at a risk, add a `"mutant": "<model>"` entry under that risk in
