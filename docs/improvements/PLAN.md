@@ -24,8 +24,12 @@
   never blocks, moves or merges a job, and never files an issue.
 - **Recheck is off unless the owner turns it on.** The switch is the `recheck` block in
   `factory/config.json`, with `enabled` and `model`. A missing block means off.
-- **Recheck's verdicts** are `FOLLOW-UP`, `SKIP` and `DONE`. A `FOLLOW-UP` has a brief for
-  `add-step`: the finding, `file:line`, the test that would show it, and done when.
+- **Recheck's verdicts** are `FOLLOW-UP` and `SKIP`. It asks what would block shipping, never what
+  could be better, and lists nothing that is already done. A `FOLLOW-UP` has a brief (the finding,
+  `file:line`, the test that would show it, and done when) and a recommended route: feedback on this
+  job, or a follow-up job through `add-step`. Feedback is only for a `needs-human` job, or an
+  `approved` one with auto-merge off. The spec's Out of scope section is no source, and an item an
+  open issue already covers is a `SKIP`.
 - **Recheck judges a tour only when one exists,** and only the items that state something about the
   code at a `file:line`. An item that only asks the author a question gets no verdict and is counted
   as not judged.

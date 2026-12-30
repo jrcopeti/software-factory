@@ -31,3 +31,13 @@
   and the two commands couldn't share a module under the layer order, so the commands are in a second one.
   A bad lessons file stopped every job in flight, so a new round only warns. A branch name could already
   exist on origin, so `settle` takes the next number. And one done-when grep could print a sixth file.
+
+## 2026-12-30: LSN-3 also shows which recheck items the owner took
+
+- **Why.** Recheck now asks what would block shipping and recommends feedback or a follow-up job. Nothing showed
+  whether the owner acted on an item, so nothing showed whether its bar was right.
+- **What.** `add-step` ends the Summary of a step taken from a recheck item with `From recheck of job <job-id>, item
+  <n>.` LSN-3's evidence gains the plan lines that say so for each job. The feedback files were already in it.
+- **How to read it.** Many recommended items never taken means the bar is too low. Steps and feedback on things
+  recheck skipped mean it is too high.
+- **The issue.** LSN-3's issue was filed before this change, so `sync-issues.py` updates it after the merge.

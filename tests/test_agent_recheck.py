@@ -39,23 +39,83 @@ class RecheckAgentTest(unittest.TestCase):
         self.assertIn("skip the `## Brain context` section of `spec.md` up to the next line that starts with two "
                       "hashes and a space, whatever `###` and `####` headings it holds", self.text)
 
-    def test_three_verdicts_and_the_first_line(self):
-        for verdict in ("`FOLLOW-UP`", "`SKIP`", "`DONE`"):
+    def test_two_verdicts_and_the_first_line(self):
+        for verdict in ("`FOLLOW-UP`", "`SKIP`"):
             self.assertIn(verdict, self.text)
-        self.assertIn("The first line must be exactly `RECHECK: <f> follow-up, <s> skip, <d> done, <n> not judged`",
-                      self.text)
-        self.assertIn("\nRECHECK: <f> follow-up, <s> skip, <d> done, <n> not judged\n", self.raw)
+        self.assertIn("The first line must be exactly `RECHECK: <f> follow-up, <s> skip, <n> not judged`", self.text)
+        self.assertIn("\nRECHECK: <f> follow-up, <s> skip, <n> not judged\n", self.raw)
+        self.assertIn("`<f>` counts every item under `## Follow up`, whichever its route", self.text)
         for word in ("the finding", "`file:line`", "the test that would show it", "done when", "`add-step`"):
             self.assertIn(word, self.text)
         self.assertIn("reply with one line: the first line of recheck.md", self.text)
 
+    def test_reports_nothing_that_is_already_done(self):
+        self.assertNotIn("DONE", self.raw)
+        self.assertNotIn("<d> done", self.raw)
+        self.assertIn("An item the code already handles is dropped: it gets no line and no count", self.text)
+        self.assertIn("The builder, the prose-writer and the approver already report what was done, so never repeat it",
+                      self.text)
+        self.assertIn("There is no section for what is already done", self.text)
+
+    def test_asks_what_would_block_shipping(self):
+        judge = flat(section(self.raw, "## Judge"))
+        for phrase in ("An open item doesn't mean the work is unfinished",
+                       'ask "would this block shipping?", never "could this be better?"',
+                       "A gap older than this change gets the same question",
+                       "never block shipping", "Your answer is advice",
+                       "`FOLLOW-UP`: it would block shipping", "`SKIP`: it would not, with the reason"):
+            self.assertIn(phrase, judge)
+
+    def test_recommends_feedback_or_a_follow_up_job(self):
+        route = flat(section(self.raw, "## Follow-up or Feedback"))
+        for phrase in ("Recommend one, and say why in one sentence",
+                       "the owner gives the brief to this job with `/factory`",
+                       "the owner hands the brief to `add-step`",
+                       "Weigh the time, the cost and what the item does to the project",
+                       "(`cost_usd`)", "(`round`)", "Recommend `Feedback` only when all four hold",
+                       "A `needs-human` job can",
+                       "An `approved` job can only when `auto_merge.enabled` is not true in the main checkout's "
+                       "`factory/config.json`, which you read from the file itself",
+                       "A `merged` job can't", "Every item of a job that can't is a `Follow-up`",
+                       "This change caused the item", "The fix fits in one round",
+                       "Anything else is a `Follow-up`",
+                       "`[prose]` when the fix is in a file listed under `owners.prose` in `job.json`, `[build]` for "
+                       "any other", "Neither route comes first",
+                       "Order the items by harm, the most harmful first, whatever their route",
+                       "Item 1 is the one you recommend the owner does first"):
+            self.assertIn(phrase, route)
+
+    def test_the_report_has_a_summary_and_one_line_per_field(self):
+        for line in ("## Summary", "## Follow up", "## Skip", "## Not judged",
+                     "- <Follow-up, Feedback [build] or Feedback [prose]>: <why this route>.", "- Source: <file>.", "- Finding: <what is open>.",
+                     "- Where: <file:line>.", "- Test: <the test that would show it>.",
+                     "- Done when: <what done looks like>.", "- Reason: <why it isn't worth doing>."):
+            self.assertIn("\n" + line + "\n", self.raw)
+        self.assertIn("The last bullet is your recommendation: ship as it is, or the item to do first and why",
+                      self.text)
+        self.assertIn('Leave a section empty with "None." when it has no item', self.text)
+
     def test_reads_every_source(self):
         for source in ("follow-ups proposed in `build.md`", "`gh pr view <pr> --json body`",
-                       "every `decision-<N>.md`", "`## Assumptions` and `## Out of scope` sections of `spec.md`",
+                       "every `decision-<N>.md`", "the `## Assumptions` section of `spec.md`",
                        "`## Notes` section of every review in every `round-<N>/` folder",
                        "not caused by this change", "`[REASONED]` findings in a review whose verdict is PASS",
                        "the `items` of `pr-tour/tour-<pr>.json`, when that file exists"):
             self.assertIn(source, self.read)
+
+    def test_out_of_scope_is_no_source(self):
+        self.assertIn("The `## Out of scope` section of `spec.md` is no source: the spec already settled those",
+                      self.read)
+        self.assertEqual(self.raw.count("Out of scope"), 1)
+
+    def test_an_item_an_open_issue_covers_is_skipped(self):
+        self.assertIn("`gh issue list --state open --limit 200 --json number,title`", self.read)
+        self.assertIn("Every step of a plan has one, so you read no plan for this", self.read)
+        judge = flat(section(self.raw, "## Judge"))
+        for phrase in ("Before an item gets `FOLLOW-UP`, look for it in the open issues from step 4",
+                       "this job's own aside", "`gh issue view <n> --json title,body`",
+                       "An item an open issue already covers is a `SKIP`, and its reason names the issue's number"):
+            self.assertIn(phrase, judge)
 
     def test_judges_a_repeated_item_once_and_counts_tour_items_without_a_place(self):
         self.assertIn("An item that appears in more than one source is judged once", self.text)

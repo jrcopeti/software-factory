@@ -82,7 +82,7 @@ branch's `<slug>` is the id's slug in lowercase.
 <repo>/factory/jobs/<job-id>/decision-<N>.md            the approver's APPROVE or ESCALATE for round N
 <repo>/factory/jobs/<job-id>/pr-body.md                 the pr-body agent's PR body, posted by `job pr-body`
 <repo>/factory/jobs/<job-id>/pr-tour/                   the pr-tour agent's reading tour
-<repo>/factory/jobs/<job-id>/recheck.md                 the recheck agent's FOLLOW-UP, SKIP and DONE report for the owner
+<repo>/factory/jobs/<job-id>/recheck.md                 the recheck agent's report for the owner: what would block shipping, and what to skip
 <repo>/factory/jobs/<job-id>/resolver-<k>.md            the conflict-resolver's report on a small conflict
 <repo>/factory/jobs/<job-id>/feedback-<k>.md            the owner's feedback on a needs-human or approved job
 <repo>/factory/jobs/<job-id>/rejection.md               the owner's reason for rejecting or benching a job
