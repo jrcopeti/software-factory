@@ -344,8 +344,13 @@ _Avoid_: brain pack, brain cache
 **Digest**:
 The one file a job's agents read for what comes from neither the issue nor the code: the owner's
 rules that apply, the job context and the project's lessons. A script writes it, with a part for
-every agent and a part for each role, so no agent has to go and look.
+every agent and a part for each role, and hands each agent its part, so no agent has to go and look.
 _Avoid_: context pack, briefing, brief
+
+**Leak check**:
+The check that a text about to become public doesn't copy the brain. It compares runs of words, so it
+catches a copy and not a paraphrase.
+_Avoid_: leak scan, brain scan, privacy check
 
 **Lesson**:
 A rule a project learned from its own finished jobs. It is kept in the project, names the roles it
