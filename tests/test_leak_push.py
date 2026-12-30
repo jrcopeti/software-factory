@@ -115,7 +115,8 @@ class LeakPushTest(LeakPushBase):
 
     def test_a_brain_that_is_not_a_folder_refuses_with_the_reason(self):
         self.set_brain("~/nowhere")
-        self.assert_cannot_check(self.leak_push(self.line(self.branch({"a.txt": "clean\n"})[1])), "is not a directory")
+        self.assert_cannot_check(self.leak_push(self.line(self.branch({"a.txt": "clean\n"})[1])),
+                                 "the leak check could not run: brain.path is set but")
 
     def test_a_missing_base_ref_refuses_with_the_reason(self):
         commit = self.branch({"a.txt": "clean\n"})[1]
