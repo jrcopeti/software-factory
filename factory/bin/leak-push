@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Refuse a push that copies the private brain. Git's pre-push hook runs it.
+
+It reads git's pre-push lines from stdin (local ref, local commit, remote ref, remote commit) and
+checks each pushed commit's added lines and commit messages against origin/<base_branch>, as the
+gate does (see leakcheck.py). A delete is skipped.
+
+It exits 0 when nothing leaks and, printing nothing, when no brain is set. It exits 1 on a copy,
+naming the brain file and never the copied words, and when the check can't run.
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # factory/, for the lib package
+from lib import leakcheck
+from lib.config import CONFIG, REPO
+
+
+def unreadable():
+    raise leakcheck.LeakCheckError("a line on stdin doesn't have git's four pre-push fields")
+
+
+def pushed_texts(lines, base):
+    """The texts to check, by name. A line that can't be read is one too: reading it raises."""
+    texts = {}
+    for line in lines:
+        fields = line.rsplit(" ", 3)  # from the right, since the local ref can hold spaces
+        if len(fields) != 4:
+            texts["pre-push line"] = unreadable
+            continue
+        commit = fields[1]
+        if set(commit) == {"0"}:  # a delete
+            continue
+        texts[f"added lines of {commit[:7]}"] = lambda c=commit: leakcheck.added_lines(REPO, base, c)
+        texts[f"commit messages of {commit[:7]}"] = lambda c=commit: leakcheck.commit_messages(REPO, base, c)
+    return texts
+
+
+def main():
+    # split on newlines only: a ref can hold the other characters splitlines breaks on
+    lines = sys.stdin.buffer.read().decode(errors="replace").removesuffix("\n").split("\n")
+    if lines == [""]:
+        return
+    try:
+        base = CONFIG["base_branch"]
+        texts = pushed_texts(lines, base)
+        found = leakcheck.check(CONFIG, REPO, base, texts) if texts else []
+    except leakcheck.LeakCheckError as e:
+        sys.exit(f"leak-push: nothing was pushed, because the leak check could not run: {e}")
+    except Exception as e:  # a malformed config.json refuses the push with a reason, not a traceback
+        sys.exit(f"leak-push: nothing was pushed, because the leak check could not run: {type(e).__name__}: {e}")
+    for name, rel, _ in found or []:
+        print(f"leak-push: nothing was pushed: the {name} copy brain file {rel}", file=sys.stderr)
+    if found:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
