@@ -397,3 +397,26 @@ The code review of the row found that the runs could fail, or pass, for the wron
 plan, and a run whose agents read the row is run again. The marker is a general preference, because triage keeps a rule
 about one repo out of the notes. Run (a) waits until the note is filed and pushed and no other job holds a pin. Run (c)
 says when the owner stops the job, and that the planted commit is pushed.
+
+## 2026-12-30: step 11b planned, the starting line names the digest
+
+Runs (a) and (b) of step 12 are done (jobs 192 and 193, #595 and #597), and the fix they call for comes before run (c).
+In both, only the builder and the approver opened `digest.md`. The prose-writer and the code, spec, adversarial and
+mutant reviewers did not, in any of their 18 runs, although their prompts tell them to. The other delivery
+checks passed, except that run (b) picked fewer notes than its answer key asked for. The full record comes with step 12.
+
+The two roles that read it ran on `opus` and the five that didn't on `sonnet`, so model and role can't be told apart.
+
+Decisions of the round:
+
+- The sentence goes in the line `job next` prints. The agents' own prompts stay as they are.
+- It depends on the job's brain pin or on the file. The digest doesn't exist yet when `job next` prints round 1's build
+  line, and LSN-1 will write one for jobs with no brain.
+- No report gets a line that says the digest was read, since an agent could write it without reading. The transcripts of
+  run (c) show whether the fix works for the reviewers, and a stricter check is the next option.
+- Left out: a record of the notes the spec-writer read and didn't pick waits for run (c), and the README limit that
+  recheck found in run (b) is skipped, since `smoke/` is scaffolding.
+
+The code review of the row found two places in the factory skill where the orchestrator writes a reviewer's line itself, so
+the step changes them too. It also found that all reviewers of a round share one prompt. The sentence therefore tells
+every other agent not to open the file. Run (c) has no prose file, so it can't prove the fix for the prose-writer.
