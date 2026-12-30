@@ -119,7 +119,7 @@ accept, needs info or reject. It also sets the job's risk. See [Intake](docs/age
 **Spec.** The spec-writer writes `spec.md`: the files to touch, a brief for the docs and the
 acceptance criteria. See [Spec](docs/agents.md#spec).
 
-**Build.** The builder works in the job's own worktree and writes `build.md`. It opens a draft PR
+**Build.** The builder works in the job's own worktree and writes `build.md`. It opens a draft PR with `job open-pr`
 on its first push. See [Build](docs/agents.md#build).
 
 **Prose.** The prose-writer writes the public docs from the spec's brief and the builder's facts,
