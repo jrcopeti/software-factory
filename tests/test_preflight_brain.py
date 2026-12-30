@@ -41,6 +41,9 @@ class BrainTest(Env):
         self.env["GIT_LOG"] = str(self.git_log)
         self.set_brain("~/mybrain")
         self.set_config(escalate_paths=[".github/*"])  # so the escalate_paths warning stays out of the no-warn tests
+        hooks = self.repo / ".git" / "hooks"  # and so does the one about a missing pre-push hook
+        hooks.mkdir(exist_ok=True)
+        (hooks / "pre-push").write_text("#!/bin/sh\nexec factory/bin/leak-push\n")
 
     def commit(self, repo, name, text):
         (repo / name).write_text(text)
