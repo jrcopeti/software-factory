@@ -366,6 +366,13 @@ class MutantAgentTest(unittest.TestCase):
         self.assertIn("All four groups count against `mutant.max_mutants`, the spot check included.", order)
         self.assertIn("Plant on other marked items only when nothing else in the diff is left to mutate.", order)
 
+    def test_a_mark_in_a_prompt_or_markdown_file_is_noted_and_not_spot_checked(self):
+        order = self.plant_rule("Order.")
+        self.assertIn("A mark in a prompt or a Markdown file is never spot-checked, because **Where.** forbids that "
+                      "mutant. Take another marked item instead, and name each mark you passed over for this under "
+                      "`## Notes` as not checked.", order)
+        self.assertIn("A marked text or markup attribute in any other file can be spot-checked.", order)
+
     def test_a_failed_spot_check_is_a_survivor_and_ends_trust_in_the_marks_for_the_round(self):
         rule = self.plant_rule("Failed spot check.")
         self.assertIn("a marked item survives the change its mark names: no covering test fails", rule)

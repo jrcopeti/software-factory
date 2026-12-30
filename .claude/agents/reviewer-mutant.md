@@ -122,6 +122,11 @@ Plant at most `mutant.max_mutants` new mutants this round. Read the value from
   boundaries next, logging and formatting last. All four groups count against
   `mutant.max_mutants`, the spot check included. Plant on other marked items
   only when nothing else in the diff is left to mutate.
+
+  A mark in a prompt or a Markdown file is never spot-checked, because
+  **Where.** forbids that mutant. Take another marked item instead, and name
+  each mark you passed over for this under `## Notes` as not checked. A marked
+  text or markup attribute in any other file can be spot-checked.
 - **Failed spot check.** The spot check fails when a marked item survives the
   change its mark names: no covering test fails. It is a `[SURVIVED]` finding,
   and for the rest of this round you ignore the marks and rank marked items with
