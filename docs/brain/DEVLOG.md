@@ -437,3 +437,92 @@ Choices beyond the row:
 
 The exact-prompt tests of the digest and of the spec check now expect the sentence for a job with a pin, and the old
 prompt for a job without one. The tests of the changed files and their neighbours pass.
+
+## 2026-12-30: step 12, the smoke runs of the brain context
+
+The three runs are done. Picking, pinning and building the context works. The weak part is the last step, where an agent
+is asked to open a file: the reviewers, all on `sonnet` here, skipped the digest in runs (a) and (b) and read parts of it
+in run (c), after step 11b.
+
+| | Run (a) a new note | Run (b) many notes | Run (c) no notes, two rounds |
+|---|---|---|---|
+| Job | 192-shorten-a-text-to | 193-one-command-that-runs | 195-write-a-number-as |
+| Issue / PR | #594 / #595 | #596 / #597 | #601 / #602 |
+| Risk, rounds, fix passes | low, 2, 0 | low, 2, 0 | low, 2, 0 |
+| Cost | $2.70 | $3.68 | $2.46 |
+| Wall time to approval | 15m05s | 26m37s | 21m18s, with the hold |
+| Digest | 10 rules, 14 KB | 10 rules, 15 KB | 8 rules, 10 KB |
+| Leak check | passed, both gates | passed, both gates | passed, all three gates |
+| End | merged by the owner | merged by the owner | merged by the owner |
+
+Costs are the ones in `job.json` after the last refresh, with the PR body and recheck agents. No agent read this step's row or devlog entry during a run, so all three were blind.
+
+**Run (a)**
+
+| Check | Result | Evidence |
+|---|---|---|
+| `preflight` pulls the brain | pass | the brain's reflog has a fast-forward 19 seconds before the job started |
+| the pin has the new commit | pass | `job.json` |
+| the spec-writer adds the note | pass | one `job brain-add`, for that note and no other |
+| rules and roles match the answer key | pass | every rule the key requires applies, and none it excludes. The note's passage has the expected roles |
+| `digest.md` has the right content | pass | each rule's text equals the pinned commit's, with its headings pushed down |
+| all seven roles open the digest | **fail** | the builder and the approver only. None of the nine runs of the other five did |
+| only the spec-writer opens the live brain | pass | transcripts |
+| the code follows the note | pass | the function and its tests use the preference |
+
+The preference came both ways: a spec requirement states it, and the builder also read the passage in the digest.
+
+**Run (b)**
+
+| Check | Result | Evidence |
+|---|---|---|
+| stays within `brain.max_context` | pass | two notes added, so the limit was never reached |
+| picks the most useful notes | **fail** | two of the four the key ranks highest, and the key asks for three. It read two more notes in full and left them out, and the key may have been too strict |
+| a source only with its note | pass | no source added |
+| passages, not whole notes | pass | three lines each |
+| different passages per role, `None.` for a role with none | pass | six roles got one passage, three of them a second one, and the mutant reviewer got `None.` |
+
+The five roles skipped the digest again, in all nine of their runs. Step 11b came out of that.
+
+**Run (c)**, with step 11b merged
+
+| Check | Result | Evidence |
+|---|---|---|
+| Notes says `None.` and the rules still arrive | pass | `spec.md` and `digest.md` |
+| only `reviewer-code` raises the broken rule, at its heading | partly | its round 1 review does. `reviewer-spec` failed the same docstring because a requirement of the spec wasn't met, and also called it long and narrated, which is the rule's part |
+| `job advance` warns that the brain moved | pass | the warning came at the move to review and at the move to round 2 |
+| round 2 writes the digest from the first pin | pass | the file is new and its first line has the old commit |
+| its agents read it again | **fail** | the adversarial reviewer didn't open it, and the other three reviewers read parts |
+| the builder's fix passes | pass | all four reviews of round 2 |
+
+The overlap between the two reviewers gets no follow-up: the spec's Brain context gives the limit as the rule's reason, and
+the finding stood on the requirement alone.
+
+The hold came after the first gate and not before `job advance`, so round 1 was gated twice. The planted commit was in
+place before any reviewer started.
+
+**What reached the reviewers.** Share of the digest's rule text each one received in run (c), cut short with `head` and
+`grep`:
+
+| Agent | Round 1 | Round 2 |
+|---|---|---|
+| `reviewer-code` | 47% | 48% |
+| `reviewer-spec` | 32% | 16% |
+| `reviewer-mutant` | 16% | 41% |
+| `reviewer-adversarial` | 3% | 0% |
+
+- The builder and the approver, on `opus`, got all of it. In job 194, which built step 11b and ran without it, the `opus`
+  reviewers opened the digest and the `sonnet` prose-writer didn't. The model looks like the cause and isn't proved.
+- `reviewer-code` caught the rule because the spec lists its path, and it then searched the digest for it.
+- The same reviewers never opened `factory/project.md` or `factory/conventions.md`, in any of their 24 reviews.
+  `AGENTS.md` was in full in every reviewer transcript checked, because Claude Code loads it.
+- Run (c) had no prose file, so the prose-writer is untested since step 11b.
+
+Proposed follow-ups, none planned yet:
+
+1. **Deliver the text instead of asking for it** (the failed digest checks of runs (a) and (c)), for the digest and for
+   `factory/project.md` and `factory/conventions.md`. The weaker option tells the agents to read their sections in full. The
+   step's plan settles how. It is best done before LSN-1 and LSN-2, whose lessons use the same file.
+2. **Record the notes the spec-writer read and didn't pick** (the failed check of run (b)), so a job shows why.
+3. **Refuse a mutant review that ran no mutants.** In round 1 of run (c), auto mode blocked the reviewer's worktree, the
+   review said PASS with no mutant run, and the factory accepted it. Round 2 ran 11. This isn't about the brain.
