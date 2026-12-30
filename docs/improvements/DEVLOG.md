@@ -656,3 +656,19 @@ the result here.
   `factory/lib`. From its second run on, the reviewer spot-checks only lines changed since its last review. A missing
   `mutant.max_mutants` means no flips. `templates/README.md` joins the docs, and the run order names every open step
   that changes `builder.md`.
+
+## 2026-12-30: IMP-11a the builder's flips are capped, aimed and marked (#618)
+
+- **Builder.** It flips the items it is least sure of, up to `mutant.max_mutants` a round, and none when it is sure of
+  every test or the key is not valid. A gate fix pass gets no fresh limit. Four more kinds of line are only places to
+  spend a flip.
+- **Scratch worktree.** Flips happen in `.worktrees/<job-id>-flips`, made after the round's commit. `SCRATCH_SUFFIXES`
+  now holds `-flips`, so `job` removes a leftover one when the job ends.
+- **Mark.** A line ends with `, flipped: <the change made>` only when a test was seen to fail on that change.
+- **Mutant reviewer.** It plants in four groups, with two marked items as the spot check, all inside its limit. A
+  failed spot check makes it ignore the marks for that round.
+- **No script check.** The rules are prompt text, and no script reads `## Branch tests` or a mark.
+- **Checks.** The prompt tests and the cleanup tests pass. The new cleanup test fails when `-flips` is taken out.
+- **Round 1 reviews.** A test that lacks its setup fails in a fresh flips worktree with no flip made, so it could earn
+  a false mark. The builder now runs the setup and the unflipped tests there first. The spot check could also ask for a
+  mutant in a prompt or a Markdown file, which the reviewer never plants. It now passes over such a mark and notes it.

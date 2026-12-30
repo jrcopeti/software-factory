@@ -17,7 +17,8 @@ shell's working directory: start every Bash command with `cd <worktree> && `,
 and give Read, Edit, Write, Grep and Glob absolute paths under the worktree. The job
 folder is in the main checkout; `build.md` is the only file you write there.
 Never edit anything else in the main checkout: it belongs to the user and to
-other jobs.
+other jobs. The one exception to both rules is your scratch worktree for flips,
+`.worktrees/<job-id>-flips`, which "Test" describes.
 
 Never hand back while a command you started is still running: wait for it to finish, or
 stop it, first.
@@ -136,13 +137,54 @@ Before `STATUS: READY`, check the branches in the code too: each condition, `exc
 boundary number and default or config value that the job branch's diff adds or changes, in code that
 has tests, has one test that fails when the item is flipped. A flip is:
 
-- a condition: negated
+- a condition: negated, or changed to a near one (`== 0` for `!= 1`, `startswith` for `in`)
 - an `except` type: swapped for another type
 - a boundary number: moved by one
 - a default or config value: changed
 
-Flip a line by hand only to check a test you are unsure of, and never commit a flip. List each item
-with its test, or the reason no test can tell, under `## Branch tests` in `build.md`.
+List each item with its test, or the reason no test can tell, under `## Branch tests` in `build.md`.
+
+Then flip by hand the items you are least sure of, highest blast radius first, to see their tests
+fail. Four more kinds are only places where you may spend a flip, so they need no test and line of
+their own:
+
+- a computed value: swapped for the nearest wrong formula
+- a call that changes the output, such as escaping: dropped
+- text a person reads: its words changed, or two of its values swapped
+- a markup attribute with an effect: removed
+
+Flip at most `mutant.max_mutants` (`factory/config.json`) items a round, its fix passes included. The
+number is a limit and never a number to reach: when you are sure of every item's test, flip nothing.
+Never flip the whole list when it is longer than the limit. When the key is missing or is not a
+positive whole number, flip nothing and say so in the round's Log entry in `build.md`.
+
+Flip only in the scratch worktree `.worktrees/<job-id>-flips`, never in the job's worktree, and never
+commit a flip. A round with no flips makes no such worktree. Commit the round's code and tests first,
+then clear a leftover and make the worktree from that commit. A symlink there is deleted, never
+followed:
+
+```bash
+cd <main checkout> && if [ -L .worktrees/<job-id>-flips ]; then rm .worktrees/<job-id>-flips; else git worktree unlock .worktrees/<job-id>-flips; git worktree remove --force .worktrees/<job-id>-flips || true; fi
+cd <main checkout> && rm -rf .worktrees/<job-id>-flips
+cd <main checkout> && git worktree prune
+cd <main checkout> && git worktree add --detach .worktrees/<job-id>-flips <branch>
+```
+
+The new worktree holds no ignored files, so run the setup AGENTS.md gives for a fresh checkout there
+when the tests need it. Before you flip in a file, run its covering tests there on the unflipped code.
+While they fail, flip nothing in that file and say so in the round's Log entry.
+
+Make one flip at a time, run the tests that cover it there, and restore the line before the next.
+When a flip's test still passes, restore the line, then write a test that fails on the flip, or give
+the reason no test can tell. Write and commit the new test in the job's worktree, bring it in with
+`cd <main checkout>/.worktrees/<job-id>-flips && git checkout --detach <branch>`, and make the same
+change again. That rerun is not another flip.
+
+Mark an item as flipped only once you saw a test fail on the change. A timeout, or a test that errors
+before it reaches the flipped line, is not such a failure.
+
+Remove the worktree before you hand back, READY or BLOCKED:
+`cd <main checkout> && git worktree remove --force .worktrees/<job-id>-flips`.
 
 While you test:
 
@@ -240,8 +282,11 @@ you didn't change anything.
   `- <file>:<line> <what> → <test name>`. It covers the job branch's whole diff against the base, so
   a later round keeps the list and adds its own lines. It also corrects each line number or test name
   that changed, and drops an item that is no longer in the diff. An item no test can tell from its
-  flip gives the reason in place of the test name. Write `None.` when the diff adds or changes no such
-  item, and in a project with no file matching `test_paths` in `factory/config.json`.
+  flip gives the reason in place of the test name. When you flipped the item and that test failed, end
+  the line with `, flipped: <the change made>`. An item of the four kinds that are only for flips gets a
+  line only when you flipped it. A later round flips only among the items it added or changed, and drops
+  the mark from a line whose code or test changed since its flip. Write `None.` when the diff adds or
+  changes no such item, and in a project with no file matching `test_paths` in `factory/config.json`.
 - Only when there is a claim, add a `## Equivalent claims` section between
   `## Validation` and `## Log`, one numbered entry per finding, as under "Answer a
   mutant review". With no claim, leave the heading out, and never write "None"

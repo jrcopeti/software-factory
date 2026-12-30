@@ -1,6 +1,6 @@
 # 13. Mutants are planted by hand, and only in a job with tests
 
-Status: accepted, 2026-12-18
+Status: accepted, 2026-12-18. Amended 2026-12-30 ([#618](https://github.com/jrcopeti/software-factory/pull/618)): the builder runs a limited number of marked flips, and the reviewer spot-checks two marks.
 
 Every reviewer the factory had could pass a branch whose tests detect nothing. The gate proves the
 tests pass, and the adversarial reviewer looks for inputs that break the code, but neither asks the
@@ -50,3 +50,11 @@ what it does, and no test can kill them. The builder is the one who wants the re
 doesn't get to decide which mutants those are. It writes an equivalent claim, and the reviewer, with
 a fresh context and nothing to gain, tries to kill the mutant in the next round. No exclusion
 comment is ever written into the source.
+
+**Amendment, 2026-12-30: the builder flips a few items and marks them.** The builder now flips the
+items it is least sure of, at most `mutant.max_mutants` a round, in a scratch worktree, and marks each
+flip whose test failed under `## Branch tests`. The reviewer spot-checks two marks and plants its other
+mutants elsewhere first. We changed this because in jobs 189 to 197 most builders flipped every item,
+most of the reviewer's mutants landed on the same lines, and none of the 13 round-1 survivors was one
+of those flips. A failed spot check makes the reviewer ignore the marks for that round. The rule on
+equivalent claims stands.

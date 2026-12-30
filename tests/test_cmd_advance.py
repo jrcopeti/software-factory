@@ -221,7 +221,7 @@ class TransitionTest(Env):
 
 
 class ScratchCleanupTest(Env):
-    """A job that ends removes its reviewers' scratch worktrees, and nothing beside them."""
+    """A job that ends removes its builder's and reviewers' scratch worktrees, and nothing beside them."""
 
     def scratch(self, lens):
         path = self.repo / ".worktrees" / f"{JOB}-{lens}"
@@ -257,6 +257,13 @@ class ScratchCleanupTest(Env):
         paths = self.scratch("mutant"), self.scratch("adversarial")
         self.end("rejected")
         self.assert_gone(*paths)
+
+    def test_an_ended_job_removes_the_builders_flips_worktree(self):
+        for stage in ("merged", "rejected"):
+            with self.subTest(stage):
+                path = self.scratch("flips")
+                self.end(stage)
+                self.assert_gone(path)
 
     def test_scratch_worktrees_go_when_the_main_worktree_is_gone(self):
         for stage in ("merged", "rejected"):

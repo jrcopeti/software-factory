@@ -146,14 +146,72 @@ class BuilderBranchTestsTest(unittest.TestCase):
                       "is flipped", self.testing)
 
     def test_each_kind_of_item_has_its_flip(self):
-        for flip in ("- a condition: negated", "- an `except` type: swapped for another type",
+        for flip in ("- a condition: negated, or changed to a near one (`== 0` for `!= 1`, `startswith` for `in`)",
+                     "- an `except` type: swapped for another type",
                      "- a boundary number: moved by one", "- a default or config value: changed"):
             with self.subTest(flip):
                 self.assertIn(flip, self.testing)
 
-    def test_a_flip_by_hand_only_checks_an_unsure_test_and_is_never_committed(self):
-        self.assertIn("Flip a line by hand only to check a test you are unsure of, and never commit a flip.",
+    def test_the_listed_kinds_are_exactly_four(self):
+        kinds = section(self.builder, "## Test").split("A flip is:\n\n", 1)[1].split("\n\n", 1)[0]
+        self.assertEqual([line.split(":")[0] for line in kinds.splitlines()],
+                         ["- a condition", "- an `except` type", "- a boundary number", "- a default or config value"])
+
+    def test_four_more_kinds_are_only_places_to_spend_a_flip(self):
+        self.assertIn("Four more kinds are only places where you may spend a flip, so they need no test and line of "
+                      "their own: - a computed value: swapped for the nearest wrong formula - a call that changes the "
+                      "output, such as escaping: dropped - text a person reads: its words changed, or two of its "
+                      "values swapped - a markup attribute with an effect: removed Flip at most", self.testing)
+
+    def test_the_least_sure_items_are_flipped_up_to_the_configured_limit(self):
+        self.assertNotIn("Flip a line by hand only", self.testing)
+        self.assertIn("flip by hand the items you are least sure of, highest blast radius first", self.testing)
+        self.assertIn("Flip at most `mutant.max_mutants` (`factory/config.json`) items a round", self.testing)
+        self.assertIn("Never flip the whole list when it is longer than the limit.", self.testing)
+
+    def test_the_limit_is_not_a_number_to_reach(self):
+        self.assertIn("a limit and never a number to reach: when you are sure of every item's test, flip nothing",
                       self.testing)
+
+    def test_a_missing_or_invalid_limit_means_no_flips_and_a_log_line(self):
+        self.assertIn("When the key is missing or is not a positive whole number, flip nothing and say so in the "
+                      "round's Log entry in `build.md`.", self.testing)
+
+    def test_a_flip_that_passes_gets_a_test_or_a_reason_before_any_mark(self):
+        self.assertIn("When a flip's test still passes, restore the line, then write a test that fails on the flip, or "
+                      "give the reason no test can tell. Write and commit the new test in the job's worktree", self.testing)
+        self.assertIn("That rerun is not another flip. Mark an item as flipped only once you saw a test fail on the "
+                      "change.", self.testing)
+
+    def test_the_covering_tests_pass_unflipped_in_the_new_worktree_before_a_flip(self):
+        self.assertIn("The new worktree holds no ignored files, so run the setup AGENTS.md gives for a fresh checkout "
+                      "there when the tests need it. Before you flip in a file, run its covering tests there on the "
+                      "unflipped code. While they fail, flip nothing in that file", self.testing)
+        self.assertLess(self.testing.index("git worktree add --detach"), self.testing.index("Before you flip in a file"))
+        self.assertLess(self.testing.index("Before you flip in a file"), self.testing.index("Make one flip at a time"))
+
+    def test_a_timeout_or_an_early_error_earns_no_mark(self):
+        self.assertIn("A timeout, or a test that errors before it reaches the flipped line, is not such a failure.",
+                      self.testing)
+
+    def test_flips_happen_only_in_a_scratch_worktree_and_are_never_committed(self):
+        self.assertIn("Flip only in the scratch worktree `.worktrees/<job-id>-flips`, never in the job's worktree, and "
+                      "never commit a flip. A round with no flips makes no such worktree.", self.testing)
+        self.assertIn("The one exception to both rules is your scratch worktree for flips, "
+                      "`.worktrees/<job-id>-flips`", flat(section(self.builder, "## Where you work")))
+
+    def test_the_worktree_is_made_after_the_commit_and_a_cleared_leftover_and_removed_before_handing_back(self):
+        path = ".worktrees/<job-id>-flips"
+        steps = ["Commit the round's code and tests first", f"if [ -L {path} ]; then rm {path}",
+                 f"git worktree unlock {path}", f"git worktree remove --force {path} || true", f"rm -rf {path}",
+                 "git worktree prune", f"git worktree add --detach {path} <branch>",
+                 "Remove the worktree before you hand back, READY or BLOCKED: "
+                 f"`cd <main checkout> && git worktree remove --force {path}`"]
+        at = -1
+        for step in steps:
+            with self.subTest(step):
+                self.assertIn(step, self.testing[at + 1:])
+                at = self.testing.index(step, at + 1)
 
     def test_the_template_has_the_section_between_validation_and_the_log(self):
         heads = re.findall(r"(?m)^## .+$", self.template)
@@ -169,6 +227,16 @@ class BuilderBranchTestsTest(unittest.TestCase):
     def test_a_later_round_corrects_and_drops_stale_lines(self):
         self.assertIn("It also corrects each line number or test name that changed, and drops an item that is no "
                       "longer in the diff.", self.bullet)
+
+    def test_a_flipped_item_is_marked_with_the_change_made(self):
+        self.assertIn("When you flipped the item and that test failed, end the line with "
+                      "`, flipped: <the change made>`.", self.bullet)
+        self.assertIn("An item of the four kinds that are only for flips gets a line only when you flipped it.",
+                      self.bullet)
+
+    def test_a_later_round_flips_only_its_own_items_and_drops_stale_marks(self):
+        self.assertIn("A later round flips only among the items it added or changed, and drops the mark from a line "
+                      "whose code or test changed since its flip.", self.bullet)
 
     def test_an_item_no_test_can_tell_gives_the_reason(self):
         self.assertIn("List each item with its test, or the reason no test can tell, under `## Branch tests`",

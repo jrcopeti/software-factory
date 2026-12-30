@@ -190,6 +190,10 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The builder flips only the items it is least sure of, at most `mutant.max_mutants` a round, in a scratch worktree
+  that `job` also removes when the job ends. It marks each flip under `## Branch tests` in `build.md`. The mutant
+  reviewer spot-checks two marks and plants its other mutants on unmarked code first
+  ([#618](https://github.com/jrcopeti/software-factory/pull/618)).
 - The brain line on a dashboard card counts the rules that apply to the job plus the notes added for it, not every file
   in its pin. `job advance <id> build` stores the rules that apply in `job.json`, so a job without them shows
   `brain @ <short commit>` alone. The tooltip that listed the files is gone
