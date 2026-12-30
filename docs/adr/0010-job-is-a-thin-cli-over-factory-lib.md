@@ -20,7 +20,7 @@ So the code moves into a package, `factory/lib/`, and three rules hold it in sha
 - **Imports point one way.** The modules are in one ordered list, and a module imports only from
   modules earlier in it: `config`, `checkskey`, `leakcheck`, `reports`, `board`, `dashboard_server` and `conflicts`, then
   `tools`, then `paths` and `store`, then `issue`, `cost`, `brain`, `digest` and `reviews`, then `owners`, `stages`,
-  `syncbase` and `commands`. `tests/test_repo_lib_layers.py` holds the list and fails on an import that
+  `syncbase`, `closeout` and `commands`. `tests/test_repo_lib_layers.py` holds the list and fails on an import that
   points the other way. BRN-14 dropped its 400-line limit, because the limit made a new command need a module made to fit a number. `reviewers` and `round_reviewers` live in
   `reports`, so `board` can pick a round's reviewers without importing `reviews`. `reviews` imports them
   from `reports`, and `stages.shared` and `stages.review` still import them from `lib.reviews`.

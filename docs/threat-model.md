@@ -100,7 +100,8 @@ all three, and says below which limits are weak.
 - The leak check guards the way out for brain text. It runs in four places. `factory/bin/leak-push`
   checks the added lines and the commit messages of each pushed commit, and refuses a push it
   can't judge. `factory/bin/job` checks a PR's title and body before it opens the PR, and every issue
-  or PR comment before it posts one, and posts nothing on a match. `factory/bin/gate` checks again
+  or PR comment before it posts one, and posts nothing on a match. It also checks the text a close-out
+  adds, with gitleaks and the private-values check, before it writes anything. `factory/bin/gate` checks again
   after the push and fails a branch whose added lines, PR body or commit messages copy a run of
   `brain.leak_words` words from the brain. The gate is the second check. All of them use
   `factory/lib/leakcheck.py`. It sits there because the agents that read the brain or the digest
@@ -108,6 +109,8 @@ all three, and says below which limits are weak.
 - The builder opens its PR with `job open-pr`, which also runs gitleaks and the private-values check
   on the title and body. That an agent opens PRs only this way is a prompt rule, since it could still
   run `gh`.
+- `job close-out --yes` is a second path that pushes and opens a pull request. It pushes only to a new
+  `chore/close-out-<date>` branch, never to the base and never with force, and it can't merge.
 - The dashboard server binds to `127.0.0.1` only. It can archive and unarchive a finished job through
   `POST /archive/<job>` and `POST /unarchive/<job>`. That changes `archived` and `kept` in that job's
   `job.json`, plus one line in its `events.jsonl`, and nothing else. The write goes through
@@ -156,7 +159,7 @@ all three, and says below which limits are weak.
    run with a pass, and only the model reviewers would have read it.
 5. **The owner's login carries the push rights.** The factory acts through the owner's `gh` login. A
    steered agent has whatever that login can do on GitHub, not only the job branch. `factory/bin/job`'s
-   own calls are scoped to the job branch; the agents' `Bash` is not.
+   own calls are scoped to the job branch and the close-out's own branch; the agents' `Bash` is not.
 6. **A mislabeled issue is trusted.** An issue given the queue label by mistake, or by anyone with triage
    rights on the repo, is trusted by construction. Intake rejects some requests, but it is a model.
 7. **Hooks are local.** The pre-commit hooks can be skipped with `--no-verify` and need `git config

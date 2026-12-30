@@ -78,7 +78,7 @@ _Avoid_: plan. Don't confuse it with `job route <job>`, which picks the agents.
 
 **Move**:
 One change of a job's stage. `job advance` makes it, and so do the commands that change a stage
-(`job queue`, `job feedback`, `job reject`, `job merge`, `job resolve-check`), each after checking the
+(`job queue`, `job feedback`, `job reject`, `job merge`, `job resolve-check`, `job close-out`), each after checking the
 files that justify it. A move that fails its checks is refused and changes nothing. Most moves are the
 one **Next** picks. The exempt moves are the owner's commands and the orchestrator's retry rule for a
 missing or malformed review. `job sync-base` also moves an `approved` job to `needs-human`, when the
