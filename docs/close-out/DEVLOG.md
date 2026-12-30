@@ -62,3 +62,7 @@
   file git ignores, which `--here` refuses to write, and one condition was redundant. Both are fixed.
 - **On the real jobs.** The finding was run over the 188 merged jobs, without asking GitHub. It gave no `warn` and
   no `record` line, because none has a `bookkeeping.md` yet and every row they name is done.
+- **Round 1 reviews.** A model with no price, a null state from GitHub and a damaged `pr_url` now each cost one `warn`
+  line. The first stopped the whole run, the second was silent and the third was a traceback. A changelog item now
+  goes right after the last item of its section, above a rule or a link reference that ends it. Eight paths no test
+  covered got one.
