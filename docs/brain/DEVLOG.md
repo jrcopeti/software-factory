@@ -609,5 +609,12 @@ Changed after the round 2 reviews:
 
 - The prose-writer's prompt has the builder's rule for a push that `leak-push` refuses. It pushes too, and its blocked
   report is posted, so it could have named a brain file in public.
-- A project that already has a pre-push hook gets lines that work with it. They keep git's input for the project's own
-  commands, which a bare `exec` line did not. A test pushes through such a hook.
+- `INSTALL.md` got lines to paste into a pre-push hook a project already has, and a test that pushed through them.
+
+Changed after the round 3 reviews, by the owner's decision:
+
+- Those lines, the husky advice and their test were taken out again. The advice on existing hooks had failed two review
+  rounds, this repo does not use it and no requirement asks for it. The installer stops and asks the user of a project
+  with its own git hooks. Support for existing hooks and for husky is proposed as an issue of its own.
+- The changelog gives the hook steps only for a project with no git hooks yet, since `core.hooksPath` can turn off the
+  hooks a project has.
