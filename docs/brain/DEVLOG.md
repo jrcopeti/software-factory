@@ -571,3 +571,17 @@ Decisions of the grill, with the owner:
 - **Step 20 repeats the three runs** and adds one with a prose file, which step 12 never had.
 - **Left out:** a mutant review that ran no mutant goes to the mutant-workflow plan. PR #228, which adds `leak_extra`
   to this repo's config, is the owner's to merge. No experiment on the model alone: run (e) of step 20 compares it.
+
+## 2026-12-30: step 18, the card counts the brain files a job used, built (#613)
+
+`move` in `factory/lib/stages/spec.py` keeps the rules that `check_brain_context` already returned and stores them as
+`applies` in the `brain` key of `job.json`. `brain_line` counts `applies` plus `added`, and a job with no `applies`
+shows its commit alone. The tooltip and the entry's `paths` are gone.
+
+- An `applies` or `added` that isn't a list of strings costs that job one problem line on the board. A null `applies` is
+  one of them, since the factory never writes it. A missing or null `added` counts as none.
+- A digest that can't be written refuses the move after `applies` is set, but the job is saved only after the whole
+  move, so `job.json` stays as it was. A test holds this.
+- At 360 px and 390 px wide the line fits its card and the page doesn't scroll sideways.
+- The board, spec-stage and browser tests pass. `dashboard.png`, `dashboard-callouts.png` and `card.png` in
+  `docs/assets/screens/` show the old count until the owner runs `capture.py`.
