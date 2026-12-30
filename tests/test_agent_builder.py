@@ -178,10 +178,21 @@ class BuilderBranchTestsTest(unittest.TestCase):
                       "round's Log entry in `build.md`.", self.testing)
 
     def test_a_flip_that_passes_gets_a_test_or_a_reason_before_any_mark(self):
-        self.assertIn("When a flip's test still passes, write a test that fails on it, or give the reason no test can "
-                      "tell. Write and commit the new test in the job's worktree", self.testing)
+        self.assertIn("When a flip's test still passes, restore the line, then write a test that fails on the flip, or "
+                      "give the reason no test can tell. Write and commit the new test in the job's worktree", self.testing)
         self.assertIn("That rerun is not another flip. Mark an item as flipped only once you saw a test fail on the "
                       "change.", self.testing)
+
+    def test_the_covering_tests_pass_unflipped_in_the_new_worktree_before_a_flip(self):
+        self.assertIn("The new worktree holds no ignored files, so run the setup AGENTS.md gives for a fresh checkout "
+                      "there when the tests need it. Before you flip in a file, run its covering tests there on the "
+                      "unflipped code. While they fail, flip nothing in that file", self.testing)
+        self.assertLess(self.testing.index("git worktree add --detach"), self.testing.index("Before you flip in a file"))
+        self.assertLess(self.testing.index("Before you flip in a file"), self.testing.index("Make one flip at a time"))
+
+    def test_a_timeout_or_an_early_error_earns_no_mark(self):
+        self.assertIn("A timeout, or a test that errors before it reaches the flipped line, is not such a failure.",
+                      self.testing)
 
     def test_flips_happen_only_in_a_scratch_worktree_and_are_never_committed(self):
         self.assertIn("Flip only in the scratch worktree `.worktrees/<job-id>-flips`, never in the job's worktree, and "

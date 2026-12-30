@@ -170,12 +170,18 @@ cd <main checkout> && git worktree prune
 cd <main checkout> && git worktree add --detach .worktrees/<job-id>-flips <branch>
 ```
 
+The new worktree holds no ignored files, so run the setup AGENTS.md gives for a fresh checkout there
+when the tests need it. Before you flip in a file, run its covering tests there on the unflipped code.
+While they fail, flip nothing in that file and say so in the round's Log entry.
+
 Make one flip at a time, run the tests that cover it there, and restore the line before the next.
-When a flip's test still passes, write a test that fails on it, or give the reason no test can tell.
-Write and commit the new test in the job's worktree, bring it in with
+When a flip's test still passes, restore the line, then write a test that fails on the flip, or give
+the reason no test can tell. Write and commit the new test in the job's worktree, bring it in with
 `cd <main checkout>/.worktrees/<job-id>-flips && git checkout --detach <branch>`, and make the same
-change again. That rerun is not another flip. Mark an item as flipped only once you saw a test fail
-on the change.
+change again. That rerun is not another flip.
+
+Mark an item as flipped only once you saw a test fail on the change. A timeout, or a test that errors
+before it reaches the flipped line, is not such a failure.
 
 Remove the worktree before you hand back, READY or BLOCKED:
 `cd <main checkout> && git worktree remove --force .worktrees/<job-id>-flips`.
@@ -279,8 +285,8 @@ you didn't change anything.
   flip gives the reason in place of the test name. When you flipped the item and that test failed, end
   the line with `, flipped: <the change made>`. An item of the four kinds that are only for flips gets a
   line only when you flipped it. A later round flips only among the items it added or changed, and drops
-  the mark from a line whose code or test changed since its flip. Write `None.` when the diff adds or changes no such
-  item, and in a project with no file matching `test_paths` in `factory/config.json`.
+  the mark from a line whose code or test changed since its flip. Write `None.` when the diff adds or
+  changes no such item, and in a project with no file matching `test_paths` in `factory/config.json`.
 - Only when there is a claim, add a `## Equivalent claims` section between
   `## Validation` and `## Log`, one numbered entry per finding, as under "Answer a
   mutant review". With no claim, leave the heading out, and never write "None"
