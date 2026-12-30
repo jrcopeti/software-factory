@@ -252,7 +252,7 @@ tests.
   in a job that has no real tests and finds nothing to plant against.
 - **`mutant.max_mutants`** is the most new mutants the reviewer plants in one round, and also the
   most items the builder flips in one round. It is a limit, not a number to reach, and without a valid
-  value the builder flips nothing. The reviewer's spot check counts against its own limit. Survivors it
+  value the builder flips nothing. The reviewer's spot check counts against its own limit. Survivors the reviewer
   plants again and claims it judges don't count against it. The default is in
   `templates/config.json`.
 - **Routing.** To run the reviewer at a risk, add a `"mutant": "<model>"` entry under that risk in

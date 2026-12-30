@@ -82,7 +82,9 @@ and each stage leaves one file in the job folder that the next stage reads.
   The builder also flips the items it is least sure of, at most `mutant.max_mutants` a round, and
   none when it is sure of every test. Flips happen in a scratch worktree, `.worktrees/<job-id>-flips`,
   made after the round's commit and removed before the builder hands back. A flip is never committed,
-  and `job` removes a leftover worktree when the job ends. A flipped item whose test failed ends with
+  and `job` removes a leftover worktree when the job ends. Before the first flip in a file, the builder
+  runs the project's fresh-checkout setup in that worktree when the tests need it, and runs the covering
+  tests there on the unflipped code. While they fail, it flips nothing in that file. A flipped item whose test failed ends with
   `, flipped: <the change made>`. The list can also hold a flipped item of another kind: a computed
   value, a call that changes the output, text a person reads or a markup attribute. A later round
   drops the mark from a line whose code or test changed.
@@ -138,7 +140,9 @@ next round: `job next` names the approver, which always escalates (see [Approve]
   against the limit. The list is a claim, not proof: a listed test that still passes on its flip is a
   finding only when no other covering test fails. When another test kills the flip, the wrong test
   name is only a note. A missing or thin list is only a note. A marked item that survives the change
-  its mark names is a finding, and the reviewer ignores the marks for the rest of that round. In a
+  its mark names is a finding, and the reviewer ignores the marks for the rest of that round. It never
+  spot-checks a mark in a prompt or a Markdown file, because it never plants a mutant there. It takes
+  another marked item instead and names the mark it passed over in its Notes. In a
   later run it spot-checks only lines changed since its last review.
 - **Security**, `.claude/agents/reviewer-security.md`: runs when intake marks the security surface.
   It looks for security problems in the change.
