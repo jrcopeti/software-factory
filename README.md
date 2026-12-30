@@ -240,7 +240,10 @@ See [docs/dashboard.md](docs/dashboard.md).
 The brain is optional: private notes in a git repo outside this one, off until `brain.path` is set.
 When it is on, your rules go to every job and the spec-writer picks the notes that bear on each
 job. Each job records the brain commit and the files it used. A leak check keeps brain text out of
-the public repo.
+the public repo. It runs before a push, through a pre-push hook the owner adds, and before a PR is
+opened. The gate checks again after the push. `git push --no-verify` and a clone with no
+`core.hooksPath` skip the hook, and `preflight` warns until it is there. [INSTALL.md](INSTALL.md)
+shows how to add it.
 
 When a spec is accepted, a script writes the rules that apply, in full, and the picked passages
 into one file in the job folder, `digest.md`. The folder is gitignored, so the file stays on the

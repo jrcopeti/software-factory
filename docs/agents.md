@@ -60,7 +60,7 @@ and each stage leaves one file in the job folder that the next stage reads.
 - **Runs:** `.claude/agents/builder.md`, on the model set by `models.builder`.
 - **Reads:** `spec.md`, and `digest.md` when the job has one. It works in the job's worktree.
 - **Writes:** commits, and `build.md`. Its first line is `STATUS: READY` or `STATUS: BLOCKED`. The
-  first push opens a draft PR.
+  builder opens the draft PR with `job open-pr` after its first push.
 - **Notes:** the builder never edits a file in `prose_paths`. It passes the facts a prose file needs
   to the prose-writer with `job brief-add`. It never merges, rebases onto, cherry-picks from or
   squash-merges the base. When it needs something from there, it writes `STATUS: BLOCKED` and names
@@ -87,6 +87,9 @@ and each stage leaves one file in the job folder that the next stage reads.
 - **Reads:** the spec's Docs brief, `brief-add.md`, and `digest.md` when the job has one.
 - **Writes:** the prose files, with the humanizer skill, and `prose.md`. Its first line is
   `STATUS: READY` or `STATUS: BLOCKED`.
+- **Notes:** a job with no build files gets its PR when it leaves prose. When a check refuses the spec's
+  title, the job goes to `needs-human` with no PR. The owner changes the first line of `spec.md` and
+  gives feedback, and the next round runs the prose stage again, which opens the PR.
 
 ## Gate
 
@@ -313,6 +316,7 @@ Agents run these:
 - `job brain-add`: the spec-writer records one more brain note in the job's `job.json`.
 - `job owners`: runs in the spec stage and sorts the spec's `## Files` into prose and build owners.
 - `job brief-add`: the builder adds one fact for a prose file, for the prose-writer.
+- `job open-pr <job> --title <title> --body-file <file>`: the builder opens the job's draft PR. It runs the leak check, gitleaks and the private-values check on the title and body, and refuses a branch that already has an open PR. A refusal creates nothing.
 
 The other scripts:
 
@@ -325,6 +329,8 @@ The other scripts:
   - After a fast-forward that changed anything under `.claude`, `CLAUDE.md` or `AGENTS.md`, the factory skill stops and asks for a new session, because this session loaded the old skill, agents and project instructions.
   - On a fetch-failed or can't-compare line, the factory skill goes on with the checkout as it is and shows the line.
   - `--offline` skips the fetch and the behind check but still warns on another branch.
+  - With a brain set, it warns when git's hooks folder has no `pre-push` file that calls `leak-push`.
+- `factory/bin/leak-push`: git's pre-push hook runs it. It checks the added lines and commit messages of each pushed commit for brain text and refuses the push on a copy. It refuses a push it can't check too.
 - `factory/bin/dashboard`: the owner runs it to open the board. See [the dashboard](dashboard.md).
 - `sync-issues.py`: the owner or `plan-epic` runs it to file and sync the issues of a plan.
 - `next-number.py`: `add-step` runs it to pick the number of the next step.
@@ -340,7 +346,7 @@ A new test goes in the file whose prefix says what it runs, as [ADR 12](adr/0012
 
 - `test_stage_<stage>`: `job next` and `job advance` on a job in that stage.
 - `test_cmd_<command>`: any other `job` command.
-- `test_gate`, `test_preflight`, `test_install` and `test_dashboard`: the other scripts.
+- `test_gate`, `test_preflight`, `test_leak_push`, `test_install` and `test_dashboard`: the other scripts.
 - `test_config_<key>`: one `factory/config.json` key that several scripts read.
 - `test_agent_<agent>` and `test_skill_<skill>`: the text of a prompt, and the scripts a skill ships.
 - `test_repo_<what>`: the shape of the repo itself.
