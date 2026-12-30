@@ -526,3 +526,45 @@ Proposed follow-ups, none planned yet:
 2. **Record the notes the spec-writer read and didn't pick** (the failed check of run (b)), so a job shows why.
 3. **Refuse a mutant review that ran no mutants.** In round 1 of run (c), auto mode blocked the reviewer's worktree, the
    review said PASS with no mutant run, and the factory accepted it. Round 2 ran 11. This isn't about the brain.
+
+## 2026-12-30: steps 13 to 20 planned, the leak check and how rules reach the agents
+
+Two findings led here. A read of the leak check on 2026-12-29 found that it runs after the text is public, and that
+punctuation defeats it. The smoke runs of step 12 found that reviewers asked to open the digest skipped it or read
+parts of it, and that none opened `factory/project.md` or `factory/conventions.md`.
+
+What the read of the leak check found, on a throwaway clone:
+
+- A verbatim copy, a copy in a commit message only, and one in upper case with a word per line were caught. A copy
+  with an added comma, one bolded word, a quote mark before each line or one swapped word passed.
+- The builder pushes and opens its draft PR before the gate runs, so a failing gate reports text already published.
+- Plan PRs and hand-made commits are not checked at all.
+- A scan of the repo's history at the gate's threshold found no run that the brain held before the repo did. Every
+  overlap was text the repo had first, which is also what `preflight` warns about.
+
+Decisions of the grill, with the owner:
+
+- **A pre-push hook, not a `job push` command.** Pushes happen in four places: the builder, the prose-writer and two
+  in `factory/lib/syncbase.py`. A hook covers them all and the owner's own pushes. The hook file is the owner's to
+  add, since `.githooks/*` is protected, so the step builds the script it calls.
+- **The leak part was cut from five steps to two.** The owner's worry was a check as noisy as `preflight`, since the
+  brain and the repo share passages. The gate already excuses what the base holds, so the two steps kept add no noise
+  to a job. Dropped: a file of accepted runs for `preflight`, which now prints one line instead; a check in
+  `sync-issues.py`, since an issue copies a plan row that was pushed through the hook; and a record of each gate's
+  leak result in the event log.
+- **The threshold stays.** At 8 words the history scan matched ordinary tooling wording. Step 8 would cover a
+  paraphrase and has no date, so the plan's Open lists what stays uncovered instead of pointing at it.
+- **A command and a token, not a hook and not seven files.** The smoke digests were 10 to 15 KB, and a hook's added
+  context is cut to a preview past 10,000 characters. The hook also isn't told which job an agent belongs to. The
+  step 11b entry left a report line out because an agent could write it without reading. This token is a hash of
+  the text the command printed, so it can't be written without running the command.
+- **All seven readers are checked**, not only the five that failed. One rule is easier to explain.
+- **No import in `AGENTS.md`.** It was planned and then dropped: every session in the repo would load both files, and
+  the instructions would pass the length the Claude Code docs advise. `job rules` gives them to the seven roles only.
+- **The notes read and not picked are recorded**, as a step and not under Open, because the repeated run (b) can
+  check it.
+- **The card's count** was the owner's addition: it showed every file of the pin, which stopped being what a job
+  uses when the digest came.
+- **Step 20 repeats the three runs** and adds one with a prose file, which step 12 never had.
+- **Left out:** a mutant review that ran no mutant goes to the mutant-workflow plan. PR #228, which adds `leak_extra`
+  to this repo's config, is the owner's to merge. No experiment on the model alone: run (e) of step 20 compares it.
