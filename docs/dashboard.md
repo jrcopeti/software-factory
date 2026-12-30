@@ -51,8 +51,10 @@ Columns are rounded trays that scroll sideways on a wide window and stack as one
 - A B row shows the builder and prose-writer badges. Each round (R1, R2, ...) has a row with the
   gate chip and, once the gate passed, a chip per drawn reviewer (code, spec, adv, ux, ui, sec,
   mut). A Res row appears for each conflict-resolver attempt.
-- A card whose job read the brain shows `brain @ <short commit>, <n> files used`. Hovering over
-  it lists the files.
+- A card whose job read the brain shows `brain @ <short commit>, <n> files used`. The count is the
+  owner's rules that apply to the job plus the notes added for it, both as the accepted spec has
+  them. One file reads `1 file used`. A job whose spec isn't accepted yet, or was accepted before the
+  count was stored, shows `brain @ <short commit>` alone.
 - A card waiting on the owner has a hint line: `Review PR #<n> on GitHub` (when there is a PR) and
   `or give feedback: /factory <anything>`.
 
@@ -114,7 +116,7 @@ slides over the board. Escape or the close button closes it.
 - The cost follows the currency toggle (see Themes and font).
 - The file list is grouped: the job's files, then each round's. Click a file to read it rendered as
   Markdown. For a job with a brain pin, the job's own files include `digest.md`, the owner's rules and note passages
-  for that job. The `brain @ <short commit>` line on the card is unchanged.
+  for that job.
 - An open drawer asks the server for the job's file list (`job/<id>.json`) on each poll.
 - When a refresh fails, the open document and its scroll position stay, under a note with the
   error. The next good refresh removes the note. A card or file that fails to open shows the note
