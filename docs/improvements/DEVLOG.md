@@ -669,3 +669,6 @@ the result here.
   failed spot check makes it ignore the marks for that round.
 - **No script check.** The rules are prompt text, and no script reads `## Branch tests` or a mark.
 - **Checks.** The prompt tests and the cleanup tests pass. The new cleanup test fails when `-flips` is taken out.
+- **Round 1 reviews.** A test that lacks its setup fails in a fresh flips worktree with no flip made, so it could earn
+  a false mark. The builder now runs the setup and the unflipped tests there first. The spot check could also ask for a
+  mutant in a prompt or a Markdown file, which the reviewer never plants. It now passes over such a mark and notes it.
