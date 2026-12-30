@@ -85,9 +85,25 @@ under Upgrading. Each entry links to the pull request that made it.
 - For a job with a brain pin that is in `spec` when you update, `job next` and `job advance` refuse a `spec.md` with the
   old Brain context until the spec-writer rewrites it in the new shape
   ([#570](https://github.com/jrcopeti/software-factory/pull/570)).
+- `job open-pr` and the prose stage check a PR's title and body before they open it, so in every repo gitleaks must be on
+  PATH and `.githooks/private-values` must be there and executable, or no PR can be opened. Copy that script from this
+  repo if yours has none
+  ([#614](https://github.com/jrcopeti/software-factory/pull/614)).
+- If you set `brain.path`, add an executable `.githooks/pre-push` that calls `factory/bin/leak-push`, and run
+  `git config core.hooksPath .githooks` once per clone. `INSTALL.md` has the file's text. `preflight` warns until it is
+  there ([#614](https://github.com/jrcopeti/software-factory/pull/614)).
 
 ### Added
 
+- `factory/bin/leak-push` refuses a push whose added lines or commit messages copy the brain, when a git pre-push hook
+  calls it. It is a new core file that `software-factory update` installs. The gate still checks after the push
+  ([#614](https://github.com/jrcopeti/software-factory/pull/614)).
+- `job open-pr <job> --title <title> --body-file <file>` opens a job's draft PR once the leak check, gitleaks and the
+  private-values check pass on both texts. The builder and the prose stage open every PR this way. A job with no build
+  files whose title is refused goes to `needs-human`
+  ([#614](https://github.com/jrcopeti/software-factory/pull/614)).
+- With a brain set, `preflight` warns when git's hooks folder has no `pre-push` file that names `leak-push`
+  ([#614](https://github.com/jrcopeti/software-factory/pull/614)).
 - A job with a brain pin gets `digest.md` in its folder: the rules that apply in full, as they were at the pinned commit,
   and each note's passages under the roles they are for. It is written when the job moves from spec to build and again
   at the start of each later round. The move from spec is refused, with a message for the owner, when the brain can't be

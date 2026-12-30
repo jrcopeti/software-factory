@@ -571,3 +571,26 @@ Decisions of the grill, with the owner:
 - **Step 20 repeats the three runs** and adds one with a prose file, which step 12 never had.
 - **Left out:** a mutant review that ran no mutant goes to the mutant-workflow plan. PR #228, which adds `leak_extra`
   to this repo's config, is the owner's to merge. No experiment on the model alone: run (e) of step 20 compares it.
+
+## 2026-12-30: step 14, a push and a new PR are checked before they are public, built (#614)
+
+`check` in `factory/lib/leakcheck.py` is now the one leak check behind the gate, `job` and the new `factory/bin/leak-push`.
+`create_pr` in `factory/lib/stages/shared.py` is the only code that opens a PR, for `job open-pr` and for the prose stage.
+`preflight` warns while no pre-push hook calls the script, and the line limit is gone from the layer test.
+
+Choices beyond the row:
+
+- A text given to `check` may be a function. The gate must not read a PR body when no brain is set or the brain can't be
+  loaded, and this keeps that without loading the brain twice.
+- `leak-push` checks all pushed refs in one call and names each text with its short commit. It never prints a ref, which
+  can hold words of its own.
+- A refused title drops the job's record of its prose run. Without that, plain feedback sent the next round from build
+  to the gate with no PR, because only the prose stage opens the PR of a job with no build files.
+- A scanner that can't start, or a brain that can't be loaded, leaves the job in prose. Only a refused text escalates.
+
+Found on the way and not changed: a prose-only job whose writer was blocked before any PR was open can still go from
+build to the gate with no PR after untagged feedback.
+
+Each changed condition was flipped by hand. Five flips survived at first and got a test. This PR was opened with
+`gh pr create`, since the main checkout has no `job open-pr` until the merge, after its title and body passed the new
+check. The pre-push hook is the owner's to add.
