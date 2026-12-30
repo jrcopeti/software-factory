@@ -190,7 +190,7 @@ def find_record(job, files):
             return None
         links = None
     pr, url = job["pr"], job.get("pr_url")
-    if not pr or pr < 1:
+    if pr is None or pr < 1:
         raise ValueError("job.json has no pull request")
     if not isinstance(url, str) or not re.fullmatch(rf"https://[^\s()]+/pull/{pr}", url):
         raise ValueError(f"pr_url in job.json isn't an https:// URL that ends /pull/{pr}")
