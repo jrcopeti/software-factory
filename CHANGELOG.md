@@ -89,9 +89,11 @@ under Upgrading. Each entry links to the pull request that made it.
   PATH and `.githooks/private-values` must be there and executable, or no PR can be opened. Copy that script from this
   repo if yours has none
   ([#614](https://github.com/jrcopeti/software-factory/pull/614)).
-- If you set `brain.path`, add an executable `.githooks/pre-push` that calls `factory/bin/leak-push`, and run
-  `git config core.hooksPath .githooks` once per clone. `INSTALL.md` has the file's text. `preflight` warns until it is
-  there ([#614](https://github.com/jrcopeti/software-factory/pull/614)).
+- If you set `brain.path` and your project has no git hooks yet, add an executable `.githooks/pre-push` that calls
+  `factory/bin/leak-push`, and run `git config core.hooksPath .githooks` once per clone. `INSTALL.md` has the file's
+  text. If your project already has git hooks, do neither step, because they can turn those hooks off, and read
+  "Optional: the brain" in `INSTALL.md` first. `preflight` warns until a pre-push hook calls the script
+  ([#614](https://github.com/jrcopeti/software-factory/pull/614)).
 
 ### Added
 
