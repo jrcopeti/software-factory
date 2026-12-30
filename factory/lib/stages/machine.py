@@ -28,8 +28,8 @@ STAGES = {
     "needs-human": waiting,
 }
 
-# The reviewers' scratch worktrees, at .worktrees/<job-id><suffix>, removed when the job ends.
-SCRATCH_SUFFIXES = ("-mutant", "-adversarial")
+# The builder's and the reviewers' scratch worktrees, at .worktrees/<job-id><suffix>, removed when the job ends.
+SCRATCH_SUFFIXES = ("-mutant", "-adversarial", "-flips")
 
 
 def require_legal(job, stage):
