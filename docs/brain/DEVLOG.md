@@ -604,3 +604,10 @@ Changed after the round 1 reviews:
   answer of the wrong shape. Each has a test now. The code was right.
 - A job worktree whose branch began before the hook was merged pushes unchecked, because git reads a relative
   `core.hooksPath` from the worktree. The docs say so. The gate still checks those jobs.
+
+Changed after the round 2 reviews:
+
+- The prose-writer's prompt has the builder's rule for a push that `leak-push` refuses. It pushes too, and its blocked
+  report is posted, so it could have named a brain file in public.
+- A project that already has a pre-push hook gets lines that work with it. They keep git's input for the project's own
+  commands, which a bare `exec` line did not. A test pushes through such a hook.
