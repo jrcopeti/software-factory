@@ -105,9 +105,9 @@ instead of a long grill one question at a time.
      Write a `|` inside a cell as `\|`. Never renumber or edit other rows. Add the
      confirmed Docs to update row and Needs the owner line, and nothing else.
 
-     When the step comes from an item of a job's `recheck.md`, end its Summary with
-     `From recheck of job <job-id>, item <n>.`, so the follow-ups the owner took can be
-     counted later.
+     When the step comes from an item of a job's `recheck.md`, make its last task
+     `<li>**source**: from recheck of job <job-id>, item <n></li>`, so the follow-ups the
+     owner took can be counted later. Never put it in the Summary, which has a word limit.
    - **DEVLOG.md:** append one dated entry: what was added, why, and the decisions the
      round made.
 

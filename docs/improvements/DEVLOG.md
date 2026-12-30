@@ -695,5 +695,5 @@ the result here.
 - **Dashboard.** `tone` in `factory/lib/board.py` colours the first line: good with no follow-up, a warning with one
   or more. It reads the old line with its done count too, so the earlier reports get a colour.
 - **Not a step.** The owner made this change by hand, with no issue and no job. ADR 15 has an `amended_by` line and the
-  changelog an entry under Changed. `add-step` marks a step taken from a recheck item, and LSN-3 collects the marks.
+  changelog an entry under Changed. `add-step` and `plan-epic` mark a step taken from a recheck item, and LSN-3 collects the marks.
 - **Checks.** `tests/test_agent_recheck.py` and the tone test in `tests/test_dashboard_board.py` cover it.

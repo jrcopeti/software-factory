@@ -36,8 +36,9 @@
 
 - **Why.** Recheck now asks what would block shipping and recommends feedback or a follow-up job. Nothing showed
   whether the owner acted on an item, so nothing showed whether its bar was right.
-- **What.** `add-step` ends the Summary of a step taken from a recheck item with `From recheck of job <job-id>, item
-  <n>.` LSN-3's evidence gains the plan lines that say so for each job. The feedback files were already in it.
+- **What.** `add-step` and `plan-epic` give a step taken from a recheck item a last task, `**source**: from recheck of
+  job <job-id>, item <n>`. It is not in the Summary, which is limited to 30 words. LSN-3's evidence names the steps
+  that carry it for each job. The feedback files were already in it.
 - **How to read it.** Many recommended items never taken means the bar is too low. Steps and feedback on things
   recheck skipped mean it is too high.
 - **The issue.** LSN-3's issue was filed before this change, so `sync-issues.py` updates it after the merge.

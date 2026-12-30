@@ -190,13 +190,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
-- Recheck asks of each open item whether it would block shipping, no longer whether it could be better, and reports
-  nothing that is already done: the `DONE` verdict is gone and the first line is `RECHECK: <f> follow-up, <s> skip,
-  <n> not judged`. Each follow-up has a recommended route, feedback on this job or a follow-up job, with the reason.
-  Feedback is only for a `needs-human` job or an `approved` one with auto-merge off. The spec's Out of scope section
-  is no longer read, and an item an open issue covers is skipped. The dashboard colours the first line: good with no
-  follow-up, a warning with one or more. `add-step` marks a step taken from a recheck item
-  ([#619](https://github.com/jrcopeti/software-factory/pull/619)).
+- Recheck asks whether an open item would block shipping and no longer lists what is done. The first line is
+  `RECHECK: <f> follow-up, <s> skip, <n> not judged`, and each follow-up has a route: feedback on this job or a
+  follow-up job ([#619](https://github.com/jrcopeti/software-factory/pull/619)).
 - The builder flips only the items it is least sure of, at most `mutant.max_mutants` a round, in a scratch worktree
   that `job` also removes when the job ends. It marks each flip under `## Branch tests` in `build.md`. The mutant
   reviewer spot-checks two marks and plants its other mutants on unmarked code first
