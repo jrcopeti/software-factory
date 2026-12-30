@@ -632,3 +632,27 @@ the result here.
 - **No script check.** The rules are text that the agents read. No script enforces them, and no code, prompt or test
   changed. Existing code that breaks a rule stays as it is.
 - **Checks.** The config literal, link and repo layout tests pass.
+
+## 2026-12-30: IMP-11a added to the plan
+
+- **Why.** The eight jobs built since IMP-11 (189 to 197) were read. In five, the builder flipped every listed item,
+  41 in job 196, where the prompt says to flip only a test it is unsure of. In the six round-1 mutant reviews with a
+  list, most mutants landed on listed lines. None of the 13 round-1 survivors was one of the flips the rule names: ten
+  were in computed values, dropped calls, message text or markup attributes, and three were a condition changed to a
+  near one. So the same flips ran twice, and the reviewer had little of its limit left for the code that survived.
+- **What the flips found.** Four of the five builds that flipped everything found no weak test. Job 196 found five.
+  In job 197 a flip in the job's worktree left a stale compiled file, and a later run failed 13 times.
+- **Decisions.** The builder keeps flipping, up to `mutant.max_mutants` a round, on the items it is least sure of,
+  in a scratch worktree, and marks each one. The reviewer spot-checks two marks and plants elsewhere. A failed spot
+  check makes it ignore the marks for that round.
+- **Turned down.** Flipping every item, because it makes the build longer. No flipping at all, because the flips are
+  there to check the builder's own tests. A list of eight kinds, because a longer list costs build time and nothing
+  shows it saves a round. A config key for the builder's limit, because the file is protected.
+- **To measure.** The step promises no fewer rounds. After about 20 more jobs, compare survivors and rounds per job
+  with the jobs before IMP-11. If neither dropped, IMP-11 and IMP-11a are candidates to remove.
+- **Review of the row.** The code review of this plan change found eight gaps in the row, all fixed before the PR. A
+  mark now names the change that was made, and the spot check replants that change. The builder commits before it
+  makes the flips worktree. The job script removes a leftover flips worktree, so the step changes one file under
+  `factory/lib`. From its second run on, the reviewer spot-checks only lines changed since its last review. A missing
+  `mutant.max_mutants` means no flips. `templates/README.md` joins the docs, and the run order names every open step
+  that changes `builder.md`.
