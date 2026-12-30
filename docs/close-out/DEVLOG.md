@@ -66,3 +66,5 @@
   line. The first stopped the whole run, the second was silent and the third was a traceback. A changelog item now
   goes right after the last item of its section, above a rule or a link reference that ends it. Eight paths no test
   covered got one.
+- **Round 2 reviews.** `--here` from a folder that is gone is a refusal, not a traceback. A new changelog section goes
+  above a `---` that sits right under an item, whatever the item's bullet.
