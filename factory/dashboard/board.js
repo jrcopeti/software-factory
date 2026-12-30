@@ -60,7 +60,7 @@ export function prStatusChip(job) {
 }
 
 function brainLine(brain) {
-  return `<div class="meta" title="${esc(brain.paths.join('\n'))}"><span>${esc(brain.line)}</span></div>`
+  return `<div class="meta"><span>${esc(brain.line)}</span></div>`
 }
 
 // The builder or prose badge: pulsing while its stage runs, else green or red.

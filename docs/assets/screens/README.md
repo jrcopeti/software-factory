@@ -47,7 +47,9 @@ scrubbed. The close-up's cut to `approved` is made in the temp copy only.
 Every copy, the temp ones and the committed 159, goes through these steps:
 
 1. `job.json` loses its `worktree` field. The committed 159 also loses `brain`. The temp copies keep
-   it, so the cards show their "brain @ <commit>" line.
+   it, so the cards show their "brain @ <commit>" line. The line has no file count for these demo jobs,
+   because their specs were accepted before the count was stored. The committed pictures still show the
+   older count until they are drawn again.
 2. Each `spec.md` loses its `## Brain context` section.
 3. Each `checks` line of `events.jsonl` loses its `key` field. gitleaks flags it, and nothing reads it.
 4. Every home path becomes `~`.

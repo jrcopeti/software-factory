@@ -27,6 +27,8 @@ def move(job, to):
     owners = spec_owners(job)
     check_spec_brief(job, owners)
     check_spec_criteria(job, owners)
-    check_brain_context(job)
+    context = check_brain_context(job)
+    if context is not None:
+        job["brain"]["applies"] = context[0]
     job["owners"] = owners
     next_round(job)
