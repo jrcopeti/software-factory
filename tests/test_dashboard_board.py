@@ -127,18 +127,29 @@ class TempBoardTest(unittest.TestCase):
         self.assertEqual((a["risk"], a["cost"]), ("high", 1.25))
         self.assertEqual((b["risk"], b["cost"], b["pr_url"], b["brain"]), (None, 0.0, None, None))
 
-    def test_brain_line(self):
-        self.job("001-a", brain={"commit": "abcdef0123", "files": ["x.md"], "added": ["n.md"]})
-        self.job("002-b", brain={"commit": "1234567890", "files": ["x.md"]})
-        self.job("003-c", brain={"files": ["x.md"]})
-        self.assertEqual(self.entry("001-a")["brain"],
-                         {"line": "brain @ abcdef0, 2 files used", "paths": ["x.md", "n.md"]})
-        self.assertEqual(self.entry("002-b")["brain"]["line"], "brain @ 1234567, 1 file used")
-        self.assertIsNone(self.entry("003-c")["brain"])
+    def test_brain_line_counts_the_applying_rules_and_the_added_notes(self):
+        cases = ((["a.md", "b.md", "c.md"], ["n.md"], "4 files used"), (["a.md"], [], "1 file used"),
+                 ([], ["n.md"], "1 file used"), ([], [], "0 files used"), (["a.md", "b.md"], None, "2 files used"))
+        for f, files in enumerate((None, [], ["a.md"], [f"{n}.md" for n in range(9)])):
+            for c, (applies, added, used) in enumerate(cases):
+                with self.subTest(files=files, applies=applies, added=added):
+                    self.job(f"{f}{c}-a", brain={"commit": "abcdef0123", "files": files, "applies": applies,
+                                                 "added": added})
+                    self.assertEqual(self.entry(f"{f}{c}-a")["brain"], {"line": f"brain @ abcdef0, {used}"})
 
-    def test_brain_line_with_no_files(self):
+    def test_brain_line_with_applies_and_no_added_key(self):
+        self.job("001-a", brain={"commit": "abcdef0123", "applies": ["a.md", "b.md"]})
+        self.assertEqual(self.entry("001-a")["brain"], {"line": "brain @ abcdef0, 2 files used"})
+
+    def test_brain_line_without_applies_is_the_commit_alone(self):
         self.job("001-a", brain={"commit": "abcdef0123"})
-        self.assertEqual(self.entry("001-a")["brain"], {"line": "brain @ abcdef0, 0 files used", "paths": []})
+        self.job("002-b", brain={"commit": "1234567890", "files": ["x.md"], "added": ["n.md"]})
+        self.assertEqual(self.entry("001-a")["brain"], {"line": "brain @ abcdef0"})
+        self.assertEqual(self.entry("002-b")["brain"], {"line": "brain @ 1234567"})
+
+    def test_a_pin_without_a_commit_has_no_brain_line(self):
+        self.job("001-a", brain={"files": ["x.md"], "applies": ["x.md"], "added": []})
+        self.assertIsNone(self.entry("001-a")["brain"])
 
     def gated(self, id, review_files, gate="GATE: PASS", n=1, **fields):
         """A job whose round n has the gate line and a review-<r>.md per entry of review_files."""
@@ -320,6 +331,19 @@ class TempBoardTest(unittest.TestCase):
                 self.job("095-typed", **fields)
                 self.assertTrue(self.bad_folder_problem("095-typed").startswith(
                     "Job 095-typed: job.json has a field the board can't use ("))
+
+    def test_a_malformed_list_in_the_brain_pin_is_a_problem(self):
+        bad = (None, "", 0, False, "x.md", {}, {"x.md": 1}, 7, True, ["x.md", 7], [None], [["x.md"]])
+        cases = [("applies", value, {"applies": value, "added": []}) for value in bad]
+        cases += [("added", value, {"applies": ["x.md"], "added": value}) for value in bad if value is not None]
+        for key, value, fields in cases:
+            with self.subTest(key=key, value=value):
+                shutil.rmtree(self.jobs_dir)
+                self.jobs_dir.mkdir()
+                self.job("095-brain", brain={"commit": "abcdef0123", "files": [], **fields})
+                self.assertEqual(self.bad_folder_problem("095-brain"),
+                                 "Job 095-brain: job.json has a field the board can't use (ValueError: brain "
+                                 f"{key} is not a list of strings)")
 
     def test_a_round_above_the_cap_is_a_problem_and_returns_at_once(self):
         start = time.monotonic()

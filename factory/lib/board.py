@@ -264,9 +264,18 @@ def token_counts(value):
 
 
 def brain_line(brain):
-    paths = (brain.get("files") or []) + (brain.get("added") or [])
-    used = "1 file used" if len(paths) == 1 else f"{len(paths)} files used"
-    return {"line": f"brain @ {brain['commit'][:7]}, {used}", "paths": paths}
+    """A pin's card line: its commit, and the count of its applying rules and added notes once a spec is accepted. An
+    applies or added that isn't a list of strings raises ValueError."""
+    line = f"brain @ {brain['commit'][:7]}"
+    if "applies" not in brain:
+        return {"line": line}
+    added = brain.get("added")
+    used = {"applies": brain["applies"], "added": [] if added is None else added}
+    for key, paths in used.items():
+        if not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
+            raise ValueError(f"brain {key} is not a list of strings")
+    n = sum(map(len, used.values()))
+    return {"line": f"{line}, 1 file used" if n == 1 else f"{line}, {n} files used"}
 
 
 def gate_verdict(line):
