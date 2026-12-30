@@ -46,3 +46,19 @@
   changelog can be written. A `needs-human` job that conflicts had no route, so the skill tells the owner
   that feedback starts the round. BRN-11 waited for IMP-14, which is gone. And CLO-7 left the dashboard
   page reading resolver data that the board no longer sends.
+
+## 2026-12-30: CLO-1 The close-out command (#620)
+
+- **Command.** `job close-out` lists what no record shows yet, `--yes` opens a pull request with it and `--here`
+  writes it into the current checkout. One computation in `factory/lib/closeout.py` serves all three, so the list
+  and the written text can't disagree.
+- **Shared move.** `take_merged` in `factory/lib/stages/machine.py` moves a job whose pull request is merged on
+  GitHub. `job queue` and `job close-out` both call it.
+- **Bookkeeping file.** `read_bookkeeping` is strict where the plan left a choice open. It refuses text before the
+  first heading, an empty section, a line with no indent inside a code fence, and a Changelog item that ends in a
+  fence.
+- **Scans first.** The checks run on the text before anything is written, so a match has nothing to undo.
+- **Checks.** The new tests pass on Python 3.11 and 3.15. Changing lines by hand showed two gaps: no test covered a
+  file git ignores, which `--here` refuses to write, and one condition was redundant. Both are fixed.
+- **On the real jobs.** The finding was run over the 188 merged jobs, without asking GitHub. It gave no `warn` and
+  no `record` line, because none has a `bookkeeping.md` yet and every row they name is done.

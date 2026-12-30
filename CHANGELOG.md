@@ -187,6 +187,10 @@ under Upgrading. Each entry links to the pull request that made it.
   `agent-browser` on PATH and fails without it ([#229](https://github.com/jrcopeti/software-factory/pull/229)).
 - The dashboard drawer links to a job's PR tour when one exists. The dashboard serves tour pages with
   `Content-Security-Policy: sandbox allow-scripts` ([#378](https://github.com/jrcopeti/software-factory/pull/378)).
+- `job close-out` lists the merged jobs that no plan row or changelog shows yet. `job close-out --yes` writes their
+  plan rows, devlog entries and changelog lines and opens one pull request for the owner. `job close-out --here`
+  writes the same into the current checkout and commits nothing. `software-factory update` installs its new core
+  file, `factory/lib/closeout.py` ([#620](https://github.com/jrcopeti/software-factory/pull/620)).
 
 ### Changed
 
