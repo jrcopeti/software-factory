@@ -141,6 +141,10 @@ class TempBoardTest(unittest.TestCase):
         self.job("001-a", brain={"commit": "abcdef0123", "applies": ["a.md", "b.md"]})
         self.assertEqual(self.entry("001-a")["brain"], {"line": "brain @ abcdef0, 2 files used"})
 
+    def test_brain_line_counts_a_path_in_both_lists_twice(self):
+        self.job("001-a", brain={"commit": "abcdef0123", "applies": ["a.md", "b.md"], "added": ["a.md"]})
+        self.assertEqual(self.entry("001-a")["brain"], {"line": "brain @ abcdef0, 3 files used"})
+
     def test_brain_line_without_applies_is_the_commit_alone(self):
         self.job("001-a", brain={"commit": "abcdef0123"})
         self.job("002-b", brain={"commit": "1234567890", "files": ["x.md"], "added": ["n.md"]})

@@ -175,6 +175,13 @@ class DashboardBoardBrowserTest(Env):
         shown = self.wait_for(lines, lambda found: found, "the brain line of 097-brain")
         self.assertEqual(shown, [["brain @ abcdef0, 2 files used", False, False]])
 
+    def test_markup_in_the_brain_line_shows_as_text_and_every_card_is_drawn(self):
+        self.write_job("097-brain", stage="build", brain={"commit": "<!--abc", "applies": ["a.md"], "added": []})
+        self.open_board()
+        meta = self.wait_for(META, lambda m: "097-brain" in m, "the card of 097-brain")
+        self.assertIn("brain @ <!--abc, 1 file used", [text for text, _ in meta["097-brain"]])
+        self.assertEqual(set(meta), {j["id"] for j in board(self.repo / "factory" / "jobs")["jobs"]})
+
     def test_the_token_figure_switches_unit_at_1000_and_at_999950(self):
         figures = {"090-zero": (0, "0"), "091-999": (999, "999"), "092-1000": (1000, "1.0k"),
                    "093-999949": (999_949, "999.9k"), "094-999950": (999_950, "1.0M")}
