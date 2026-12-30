@@ -151,7 +151,7 @@ Then add the hook that checks each push for brain text. First look at `git confi
 the files in `.git/hooks` and `.githooks/pre-push`. When any of them is in use, stop and ask the
 user: setting `core.hooksPath` makes git ignore everything in `.git/hooks` and replaces a value
 such as `.husky`, and the `cat` below overwrites an existing `.githooks/pre-push`. In that case the
-leak-push call goes into the hook they already have, as described below. When none is in use,
+user decides how to add the `leak-push` call. When none is in use,
 create an executable `.githooks/pre-push` whose content is `#!/bin/sh` and this one command, and
 tell git to read the folder once per clone:
 
@@ -167,22 +167,7 @@ git config core.hooksPath .githooks
 
 Do not add the `exec` line to a hook the project already has. After commands that read stdin, such
 as Git LFS, `leak-push` would get nothing and a leaking push would land with no warning. Before the
-project's commands, `exec` would stop them from running. For an existing hook written in sh, paste
-these six lines right after its first line. They check the push, stop it on a refusal and hand
-git's input on to the project's own commands:
-
-```sh
-refs=$(cat)
-leak_push="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/factory/bin/leak-push"
-printf '%s\n' "$refs" | "$leak_push" "$@" || exit 1
-exec <<EOF
-$refs
-EOF
-```
-
-A hook in another language needs the user to decide. For husky 9, `core.hooksPath` is `.husky/_`,
-which holds generated files, so the same lines go in `.husky/pre-push`. `preflight` reads only the
-folder git uses, so it keeps warning there although the check runs.
+project's commands, `exec` would stop them from running.
 
 The hook runs the main checkout's copy of `leak-push`. Git reads a relative `core.hooksPath` from
 the worktree that pushes, so the hook file must be committed and merged to the base branch. A job
