@@ -41,7 +41,7 @@ def require_legal(job, stage):
 def advance(job, stage, why=None):
     """Check and make one move, with its side effects. The CLI's `job advance` first checks the move is the one
     `job next` picks, or exempt (route_target). `job feedback`, `job reject`, `job queue`, `job merge`,
-    `job resolve-check` and hand_to_owner call this directly."""
+    `job resolve-check`, hand_to_owner and take_merged (`job queue`, `job close-out`) call this directly."""
     old = job["stage"]
     require_legal(job, stage)
     require("owners" in job or old not in {"build", "prose", "gate", "review"} or stage in {"needs-human", "merged"},
@@ -91,6 +91,20 @@ def advance(job, stage, why=None):
     job["ended"] = now() if stage in TERMINAL | WAITING else None
     record_move(job, old, stage)
     return job
+
+
+def take_merged(job):
+    """Move an unfinished job whose PR is merged on GitHub to merged and save it, with merged_by set to the owner
+    unless the factory merged it. Returns the PR's state, or None for a finished job or one with no PR."""
+    if job["stage"] in TERMINAL or not job["pr"]:
+        return None
+    state = pr_state(job)
+    if state == "MERGED":
+        job = advance(sync(job), "merged")
+        if job.get("merged_by") != "factory":
+            job["merged_by"] = "owner"
+        save(job)
+    return state
 
 
 def remove_scratch(job):

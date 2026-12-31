@@ -1,4 +1,5 @@
-"""The functions behind the `job` commands; syncbase holds sync-base and resolve-check."""
+"""The functions behind the `job` commands; syncbase holds sync-base and resolve-check, and closeout
+holds close-out."""
 
 import re
 import sys
@@ -15,13 +16,13 @@ from lib.issue import fetch_issue, replied_since_question, write_issue_md
 from lib.owners import check_owners_state, check_path, feedback_items, no_owners, spec_owners
 from lib.paths import matching, path_matches
 from lib.reports import first_line
-from lib.stages.machine import advance, route_next, route_target
+from lib.stages.machine import advance, route_next, route_target, take_merged
 from lib.stages.shared import create_pr, open_prs, slugify, sync
 from lib.stages.waiting import resolved
 from lib.store import (TERMINAL, WAITING, job_dir, save, all_jobs, running, check_concurrency, check_conflicts,
                        require_finished, require_slot, resolve, set_archived)
 from lib.syncbase import require_reviewed, require_synced, sync_with_base
-from lib.tools import (BASE, CONCURRENCY, LABELS, Refused, comment, die, gh, gh_json, git, now, operator, pr_state,
+from lib.tools import (BASE, CONCURRENCY, LABELS, Refused, comment, die, gh, gh_json, git, now, operator,
                        pr_text_refusal, require)
 
 
@@ -90,15 +91,8 @@ def cmd_queue():
     check_concurrency()
     check_conflicts()
     for j in jobs.values():
-        if j["stage"] not in TERMINAL and j["pr"]:
-            state = pr_state(j)
-            if state == "MERGED":
-                j = advance(sync(j), "merged")
-                if j.get("merged_by") != "factory":
-                    j["merged_by"] = "owner"
-                save(j)
-            elif state == "CLOSED" and j["stage"] == "approved":
-                save(advance(sync(j), "needs-human"))
+        if take_merged(j) == "CLOSED" and j["stage"] == "approved":
+            save(advance(sync(j), "needs-human"))
     issues = gh_json("issue", "list", "--label", LABELS["queue"], "--state", "open",
                      "--limit", "200", "--json", "number,title")
     open_numbers = {i["number"] for i in issues}

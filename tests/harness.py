@@ -49,11 +49,14 @@ elif args[:2] == ["pr", "list"]:
 elif args[:2] == ["pr", "create"]:  # opens a PR numbered one past every known one
     n = max([p["number"] for p in fx["pr_list"]] + [int(k) for k in fx["prs"]], default=0) + 1
     url = "https://example.invalid/pull/" + str(n)
-    fx["pr_list"].append({{"number": n, "url": url}})
+    fx["pr_list"].append({{"number": n, "url": url, "headRefName": args[args.index("--head") + 1]}})
     json.dump(fx, open(os.path.join(d, "fixtures.json"), "w"))
     print(url)
 elif args[:2] == ["api", "user"]:
     print(fx["user"])
+elif args[:2] == ["api", "--paginate"] and "/pulls/" in args[2]:  # the files of a PR, one JSON object a line
+    for f in fx.get("pr_files", {{}}).get(args[2].split("/pulls/")[1].split("/")[0], []):
+        print(json.dumps(f))
 elif args[:2] == ["api", "--paginate"]:
     for i in fx.get("api_issues", []):
         print(json.dumps(i))

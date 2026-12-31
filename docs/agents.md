@@ -190,7 +190,7 @@ Three more steps run after the decision. None of them blocks the job.
 ## Merge
 
 No agent and no model. By default the owner merges the PR on GitHub, and `job queue` then moves the
-job to `merged`. When `auto_merge.enabled` is on, only `job merge` merges, and only a safe PR. See
+job to `merged`. `job close-out` does the same for each unfinished job whose PR is merged on GitHub. When `auto_merge.enabled` is on, only `job merge` merges, and only a safe PR. See
 [ADR 4](adr/0004-only-the-owner-merges.md) and [ADR 6](adr/0006-auto-merge-is-opt-in.md).
 
 `job merge` sends an approved job to `needs-human` when its newest commit wasn't checked by the round's gate
@@ -239,6 +239,29 @@ resolver is for `approved` jobs only. Then `.claude/agents/conflict-resolver.md`
 on the model set by `conflicts.model`, makes one merge commit and writes `resolver-<k>.md`.
 `job resolve-check` checks that commit, gates it, pushes it and sends it to review. When the
 resolver fixed a public prose file, the job goes to prose instead.
+
+## Close-out
+
+`job close-out` records merged jobs. For each one it marks the plan row `done <date> (#<pr>)`, appends the
+devlog entry and adds the changelog lines, oldest merge first. It first moves to `merged` each unfinished
+job whose pull request is merged on GitHub.
+
+The text comes from `bookkeeping.md` in the job's folder, which a script reads in a fixed shape. No agent
+writes that file yet: a later step of the close-out plan makes the builder write it.
+
+Close-out is not a job. It has no issue, agent, model, gate or review. The owner merges its pull request,
+and `job merge` never does ([ADR 17](adr/0017-jobs-dont-write-shared-records.md)).
+
+The command prints one line for each job it will write (`record`) and for each job it won't (`warn`, with
+the reason), and the others go on. A job that is already recorded prints nothing. One `skip` line per run
+says no changelog line is written, because `CHANGELOG.md` has no `## Unreleased` section, is missing or
+isn't UTF-8. With nothing to record, it prints `close-out: nothing to record`.
+
+- `--yes` works in `.worktrees/close-out` on a `chore/close-out-<date>` branch. It refuses while another
+  close-out pull request is open, or when an open pull request that isn't a job's changes the same file.
+- `--here` refuses on the base branch, on uncommitted changes in a file it would write, and while a
+  close-out pull request is open.
+- The leak check, gitleaks and the private-values check run on the added text first. A match writes nothing.
 
 ## Skills
 
@@ -313,6 +336,9 @@ The owner runs these:
 - `job archive --older-than <days>`: archives the merged or rejected jobs that ended more than that many days ago.
 - `job archive --auto`: archives the merged or rejected jobs that ended more than `dashboard.archive_after_days` days ago, and prints the count. A missing key or 0 does nothing.
 - `job unarchive`: clears archived on each named job and marks it kept, so `job archive --auto` leaves it.
+- `job close-out`: lists the merged jobs that no record shows yet.
+- `job close-out --yes`: writes their plan rows, devlog entries and changelog lines in `.worktrees/close-out` and opens one pull request.
+- `job close-out --here`: writes the same into the current checkout and commits nothing.
 - `job summary`: prints a table of jobs with issue, stage, PR, cost and time. The orchestrator also runs it at the end of a run, when nothing is queued or running.
 
 The orchestrator runs these:

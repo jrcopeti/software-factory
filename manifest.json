@@ -42,6 +42,7 @@
     "factory/lib/board.py",
     "factory/lib/brain.py",
     "factory/lib/checkskey.py",
+    "factory/lib/closeout.py",
     "factory/lib/commands.py",
     "factory/lib/config.py",
     "factory/lib/conflicts.py",

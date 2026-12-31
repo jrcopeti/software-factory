@@ -181,6 +181,9 @@ reviewers passed. The approver wrote `decision-2.md` with ESCALATE, only because
 | `factory/bin/dashboard` | Opens the board |
 | `factory/bin/preflight` | Checks the machine and the base branch |
 | `job archive` | Hides finished jobs from the board |
+| `job close-out` | Lists the merged jobs that no record shows yet |
+| `job close-out --yes` | Writes their plan rows, devlog entries and changelog lines, and opens one pull request |
+| `job close-out --here` | Writes the same into the current checkout and commits nothing |
 | [`install.sh … doctor`](INSTALL.md#4-verify) | Checks the install |
 | [`install.sh … update`](INSTALL.md#updating-later) | Updates the factory to a newer release |
 

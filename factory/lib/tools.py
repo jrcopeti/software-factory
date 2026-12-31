@@ -1,7 +1,7 @@
 """Helpers every part of job uses: the gh and git calls, the refusal errors and the config constants.
 
 Also the issue and PR comment and label calls, the leak check that guards a posted comment, and the checks
-that guard a PR's title and body.
+that guard a PR's title and body and the text a close-out adds.
 """
 
 import json
@@ -118,8 +118,8 @@ def pr_state(job):
 
 
 def scan_refusal(cmd, name, what):
-    """Run one scanner of a PR's title or body, named by `what`. A scanner that is missing, can't run or exits
-    non-zero is a refusal."""
+    """Run one scanner of a PR's title or body or a close-out's text, named by `what`. A scanner that is missing,
+    can't run or exits non-zero is a refusal."""
     try:
         res = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
     except OSError as e:
@@ -131,8 +131,8 @@ def scan_refusal(cmd, name, what):
 
 
 def pr_text_refusal(text, what, source):
-    """Refuse, with nothing posted, a PR title or body that hides text from a scanner, copies the brain, or
-    fails gitleaks or private-values. `what` names the text and `source` where it came from."""
+    """Refuse, with nothing posted, a PR title or body or a close-out's text that hides text from a scanner, copies
+    the brain, or fails gitleaks or private-values. `what` names the text and `source` where it came from."""
     for hidden, why in (("gitleaks:allow" in text.lower(), "a gitleaks:allow marker, which hides a line from the scan"),
                         (re.search(r" -{24} >8 -{24}$", text, re.M),
                          "a scissors line, which hides the text after it from private-values")):
