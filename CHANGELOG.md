@@ -94,6 +94,10 @@ under Upgrading. Each entry links to the pull request that made it.
   text. If your project already has git hooks, do neither step, because they can turn those hooks off, and read
   "Optional: the brain" in `INSTALL.md` first. `preflight` warns until a pre-push hook calls the script
   ([#614](https://github.com/jrcopeti/software-factory/pull/614)).
+- A job in `build` when you update needs a `bookkeeping.md` before its next round leaves `build`, and that round's
+  commits must not change an epic's `PLAN.md` or `DEVLOG.md`, or the root `CHANGELOG.md`. `job close-out` writes
+  changelog lines only when `CHANGELOG.md` has a `## Unreleased` heading, so add one if your project keeps a changelog
+  ([#623](https://github.com/jrcopeti/software-factory/pull/623)).
 
 ### Added
 
@@ -194,6 +198,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- Jobs no longer edit an epic's plan or devlog, or the root changelog. The builder writes `bookkeeping.md` in the job
+  folder, `job next` and `job advance` check it before a job leaves `build`, and the gate's leak check reads it.
+  `job close-out` records it after the merge ([#623](https://github.com/jrcopeti/software-factory/pull/623)).
 - The builder flips only the items it is least sure of, at most `mutant.max_mutants` a round, in a scratch worktree
   that `job` also removes when the job ends. It marks each flip under `## Branch tests` in `build.md`. The mutant
   reviewer spot-checks two marks and plants its other mutants on unmarked code first

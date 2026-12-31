@@ -90,3 +90,21 @@
 
 - **Wording.** On the refusal over an open close-out pull request, the planning skills tell the owner to merge or
   close it, as the refusal itself says. The row said to merge it, and the pull request may be a stranger's.
+
+## 2026-12-31: CLO-2 The builder writes the bookkeeping file (#623)
+
+- **Built.** The builder writes `bookkeeping.md` as the last thing of round 1. `check_build_ready` refuses to let a job
+  that builds a branch leave `build` without a valid file, with a Devlog of `None.` on an epic step, or when the
+  round's commits change a plan, a devlog or the root changelog.
+- **Links.** `read_bookkeeping` refuses a pull request link in a Changelog item, also in a fence. The reason says to
+  write `#<n>`.
+- **Gate.** The leak check reads the file when it exists. Bytes that aren't UTF-8 are replaced, so they hide nothing.
+- **Shared helpers.** `epic_marker` is now in `factory/lib/issue.py` and `is_regular` in `factory/lib/paths.py`, because
+  a stage module can't import `closeout`. The close-out uses both and its tests pass unchanged.
+- **Prompts.** The builder, spec-writer, code reviewer and approver, the conventions, two skills and `AGENTS.md`
+  changed together. A test runs `read_bookkeeping` on the example in the builder's prompt.
+- **Checks.** Eight lines changed by hand each failed a test. One call has no test of its own: `not_from_base`, because
+  `base_refusal` already refuses a round that merges the base. CLO-4 will allow such merges.
+- **Left open.** A finding only about `bookkeeping.md` ends in `STATUS: BLOCKED`, because a round that a review started
+  needs a commit to leave `build`. The pull request proposes a follow-up.
+- **The old way, for the last time.** This job marked its own row and wrote this entry and its changelog lines itself.
