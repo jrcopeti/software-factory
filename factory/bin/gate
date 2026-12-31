@@ -5,17 +5,18 @@ Usage:
   gate <job-id>            write round-N/checks.md; exit 0 on PASS, 1 on FAIL
 
 The gate exits 2 with no verdict and writes no checks.md when it can't check, for example when
-the PR body can't be read for the leak check.
+the PR body or bookkeeping.md can't be read for the leak check.
 
 The gate runs the main checkout's factory/checks.sh inside the job's worktree,
 so a branch can't change the checks it is judged by. It also fails when the
 branch modifies or deletes a file matching config.json `protected_paths`
 (fnmatch patterns, where `*` also matches `/`). Adding new files is fine.
 
-When config.json `brain.path` is set, it also fails when the branch's added lines, the PR body or
-a commit message copy a run of `brain.leak_words` words from the files `brain.rules`, `brain.index`, `brain.context` and
-`brain.leak_extra` match, not every text file in the brain (see leakcheck.py); the
-`## Leak check` section of checks.md names the brain file, the phrase and where it was found.
+When config.json `brain.path` is set, it also fails when the branch's added lines, the PR body,
+a commit message or the job's bookkeeping.md, when it exists, copy a run of `brain.leak_words`
+words from the files `brain.rules`, `brain.index`, `brain.context` and `brain.leak_extra` match,
+not every text file in the brain (see leakcheck.py); the `## Leak check` section of checks.md
+names the brain file, the phrase and where it was found.
 
 The gate records each of its checks.sh runs in the job's events.jsonl (a `kind: "checks"` line
 with the commit sha, the checks key, the exit code and its source) when the worktree is clean and
@@ -82,6 +83,13 @@ def pr_body(worktree, pr):
         die(f"PR body can't be read for the leak check: {e}")
 
 
+def bookkeeping(path):
+    try:
+        return path.read_bytes().decode("utf-8", errors="replace")
+    except OSError as e:
+        die(f"bookkeeping.md can't be read for the leak check: {e.strerror}")
+
+
 def leak_check(worktree, job):
     """(findings, checked): findings are lines naming where and what leaked; checked is False with no brain set."""
     base = CONFIG["base_branch"]
@@ -89,6 +97,9 @@ def leak_check(worktree, job):
              "commit messages": lambda: leakcheck.commit_messages(worktree, base, "HEAD")}
     if job.get("pr"):
         texts["PR body"] = lambda: pr_body(worktree, job["pr"])
+    records = store.job_dir(job["id"]) / "bookkeeping.md"
+    if records.exists():
+        texts["bookkeeping.md"] = lambda: bookkeeping(records)
     try:
         found = leakcheck.check(CONFIG, worktree, base, texts)
     except leakcheck.GitFailed as e:
