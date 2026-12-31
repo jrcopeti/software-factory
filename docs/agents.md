@@ -29,8 +29,10 @@ and each stage leaves one file in the job folder that the next stage reads.
   with the sentence to change, and any other file gets a requirement that names the sentence. A stale file on
   `protected_paths` is named in the PR for the owner and is not edited. Devlog entries, released changelog sections
   and the plan rows of other steps stay as written. The spec never lists an epic's `PLAN.md` or `DEVLOG.md`, or
-  the root `CHANGELOG.md`. When the search finds nothing, the spec's Assumptions say so and
-  name the terms searched. This is a rule in the prompt: no script or `job advance` checks it.
+  the root `CHANGELOG.md`, and `job advance` refuses a spec whose `## Files` lists `docs/<folder>/PLAN.md`,
+  `docs/<folder>/DEVLOG.md` or the root `CHANGELOG.md`. When the search finds nothing, the spec's Assumptions
+  say so and name the terms searched. Only that stale-text search is a rule in the prompt: no script or
+  `job advance` checks it.
 - **Brain context:** when the job has a brain pin, `spec.md` also holds a `## Brain context` section with three
   headings, in this order: `### Rules that apply`, `### Not for this job` and `### Notes`. The first two list each of
   the owner's rules files once, by path, with a reason. Notes holds one `####` heading for each note added with
@@ -371,7 +373,9 @@ Agents run these:
 
 - `job brain-add`: the spec-writer records one more brain note in the job's `job.json`.
 - `job owners`: runs in the spec stage and sorts the spec's `## Files` into prose and build owners.
-- `job brief-add`: the builder adds one fact for a prose file, for the prose-writer.
+- `job brief-add`: the builder adds one fact for a prose file, for the prose-writer. It refuses those three
+  shared files, whatever `prose_paths` matches: the refusal says that only `job close-out` writes them and
+  that the text goes in `bookkeeping.md`.
 - `job open-pr <job> --title <title> --body-file <file>`: the builder opens the job's draft PR. It runs the leak check, gitleaks and the private-values check on the title and body, and refuses a branch that already has an open PR. A refusal creates nothing.
 
 The other scripts:
