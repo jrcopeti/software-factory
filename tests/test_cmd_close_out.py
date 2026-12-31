@@ -681,6 +681,29 @@ class HereTest(CloseOutEnv):
         self.assertIn("done 2026-02-03 (#8)", self.read(P, worktree))
         self.assertEqual(self.read(P), PLAN)
 
+    def test_the_planning_skills_linked_worktree_command_records_the_job_in_that_worktree(self):
+        self.merged()
+        before = self.state()
+        for skill in ("plan-epic", "add-step"):
+            with self.subTest(skill):
+                text = (SOURCE / ".claude" / "skills" / skill / "SKILL.md").read_text()
+                [command] = re.findall(r"(?m)^ *```bash\n *(.*--git-common-dir.*)\n *```$", text)
+                worktree = self.make_worktree(skill, f"docs/{skill}")
+                head = self.git("rev-parse", "HEAD", cwd=worktree)
+                own = self.run_cmd(["factory/bin/job", "close-out", "--here"], cwd=worktree)
+                self.assertEqual((own.returncode, own.stdout), (0, NOTHING), own.stderr)
+                self.assertEqual(self.git("status", "--porcelain", cwd=worktree), "")
+
+                res = self.run_cmd(["sh", "-c", command], cwd=worktree)
+                self.assertEqual((res.returncode, res.stdout), (0, "record\t001-a\tABC-1\t#7\n"), res.stderr)
+                self.assertIn("done 2026-02-03 (#7)", self.read(P, worktree))
+                self.assertIn("## 2026-02-03: ABC-1", self.read(D, worktree))
+                self.assertIn(LINK, self.read("CHANGELOG.md", worktree))
+                self.assertEqual(self.git("rev-parse", "HEAD", cwd=worktree), head)
+                self.assertEqual(self.git("diff", "--cached", "--name-only", cwd=worktree), "")
+                self.assertEqual(self.state()[:2], before[:2])
+                self.assertEqual((self.read(P), self.read(D), self.read("CHANGELOG.md")), (PLAN, DEVLOG, CHANGELOG))
+
     def test_here_writes_on_a_detached_head(self):
         self.merged()
         self.git("switch", "-q", "--detach")

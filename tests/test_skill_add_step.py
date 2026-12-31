@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from tests.harness import SOURCE
+from tests.prompt_text import flat, section
 
 SKILL = ".claude/skills/add-step/SKILL.md"
 SCRIPT = ".claude/skills/add-step/scripts/next-number.py"
@@ -91,6 +92,59 @@ class AddStepSkillTest(unittest.TestCase):
     def test_manifest_lists_script(self):
         files = json.loads((SOURCE / "manifest.json").read_text())["files"]
         self.assertIn(SCRIPT, files)
+
+
+class CloseOutStepTest(unittest.TestCase):
+    """add-step records the waiting jobs on its own branch, and says all of it itself."""
+
+    COMMAND = ('"$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/factory/bin/job" close-out --here')
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = (SOURCE / SKILL).read_text()
+        cls.steps = [flat(part) for part in re.split(r"(?m)^\d+\. ", section(cls.text, "## Steps"))[1:]]
+        cls.edit = cls.steps[4]
+
+    def test_the_close_out_runs_between_the_branch_and_the_first_edit(self):
+        order = ["git checkout -b docs/<topic>-add-<slug>", "Right after the branch is made, before you write any other file",
+                 "From the checkout of that branch, run `factory/bin/job close-out --here`.", self.COMMAND, "next-number.py"]
+        places = [self.edit.index(words) for words in order]
+        self.assertEqual(places, sorted(places))
+
+    def test_a_linked_worktree_runs_the_main_checkouts_script(self):
+        self.assertIn(f"\n   ```bash\n   {self.COMMAND}\n   ```\n", self.text)
+        self.assertIn("In a linked worktree, where `git rev-parse --path-format=absolute` gives different paths for "
+                      "`--git-dir` and `--git-common-dir`, run the main checkout's script there instead:", self.edit)
+        self.assertIn("Job folders exist only in the main checkout, so in a linked worktree the worktree's own "
+                      "`factory/bin/job` prints `close-out: nothing to record` while jobs wait.", self.edit)
+
+    def test_a_refused_close_out_stops_the_skill(self):
+        for rule in ("On exit 0 go on, whatever lines it printed.",
+                     "When it refuses because a close-out pull request is still open, tell the owner to merge or close that "
+                     "one first, and stop.",
+                     "On any other non-zero exit, show its output and stop.",
+                     "`bad arguments` in a linked worktree means that the main checkout is behind the base and its script "
+                     "has no `close-out` yet, so ask the owner to pull there."):
+            self.assertIn(rule, self.edit)
+
+    def test_its_files_are_staged_committed_and_listed_with_the_plan(self):
+        self.assertIn("The command can write the root `CHANGELOG.md`, and `PLAN.md` and `DEVLOG.md` of any epic with a "
+                      "recorded job. It commits nothing: those files go in with the plan.", self.steps[4])
+        self.assertIn("Stage the plan, the devlog and the files the close-out wrote, then call", self.steps[5])
+        self.assertIn("Commit the plan and what the close-out wrote together", self.steps[8])
+        self.assertIn("When the close-out recorded jobs, list them in the message too, from its `record` lines.", self.steps[9])
+
+    def test_the_dry_run_comes_after_it(self):
+        self.assertNotIn("close-out --here", " ".join(self.steps[5:]))
+        self.assertIn("sync-issues.py docs/<topic>/PLAN.md", self.steps[7])
+
+    def test_the_diff_rules_allow_what_it_wrote(self):
+        self.assertIn("Done when `git diff <base> --stat` shows only the plan, the devlog and the files the close-out wrote, "
+                      "and the plan diff has one new Steps row and no other change of yours", self.edit)
+        gotchas = flat(section(self.text, "## Gotchas"))
+        self.assertIn("One row and one DEVLOG entry of your own; no renumbering, no other plan edits", gotchas)
+        self.assertIn("What the close-out wrote comes on top: leave it as it is.", gotchas)
+        self.assertNotIn("shows only the plan and devlog", flat(self.text))
 
 
 class NextNumberTest(unittest.TestCase):

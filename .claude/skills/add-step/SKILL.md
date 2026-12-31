@@ -82,6 +82,27 @@ instead of a long grill one question at a time.
    `factory/config.json`). Follow the Branches, Plan and devlog sections of
    `factory/conventions.md`:
    `git checkout <base> && git pull && git checkout -b docs/<topic>-add-<slug>`.
+
+   Right after the branch is made, before you write any other file, record the merged jobs
+   that wait for a close-out. From the checkout of that branch, run
+   `factory/bin/job close-out --here`. In a linked worktree, where
+   `git rev-parse --path-format=absolute` gives different paths for `--git-dir` and
+   `--git-common-dir`, run the main checkout's script there instead:
+
+   ```bash
+   "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/factory/bin/job" close-out --here
+   ```
+
+   Job folders exist only in the main checkout, so in a linked worktree the worktree's own
+   `factory/bin/job` prints `close-out: nothing to record` while jobs wait. The command can
+   write the root `CHANGELOG.md`, and `PLAN.md` and `DEVLOG.md` of any epic with a recorded
+   job. It commits nothing: those files go in with the plan. On exit 0 go on, whatever lines
+   it printed. When it refuses because a close-out pull request is still open, tell the owner
+   to merge or close that one first, and stop. On any other non-zero exit, show its output
+   and stop. `bad arguments` in a linked worktree means that the main checkout is behind the
+   base and its script has no `close-out` yet, so ask the owner to pull there.
+
+   Then edit the plan and the devlog:
    - **PLAN.md:** run the script, with `--extends <n>` for a follow-up, nothing for new
      work, or the owner's number:
 
@@ -112,13 +133,14 @@ instead of a long grill one question at a time.
    - **DEVLOG.md:** append one dated entry: what was added, why, and the decisions the
      round made.
 
-   Done when `git diff <base> --stat` shows only the plan and devlog, and the plan diff
-   has one new Steps row.
+   Done when `git diff <base> --stat` shows only the plan, the devlog and the files the
+   close-out wrote, and the plan diff has one new Steps row and no other change of yours
+   beyond the confirmed Docs to update row and Needs the owner line.
 
-5. **Review.** Stage the plan and devlog, then call the Skill tool with `code-review`
-   and args `--max-findings all`, no effort level (the Code review section of
-   `factory/conventions.md`). Done when its findings are in the conversation, each with
-   a severity, a scenario and a fix.
+5. **Review.** Stage the plan, the devlog and the files the close-out wrote, then call the
+   Skill tool with `code-review` and args `--max-findings all`, no effort level (the Code
+   review section of `factory/conventions.md`). Done when its findings are in the
+   conversation, each with a severity, a scenario and a fix.
 
 6. **Fix** every finding. Done when each one is fixed, or says why not.
 
@@ -139,7 +161,8 @@ instead of a long grill one question at a time.
 8. **Commit and open the PR.** Don't ask first: the owner asked for this PR by starting
    the skill, and their say comes at the review in step 9. Check that
    `git branch --show-current` still prints the branch from step 4, because a review can
-   leave the checkout on another one. Commit with a one-line Conventional Commits message,
+   leave the checkout on another one. Commit the plan and what the close-out wrote
+   together, with a one-line Conventional Commits message,
    `docs(<topic>): add step <PREFIX>-<n>` (the Commits section of `factory/conventions.md`),
    push, and `gh pr create --base <base> --title "docs: <topic> add step <PREFIX>-<n>"`: a
    step's name is its prefix and number, as in `PRW-23`. Done when the PR URL is in the
@@ -149,7 +172,8 @@ instead of a long grill one question at a time.
    step 7's dry-run output in the message, because merging the PR approves every line of
    it: step 10 applies those lines without asking again. Name each line that isn't the
    new step's `create` (an `update` or a `close` on another step's issue, a `warn`) and
-   say what it will do. On feedback, apply it, go back to step 5 and push to the same PR.
+   say what it will do. When the close-out recorded jobs, list them in the message too, from
+   its `record` lines. On feedback, apply it, go back to step 5 and push to the same PR.
    Never merge yourself. Done when the owner says it is merged. Take their word: don't
    check with `gh pr view`.
 
@@ -181,8 +205,9 @@ run, say that instead.
   round; a follow-up goes in step 3's confirmation.
 - Don't spawn an agent to read the plan or a few files: read them yourself, it is faster.
   Use one only for a sweep across many files.
-- One row and one DEVLOG entry; no renumbering, no other plan edits beyond the confirmed
-  Docs to update row and Needs the owner line.
+- One row and one DEVLOG entry of your own; no renumbering, no other plan edits beyond the
+  confirmed Docs to update row and Needs the owner line. What the close-out wrote comes on
+  top: leave it as it is.
 - `/code-review` with no effort level reuses the last one typed. If the owner typed
   `high` or `max` earlier, say so before step 5.
 - The dry run lists the repo's issues with `gh`, so it needs the network.
