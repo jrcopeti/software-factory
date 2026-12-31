@@ -102,7 +102,8 @@ all three, and says below which limits are weak.
   can't judge. `factory/bin/job` checks a PR's title and body before it opens the PR, and every issue
   or PR comment before it posts one, and posts nothing on a match. It also checks the text a close-out
   adds, with gitleaks and the private-values check, before it writes anything. `factory/bin/gate` checks again
-  after the push and fails a branch whose added lines, PR body or commit messages copy a run of
+  after the push and fails a branch whose added lines, PR body, commit messages or the job's `bookkeeping.md` (the
+  close-out later copies that text into public files) copy a run of
   `brain.leak_words` words from the brain. The gate is the second check. All of them use
   `factory/lib/leakcheck.py`. It sits there because the agents that read the brain or the digest
   can also write public text, so the check watches where that text leaves.
