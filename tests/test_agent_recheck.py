@@ -67,7 +67,7 @@ class RecheckAgentTest(unittest.TestCase):
             self.assertIn(phrase, judge)
 
     def test_recommends_feedback_or_a_follow_up_job(self):
-        route = flat(section(self.raw, "## Follow-up or Feedback"))
+        route = flat(section(self.raw, "## Feedback or a new step"))
         for phrase in ("Recommend one, and say why in one sentence",
                        "the owner gives the brief to this job with `/factory`",
                        "the owner hands the brief to `add-step`",
@@ -79,19 +79,20 @@ class RecheckAgentTest(unittest.TestCase):
                        "A `merged` job can't", "Neither can a job whose PR is merged, whatever its stage says",
                        "its branch was gone in step 1, or `gh pr view <pr> --json state` says `MERGED`",
                        "Run that call before you recommend any `Feedback`",
-                       "Every item of a job that can't is a `Follow-up`",
+                       "Every item of a job that can't is a `New step`",
                        "This change caused the item", "The fix fits in one round",
-                       "Anything else is a `Follow-up`",
+                       "Anything else is a `New step`",
                        "`[prose]` only when every file the fix touches is listed under `owners.prose` in `job.json`, "
                        "`[build]` for any other", "the tag the owner writes at the start of the item",
                        "Neither route comes first",
                        "Order the items by harm, the most harmful first, whatever their route",
                        "Item 1 is the one you recommend the owner does first"):
             self.assertIn(phrase, route)
+        self.assertNotIn("`Follow-up`", self.raw)  # the verdict is FOLLOW-UP, and its routes are Feedback and New step
 
     def test_the_report_has_a_summary_and_one_line_per_field(self):
         for line in ("## Summary", "## Follow up", "## Skip", "## Not judged", "### 1. <item>",
-                     "- <Follow-up, Feedback [build] or Feedback [prose]>: <why this route>.", "- Source: <file>.",
+                     "- <New step, Feedback [build] or Feedback [prose]>: <why this route>.", "- Source: <file>.",
                      "- Finding: <what is open>.",
                      "- Where: <file:line>.", "- Test: <the test that would show it>.",
                      "- Done when: <what done looks like>.",

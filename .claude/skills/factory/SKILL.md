@@ -452,7 +452,8 @@ new feature, ask.
   item names a file in the job's `owners.prose`. Once one item is tagged, every numbered item
   must be, or `job feedback` refuses, names the item and writes nothing. Untagged feedback goes
   to the builder. Pass the owner's words and tags as written, and add no tag the owner didn't
-  write.
+  write. When the owner gives an item of the job's `recheck.md` as feedback, start it with the tag on
+  that item's route line (`Feedback [build]` or `Feedback [prose]`): recheck wrote it for this.
 
   It saves `feedback-<k>.md` and starts the next round with a fresh round budget. Each `[prose]`
   item becomes a brief-add entry. All-`[prose]` feedback on a job with a PR and a READY

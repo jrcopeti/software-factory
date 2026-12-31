@@ -67,6 +67,10 @@ class RecheckSkillTest(unittest.TestCase):
             self.assertIn(phrase, self.stopping)
         self.assertIn("except recheck, which that section exempts", self.owner_merge)
 
+    def test_a_recheck_item_given_as_feedback_takes_the_tag_of_its_route_line(self):
+        self.assertIn("When the owner gives an item of the job's `recheck.md` as feedback, start it with the tag on "
+                      "that item's route line (`Feedback [build]` or `Feedback [prose]`)", flat(self.text))
+
     def test_pipeline_and_files(self):
         self.assertRegex(self.text, r"\nrecheck \(recheck\.model\) +→ when recheck\.enabled is on, last,")
         self.assertIn("<repo>/factory/jobs/<job-id>/recheck.md", self.text)

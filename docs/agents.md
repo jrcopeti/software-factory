@@ -184,7 +184,7 @@ Three more steps run after the decision. None of them blocks the job.
   `pr-tour/` folder.
 - **Recheck** is `.claude/agents/recheck.md`, on the model set by `recheck.model`, when
   `recheck.enabled` is on. It runs last and writes `recheck.md` for the owner: the open items that would block
-  shipping, each with a route (feedback on this job, or a follow-up job), and the ones to skip. It never decides or
+  shipping, each with a route (feedback on this job, or a new step), and the ones to skip. It never decides or
   moves the job. [ADR 15](adr/0015-recheck-reports-and-never-decides.md)
   gives the reasons.
 

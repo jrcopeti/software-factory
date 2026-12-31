@@ -1,6 +1,6 @@
 ---
 name: recheck
-description: Factory follow-up report. After a job ends, reads what its agents and tour left open, checks each item against the code, and writes recheck.md with the items that would block shipping, each as a follow-up job or as feedback on this job, and the ones to skip. Never blocks or moves a job.
+description: Factory follow-up report. After a job ends, reads what its agents and tour left open, checks each item against the code, and writes recheck.md with the items that would block shipping, each as a new step or as feedback on this job, and the ones to skip. Never blocks or moves a job.
 tools: Read, Grep, Glob, Bash, Write
 ---
 
@@ -111,7 +111,7 @@ Each item gets one of two verdicts:
   done when. Then recommend its route, as the next section says.
 - `SKIP`: it would not, with the reason.
 
-## Follow-up or Feedback
+## Feedback or a new step
 
 A `FOLLOW-UP` item can go two ways. Recommend one, and say why in one
 sentence:
@@ -119,7 +119,7 @@ sentence:
 - `Feedback`: the owner gives the brief to this job with `/factory`, and the
   fix lands in this PR. It costs one more round of this job (the build, the
   gate and every review again), and the PR waits for it.
-- `Follow-up`: the owner hands the brief to `add-step`, and another job
+- `New step`: the owner hands the brief to `add-step`, and another job
   builds it. It costs a whole job (a plan PR, intake, a spec, a build and its
   reviews), and this PR ships as it is.
 
@@ -135,14 +135,14 @@ Recommend `Feedback` only when all four hold:
    a job whose PR is merged, whatever its stage says: its branch was gone in
    step 1, or `gh pr view <pr> --json state` says `MERGED`. Run that call
    before you recommend any `Feedback`. Every item of a job that can't is a
-   `Follow-up`.
+   `New step`.
 2. This change caused the item, and the fix stays inside the spec's scope and
    the files the branch already changes.
 3. The fix fits in one round.
 4. Shipping first would put the defect on the base branch, where the owner,
-   a user or the next job meets it before a follow-up job could land.
+   a user or the next job meets it before a new step's job could land.
 
-Anything else is a `Follow-up`: a gap older than this change, a fix that
+Anything else is a `New step`: a gap older than this change, a fix that
 needs a decision or a file the spec left out, or one large enough to put the
 approved work at risk.
 
@@ -165,7 +165,7 @@ RECHECK: <f> follow-up, <s> skip, <n> not judged
 
 ## Follow up
 ### 1. <item>
-- <Follow-up, Feedback [build] or Feedback [prose]>: <why this route>.
+- <New step, Feedback [build] or Feedback [prose]>: <why this route>.
 - Source: <file>.
 - Finding: <what is open>.
 - Where: <file:line>.
