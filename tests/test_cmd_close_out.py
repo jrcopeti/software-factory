@@ -17,6 +17,7 @@ from tests.leak_env import LeakBase
 
 sys.path.insert(0, str(SOURCE / "factory"))
 from lib.closeout import is_done
+from lib.paths import is_regular
 from lib.reports import read_bookkeeping
 
 BOOK = "## Devlog\n\n- **Built.** It works.\n  More of it.\n- Checked.\n\n## Changelog\n\n### Added\n- A thing\n  on two lines.\n"
@@ -1182,14 +1183,22 @@ class BookkeepingShapeTest(unittest.TestCase):
 
     def test_a_number_and_a_devlog_link_are_accepted(self):
         link = "- See [#8](https://example.invalid/pull/8)."
-        self.assertEqual(self.read(f"## Devlog\n{link}\n## Changelog\n### Fixed\n- Like #8, in /pull/ and /pull/x).\n"),
-                         ([link], {"Fixed": ["- Like #8, in /pull/ and /pull/x)."]}))
+        self.assertEqual(self.read(f"## Devlog\n{link}\n## Changelog\n### Fixed\n- Like #8, in /pull/ and /pull/x).\n- /pull/8 opens.\n"),
+                         ([link], {"Fixed": ["- Like #8, in /pull/ and /pull/x).", "- /pull/8 opens."]}))
 
     def test_a_file_that_cannot_be_read(self):
         for path in (self.path, self.path.parent):
             with self.assertRaises(ValueError) as caught:
                 read_bookkeeping(path)
             self.assertNotIn(str(self.path.parent), str(caught.exception))
+
+
+class RegularFileTest(unittest.TestCase):
+    def test_a_path_through_a_file_is_no_regular_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "docs").write_text("a file\n")
+            self.assertTrue(is_regular(Path(tmp), "docs"))
+            self.assertFalse(is_regular(Path(tmp), "docs/PLAN.md"))
 
 
 class DoneTest(unittest.TestCase):

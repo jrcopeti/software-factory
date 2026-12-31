@@ -637,6 +637,8 @@ class BuildRecordsTest(NextEnv):
 
     def test_a_job_with_no_marker_may_have_no_devlog_items(self):
         self.ready()
+        self.write_records(body=f"Replaces {self.EPIC}", book=self.NO_DEVLOG)
+        self.assert_next("gate", GATE, "none", advance=False)
         self.write_records(book=self.NO_DEVLOG)
         self.assert_next("gate", GATE, "none")
 
@@ -645,6 +647,10 @@ class BuildRecordsTest(NextEnv):
         (self.d / "issue.md").write_bytes(b"## Body\n\n> \xff\n")
         self.assert_refused("issue.md is missing or can't be read")
         (self.d / "issue.md").unlink()
+        self.assert_refused("issue.md is missing or can't be read")
+        self.write_records()
+        (self.d / "issue.md").rename(self.d / "elsewhere.md")
+        (self.d / "issue.md").symlink_to(self.d / "elsewhere.md")
         self.assert_refused("issue.md is missing or can't be read")
 
     def test_a_round_that_changes_a_file_the_close_out_writes_is_refused_until_it_is_undone(self):
@@ -699,6 +705,28 @@ class BuildRecordsTest(NextEnv):
         self.push({"app.py": "x = 2\n"})
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.assert_refused("change CHANGELOG.md, which")
+
+    def test_a_prose_glob_does_not_hide_the_close_out(self):
+        self.set_config(prose_paths=["*.md"])
+        self.ready()
+        self.push({"CHANGELOG.md": "text\n"})
+        self.assert_refused("change CHANGELOG.md, which only `job close-out` writes")
+
+    def test_undoing_the_prose_writers_edit_in_a_fix_pass_leaves_build(self):
+        """A job specced before the rule may still have a shared file in owners.prose."""
+        self.set_config(prose_paths=["*.md"])
+        self.ready(pr=5, owners={"prose": ["CHANGELOG.md"], "build": ["app.py"]})
+        self.ok("advance", JOB, "prose")
+        self.push({"CHANGELOG.md": "text\n"})
+        self.write("prose.md", "STATUS: READY\n\n## Log\n### Round 1\nx\n")
+        self.ok("advance", JOB, "gate")
+        self.checks("FAIL")
+        self.ok("advance", JOB, "build")
+        self.push({"app.py": "x = 2\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_refused("change CHANGELOG.md, which", "undo the change")
+        self.push({"CHANGELOG.md": None})
+        self.assert_next("gate", GATE, "none")
 
     def test_a_job_with_no_build_files_needs_no_file_until_it_commits(self):
         self.ready(owners=PROSE_ONLY)

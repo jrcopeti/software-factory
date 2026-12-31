@@ -46,6 +46,7 @@ class LeakBase(Env):
             self.save_fixtures()
         self.write_job(JOB, stage="gate", round=1, branch=BRANCH, worktree=str(worktree), **fields)
         (self.job_dir(JOB) / "round-1").mkdir(exist_ok=True)
+        (self.job_dir(JOB) / "round-1" / "checks.md").unlink(missing_ok=True)  # an earlier run's verdict
         res = self.gate(JOB)
         return res, (self.job_dir(JOB) / "round-1" / "checks.md").read_text()
 
