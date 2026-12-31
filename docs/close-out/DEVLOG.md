@@ -68,3 +68,20 @@
   covered got one.
 - **Round 2 reviews.** `--here` from a folder that is gone is a refusal, not a traceback. A new changelog section goes
   above a `---` that sits right under an item, whatever the item's bullet.
+
+## 2026-12-31: two gaps in the records, added to CLO-2 and CLO-3
+
+- **Where they come from.** The follow-up report of CLO-1's job named both, and smoke runs of the merged command in
+  a scratch clone, with copies of the real jobs, showed both.
+- **A link to another job's pull request (CLO-2).** The close-out takes a link that ends `/pull/<n>)` anywhere in the
+  changelog as the record of pull request `<n>`. One job's item linked another's, and the other job was printed as
+  recorded while its changelog lines were missing. `read_bookkeeping` will refuse such a link, so the builder
+  learns of it before the job leaves `build`.
+- **A linked worktree (CLO-3).** Job folders aren't tracked, so the script of a linked worktree finds none and prints
+  `close-out: nothing to record`. There the planning skills will call the main checkout's script. The command in
+  the row was run from a linked worktree and from a folder inside it, and recorded the waiting jobs both times.
+- **Not changed:** the code of CLO-1. No job writes a `bookkeeping.md` before CLO-2, so nothing can be lost yet.
+- **The code review of these rows found three problems.** A main checkout behind the base has an older script, so the
+  skills stop on any non-zero exit. The parent of git's common folder isn't the main checkout in a submodule, so the
+  long command is used only in a linked worktree. A link added to the changelog by hand is still taken as a record,
+  which is accepted and listed under Open.
