@@ -373,8 +373,9 @@ Agents run these:
 
 - `job brain-add`: the spec-writer records one more brain note in the job's `job.json`.
 - `job owners`: runs in the spec stage and sorts the spec's `## Files` into prose and build owners.
-- `job brief-add`: the builder adds one fact for a prose file, for the prose-writer. It refuses those three
-  shared files, whatever `prose_paths` matches: the refusal says that only `job close-out` writes them and
+- `job brief-add`: the builder adds one fact for a prose file, for the prose-writer. It refuses
+  `docs/<folder>/PLAN.md`, `docs/<folder>/DEVLOG.md` and the root `CHANGELOG.md`, whatever `prose_paths`
+  matches: the refusal says that only `job close-out` writes them and
   that the text goes in `bookkeeping.md`.
 - `job open-pr <job> --title <title> --body-file <file>`: the builder opens the job's draft PR. It runs the leak check, gitleaks and the private-values check on the title and body, and refuses a branch that already has an open PR. A refusal creates nothing.
 
