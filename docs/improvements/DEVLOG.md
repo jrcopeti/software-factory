@@ -684,7 +684,7 @@ the result here.
   open issues with the queue label once, and an item one of them covers is a `SKIP` that names the issue. It reads no plan for this: every
   step of a plan has an issue.
 - **Route.** Each `FOLLOW-UP` item gets a recommended route with a one-sentence reason: feedback on this job, or a
-  follow-up job through `add-step`. Feedback is recommended only when the job can take it, this change caused the
+  new step through `add-step`. Feedback is recommended only when the job can take it, this change caused the
   item, the fix fits in one round and shipping first would put the defect on the base. A `needs-human` job can take
   it. An `approved` job can only with auto-merge off, and a `merged` job can't. A feedback item carries `[build]` or
   `[prose]`, as `job feedback` reads it.
@@ -705,6 +705,9 @@ the result here.
   every file of the fix to be a prose file, and an item's title has no markup, since a plan copies it into a cell.
 - **Route name.** The second review found that the route `Follow-up` and the verdict `FOLLOW-UP` shared a name. The
   route is now `New step`, and the glossary says the verdict covers both routes.
+- **A recheck item as feedback.** The third review fed the item to `job feedback`'s parser: a tag in front of the
+  `###` heading is lost, and one tagged item beside an untagged one is refused. The factory skill now writes the item
+  as a numbered item with its tag and fields, and asks the owner for any missing tag.
 - **Left open.** An `approved` job the factory could not merge, with auto-merge on, gets no feedback route, by the
   owner's choice. A step in a plan PR that is not merged has no issue yet, so recheck can recommend it again.
 - **Checks.** `tests/test_agent_recheck.py` and the tone test in `tests/test_dashboard_board.py` cover it.

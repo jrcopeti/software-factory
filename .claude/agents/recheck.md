@@ -148,9 +148,8 @@ approved work at risk.
 
 A `Feedback` item also says who fixes it: `[prose]` only when every file
 the fix touches is listed under `owners.prose` in `job.json`, `[build]` for
-any other. It
-is the tag the owner writes at the start of the item when giving it as
-feedback.
+any other. The factory starts the item with that tag when the owner gives it
+as feedback.
 
 Neither route comes first. Order the items by harm, the most harmful first,
 whatever their route. Item 1 is the one you recommend the owner does first.

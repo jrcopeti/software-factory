@@ -83,7 +83,8 @@ class RecheckAgentTest(unittest.TestCase):
                        "This change caused the item", "The fix fits in one round",
                        "Anything else is a `New step`",
                        "`[prose]` only when every file the fix touches is listed under `owners.prose` in `job.json`, "
-                       "`[build]` for any other", "the tag the owner writes at the start of the item",
+                       "`[build]` for any other",
+                       "The factory starts the item with that tag when the owner gives it as feedback",
                        "Neither route comes first",
                        "Order the items by harm, the most harmful first, whatever their route",
                        "Item 1 is the one you recommend the owner does first"):

@@ -34,7 +34,7 @@
 
 ## 2026-12-30: LSN-3 also shows which recheck items the owner took
 
-- **Why.** Recheck now asks what would block shipping and recommends feedback or a follow-up job. Nothing showed
+- **Why.** Recheck now asks what would block shipping and recommends feedback or a new step. Nothing showed
   whether the owner acted on an item, so nothing showed whether its bar was right.
 - **What.** `add-step` and `plan-epic` give a step taken from a recheck item a last task, `**source**: from recheck of
   job <job-id>: <the item's title>`. It is not in the Summary, which is limited to 30 words. LSN-3's evidence names the steps
