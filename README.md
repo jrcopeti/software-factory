@@ -120,8 +120,8 @@ accept, needs info or reject. It also sets the job's risk. See [Intake](docs/age
 acceptance criteria. See [Spec](docs/agents.md#spec).
 
 **Build.** The builder works in the job's own worktree and writes `build.md`. It also writes
-`bookkeeping.md`, the devlog entry and changelog lines that `job close-out` records after the merge. It opens a draft PR
-with `job open-pr` on its first push. See [Build](docs/agents.md#build).
+`bookkeeping.md`, the devlog entry and changelog lines that `job close-out` records after the
+merge. It opens a draft PR with `job open-pr` on its first push. See [Build](docs/agents.md#build).
 
 **Prose.** The prose-writer writes the public docs from the spec's brief and the builder's facts,
 and then writes `prose.md`. It runs only when there is prose work. See [Prose](docs/agents.md#prose).
