@@ -3,6 +3,7 @@
 import os
 import unittest
 
+from tests.harness import BOOKKEEPING
 from tests.stage_env import (ADVERSARIAL_PASS, BRANCH, GATE, JOB, NO_OWNERS, OWNERS, PR, PROSE_ONLY, PROSE_OWNERS, ROUTED,
                               NextEnv, RouteEnv)
 
@@ -76,6 +77,7 @@ class BuildNextTest(NextEnv):
         self.wt = self.make_worktree(JOB, BRANCH)
         self.write_job(stage=stage, branch=BRANCH, round=1, worktree=str(self.wt), agents=ROUTED,
                        round_head=self.git("rev-parse", "origin/main"), **fields)
+        self.write_records()
         (self.d / "round-1").mkdir()
 
     def test_a_prose_only_build_with_no_commit_goes_to_prose_without_a_pr(self):
@@ -565,6 +567,145 @@ class BuildNextTest(NextEnv):
         self.fixtures["fail"] = [["pr", "list"]]
         self.save_fixtures()
         self.assert_fails("HTTP 401: Bad credentials")
+
+
+class BuildRecordsTest(NextEnv):
+    """What the close-out records: bookkeeping.md, and the files only the close-out writes."""
+
+    EPIC = "<!-- epic:docs/a/PLAN.md step:1 -->"
+    NO_DEVLOG = BOOKKEEPING.replace("- Built.", "None.")
+    SHARED = ("docs/a/PLAN.md", "docs/a/DEVLOG.md", "CHANGELOG.md")
+
+    def ready(self, **fields):
+        self.at("build", **fields)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+
+    def round_two(self):
+        """The builder's round 2, with nothing committed in it yet."""
+        self.write_job(**{**self.job_state(), "round": 2, "round_head": self.head()})
+        (self.d / "round-2").mkdir()
+
+    def assert_refused(self, *says):
+        """next names the builder with the reason, and advance changes nothing."""
+        res = self.job("next", JOB)
+        self.assertEqual((res.returncode, res.stderr), (0, ""))
+        lines = res.stdout.splitlines()
+        self.assertEqual(lines[:2], ["stage: build", "run: builder"])
+        for text in says:
+            self.assertIn(text, lines[2])
+        self.assertNotIn(str(self.tmp), res.stdout)
+        before = self.job_bytes()
+        for stage in ("gate", "prose"):
+            res = self.job("advance", JOB, stage)
+            self.assertNotEqual(res.returncode, 0)
+            self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+
+    def test_a_missing_file_is_refused_until_it_is_written(self):
+        self.ready()
+        (self.d / "bookkeeping.md").unlink()
+        self.assert_refused("bookkeeping.md: the builder must write it")
+        self.write_records()
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_link_in_place_of_the_file_is_refused(self):
+        self.ready()
+        (self.d / "bookkeeping.md").rename(self.d / "elsewhere.md")
+        (self.d / "bookkeeping.md").symlink_to(self.d / "elsewhere.md")
+        self.assert_refused("bookkeeping.md: the builder must write it")
+
+    def test_a_file_of_another_shape_is_refused_with_the_reason(self):
+        self.ready()
+        link = "- See [#8](https://example.invalid/pull/8).\n"
+        for name, book, reason in (
+                ("a missing heading", "## Devlog\n\n- Built.\n", "exactly two `## ` headings"),
+                ("a third heading", BOOKKEEPING + "\n## More\n", "exactly two `## ` headings"),
+                ("an unknown section", BOOKKEEPING.replace("None.", "### Removed\n- It."), "a section that isn't one of"),
+                ("a pull request link", BOOKKEEPING.replace("None.\n", f"### Fixed\n{link}"), "write it as `#<n>`")):
+            with self.subTest(name):
+                self.write("bookkeeping.md", book)
+                self.assert_refused(reason)
+
+    def test_an_epic_step_needs_devlog_items(self):
+        self.ready()
+        for marker in (self.EPIC, "<!-- epic:docs/a/PLAN.md -->"):
+            with self.subTest(marker):
+                self.write_records(body=marker, book=self.NO_DEVLOG)
+                self.assert_refused("Devlog of bookkeeping.md is `None.`", "needs Devlog items")
+        self.write_records(body=self.EPIC)
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_job_with_no_marker_may_have_no_devlog_items(self):
+        self.ready()
+        self.write_records(book=self.NO_DEVLOG)
+        self.assert_next("gate", GATE, "none")
+
+    def test_an_issue_that_cannot_be_read_is_refused(self):
+        self.ready()
+        (self.d / "issue.md").write_bytes(b"## Body\n\n> \xff\n")
+        self.assert_refused("issue.md is missing or can't be read")
+        (self.d / "issue.md").unlink()
+        self.assert_refused("issue.md is missing or can't be read")
+
+    def test_a_round_that_changes_a_file_the_close_out_writes_is_refused_until_it_is_undone(self):
+        self.ready()
+        for name in self.SHARED:
+            with self.subTest(name):
+                self.push({name: "text\n"})
+                self.assert_refused(name, "`job close-out`", "undo the change", "bookkeeping.md")
+                self.push({name: None})
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_deleted_and_a_renamed_file_count(self):
+        self.at("build")
+        self.push({name: f"{name}\n" * 9 for name in self.SHARED})
+        self.round_two()
+        self.push({"docs/a/PLAN.md": None})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_refused("change docs/a/PLAN.md, which")
+        self.push({"docs/a/PLAN.md": "docs/a/PLAN.md\n" * 9, "CHANGELOG.md": None, "NEWS.md": "CHANGELOG.md\n" * 9})
+        self.assert_refused("change CHANGELOG.md, which")
+
+    def test_other_paths_do_not_count(self):
+        self.ready()
+        self.push({name: "text\n" for name in ("docs/PLAN.md", "docs/a/b/PLAN.md", "docs/a/b/DEVLOG.md", "docs/a/NOTES.md",
+                                               "sub/CHANGELOG.md", "PLAN.md")})
+        self.assert_next("gate", GATE, "none")
+
+    def test_an_edit_from_an_earlier_round_is_not_refused(self):
+        self.at("build")
+        self.push({name: "text\n" for name in self.SHARED})
+        self.round_two()
+        self.push({"app.py": "x = 2\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("gate", GATE, "none")
+
+    def test_the_files_a_base_merge_brought_in_are_not_refused(self):
+        self.at("needs-human", pr=5)
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.base_commit({name: "text\n" for name in self.SHARED})
+        self.ok("sync-base", JOB)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.push({"app.py": "x = 2\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assertTrue((self.wt / "CHANGELOG.md").exists())
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_fix_pass_looks_at_the_whole_round(self):
+        self.at("build")
+        self.push({"CHANGELOG.md": "text\n"})
+        self.write_job(**{**self.job_state(), "fix": {"head": self.head(), "passes": 1, "rerun": []}})
+        self.checks("FAIL")
+        self.push({"app.py": "x = 2\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_refused("change CHANGELOG.md, which")
+
+    def test_a_job_with_no_build_files_needs_no_file_until_it_commits(self):
+        self.ready(owners=PROSE_ONLY)
+        (self.d / "bookkeeping.md").unlink()
+        self.assert_refused("bookkeeping.md: the builder must write it")
+        self.git("reset", "-q", "--hard", "origin/main", cwd=self.wt)
+        self.assert_next("prose", "prose-writer", "<header> Prose round 1.")
 
 
 class BuildRouteTest(RouteEnv):

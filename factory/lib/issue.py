@@ -1,8 +1,14 @@
-"""The GitHub issue: fetching it, writing it as quoted data to issue.md and spotting a reply."""
+"""The GitHub issue: fetching it, writing it as quoted data to issue.md, reading its epic marker and spotting a reply."""
 
-from lib.config import MARKER
+import re
+
+from lib.config import JOBS, MARKER
+from lib.leakcheck import read_text
+from lib.paths import is_regular
 from lib.store import job_dir
 from lib.tools import gh_json, operator, quote
+
+EPIC_MARKER_START = "<!-- epic:"
 
 
 def fetch_issue(number):
@@ -36,6 +42,20 @@ def write_issue_md(job):
             lines += ["", f"### {who}, {c['createdAt']}", "", quote(body)]
     (job_dir(job["id"]) / "issue.md").write_text("\n".join(lines) + "\n")
     return issue
+
+
+def epic_marker(job):
+    """The first line of the issue's body in issue.md when it starts an epic marker, else None.
+    Raises ValueError when issue.md is missing or can't be read."""
+    name = f"{job['id']}/issue.md"
+    try:
+        text = read_text((JOBS / name).read_bytes()) if is_regular(JOBS, name) else None
+    except OSError:
+        text = None
+    body = re.search(r"^## Body\n\n*> ?(.*)$", text or "", re.M)
+    if not body:
+        raise ValueError("issue.md is missing or can't be read")
+    return body[1] if body[1].startswith(EPIC_MARKER_START) else None
 
 
 def replied_since_question(issue):

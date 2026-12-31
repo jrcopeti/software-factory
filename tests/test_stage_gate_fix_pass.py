@@ -46,6 +46,7 @@ class FixPassTest(Env):
         wrote = {"head": self.head(), "files": OWNERS["prose"], "mode": "brief", "round": 1, "briefed": 0}
         self.write_job(stage="gate", branch=BRANCH, round=1, worktree=str(self.wt), pr=5, agents=ROUTED,
                        round_head=self.head(), owners=OWNERS, prose=wrote)
+        self.write_records()
         (self.d / "round-1").mkdir()
 
     def write_checks(self, text):

@@ -87,6 +87,7 @@ class ProseConflictTest(ConflictEnv):
         self.commit(wt, {"app.py": "x = 1\n"})
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=wt)
         (self.job_dir(JOB) / "build.md").write_text("STATUS: READY\n\n# Build\n\n## Log\nx\n")
+        self.write_records()
         self.assertEqual(self.job("brief-add", JOB, "notes.txt", "state the facts").returncode, 0)
         res = self.job("advance", JOB, "prose")
         self.assertEqual(res.returncode, 0, res.stderr)

@@ -38,6 +38,7 @@ class OwnersTest(Env):
     def at_build(self, round=1, **fields):
         self.write_job(stage="build", branch=BRANCH, round=round, worktree=str(self.wt), round_head=self.head(),
                        owners={"prose": ["README.md"], "build": ["factory/bin/job"]}, **fields)
+        self.write_records()
         for n in range(1, round + 1):
             (self.d / f"round-{n}").mkdir(exist_ok=True)
 

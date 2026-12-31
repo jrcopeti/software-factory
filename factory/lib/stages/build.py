@@ -2,15 +2,19 @@
 
 import re
 
+from lib.config import JOBS
+from lib.issue import epic_marker
 from lib.owners import (check_owners_route, check_owners_state, prose_work, require_ticked, round_prose_files,
                         start_prose, write_brief_add)
-from lib.paths import round_base
-from lib.reports import first_line, section, section_in, unfenced, verdict
+from lib.paths import changed_paths, is_regular, not_from_base, round_base, segments_match
+from lib.reports import first_line, read_bookkeeping, section, section_in, unfenced, verdict
 from lib.reviews import fix_pin, fix_prompt, is_rerun, review_findings, start_rerun
 from lib.stages.shared import (build_prompt, earlier_round_files, escalate, feedback_round, open_pr,
                                prose_prompt, pushed_refusal, written_this_round)
 from lib.store import job_dir, round_dir
 from lib.tools import BASE, Refused, ToolFailed, git, require
+
+CLOSE_OUT_FILES = ("docs/*/PLAN.md", "docs/*/DEVLOG.md", "CHANGELOG.md")
 
 
 def route(job):
@@ -67,7 +71,8 @@ def move(job, to):
 
 def check_build_ready(job):
     """Whether a build may leave for gate or prose, read-only, reading the branch on origin with ls-remote;
-    returns owners.prose. advance and the route both call it. Without builds_branch, no commit, push or PR is needed."""
+    returns owners.prose. advance and the route both call it. Without builds_branch, no commit, push, PR or
+    bookkeeping.md is needed, and the files the close-out writes aren't checked."""
     status = first_line(job_dir(job["id"]) / "build.md")
     require(status == "STATUS: READY", f"build.md starts with {status!r}, not STATUS: READY")
     require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
@@ -82,6 +87,8 @@ def check_build_ready(job):
     edited = round_prose_files(job)
     require(not edited, f"the round's commits change prose files ({', '.join(edited)}): the builder must not edit them, "
                         f"so pass the facts with `job brief-add {job['id']} <path> <fact>` instead")
+    if builds_branch(job):
+        check_records(job)
     require_ticked(job, "build.md", "build")
     if feedback_round(job, job["round"]) and not committed_this_round(job):
         log = section_in(unfenced((job_dir(job["id"]) / "build.md").read_text()), "Log") or ""
@@ -89,6 +96,25 @@ def check_build_ready(job):
                 f"build.md has no `### Round {job['round']}` under `## Log`: the builder must rewrite build.md for "
                 "this round")
     return check_owners_route(job)
+
+
+def check_records(job):
+    """Refuse a round that changes a file only the close-out writes, and a bookkeeping.md the close-out can't record:
+    missing, of another shape, or with no Devlog item for an epic step."""
+    start = round_base(job)
+    shared = not_from_base(job, start, [p for p in changed_paths(job, f"{start}..HEAD")
+                                        if any(segments_match(p, pattern) for pattern in CLOSE_OUT_FILES)])
+    require(not shared, f"the round's commits change {', '.join(shared)}, which only `job close-out` writes, after the "
+                        "merge: undo the change in a new commit and put the text in bookkeeping.md")
+    require(is_regular(JOBS, f"{job['id']}/bookkeeping.md"),
+            "the job folder has no regular file bookkeeping.md: the builder must write it")
+    try:
+        devlog, _ = read_bookkeeping(job_dir(job["id"]) / "bookkeeping.md")
+        marker = epic_marker(job)
+    except ValueError as e:
+        raise Refused(str(e)) from None
+    require(devlog or marker is None,
+            "the Devlog of bookkeeping.md is `None.`, but the issue is an epic step, which needs Devlog items")
 
 
 def base_refusal(job):

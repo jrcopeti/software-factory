@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[1]
+BOOKKEEPING = "## Devlog\n\n- Built.\n\n## Changelog\n\nNone.\n"
 
 FAKE_GH = '''#!{python}
 """Fake gh: answers from $FAKE_GH_DIR/fixtures.json and logs every call."""
@@ -256,6 +257,11 @@ class Env(unittest.TestCase):
     def write_intake(self, job_id="001-add-dark-mode", decision="ACCEPT", type="feat", risk="low", surfaces="none"):
         (self.job_dir(job_id) / "intake.md").write_text(
             f"DECISION: {decision}\nTYPE: {type}\nRISK: {risk}\nSURFACES: {surfaces}\n\nReasons.\n")
+
+    def write_records(self, job_id="001-add-dark-mode", body="Do it.", book=BOOKKEEPING):
+        """The files a job needs to leave build besides build.md: issue.md with this body and bookkeeping.md."""
+        (self.job_dir(job_id) / "issue.md").write_text(f"# Issue #1: T\n\n## Body\n\n> {body}\n")
+        (self.job_dir(job_id) / "bookkeeping.md").write_text(book)
 
     def job_bytes(self, job_id="001-add-dark-mode"):
         return (self.job_dir(job_id) / "job.json").read_bytes()
