@@ -85,7 +85,8 @@ class SpecWriterStaleTextTest(unittest.TestCase):
         self.assertIn("The job's own plan row, devlog entry and Unreleased changelog entry are never listed either: the "
                       "builder writes `bookkeeping.md` in the job folder, and `job close-out` records it after the merge.",
                       self.search)
-        self.assertIn("Never list an epic's `PLAN.md` or `DEVLOG.md`, or the root `CHANGELOG.md`: `advance` refuses the spec.", flat(self.raw))
+        self.assertIn("Never list an epic's `PLAN.md` or `DEVLOG.md`, or the root `CHANGELOG.md`: `advance` refuses "
+                      "the spec.", flat(self.raw))
         for old in ("still listed as before", "including an epic's", "row to mark `done`", "are a pair in the same folder"):
             self.assertNotIn(old, flat(self.raw))
 
