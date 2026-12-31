@@ -82,7 +82,7 @@ branch's `<slug>` is the id's slug in lowercase.
 <repo>/factory/jobs/<job-id>/decision-<N>.md            the approver's APPROVE or ESCALATE for round N
 <repo>/factory/jobs/<job-id>/pr-body.md                 the pr-body agent's PR body, posted by `job pr-body`
 <repo>/factory/jobs/<job-id>/pr-tour/                   the pr-tour agent's reading tour
-<repo>/factory/jobs/<job-id>/recheck.md                 the recheck agent's FOLLOW-UP, SKIP and DONE report for the owner
+<repo>/factory/jobs/<job-id>/recheck.md                 the recheck agent's report for the owner: what would block shipping, and what to skip
 <repo>/factory/jobs/<job-id>/resolver-<k>.md            the conflict-resolver's report on a small conflict
 <repo>/factory/jobs/<job-id>/feedback-<k>.md            the owner's feedback on a needs-human or approved job
 <repo>/factory/jobs/<job-id>/rejection.md               the owner's reason for rejecting or benching a job
@@ -453,6 +453,14 @@ new feature, ask.
   must be, or `job feedback` refuses, names the item and writes nothing. Untagged feedback goes
   to the builder. Pass the owner's words and tags as written, and add no tag the owner didn't
   write.
+
+  An item of the job's `recheck.md` is the one exception. When the owner gives one as feedback,
+  write it as a numbered item, `<k>. [build] <title>` or `<k>. [prose] <title>`, with the tag from
+  the item's route line, and put its Finding, Where, Test and Done when lines under it, so a
+  `[prose]` item names its file. Never pass its `###` heading: `job feedback` reads a tag only at
+  the start of a numbered item. An item whose route is `New step` has no tag, and neither have the
+  owner's own numbered items in the same feedback: ask the owner for each of those tags before you
+  send anything, and add none yourself.
 
   It saves `feedback-<k>.md` and starts the next round with a fresh round budget. Each `[prose]`
   item becomes a brief-add entry. All-`[prose]` feedback on a job with a PR and a READY

@@ -719,12 +719,20 @@ class JobFilesTest(unittest.TestCase):
         lines = {
             "good": ["VERDICT: PASS", "VERDICT:PASS", "VERDICT:   PASS", "GATE: PASS", "GATE:PASS", "APPROVE",
                      "STATUS: READY", "STATUS:READY", "DECISION: ACCEPT", "DECISION:ACCEPT", "RESOLVED 1a2b3c4",
-                     "  APPROVE  "],
-            "warn": ["VERDICT: CHANGES", "VERDICT:CHANGES", "DECISION: NEEDS-INFO", "DECISION:NEEDS-INFO"],
+                     "  APPROVE  ", "RECHECK: 0 follow-up, 8 skip, 0 not judged",
+                     "RECHECK:0 follow-up, 0 skip, 3 not judged", "RECHECK: 0 follow-up, 8 skip, 4 done, 0 not judged",
+                     "RECHECK: 00 follow-up, 1 skip, 0 not judged",
+                     "RECHECK: " + "0" * 5000 + " follow-up, 0 skip, 0 not judged"],
+            "warn": ["VERDICT: CHANGES", "VERDICT:CHANGES", "DECISION: NEEDS-INFO", "DECISION:NEEDS-INFO",
+                     "RECHECK: 1 follow-up, 8 skip, 0 not judged", "RECHECK: 10 follow-up, 0 skip, 2 not judged",
+                     "RECHECK: 9 follow-up, 20 skip, 24 done, 24 not judged",
+                     "RECHECK: " + "1" * 5000 + " follow-up, 0 skip, 0 not judged"],
             "stop": ["BLOCKED: no way", "BLOCKED:", "ESCALATE", "REJECTED", "STATUS: BLOCKED", "STATUS:BLOCKED",
                      "GATE: FAIL", "GATE:FAIL", "DECISION: REJECT", "DECISION:REJECT"],
             None: ["APPROVED", "VERDICT: PASSED", "RESOLVED", "RESOLVED a b", "XBLOCKED: no", "ESCALATE now",
-                   "verdict: pass", "# Build", ""],
+                   "verdict: pass", "# Build", "", "RECHECK: 0 follow-up",
+                   "RECHECK: no follow-up, 1 skip, 0 not judged",
+                   "RECHECK: 0 follow-up, 8 skip, 0 not judged, more", "RECHECK: -1 follow-up, 8 skip, 0 not judged"],
         }
         for want, texts in lines.items():
             for text in texts:

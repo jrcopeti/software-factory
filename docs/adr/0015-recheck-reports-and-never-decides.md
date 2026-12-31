@@ -2,6 +2,11 @@
 
 Status: accepted, 2026-12-22
 
+amended_by: PR #619, 2026-12-30. The first version had three verdicts, `FOLLOW-UP`, `SKIP` and `DONE`, and a
+follow-up was anything worth doing. Recheck now asks what would block shipping, lists nothing that is already done,
+and recommends a route for each follow-up: feedback on this job, or a new step. It still reports and never
+decides: the route is advice, and the first line only colours the report on the dashboard.
+
 A finished job leaves things nobody collects. The builder and the approver propose follow-ups in the
 PR body and the decision. Every review has a `## Notes` section, and a passing review can hold
 findings it did not ask the builder to fix: the ones not caused by the change, and `[REASONED]`

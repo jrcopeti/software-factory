@@ -194,6 +194,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- Recheck asks whether an open item would block shipping and no longer lists what is done. The first line is
+  `RECHECK: <f> follow-up, <s> skip, <n> not judged`, and each follow-up has a route: feedback on this job or a
+  new step ([#619](https://github.com/jrcopeti/software-factory/pull/619)).
 - The builder flips only the items it is least sure of, at most `mutant.max_mutants` a round, in a scratch worktree
   that `job` also removes when the job ends. It marks each flip under `## Branch tests` in `build.md`. The mutant
   reviewer spot-checks two marks and plants its other mutants on unmarked code first
