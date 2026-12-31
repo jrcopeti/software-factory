@@ -85,3 +85,8 @@
   skills stop on any non-zero exit. The parent of git's common folder isn't the main checkout in a submodule, so the
   long command is used only in a linked worktree. A link added to the changelog by hand is still taken as a record,
   which is accepted and listed under Open.
+
+## 2026-12-31: CLO-3 says merge or close
+
+- **Wording.** On the refusal over an open close-out pull request, the planning skills tell the owner to merge or
+  close it, as the refusal itself says. The row said to merge it, and the pull request may be a stranger's.
