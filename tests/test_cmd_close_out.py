@@ -704,6 +704,24 @@ class HereTest(CloseOutEnv):
                 self.assertEqual(self.state()[:2], before[:2])
                 self.assertEqual((self.read(P), self.read(D), self.read("CHANGELOG.md")), (PLAN, DEVLOG, CHANGELOG))
 
+    def test_uncommitted_changes_in_the_linked_worktree_are_a_refusal(self):
+        self.merged()
+        worktree = self.make_worktree("plans", "docs/plans")
+        mine = CHANGELOG + "\n- Mine.\n"
+        (worktree / "CHANGELOG.md").write_text(mine)
+        self.assert_refused(["--here"], "uncommitted changes", "CHANGELOG.md", cwd=worktree)
+        self.assertEqual((self.read("CHANGELOG.md", worktree), self.read(P, worktree)), (mine, PLAN))
+
+    def test_uncommitted_changes_in_the_main_checkout_do_not_stop_a_linked_worktree(self):
+        self.merged()
+        worktree = self.make_worktree("plans", "docs/plans")
+        mine = CHANGELOG + "\n- Mine.\n"
+        (self.repo / "CHANGELOG.md").write_text(mine)
+        self.assertEqual(self.done("--here", cwd=worktree), "record\t001-a\tABC-1\t#7\n")
+        self.assertIn("done 2026-02-03 (#7)", self.read(P, worktree))
+        self.assertIn(LINK, self.read("CHANGELOG.md", worktree))
+        self.assertEqual((self.read("CHANGELOG.md"), self.read(P)), (mine, PLAN))
+
     def test_here_writes_on_a_detached_head(self):
         self.merged()
         self.git("switch", "-q", "--detach")
