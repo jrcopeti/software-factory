@@ -288,7 +288,7 @@ class CloseOutReminderSkillTest(unittest.TestCase):
         self.assertLess(run.index("add its `recheck.md`'s first line"), run.index(self.END))
 
     def test_the_owner_hears_the_count_the_command_and_each_warning_once(self):
-        self.assertIn("When it prints `record` lines, tell the owner how many jobs wait, one per line, and that "
+        self.assertIn("Each `record` line is one waiting job. When there are any, tell the owner how many jobs wait and that "
                       "`factory/bin/job close-out --yes` opens the pull request that records them.", self.reminder)
         self.assertIn("With no `record` line, say nothing about waiting jobs.", self.reminder)
         self.assertIn("Pass each `warn` line on once per run: don't repeat at the end a line you showed at the start.",

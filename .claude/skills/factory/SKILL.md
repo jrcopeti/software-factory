@@ -354,7 +354,7 @@ when its last job has ended. Each time, run this with no option:
 factory/bin/job close-out
 ```
 
-- When it prints `record` lines, tell the owner how many jobs wait, one per line, and that
+- Each `record` line is one waiting job. When there are any, tell the owner how many jobs wait and that
   `factory/bin/job close-out --yes` opens the pull request that records them. With no `record` line,
   say nothing about waiting jobs.
 - Pass each `warn` line on once per run: don't repeat at the end a line you showed at the start.
