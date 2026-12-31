@@ -1169,6 +1169,22 @@ class BookkeepingShapeTest(unittest.TestCase):
                 self.read(text)
             self.assertNotIn(str(self.path.parent), str(caught.exception))
 
+    def test_a_changelog_item_that_links_a_pull_request_is_refused(self):
+        log, link = "## Devlog\n- a\n## Changelog\n### Added\n- b\n### Fixed\n", "[x](https://example.invalid/pull/{})"
+        for name, item in (("another job's", f"- See {link.format(8)}."), ("a long number", f"- {link.format(12345)}"),
+                           ("a second line", f"- a\n  {link.format(8)}"),
+                           ("a fence", f"- a\n  ```\n  {link.format(8)}\n  ```\n  end")):
+            with self.subTest(name), self.assertRaises(ValueError) as caught:
+                self.read(f"{log}{item}\n")
+            self.assertIn("under Fixed", str(caught.exception))
+            self.assertIn("write it as `#<n>` with no link", str(caught.exception))
+            self.assertNotIn("example.invalid", str(caught.exception))
+
+    def test_a_number_and_a_devlog_link_are_accepted(self):
+        link = "- See [#8](https://example.invalid/pull/8)."
+        self.assertEqual(self.read(f"## Devlog\n{link}\n## Changelog\n### Fixed\n- Like #8, in /pull/ and /pull/x).\n"),
+                         ([link], {"Fixed": ["- Like #8, in /pull/ and /pull/x)."]}))
+
     def test_a_file_that_cannot_be_read(self):
         for path in (self.path, self.path.parent):
             with self.assertRaises(ValueError) as caught:
