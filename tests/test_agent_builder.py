@@ -1,10 +1,17 @@
-"""Tests of the builder agent's base-branch rule, its answer to a mutant review and its branch tests list."""
+"""Tests of the builder agent's base-branch rule, its bookkeeping file, its answer to a mutant review and its
+branch tests list."""
 
 import re
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
+from tests.harness import SOURCE
 from tests.prompt_text import flat, section
+
+sys.path.insert(0, str(SOURCE / "factory"))
+from lib.reports import CHANGELOG_SECTIONS, read_bookkeeping
 
 
 class BuilderBaseBranchTest(unittest.TestCase):
@@ -45,6 +52,63 @@ class BuilderOpenPrTest(unittest.TestCase):
         self.assertIn("redo the unpushed commits, so that none of them holds it", self.part)
         self.assertIn("without any path or brain file name", self.part)
         self.assertIn("Never use `--no-verify`.", self.part)
+
+
+class BuilderBookkeepingTest(unittest.TestCase):
+    def setUp(self):
+        self.builder = (SOURCE / ".claude" / "agents" / "builder.md").read_text()
+        self.flat = flat(self.builder)
+        # not section(), which would stop at a heading in the example
+        self.raw = self.builder.split("\n## Write the bookkeeping file\n", 1)[1].split("\n## Commit, push, PR\n", 1)[0]
+        self.part = flat(self.raw)
+
+    def test_the_example_is_a_file_the_reader_accepts_with_every_section(self):
+        [example] = re.findall(r"(?ms)^```markdown\n(.*?)^```$", self.raw)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bookkeeping.md"
+            path.write_text(example)
+            devlog, changelog = read_bookkeeping(path)
+        self.assertEqual(len(devlog), 2)
+        self.assertIn("\n  ", devlog[0])
+        self.assertEqual(tuple(changelog), CHANGELOG_SECTIONS)
+
+    def test_when_it_is_written(self):
+        self.assertIn("As the last thing of round 1, write `<job folder>/bookkeeping.md`, also when the job has no build "
+                      "files. A later round that finds no file writes it.", self.part)
+        self.assertIn("rewrite the file when a review changed what was built, or found a statement in it wrong", self.part)
+        self.assertIn("and write `bookkeeping.md` and a READY `build.md`. The prose stage opens the PR.", self.flat)
+
+    def test_when_a_part_is_none(self):
+        self.assertIn("An empty Devlog or Changelog is the line `None.`", self.part)
+        self.assertIn("They are `None.` only when `issue.md` names no epic step", self.part)
+        self.assertIn("They are `None.` when a user sees no change or the repo has no `CHANGELOG.md`.", self.part)
+
+    def test_a_changelog_item_links_no_pull_request(self):
+        self.assertIn("Put no link to any pull request in them: the close-out adds the job's own link, and you write "
+                      "another one as `#<n>`.", self.part)
+
+    def test_a_finding_or_a_leak_only_about_the_file(self):
+        self.assertIn("is the only one open and nothing needs a commit, rewrite the file, then write `STATUS: BLOCKED`",
+                      self.part)
+        self.assertIn("When the gate's leak check names `bookkeeping.md`, reword the file. That needs no commit",
+                      self.part)
+
+    def test_the_files_the_close_out_writes_are_never_edited(self):
+        self.assertIn("Never edit `docs/<topic>/PLAN.md`, `docs/<topic>/DEVLOG.md` or the root `CHANGELOG.md`, even when "
+                      "an older spec lists them. `job close-out` writes them after the merge, and `job` refuses "
+                      "a round whose commits change one and a `job brief-add` that names one.", self.part)
+        for old in ("Keep the epic's plan current", "set the step's Status", "append one dated entry"):
+            self.assertNotIn(old, self.flat)
+
+    def test_an_undone_part_is_named_and_the_text_is_public(self):
+        self.assertIn("say so in `build.md` and propose the follow-up in the PR description", self.part)
+        self.assertIn("`bookkeeping.md` counts as outside the job folder", self.part)
+
+    def test_both_files_are_named_where_the_prompt_lists_what_it_writes(self):
+        self.assertIn("writes build.md and bookkeeping.md.", self.flat)
+        self.assertIn("two factory files, `<job folder>/build.md` and `<job folder>/bookkeeping.md`", self.flat)
+        self.assertIn("`build.md` and `bookkeeping.md` are the only files you write there",
+                      flat(section(self.builder, "## Where you work")))
 
 
 class BuilderMutantAnswerTest(unittest.TestCase):

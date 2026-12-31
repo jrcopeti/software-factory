@@ -90,3 +90,26 @@
 
 - **Wording.** On the refusal over an open close-out pull request, the planning skills tell the owner to merge or
   close it, as the refusal itself says. The row said to merge it, and the pull request may be a stranger's.
+
+## 2026-12-31: CLO-2 The builder writes the bookkeeping file (#623)
+
+- **Built.** The builder writes `bookkeeping.md` as the last thing of round 1. `check_build_ready` refuses to let a job
+  that builds a branch leave `build` without a valid file, with a Devlog of `None.` on an epic step, or when the
+  round's commits change a plan, a devlog or the root changelog.
+- **Links.** `read_bookkeeping` refuses a pull request link in a Changelog item, also in a fence. The reason says to
+  write `#<n>`.
+- **Gate.** The leak check reads the file when it exists. Bytes that aren't UTF-8 are replaced, so they hide nothing.
+- **Shared helpers.** `epic_marker` is now in `factory/lib/issue.py` and `is_regular` in `factory/lib/paths.py`, because
+  a stage module can't import `closeout`. The close-out uses both and its tests pass unchanged.
+- **Prompts.** The builder, spec-writer, code reviewer and approver, the conventions, two skills and `AGENTS.md`
+  changed together. A test runs `read_bookkeeping` on the example in the builder's prompt.
+- **Checks.** Eight changes made by hand each failed a test. `base_refusal` already refuses a round that brings in
+  a base commit, so `not_from_base` matters only when a merge brings back the version of one the branch already had.
+  CLO-4 will allow more such merges.
+- **Round 1 reviews.** With a `prose_paths` glob that matches a shared file, a fix pass could refuse both the edit and
+  its undo, and the refusal sent the builder to `job brief-add`. The prose check now leaves the three files to the
+  close-out check. A spec's `## Files` and `job brief-add` refuse them, so the prose-writer never gets one. Five tests
+  missed a wrong change to the code, and each now catches it.
+- **Left open.** A finding only about `bookkeeping.md` ends in `STATUS: BLOCKED`, because a round that a review started
+  needs a commit to leave `build`. The pull request proposes a follow-up.
+- **The old way, for the last time.** This job marked its own row and wrote this entry and its changelog lines itself.

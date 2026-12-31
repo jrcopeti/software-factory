@@ -1,9 +1,13 @@
-"""The paths a branch changed, and matching paths against config.json patterns."""
+"""The paths a branch changed, matching paths against config.json patterns, and whether a path is a regular file."""
 
 import fnmatch
+import stat
+from pathlib import PurePosixPath
 
 from lib.config import CONFIG
 from lib.tools import BASE, git
+
+CLOSE_OUT_FILES = ("docs/*/PLAN.md", "docs/*/DEVLOG.md", "CHANGELOG.md")
 
 
 def changed_paths(job, span):
@@ -52,3 +56,22 @@ def segments_match(rel, pattern):
     """fnmatch each path segment, so `*` never crosses a `/`."""
     a, b = rel.split("/"), pattern.split("/")
     return len(a) == len(b) and all(fnmatch.fnmatchcase(x, y) for x, y in zip(a, b))
+
+
+def close_out_files(paths):
+    """The paths that only `job close-out` writes, whatever prose_paths matches."""
+    return [p for p in paths if any(segments_match(p, pattern) for pattern in CLOSE_OUT_FILES)]
+
+
+def is_regular(root, name):
+    """Whether name under root is a regular file with no symlink on the way to it."""
+    path = root
+    try:
+        for part in PurePosixPath(name).parts:
+            path = path / part
+            mode = path.lstat().st_mode
+            if stat.S_ISLNK(mode):
+                return False
+        return stat.S_ISREG(mode)
+    except OSError:
+        return False

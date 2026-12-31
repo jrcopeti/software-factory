@@ -183,6 +183,7 @@ class ProseTest(Env):
         self.set_pr(5)
         self.write_job(stage="build", branch=BRANCH, round=1, worktree=str(self.wt),
                        round_head=self.head(), owners={"prose": [], "build": ["app.py"]})
+        self.write_records()
         self.round_dir = self.job_dir(JOB) / "round-1"
         self.round_dir.mkdir()
 

@@ -88,7 +88,8 @@ prompts that would go on describing the old behaviour.
    sentence for the owner, and never list it in `## Files` or as an edit.
 5. Leave three kinds of text as written, and never list them for being stale: entries of a `DEVLOG.md`, released
    sections of `CHANGELOG.md` and the Steps rows of other steps. The job's own plan row, devlog entry and Unreleased
-   changelog entry are still listed as before.
+   changelog entry are never listed either: the builder writes `bookkeeping.md` in the job folder, and
+   `job close-out` records it after the merge.
 6. When the search finds no text the change makes false, say so in `## Assumptions` and name the terms you searched.
 
 ## Write spec.md
@@ -125,9 +126,9 @@ Roles: <role>, <role>
 Numbered list of what must be true when the work is done.
 
 ## Files
-One repo-relative path per line for every file the job creates, changes or deletes,
-including an epic's `PLAN.md` and `DEVLOG.md`. A path has no glob (`*?[`), no backslash,
-no whitespace and no empty, `.` or `..` segment. A line holds one path and nothing else:
+One repo-relative path per line for every file the job creates, changes or deletes.
+Never list an epic's `PLAN.md` or `DEVLOG.md`, or the root `CHANGELOG.md`: `advance` refuses the spec.
+A path has no glob (`*?[`), no backslash, no whitespace and no empty, `.` or `..` segment. A line holds one path and nothing else:
 a bare path or a path in backticks, either one optionally after a `- ` bullet (no other
 bullet style). `job owners` sorts these by `prose_paths`.
 
@@ -166,15 +167,11 @@ The approver escalates to a human when one of these is a product decision.
   helper, a doc convention), name it in Context and require it.
 - Include the doc updates the change needs (AGENTS.md and any docs it lists), found and
   listed as "Find the text the change makes stale" describes.
-- When the issue names an epic step, list as requirements the `PLAN.md` row to mark `done`, the
-  `DEVLOG.md` entry to add, and the docs and config updates the change makes necessary, including
-  that step's "Docs to update" rows. A protected-path file that needs updating is listed as "named
+- When the issue names an epic step, list as requirements the docs and config updates the change makes
+  necessary, including that step's "Docs to update" rows. A `CHANGELOG.md` row there becomes a requirement
+  on the Changelog of the builder's `bookkeeping.md`. A protected-path file that needs updating is listed as "named
   in the PR for the owner", not as an edit.
 - The step's Summary, Tasks and Done when are the scope.
-- An epic's `PLAN.md` and `DEVLOG.md` are a pair in the same folder, `docs/<topic>/`, for the topic
-  the step belongs to. Name both paths in full: the plan row and the devlog entry go in that one
-  folder, never one in each of two. If the "start here" pair in `AGENTS.md` belongs to a different
-  epic than the step's, it has nothing to do with your change: don't use it.
 - A follow-up you notice goes in the spec as a proposal, under Assumptions or Out of scope, never
   as an issue.
 - `factory/checks.sh` runs the repo's tests, lint and build on every round, so

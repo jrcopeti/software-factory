@@ -5,7 +5,8 @@ build, gate, review and approve, one PR per issue. This repo is also the first p
 it builds its own issues.
 
 - **Start here:** `docs/extraction/PLAN.md`, then `DEVLOG.md` beside it. Terms: `GLOSSARY.md`.
-  Decisions: `docs/adr/`. Keep each plan and devlog current.
+  Decisions: `docs/adr/`. Keep each plan and devlog current. A factory job never edits them: its
+  builder writes `bookkeeping.md` in the job folder, and `job close-out` records it after the merge.
 - **Hook setup, once per clone:** `git config core.hooksPath .githooks`. The pre-commit hook runs
   gitleaks, the owner's private values and an image-metadata check on staged changes; CI runs
   gitleaks on the full history. A repo that sets `brain.path` also needs a `pre-push` hook that calls

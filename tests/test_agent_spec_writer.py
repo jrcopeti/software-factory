@@ -81,9 +81,19 @@ class SpecWriterStaleTextTest(unittest.TestCase):
         self.assertIn("Leave three kinds of text as written, and never list them for being stale: entries of a "
                       "`DEVLOG.md`, released sections of `CHANGELOG.md` and the Steps rows of other steps", self.search)
 
-    def test_the_jobs_own_records_are_still_listed(self):
-        self.assertIn("The job's own plan row, devlog entry and Unreleased changelog entry are still listed",
+    def test_the_jobs_own_records_are_never_listed(self):
+        self.assertIn("The job's own plan row, devlog entry and Unreleased changelog entry are never listed either: the "
+                      "builder writes `bookkeeping.md` in the job folder, and `job close-out` records it after the merge.",
                       self.search)
+        self.assertIn("Never list an epic's `PLAN.md` or `DEVLOG.md`, or the root `CHANGELOG.md`: `advance` refuses "
+                      "the spec.", flat(self.raw))
+        for old in ("still listed as before", "including an epic's", "row to mark `done`", "are a pair in the same folder"):
+            self.assertNotIn(old, flat(self.raw))
+
+    def test_an_epic_step_lists_its_other_docs_and_a_changelog_row_becomes_a_requirement(self):
+        self.assertIn("list as requirements the docs and config updates the change makes necessary, including that step's "
+                      "\"Docs to update\" rows. A `CHANGELOG.md` row there becomes a requirement on the Changelog of the "
+                      "builder's `bookkeeping.md`.", flat(section(self.raw, "## Rules")))
 
     def test_an_empty_search_is_an_assumption_with_its_terms(self):
         self.assertIn("When the search finds no text the change makes false, say so in `## Assumptions` and name the "

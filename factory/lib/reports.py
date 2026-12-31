@@ -63,12 +63,13 @@ def unfenced(text):
 
 
 CHANGELOG_SECTIONS = ("Upgrading", "Added", "Changed", "Fixed")
+PR_LINK = re.compile(r"/pull/[0-9]+\)")
 
 
 def read_bookkeeping(path):
     """The Devlog items and the {section: items} of the Changelog in a job's bookkeeping.md, each item's text as the
     file has it. `None.` gives no items. Raises ValueError, with a reason that names no local path, for a file that
-    can't be read or has any other shape."""
+    can't be read or has any other shape, and for a Changelog item that links a pull request."""
     try:
         text = leakcheck.read_text(path.read_bytes())
     except OSError:
@@ -104,6 +105,9 @@ def read_bookkeeping(path):
             if any(item[-1][2] for item in items):
                 raise ValueError(f"an item under {name} in bookkeeping.md ends with a code fence, "
                                  "so it can't take a link")
+            if any(PR_LINK.search(line) for item in items for _, line, _ in item):
+                raise ValueError(f"an item under {name} in bookkeeping.md links a pull request: write it as `#<n>` "
+                                 "with no link")
             sections.setdefault(name, []).extend(items)
     return ([] if _is_none(devlog) else _texts(_items(devlog, "Devlog")),
             {name: _texts(items) for name, items in sections.items()})

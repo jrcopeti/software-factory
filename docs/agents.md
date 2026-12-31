@@ -28,8 +28,11 @@ and each stage leaves one file in the job folder that the next stage reads.
   file with text the change makes false goes in `## Files`. A file on `prose_paths` also gets its Docs brief heading
   with the sentence to change, and any other file gets a requirement that names the sentence. A stale file on
   `protected_paths` is named in the PR for the owner and is not edited. Devlog entries, released changelog sections
-  and the plan rows of other steps stay as written. When the search finds nothing, the spec's Assumptions say so and
-  name the terms searched. This is a rule in the prompt: no script or `job advance` checks it.
+  and the plan rows of other steps stay as written. The spec never lists an epic's `PLAN.md` or `DEVLOG.md`, or
+  the root `CHANGELOG.md`, and `job advance` refuses a spec whose `## Files` lists `docs/<folder>/PLAN.md`,
+  `docs/<folder>/DEVLOG.md` or the root `CHANGELOG.md`. When the search finds nothing, the spec's Assumptions
+  say so and name the terms searched. Only that stale-text search is a rule in the prompt: no script or
+  `job advance` checks it.
 - **Brain context:** when the job has a brain pin, `spec.md` also holds a `## Brain context` section with three
   headings, in this order: `### Rules that apply`, `### Not for this job` and `### Notes`. The first two list each of
   the owner's rules files once, by path, with a reason. Notes holds one `####` heading for each note added with
@@ -59,8 +62,16 @@ and each stage leaves one file in the job folder that the next stage reads.
 
 - **Runs:** `.claude/agents/builder.md`, on the model set by `models.builder`.
 - **Reads:** `spec.md`, and `digest.md` when the job has one. It works in the job's worktree.
-- **Writes:** commits, and `build.md`. Its first line is `STATUS: READY` or `STATUS: BLOCKED`. The
+- **Writes:** commits, `build.md` and `bookkeeping.md`. The first line of `build.md` is `STATUS: READY` or
+  `STATUS: BLOCKED`. `bookkeeping.md` holds the devlog entry and the changelog lines that `job close-out`
+  records after the merge. The builder writes it at the end of round 1 and rewrites it when a review changed
+  what was built. It never edits an epic's `PLAN.md` or `DEVLOG.md`, or the root `CHANGELOG.md`. The
   builder opens the draft PR with `job open-pr` after its first push.
+- **Bookkeeping check:** for a job that builds a branch, `job next` and `job advance` refuse to leave
+  `build` when `bookkeeping.md` is missing or misshapen, when an item under Changelog links to a pull
+  request (write `#<n>` instead), when the Devlog is `None.` for an epic step, or when the round's commits
+  change one of those three shared files. Files a base merge brought in and edits from earlier rounds don't
+  count. A job with no build files is not checked.
 - **Notes:** the builder never edits a file in `prose_paths`. It passes the facts a prose file needs
   to the prose-writer with `job brief-add`. It never merges, rebases onto, cherry-picks from or
   squash-merges the base. When it needs something from there, it writes `STATUS: BLOCKED` and names
@@ -106,7 +117,8 @@ and each stage leaves one file in the job folder that the next stage reads.
 
 - **Runs:** `factory/bin/gate`, a script with no agent and no model.
 - **Does:** runs `factory/checks.sh` in the job's worktree and writes `round-<N>/checks.md`. Its first
-  line is `GATE: PASS` or `GATE: FAIL`.
+  line is `GATE: PASS` or `GATE: FAIL`. When a brain is set, its leak check also reads the job's
+  `bookkeeping.md`, and `checks.md` names the file on a match.
 - **After a FAIL:** a fix pass in the same round, by the builder or the prose-writer. After
   `max_fix_passes` passes the job goes to `needs-human`.
 
@@ -124,7 +136,9 @@ next round: `job next` names the approver, which always escalates (see [Approve]
 
 - **Code**, `.claude/agents/reviewer-code.md`: always runs. It checks the branch against the repo's
   documented standards. It reads `digest.md`, and it is the only reviewer that fails a branch for breaking
-  one of the owner's rules. Its finding points at the rule's heading in the digest.
+  one of the owner's rules. Its finding points at the rule's heading in the digest. It also reads
+  `bookkeeping.md`. A statement the branch doesn't support, or a change users need to know that the
+  Changelog leaves out, goes back to the builder.
 - **Spec**, `.claude/agents/reviewer-spec.md`: always runs. It checks the branch against the spec. In a
   round started by the owner's feedback where `build.md` has a `## No change` section and a
   `### Round <N>` log entry, it also judges each reason against the feedback, whoever committed. A
@@ -247,8 +261,8 @@ resolver fixed a public prose file, the job goes to prose instead.
 devlog entry and adds the changelog lines, oldest merge first. It first moves to `merged` each unfinished
 job whose pull request is merged on GitHub.
 
-The text comes from `bookkeeping.md` in the job's folder, which a script reads in a fixed shape. No agent
-writes that file yet: a later step of the close-out plan makes the builder write it.
+The text comes from `bookkeeping.md` in the job's folder, which a script reads in a fixed shape. The
+builder writes that file.
 
 Close-out is not a job. It has no issue, agent, model, gate or review. The owner merges its pull request,
 and `job merge` never does ([ADR 17](adr/0017-jobs-dont-write-shared-records.md)).
@@ -307,6 +321,7 @@ job's folder:
   context. The repo's `AGENTS.md`, conventions and profile win over the digest. Without the file, the agent carries
   on and does not open the brain.
 - `build.md`: the builder's `STATUS: READY` or `STATUS: BLOCKED`, with its account of the build.
+- `bookkeeping.md`: the builder's devlog entry and changelog lines for `job close-out`, in a fixed shape.
 - `brief-add.md`: the facts for the prose-writer. `job advance` writes it when a job moves from build
   or review to prose, and `job feedback` writes it too.
 - `prose.md`: the prose-writer's `STATUS: READY` or `STATUS: BLOCKED`, with a log.
@@ -359,7 +374,10 @@ Agents run these:
 
 - `job brain-add`: the spec-writer records one more brain note in the job's `job.json`.
 - `job owners`: runs in the spec stage and sorts the spec's `## Files` into prose and build owners.
-- `job brief-add`: the builder adds one fact for a prose file, for the prose-writer.
+- `job brief-add`: the builder adds one fact for a prose file, for the prose-writer. It refuses
+  `docs/<folder>/PLAN.md`, `docs/<folder>/DEVLOG.md` and the root `CHANGELOG.md`, whatever `prose_paths`
+  matches: the refusal says that only `job close-out` writes them and
+  that the text goes in `bookkeeping.md`.
 - `job open-pr <job> --title <title> --body-file <file>`: the builder opens the job's draft PR. It runs the leak check, gitleaks and the private-values check on the title and body, and refuses a branch that already has an open PR. A refusal creates nothing.
 
 The other scripts:

@@ -40,6 +40,35 @@ class GateLeakTest(LeakBase):
         self.assert_leak(res, checks, "notes/idea.md", self.secret)
         self.assertIn("commit messages", checks)
 
+    def test_bookkeeping_fails_also_beside_a_byte_that_is_not_utf8(self):
+        self.job_dir(JOB).mkdir(parents=True)
+        for name, before in (("text", b""), ("other bytes", b"\xff\n")):
+            with self.subTest(name):
+                (self.job_dir(JOB) / "bookkeeping.md").write_bytes(before + f"- {self.secret}\n".encode())
+                res, checks = self.run_gate({"a.txt": "clean\n"})
+                self.assert_leak(res, checks, "notes/idea.md", self.secret)
+                self.assertIn("- bookkeeping.md: brain file", checks.split("## Leak check")[1])
+                self.git("worktree", "remove", "--force", self.repo / ".worktrees" / JOB)
+                self.git("branch", "-D", BRANCH)
+
+    def test_a_clean_bookkeeping_passes(self):
+        self.job_dir(JOB).mkdir(parents=True)
+        (self.job_dir(JOB) / "bookkeeping.md").write_text("- Built.\n")
+        res, checks = self.run_gate({"a.txt": "clean\n"})
+        self.assertEqual(res.returncode, 0, checks)
+
+    def test_unreadable_bookkeeping_gives_no_verdict_and_is_not_read_without_a_brain(self):
+        (self.job_dir(JOB) / "bookkeeping.md").mkdir(parents=True)  # a folder can't be read as a file
+        worktree = self.make_worktree(JOB, BRANCH)
+        self.write_job(JOB, stage="gate", round=1, branch=BRANCH, worktree=str(worktree))
+        (self.job_dir(JOB) / "round-1").mkdir()
+        res = self.gate(JOB)
+        self.assertEqual((res.returncode, res.stdout), (2, ""), res.stderr)
+        self.assertTrue(res.stderr.startswith("gate: bookkeeping.md can't be read for the leak check: "), res.stderr)
+        self.assertFalse((self.job_dir(JOB) / "round-1" / "checks.md").exists())
+        self.set_brain(None)
+        self.assertEqual(self.gate(JOB).returncode, 0)
+
     def test_shorter_run_passes(self):
         res, checks = self.run_gate({"a.txt": " ".join(self.run_words[:-1]) + "\n"}, pr_body="clean")
         self.assertEqual(res.returncode, 0, checks)

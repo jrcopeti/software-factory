@@ -3,7 +3,7 @@
 import re
 
 from lib.config import CONFIG
-from lib.paths import changed_paths, matching, not_from_base, round_base
+from lib.paths import changed_paths, close_out_files, matching, not_from_base, round_base
 from lib.reports import section, section_in, unfenced
 from lib.reviews import review_tags
 from lib.store import job_dir
@@ -12,16 +12,22 @@ from lib.tools import Refused, git, require
 
 def round_prose_files(job):
     """Prose files this round changed, from the round's first HEAD (the merge base for an older job), or from
-    fix.head once a gate failure in this round started a fix pass, less the files not_from_base leaves out."""
+    fix.head once a gate failure in this round started a fix pass, less the files not_from_base leaves out and the
+    close-out's, which the build stage checks over the whole round."""
     start = job["fix"]["head"] if job.get("fix") else round_base(job)
-    return not_from_base(job, start, matching(changed_paths(job, f"{start}..HEAD"), CONFIG.get("prose_paths", [])))
+    changed = changed_paths(job, f"{start}..HEAD")
+    shared = close_out_files(changed)
+    return not_from_base(job, start, matching([p for p in changed if p not in shared], CONFIG.get("prose_paths", [])))
 
 
 def check_path(path, where):
-    """Refuse a path that can never match: a glob, a backslash, whitespace, or an empty, . or .. segment."""
+    """Refuse a path that can never match (a glob, a backslash, whitespace, or an empty, . or .. segment) and a file
+    that only the close-out writes."""
     require(not (set(path) & set("*?[\\ \t\n\r") or set(path.split("/")) & {"", ".", ".."}),
             f"the {where} path {path!r} can never match: use a repo-relative path with no glob, backslash, "
             "whitespace, or empty, . or .. segment")
+    require(not close_out_files([path]), f"the {where} path {path!r} is a file only `job close-out` writes: leave it "
+                                         "out, because the builder writes its text in bookkeeping.md")
 
 
 def spec_owners(job):

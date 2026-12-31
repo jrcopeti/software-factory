@@ -61,8 +61,6 @@ APPROVE only if all of these hold:
 - The final round's `checks.md` says `GATE: PASS`, every review in it is
   `VERDICT: PASS`, and no Note in them describes a real problem.
 - The change stays inside intake's Scope.
-- When the issue names an epic step, the PR updates that step in `PLAN.md` and
-  adds a `DEVLOG.md` entry.
 
 ESCALATE if any of them fails, or if a review's `## Summary` starts with "not looked at in a browser", even
 when its verdict is `VERDICT: PASS`. The builder can't fix that, so no round is spent on it. Name that reviewer

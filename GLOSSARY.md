@@ -178,8 +178,10 @@ _Avoid_: rebase, update branch
 
 **Bookkeeping file**:
 `bookkeeping.md` in a job's folder: the devlog entry and the changelog lines the builder wrote for
-the job, which wait there until a close-out records them. The plan row's status is not in it,
-because the close-out knows the step, the pull request and the merge date.
+the job, which wait there until a close-out records them. The builder writes it in place of editing
+the plan, the devlog or the changelog, and a job that builds a branch can't leave `build` without it.
+The plan row's status is not in it, because the close-out knows the step, the pull request and the
+merge date.
 _Avoid_: notes, release note
 
 **Fix pass**:

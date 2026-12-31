@@ -40,6 +40,8 @@ class NextEnv(Env):
         job = {"stage": stage, "branch": BRANCH, "round": 1, "worktree": str(self.wt), "agents": ROUTED,
                "round_head": self.git("rev-parse", "origin/main"), "owners": OWNERS, **fields}
         self.write_job(**job)
+        if job["round"]:
+            self.write_records()
         for n in range(1, job["round"] + 1):
             (self.d / f"round-{n}").mkdir(exist_ok=True)
 

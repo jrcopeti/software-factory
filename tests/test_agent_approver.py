@@ -74,6 +74,11 @@ class ShippedFilesTest(unittest.TestCase):
     def test_approver_names_no_files_of_its_own(self):
         self.assertEqual([], approver_problems((ROOT / ".claude/agents/approver.md").read_text()))
 
+    def test_approver_asks_for_no_plan_row_or_devlog_entry(self):
+        text = (ROOT / ".claude/agents/approver.md").read_text()
+        for old in ("PLAN.md", "DEVLOG", "epic step"):
+            self.assertNotIn(old, text)
+
     def test_profiles_name_no_files_of_their_own(self):
         for rel in ("factory/project.md", "templates/project.md"):
             self.assertEqual([], profile_problems((ROOT / rel).read_text()), rel)

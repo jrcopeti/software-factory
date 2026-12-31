@@ -94,6 +94,11 @@ under Upgrading. Each entry links to the pull request that made it.
   text. If your project already has git hooks, do neither step, because they can turn those hooks off, and read
   "Optional: the brain" in `INSTALL.md` first. `preflight` warns until a pre-push hook calls the script
   ([#614](https://github.com/jrcopeti/software-factory/pull/614)).
+- A job in `build` when you update needs a `bookkeeping.md` before its next round leaves `build`, and that round's
+  commits must not change an epic's `PLAN.md` or `DEVLOG.md`, or the root `CHANGELOG.md`. `job close-out` writes
+  changelog lines only when `CHANGELOG.md` has a `## Unreleased` heading, so add one if your project keeps a changelog.
+  A job in `spec` whose `## Files` lists one of those three files is refused until the spec is rewritten
+  ([#623](https://github.com/jrcopeti/software-factory/pull/623)).
 
 ### Added
 
@@ -197,6 +202,10 @@ under Upgrading. Each entry links to the pull request that made it.
 - Recheck asks whether an open item would block shipping and no longer lists what is done. The first line is
   `RECHECK: <f> follow-up, <s> skip, <n> not judged`, and each follow-up has a route: feedback on this job or a
   new step ([#619](https://github.com/jrcopeti/software-factory/pull/619)).
+- Jobs no longer edit an epic's plan or devlog, or the root changelog. The builder writes `bookkeeping.md` in the job
+  folder, `job next` and `job advance` check it before a job leaves `build`, and the gate's leak check reads it.
+  `job close-out` records it after the merge. A spec's `## Files` and `job brief-add` can't name one of the three
+  files ([#623](https://github.com/jrcopeti/software-factory/pull/623)).
 - The builder flips only the items it is least sure of, at most `mutant.max_mutants` a round, in a scratch worktree
   that `job` also removes when the job ends. It marks each flip under `## Branch tests` in `build.md`. The mutant
   reviewer spot-checks two marks and plants its other mutants on unmarked code first

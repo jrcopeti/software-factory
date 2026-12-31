@@ -8,13 +8,14 @@ import json
 import os
 import re
 import shutil
-import stat
 from collections import namedtuple
 from datetime import datetime, timezone
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from lib.config import JOBS, REPO
+from lib.issue import epic_marker
 from lib.leakcheck import LeakCheckError, git_bytes, read_text
+from lib.paths import is_regular
 from lib.reports import CHANGELOG_SECTIONS, read_bookkeeping, unfenced
 from lib.stages.machine import take_merged
 from lib.store import TERMINAL, all_jobs, job_dir
@@ -29,7 +30,6 @@ ITEM = re.compile(r"[-*+] ")
 HEADING = re.compile(r"#{1,6}(\s|$)")
 RULE = re.compile(r"(?:(?:- *){3,}|(?:\* *){3,}|(?:_ *){3,})$")
 LINK_REFERENCE = re.compile(r"\[[^\]]+\]:")
-MARKER_START = "<!-- epic:"
 STEP_MARKER = re.compile(r"<!-- epic:(docs/(?!\.{1,2}/)[A-Za-z0-9._-]+/PLAN\.md) step:([0-9]+[a-z]*) -->")
 # what a failed call or a value of the wrong type in a gh answer or a job file raises
 UNREADABLE = (Refused, OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError)
@@ -65,20 +65,6 @@ class Files:
         self.new[name] = text.encode("utf-8")
 
 
-def is_regular(root, name):
-    """Whether name under root is a regular file with no symlink on the way to it."""
-    path = root
-    try:
-        for part in PurePosixPath(name).parts:
-            path = path / part
-            mode = path.lstat().st_mode
-            if stat.S_ISLNK(mode):
-                return False
-        return stat.S_ISREG(mode)
-    except OSError:
-        return False
-
-
 def checkout_reader(top):
     def read(name):
         try:
@@ -103,17 +89,10 @@ def commit_reader(commit):
 def epic_step(job):
     """The (plan path, step number) in the marker on the first line of the issue's body, or None with no marker.
     Raises ValueError when issue.md can't be read or the marker has another form."""
-    name = f"{job['id']}/issue.md"
-    try:
-        text = read_text((JOBS / name).read_bytes()) if is_regular(JOBS, name) else None
-    except OSError:
-        text = None
-    body = re.search(r"^## Body\n\n*> ?(.*)$", text or "", re.M)
-    if not body:
-        raise ValueError("issue.md is missing or can't be read")
-    if not body[1].startswith(MARKER_START):
+    line = epic_marker(job)
+    if line is None:
         return None
-    marker = STEP_MARKER.fullmatch(body[1])
+    marker = STEP_MARKER.fullmatch(line)
     if not marker:
         raise ValueError("the epic marker in issue.md isn't `<!-- epic:docs/<folder>/PLAN.md step:<n> -->`")
     return marker[1], marker[2]

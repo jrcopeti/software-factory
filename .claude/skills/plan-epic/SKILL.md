@@ -133,7 +133,7 @@ changes the plan.
   that needs the owner's hands never gets the label: pass it to `--no-factory`.
 - Never file an issue before the merge: until then `sync-issues.py` runs only as a dry run. The dry
   run lists the repo's issues with `gh`, so it needs the network.
-- The factory's builder sets the step's Status to `done <date> (#<pr>)` in its PR. Don't set it by
+- `job close-out` sets the step's Status to `done <date> (#<pr>)` after the merge. Don't set it by
   hand for a factory step.
 - `grill-with-docs` can't be called by an agent; it is the two skills in step 1.
 - `/code-review` with no effort level reuses the last one typed. If the owner typed `high` or
