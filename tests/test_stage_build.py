@@ -675,7 +675,8 @@ class BuildRecordsTest(NextEnv):
     def test_other_paths_do_not_count(self):
         self.ready()
         self.push({name: "text\n" for name in ("docs/PLAN.md", "docs/a/b/PLAN.md", "docs/a/b/DEVLOG.md", "docs/a/NOTES.md",
-                                               "sub/CHANGELOG.md", "PLAN.md")})
+                                               "sub/CHANGELOG.md", "PLAN.md", "packages/web/PLAN.md",
+                                               "packages/web/DEVLOG.md")})
         self.assert_next("gate", GATE, "none")
 
     def test_an_edit_from_an_earlier_round_is_not_refused(self):
@@ -695,6 +696,27 @@ class BuildRecordsTest(NextEnv):
         self.push({"app.py": "x = 2\n"})
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.assertTrue((self.wt / "CHANGELOG.md").exists())
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_merge_that_brings_back_a_base_version_is_not_refused(self):
+        """The branch held the base commit before the round, so the round's merge brings in no commit of the base."""
+        files = ("CHANGELOG.md", "README.md")  # one the close-out writes, one on prose_paths
+        self.at("build")
+        older = self.head()
+        self.base_commit({name: "base\n" for name in files})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.push({name: "ours\n" for name in files})
+        self.round_two()
+        self.git("checkout", "-q", "-b", "side", older, cwd=self.wt)
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.git("checkout", "-q", BRANCH, cwd=self.wt)
+        self.git("merge", "-q", "--no-commit", "--no-ff", "side", cwd=self.wt)
+        self.git("checkout", "-q", "origin/main", "--", *files, cwd=self.wt)
+        self.git("commit", "-q", "-m", "merge side", cwd=self.wt)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        self.assertEqual(self.git("diff", "--name-only", f"{self.job_state()['round_head']}..HEAD", cwd=self.wt).split(),
+                         list(files))
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.assert_next("gate", GATE, "none")
 
     def test_a_fix_pass_looks_at_the_whole_round(self):
