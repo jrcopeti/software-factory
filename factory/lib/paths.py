@@ -7,6 +7,8 @@ from pathlib import PurePosixPath
 from lib.config import CONFIG
 from lib.tools import BASE, git
 
+CLOSE_OUT_FILES = ("docs/*/PLAN.md", "docs/*/DEVLOG.md", "CHANGELOG.md")
+
 
 def changed_paths(job, span):
     """Paths a git diff span adds, changes, deletes or renames, both paths of a rename or copy."""
@@ -54,6 +56,11 @@ def segments_match(rel, pattern):
     """fnmatch each path segment, so `*` never crosses a `/`."""
     a, b = rel.split("/"), pattern.split("/")
     return len(a) == len(b) and all(fnmatch.fnmatchcase(x, y) for x, y in zip(a, b))
+
+
+def close_out_files(paths):
+    """The paths that only `job close-out` writes, whatever prose_paths matches."""
+    return [p for p in paths if any(segments_match(p, pattern) for pattern in CLOSE_OUT_FILES)]
 
 
 def is_regular(root, name):

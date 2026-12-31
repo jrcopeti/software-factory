@@ -6,15 +6,13 @@ from lib.config import JOBS
 from lib.issue import epic_marker
 from lib.owners import (check_owners_route, check_owners_state, prose_work, require_ticked, round_prose_files,
                         start_prose, write_brief_add)
-from lib.paths import changed_paths, is_regular, not_from_base, round_base, segments_match
+from lib.paths import changed_paths, close_out_files, is_regular, not_from_base, round_base
 from lib.reports import first_line, read_bookkeeping, section, section_in, unfenced, verdict
 from lib.reviews import fix_pin, fix_prompt, is_rerun, review_findings, start_rerun
 from lib.stages.shared import (build_prompt, earlier_round_files, escalate, feedback_round, open_pr,
                                prose_prompt, pushed_refusal, written_this_round)
 from lib.store import job_dir, round_dir
 from lib.tools import BASE, Refused, ToolFailed, git, require
-
-CLOSE_OUT_FILES = ("docs/*/PLAN.md", "docs/*/DEVLOG.md", "CHANGELOG.md")
 
 
 def route(job):
@@ -102,8 +100,7 @@ def check_records(job):
     """Refuse a round that changes a file only the close-out writes, and a bookkeeping.md the close-out can't record:
     missing, of another shape, or with no Devlog item for an epic step."""
     start = round_base(job)
-    shared = not_from_base(job, start, [p for p in changed_paths(job, f"{start}..HEAD")
-                                        if any(segments_match(p, pattern) for pattern in CLOSE_OUT_FILES)])
+    shared = not_from_base(job, start, close_out_files(changed_paths(job, f"{start}..HEAD")))
     require(not shared, f"the round's commits change {', '.join(shared)}, which only `job close-out` writes, after the "
                         "merge: undo the change in a new commit and put the text in bookkeeping.md")
     require(is_regular(JOBS, f"{job['id']}/bookkeeping.md"),

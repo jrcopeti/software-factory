@@ -11,7 +11,7 @@ class OwnersTest(Env):
 
     def setUp(self):
         super().setUp()
-        self.set_config(prose_paths=["README.md", "CHANGELOG.md"])
+        self.set_config(prose_paths=["README.md", "NEWS.md"])
         self.wt = self.make_worktree(JOB, BRANCH)
         self.fixtures["pr_list"] = [PR]
         self.save_fixtures()
@@ -28,7 +28,7 @@ class OwnersTest(Env):
         if brief is not None:
             text += f"\n## Docs brief\n{brief}\n"
         criteria = "1. [build] x works. Verify: run x\n"
-        if files is not None and ("README.md" in files or "CHANGELOG.md" in files):
+        if files is not None and ("README.md" in files or "NEWS.md" in files):
             criteria += "2. [prose] README.md says x. Verify: read README.md\n"
         (self.d / "spec.md").write_text(text + "\n## Acceptance criteria\n" + criteria)
 
@@ -122,12 +122,30 @@ class OwnersTest(Env):
                 self.assertIn(word, res.stderr)
                 self.assertEqual(self.job_bytes(JOB), before)
 
+    def test_a_file_only_the_close_out_writes_is_refused_in_files_and_brief_add(self):
+        self.set_config(prose_paths=["*.md"])
+        for path in ("CHANGELOG.md", "docs/a/PLAN.md", "docs/a/DEVLOG.md"):
+            with self.subTest(path):
+                self.at_spec()
+                self.spec(files=f"app.py\n{path}", brief=f"### {path}\n- facts")
+                before = self.job_bytes(JOB)
+                results = [self.job("owners", JOB), self.job("advance", JOB, "build")]
+                self.assertEqual(self.job_bytes(JOB), before)
+                self.at_build()
+                before = self.job_bytes(JOB)
+                results.append(self.brief_add(path))
+                self.assertEqual(self.job_bytes(JOB), before)
+                for res in results:
+                    self.assertNotEqual(res.returncode, 0)
+                    self.assertIn(f"{path}' is a file only `job close-out` writes", res.stderr)
+                    self.assertIn("bookkeeping.md", res.stderr)
+
     def test_spec_docs_brief_must_match_the_prose_files(self):
         self.at_spec()
         before = self.job_bytes(JOB)
         for brief, missing, extra in ((None, "", ""), ("none", "README.md", ""),
-                                      ("### README.md\n- a\n### CHANGELOG.md\n- b", "", "CHANGELOG.md"),
-                                      ("### CHANGELOG.md\n- b", "README.md", "CHANGELOG.md")):
+                                      ("### README.md\n- a\n### NEWS.md\n- b", "", "NEWS.md"),
+                                      ("### NEWS.md\n- b", "README.md", "NEWS.md")):
             self.spec(brief=brief)
             res = self.advance("build")
             self.assertNotEqual(res.returncode, 0, brief)
@@ -169,24 +187,24 @@ class OwnersTest(Env):
 
     def test_brief_add_appends_entries_and_adds_a_missed_prose_file(self):
         self.at_build()
-        for path, fact in (("README.md", "the key is optional"), ("CHANGELOG.md", "  a new subcommand  ")):
+        for path, fact in (("README.md", "the key is optional"), ("NEWS.md", "  a new subcommand  ")):
             res = self.brief_add(path, fact)
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertEqual(len(res.stdout.splitlines()), 1)
         state = self.job_state()
         self.assertEqual(state["brief_add"], [{"round": 1, "path": "README.md", "fact": "the key is optional"},
-                                              {"round": 1, "path": "CHANGELOG.md", "fact": "a new subcommand"}])
-        self.assertEqual(state["owners"]["prose"], ["README.md", "CHANGELOG.md"])
+                                              {"round": 1, "path": "NEWS.md", "fact": "a new subcommand"}])
+        self.assertEqual(state["owners"]["prose"], ["README.md", "NEWS.md"])
         self.build()
         self.ok("prose")
-        self.assertEqual(self.job_state()["prose"]["files"], ["README.md", "CHANGELOG.md"])
+        self.assertEqual(self.job_state()["prose"]["files"], ["README.md", "NEWS.md"])
 
     def test_brief_add_refuses_and_leaves_job_json_unchanged(self):
-        self.set_config(prose_paths=["README.md", "CHANGELOG.md", "docs/*.md"])
+        self.set_config(prose_paths=["README.md", "NEWS.md", "docs/*.md"])
         self.at_build()
         cases = [("app.py", "a fact", "prose_paths"), ("docs/*.md", "a fact", "docs/*.md"),
                  ("my notes.md", "a fact", "my notes.md"), ("../README.md", "a fact", "../README.md"),
-                 ("README.md", "  ", "empty"), ("README.md", "a\n### CHANGELOG.md\n- round 1: b", "line break"),
+                 ("README.md", "  ", "empty"), ("README.md", "a\n### NEWS.md\n- round 1: b", "line break"),
                  ("README.md", "a\rb", "line break"), ("docs/a\nb.md", "a fact", "whitespace"),
                  ("docs/a\rb.md", "a fact", "whitespace")]
         for path, fact, word in cases:
@@ -214,12 +232,12 @@ class OwnersTest(Env):
 
     def test_brief_add_md_lists_entries_by_file_in_first_entry_order(self):
         self.at_build()
-        for path, fact in (("CHANGELOG.md", "one"), ("README.md", "two"), ("CHANGELOG.md", "three")):
+        for path, fact in (("NEWS.md", "one"), ("README.md", "two"), ("NEWS.md", "three")):
             self.assertEqual(self.brief_add(path, fact).returncode, 0)
         self.build()
         self.ok("prose")
         self.assertEqual((self.d / "brief-add.md").read_text(),
-                         "# Brief additions\n\n### CHANGELOG.md\n- round 1: one\n- round 1: three\n\n"
+                         "# Brief additions\n\n### NEWS.md\n- round 1: one\n- round 1: three\n\n"
                          "### README.md\n- round 1: two\n")
 
     def test_no_prose_owners_goes_to_gate_until_brief_add_adds_a_file(self):
@@ -229,10 +247,10 @@ class OwnersTest(Env):
         self.refused("prose", "gate")
         self.ok("gate")
         self.write_job(**{**self.job_state(), "stage": "build"})
-        self.assertEqual(self.brief_add("CHANGELOG.md", "a new key").returncode, 0)
+        self.assertEqual(self.brief_add("NEWS.md", "a new key").returncode, 0)
         self.refused("gate", "prose")
         self.ok("prose")
-        self.assertEqual(self.job_state()["prose"]["files"], ["CHANGELOG.md"])
+        self.assertEqual(self.job_state()["prose"]["files"], ["NEWS.md"])
 
     def test_round_two_before_any_prose_still_goes_to_prose(self):
         self.at_build(round=2)
@@ -242,10 +260,10 @@ class OwnersTest(Env):
 
     def test_writer_may_commit_a_file_brief_add_added(self):
         self.at_build()
-        self.assertEqual(self.brief_add("CHANGELOG.md", "a line").returncode, 0)
+        self.assertEqual(self.brief_add("NEWS.md", "a line").returncode, 0)
         self.build()
         self.ok("prose")
-        self.commit(self.wt, {"CHANGELOG.md": "# Changes\n"})
+        self.commit(self.wt, {"NEWS.md": "# Changes\n"})
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
         (self.d / "prose.md").write_text("STATUS: READY\n\n## Summary\n- done\n\n## Log\n### Round 1\nwrote it\n")
         self.ok("gate")

@@ -243,7 +243,7 @@ the epic's plan folder and the changelog, so `job` refuses a file of any other s
   and the fix pass's one re-run covers it.
 - Never edit `docs/<topic>/PLAN.md`, `docs/<topic>/DEVLOG.md` or the root `CHANGELOG.md`, even when an
   older spec lists them. `job close-out` writes them after the merge, and `job` refuses a round whose
-  commits change one.
+  commits change one and a `job brief-add` that names one.
 - When you leave part of the step undone, say so in `build.md` and propose the follow-up in the PR
   description.
 

@@ -1,4 +1,5 @@
-"""Tests of the builder agent's base-branch rule, its answer to a mutant review and its branch tests list."""
+"""Tests of the builder agent's base-branch rule, its bookkeeping file, its answer to a mutant review and its
+branch tests list."""
 
 import re
 import sys
@@ -94,7 +95,8 @@ class BuilderBookkeepingTest(unittest.TestCase):
 
     def test_the_files_the_close_out_writes_are_never_edited(self):
         self.assertIn("Never edit `docs/<topic>/PLAN.md`, `docs/<topic>/DEVLOG.md` or the root `CHANGELOG.md`, even when "
-                      "an older spec lists them. `job close-out` writes them after the merge", self.part)
+                      "an older spec lists them. `job close-out` writes them after the merge, and `job` refuses "
+                      "a round whose commits change one and a `job brief-add` that names one.", self.part)
         for old in ("Keep the epic's plan current", "set the step's Status", "append one dated entry"):
             self.assertNotIn(old, self.flat)
 

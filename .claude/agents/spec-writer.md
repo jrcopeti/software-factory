@@ -127,7 +127,7 @@ Numbered list of what must be true when the work is done.
 
 ## Files
 One repo-relative path per line for every file the job creates, changes or deletes.
-Never list an epic's `PLAN.md` or `DEVLOG.md`, or the root `CHANGELOG.md`. A path has no glob (`*?[`), no backslash,
+Never list an epic's `PLAN.md` or `DEVLOG.md`, or the root `CHANGELOG.md`: `advance` refuses the spec. A path has no glob (`*?[`), no backslash,
 no whitespace and no empty, `.` or `..` segment. A line holds one path and nothing else:
 a bare path or a path in backticks, either one optionally after a `- ` bullet (no other
 bullet style). `job owners` sorts these by `prose_paths`.
