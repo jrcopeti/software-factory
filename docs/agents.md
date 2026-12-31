@@ -197,8 +197,9 @@ Three more steps run after the decision. None of them blocks the job.
   `pr_tour.model`, when the PR changes more than `pr_tour.when_files_over` files. It writes the
   `pr-tour/` folder.
 - **Recheck** is `.claude/agents/recheck.md`, on the model set by `recheck.model`, when
-  `recheck.enabled` is on. It runs last and writes `recheck.md`, a report of FOLLOW-UP, SKIP and DONE
-  items for the owner. It never decides or moves the job. [ADR 15](adr/0015-recheck-reports-and-never-decides.md)
+  `recheck.enabled` is on. It runs last and writes `recheck.md` for the owner: the open items that would block
+  shipping, each with a route (feedback on this job, or a new step), and the ones to skip. It never decides or
+  moves the job. [ADR 15](adr/0015-recheck-reports-and-never-decides.md)
   gives the reasons.
 
 ## Merge

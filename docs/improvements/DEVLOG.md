@@ -672,3 +672,42 @@ the result here.
 - **Round 1 reviews.** A test that lacks its setup fails in a fresh flips worktree with no flip made, so it could earn
   a false mark. The builder now runs the setup and the unflipped tests there first. The spot check could also ask for a
   mutant in a prompt or a Markdown file, which the reviewer never plants. It now passes over such a mark and notes it.
+
+## 2026-12-30: recheck asks what would block shipping
+
+- **Why.** The 35 reports so far average about two follow-ups, 14 skips and 11 done items. The done list repeats what
+  `build.md`, `prose.md` and the decision already say, and a follow-up was anything worth doing, so a finished job
+  read as unfinished.
+- **Judging.** Recheck now asks of each open item "would this block shipping?", never "could this be better?". An
+  item the code already handles is dropped with no line and no count, so the `DONE` verdict and its section are gone.
+- **Sources.** The spec's Out of scope section is no longer read, because the spec settled those. Recheck lists the
+  open issues with the queue label once, and an item one of them covers is a `SKIP` that names the issue. It reads no plan for this: every
+  step of a plan has an issue.
+- **Route.** Each `FOLLOW-UP` item gets a recommended route with a one-sentence reason: feedback on this job, or a
+  new step through `add-step`. Feedback is recommended only when the job can take it, this change caused the
+  item, the fix fits in one round and shipping first would put the defect on the base. A `needs-human` job can take
+  it. An `approved` job can only with auto-merge off, and a `merged` job can't. A feedback item carries `[build]` or
+  `[prose]`, as `job feedback` reads it.
+- **No feedback count.** The first line counts both routes as follow-ups, and the items are ordered by harm, never by
+  route. A count or a first place for feedback would push the agent to find some.
+- **Report.** The first line is `RECHECK: <f> follow-up, <s> skip, <n> not judged`. A `## Summary` of 3 to 5 bullets
+  follows it, and its last bullet is the recommendation. Each item is a `###` heading with its fields as a list.
+- **Dashboard.** `tone` in `factory/lib/board.py` colours the first line: good with no follow-up, a warning with one
+  or more. It reads the old line with its done count too, so the earlier reports get a colour.
+- **Step 3a, by hand.** The owner made this change in a session, with no issue and no job, and the row was added
+  to the plan with it, already done. ADR 15 has an `amended_by` line and the changelog an entry under Changed.
+  `add-step` and `plan-epic` mark a step taken from a recheck item, and LSN-3 collects the marks.
+- **Review.** A code review and an adversarial pass found that the dashboard drew a numbered item followed by dashes
+  as one numbered list, so item 2 showed as 8: items became headings. A count too long for `int()` took a job's drawer
+  down: `tone` no longer converts it. Recheck read any open issue, against the threat model: it now reads only those
+  with the queue label. A step cites an item's title, since a later recheck changes the numbers. A job whose PR
+  is merged takes no feedback, whatever its stage says: recheck asks GitHub for the PR's state. A `[prose]` tag needs
+  every file of the fix to be a prose file, and an item's title has no markup, since a plan copies it into a cell.
+- **Route name.** The second review found that the route `Follow-up` and the verdict `FOLLOW-UP` shared a name. The
+  route is now `New step`, and the glossary says the verdict covers both routes.
+- **A recheck item as feedback.** The third review fed the item to `job feedback`'s parser: a tag in front of the
+  `###` heading is lost, and one tagged item beside an untagged one is refused. The factory skill now writes the item
+  as a numbered item with its tag and fields, and asks the owner for any missing tag.
+- **Left open.** An `approved` job the factory could not merge, with auto-merge on, gets no feedback route, by the
+  owner's choice. A step in a plan PR that is not merged has no issue yet, so recheck can recommend it again.
+- **Checks.** `tests/test_agent_recheck.py` and the tone test in `tests/test_dashboard_board.py` cover it.

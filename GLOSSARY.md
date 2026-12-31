@@ -47,7 +47,8 @@ _Avoid_: quick plan
 **Follow-up**:
 A change found while building a step that isn't part of that step. It is filed by adding it as a
 step with `add-step` (or the planning skill), and becomes work only when the owner merges that plan
-PR; agents and the factory may propose one but never file its issue.
+PR; agents and the factory may propose one but never file its issue. Recheck's `FOLLOW-UP` verdict is wider: it
+also covers an item that recheck recommends as feedback on the job.
 _Avoid_: spin-off, side task
 
 **Close-out**:
@@ -220,7 +221,8 @@ _Avoid_: verdict (that word is for reviews), decision.md
 **Recheck**:
 The agent that reads what a finished job left open (proposed follow-ups, review notes, findings a
 passing review did not ask to be fixed, and the PR tour's claims about the code) and checks each one
-against the code. It reports which are worth a follow-up, and never blocks, moves or merges a job.
+against the code. It reports which would block shipping, with a route for each (feedback on the job, or a
+new step), and never blocks, moves or merges a job.
 The owner turns it on in `config.json`.
 _Avoid_: revise, second approver, follow-up report
 

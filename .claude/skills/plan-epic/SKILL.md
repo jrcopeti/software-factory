@@ -39,6 +39,11 @@ the two match. The factory starts only when the owner says `/factory run`.
    | ABC | 4 | Retry a failed upload | Uploads that fail on a network error now retry three times with a growing wait, so a short outage no longer loses a user's file. | <ol><li>**retry**: in `upload.py`, retry a failed upload three times, waiting 1, 2 and 4 seconds</li><li>**tests**: a test where the first two tries fail and the third succeeds</li></ol> | <ol><li>`bash checks.sh` passes</li><li>the retry test passes</li></ol> | todo |
    ```
 
+   When a step comes from an item of a job's `recheck.md`, make its last task
+   `<li>**source**: from recheck of job <job-id>: <the item's title></li>`, so the follow-ups the owner
+   took can be counted later. Cite the title, never the item's number, which a later recheck
+   changes. Never put it in the Summary, which has a word limit.
+
    Write a `|` inside a cell as `\|`. Put in Docs to update and Needs the owner what the grill
    confirmed, and nothing else. The DEVLOG starts with one dated entry: the grill and the
    decisions it made. Done when the plan has every section the conventions name and one Steps row

@@ -79,6 +79,8 @@ class PlanEpicSkillTest(unittest.TestCase):
             self.assertNotIn("--yes", steps[number])
         self.assertIn("Write a `|` inside a cell as `\\|`", body)
         self.assertIn("never renumber", body)
+        self.assertIn("When a step comes from an item of a job's `recheck.md`, make its last task "
+                      "`<li>**source**: from recheck of job <job-id>: <the item's title></li>`", " ".join(body.split()))
 
 PLAN = "docs/topic/PLAN.md"
 HEAD = "| Prefix | # | Step | Summary | Tasks | Done when | Status |\n| - | - | - | - | - | - | - |\n"

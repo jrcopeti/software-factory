@@ -199,6 +199,9 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- Recheck asks whether an open item would block shipping and no longer lists what is done. The first line is
+  `RECHECK: <f> follow-up, <s> skip, <n> not judged`, and each follow-up has a route: feedback on this job or a
+  new step ([#619](https://github.com/jrcopeti/software-factory/pull/619)).
 - Jobs no longer edit an epic's plan or devlog, or the root changelog. The builder writes `bookkeeping.md` in the job
   folder, `job next` and `job advance` check it before a job leaves `build`, and the gate's leak check reads it.
   `job close-out` records it after the merge. A spec's `## Files` and `job brief-add` can't name one of the three

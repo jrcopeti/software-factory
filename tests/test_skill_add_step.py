@@ -81,6 +81,13 @@ class AddStepSkillTest(unittest.TestCase):
         self.assertNotIn("MERGED", text, "the owner's word is enough that the PR is merged")
         self.assertIn("Write a `|` inside a cell as `\\|`. Never renumber or edit other rows.", text)
 
+    def test_a_step_from_a_recheck_item_names_the_job_and_the_item(self):
+        text = " ".join((SOURCE / SKILL).read_text().split())
+        self.assertIn("When the step comes from an item of a job's `recheck.md`, make its last task "
+                      "`<li>**source**: from recheck of job <job-id>: <the item's title></li>`", text)
+        self.assertIn("Cite the title, never the item's number", text)
+        self.assertIn("Never put it in the Summary, which has a word limit", text)
+
     def test_manifest_lists_script(self):
         files = json.loads((SOURCE / "manifest.json").read_text())["files"]
         self.assertIn(SCRIPT, files)

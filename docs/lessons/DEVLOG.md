@@ -31,3 +31,21 @@
   and the two commands couldn't share a module under the layer order, so the commands are in a second one.
   A bad lessons file stopped every job in flight, so a new round only warns. A branch name could already
   exist on origin, so `settle` takes the next number. And one done-when grep could print a sixth file.
+
+## 2026-12-30: LSN-3 also shows which recheck items the owner took
+
+- **Why.** Recheck now asks what would block shipping and recommends feedback or a new step. Nothing showed
+  whether the owner acted on an item, so nothing showed whether its bar was right.
+- **What.** `add-step` and `plan-epic` give a step taken from a recheck item a last task, `**source**: from recheck of
+  job <job-id>: <the item's title>`. It is not in the Summary, which is limited to 30 words. LSN-3's evidence names the steps
+  that carry it for each job. The feedback files were already in it.
+- **How to read it.** Many recommended items never taken means the bar is too low. Steps and feedback on things
+  recheck skipped mean it is too high.
+- **Two report shapes.** LSN-3 reads the `###` items under `## Follow up`, and the numbered lines under
+  `## FOLLOW-UP` of a report from before IMP-3a. A step cites an item by its title, because a later recheck rewrites
+  the report and its numbers.
+- **Markers apart from the jobs.** With auto-merge on, a job is merged, rechecked and collected in one run, and the
+  owner files a step from it only later. So LSN-3 lists every marked step on each run, covered jobs included.
+- **Known gap.** A new round rewrites `recheck.md`, so the report that recommended a feedback is gone by the time the
+  job ends. Keeping each report is left for LSN-3's spec.
+- **The issue.** LSN-3's issue was filed before this change, so `sync-issues.py` updates it after the merge.
