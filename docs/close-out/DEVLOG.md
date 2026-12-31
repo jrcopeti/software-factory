@@ -103,8 +103,9 @@
   a stage module can't import `closeout`. The close-out uses both and its tests pass unchanged.
 - **Prompts.** The builder, spec-writer, code reviewer and approver, the conventions, two skills and `AGENTS.md`
   changed together. A test runs `read_bookkeeping` on the example in the builder's prompt.
-- **Checks.** Eight changes made by hand each failed a test. One call has no test of its own: `not_from_base`, because
-  `base_refusal` already refuses a round that merges the base. CLO-4 will allow such merges.
+- **Checks.** Eight changes made by hand each failed a test. `base_refusal` already refuses a round that brings in
+  a base commit, so `not_from_base` matters only when a merge brings back the version of one the branch already had.
+  CLO-4 will allow more such merges.
 - **Round 1 reviews.** With a `prose_paths` glob that matches a shared file, a fix pass could refuse both the edit and
   its undo, and the refusal sent the builder to `job brief-add`. The prose check now leaves the three files to the
   close-out check. A spec's `## Files` and `job brief-add` refuse them, so the prose-writer never gets one. Five tests
