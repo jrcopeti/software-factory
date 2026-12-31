@@ -238,6 +238,20 @@ class RoundLimitSkillTest(unittest.TestCase):
         self.assertIn("Respawn the approver with either prompt", self.approve)
 
 
+class BookkeepingSkillTest(unittest.TestCase):
+    def test_the_builder_writes_it_and_the_close_out_records_it(self):
+        text = (SOURCE / SKILL).read_text()
+        [line] = [line for line in text.splitlines() if line.startswith("builder (models.builder)")]
+        self.assertIn("writes bookkeeping.md", line)
+        self.assertIn("<repo>/factory/jobs/<job-id>/bookkeeping.md ", text)
+        self.assertIn("A job's PR never edits an epic's `PLAN.md` or `DEVLOG.md`, or the root `CHANGELOG.md`: `job "
+                      "close-out` records the job there after the merge. If the steps change, the plan-epic or add-step "
+                      "skill updates the docs and the issues together.", flat(text))
+        self.assertIn("`bookkeeping.md` is missing or refused", flat(text))
+        for old in ("PLAN/DEVLOG", "`DEVLOG.md` current"):
+            self.assertNotIn(old, flat(text))
+
+
 class BeforeYouStartSkillTest(unittest.TestCase):
     def test_a_behind_base_is_pulled_only_when_safe(self):
         text = (SOURCE / SKILL).read_text()

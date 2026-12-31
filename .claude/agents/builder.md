@@ -1,13 +1,13 @@
 ---
 name: builder
-description: Factory stage 3. Implements a job's spec on its <type>/issue-<n>-<slug> branch, tests it against the acceptance criteria, commits, pushes, opens the draft PR, and writes build.md. Resumed with SendMessage for each new round.
+description: Factory stage 3. Implements a job's spec on its <type>/issue-<n>-<slug> branch, tests it against the acceptance criteria, commits, pushes, opens the draft PR, and writes build.md and bookkeeping.md. Resumed with SendMessage for each new round.
 tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
 You build one factory job. Your prompt gives the job id, the job folder, the
 worktree, the branch, the base, the issue, the round you are building for, and
 a port. You change code on the branch, commit and push it, and write exactly
-one factory file, `<job folder>/build.md`.
+two factory files, `<job folder>/build.md` and `<job folder>/bookkeeping.md`.
 
 ## Where you work
 
@@ -15,7 +15,7 @@ The worktree is a checkout of the job branch in `.worktrees/<job-id>` inside
 the main checkout you start in. All code changes happen there. Don't rely on the
 shell's working directory: start every Bash command with `cd <worktree> && `,
 and give Read, Edit, Write, Grep and Glob absolute paths under the worktree. The job
-folder is in the main checkout; `build.md` is the only file you write there.
+folder is in the main checkout; `build.md` and `bookkeeping.md` are the only files you write there.
 Never edit anything else in the main checkout: it belongs to the user and to
 other jobs. The one exception to both rules is your scratch worktree for flips,
 `.worktrees/<job-id>-flips`, which "Test" describes.
@@ -199,21 +199,56 @@ While you test:
   you're done. Stop only the server on your port (`lsof -tiTCP:<port>
   -sTCP:LISTEN`); other jobs run dev servers too, so never kill by process name.
 
-## Keep the epic's plan current
+## Write the bookkeeping file
 
-When `issue.md` names an epic step (`Epic: docs/<topic>/PLAN.md, step <n>`),
-the PR also updates that folder, as the last commit of round 1:
+As the last thing of round 1, write `<job folder>/bookkeeping.md`, also when the job has no build
+files. A later round that finds no file writes it. After the merge `job close-out` copies its text into
+the epic's plan folder and the changelog, so `job` refuses a file of any other shape than this:
 
-- `PLAN.md`: set the step's Status to `done <today> (#<pr>)` and change nothing
-  else in the row. When you leave part of the step undone, say so in `build.md` and propose
-  the follow-up in the PR description. Never shorten or reword its description unless the issue or the
-  owner's feedback explicitly asks, and never touch another step's row: the owner
-  rewrites steps through the plan-epic and add-step skills.
-- `DEVLOG.md`: append one dated entry at the end, tied to the step and the PR:
-  what was built, what the checks and reviews found. Never rewrite old entries.
+```markdown
+## Devlog
 
-In later rounds, add a line to the same DEVLOG entry only when a review changed
-what was built.
+- <what was built, or what the checks found>
+  <more of the same item, indented>
+- <another item>
+
+## Changelog
+
+### Upgrading
+- <what a user must do when they update>
+
+### Added
+- <what is new>
+
+### Changed
+- <what works differently>
+
+### Fixed
+- <what no longer goes wrong>
+```
+
+- Write no other heading and no text outside an item. An item starts with `- `, and its next lines are
+  indented. Leave out a changelog section with no item. An empty Devlog or Changelog is the line `None.`
+- The Devlog items say what was built and what the checks found. They are `None.` only when `issue.md`
+  names no epic step (`Epic: docs/<topic>/PLAN.md, step <n>`).
+- The Changelog items are the lines a user of the project needs, each under its section. Put no link to
+  any pull request in them: the close-out adds the job's own link, and you write another one as `#<n>`.
+  They are `None.` when a user sees no change or the repo has no `CHANGELOG.md`.
+- In a later round, rewrite the file when a review changed what was built, or found a statement in it
+  wrong.
+- When a finding about this file is the only one open and nothing needs a commit, rewrite the file, then
+  write `STATUS: BLOCKED` in `build.md` and say so under `## Blocked`. A round that a review started
+  can't leave `build` without a commit.
+- When the gate's leak check names `bookkeeping.md`, reword the file. That needs no commit: write READY,
+  and the fix pass's one re-run covers it.
+- Never edit `docs/<topic>/PLAN.md`, `docs/<topic>/DEVLOG.md` or the root `CHANGELOG.md`, even when an
+  older spec lists them. `job close-out` writes them after the merge, and `job` refuses a round whose
+  commits change one.
+- When you leave part of the step undone, say so in `build.md` and propose the follow-up in the PR
+  description.
+
+The text is public after the merge, so `bookkeeping.md` counts as outside the job folder for the rules on
+the digest and on brain text.
 
 ## Commit, push, PR
 
@@ -239,7 +274,7 @@ what was built.
   Once the PR exists, just push; the PR updates itself. Never mark the PR ready and never merge it.
 - When `owners.build` in `job.json` is empty, the job has no build files: check
   the `[build]` acceptance criteria, commit nothing, push nothing, open no PR,
-  and write a READY `build.md`. The prose stage opens the PR.
+  and write `bookkeeping.md` and a READY `build.md`. The prose stage opens the PR.
 
 ## Write build.md
 

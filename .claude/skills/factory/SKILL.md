@@ -31,7 +31,7 @@ intake (models.intake)        → ACCEPT (scope possibly changed) | NEEDS-INFO |
 job route (script)   → reviewers + models from risk/surfaces via config.json
 worktree             → <type>/issue-<n>-<slug> from origin/<base>, type from intake
 spec-writer (models.spec-writer) → spec.md
-builder (models.builder)     → commits; the first push opens a draft PR "Closes #<n>"; updates the epic's PLAN/DEVLOG
+builder (models.builder)     → commits; the first push opens a draft PR "Closes #<n>"; writes bookkeeping.md
 prose-writer (models.prose-writer) → only in a round with prose work (the first round it can run in a job with prose files, a round after a [prose] finding, new brief-add facts, a gate failure pinned on prose): writes them with the humanizer skill and only supported claims, ticks the [prose] criteria
 gate (script)        → checks.sh; a FAIL is a fix pass in the same round, no reviewers spawned: `job next` gives it to the
                        builder or the prose-writer, up to `max_fix_passes` passes, then needs-human
@@ -75,6 +75,7 @@ branch's `<slug>` is the id's slug in lowercase.
 <repo>/factory/jobs/<job-id>/intake.md         intake's decision, scope, risk, surfaces
 <repo>/factory/jobs/<job-id>/spec.md
 <repo>/factory/jobs/<job-id>/build.md                   the builder's STATUS: READY or BLOCKED
+<repo>/factory/jobs/<job-id>/bookkeeping.md             the builder's devlog entry and changelog lines, recorded by `job close-out` after the merge
 <repo>/factory/jobs/<job-id>/brief-add.md               the brief_add entries for the prose-writer, written by `advance build → prose`, `advance review → prose` and `job feedback`
 <repo>/factory/jobs/<job-id>/prose.md                   the prose-writer's STATUS: READY or BLOCKED, shaped like build.md, with a Log
 <repo>/factory/jobs/<job-id>/round-<N>/checks.md        the gate's verdict for round N
@@ -201,8 +202,8 @@ Report one short line per transition, e.g. `004-dark-mode #12: gate PASS → rev
 
 **Retries.** A prompt that isn't the stage's usual `<header> ...` line is a refusal for the agent
 that just returned, and it says what is wrong: the spec failed the spec check, `build.md` or
-`prose.md` isn't ready, or a review is missing or malformed. When `job next` names the same
-agent that just returned with such a prompt, resume it once with that prompt. If it happens again,
+`prose.md` isn't ready, `bookkeeping.md` is missing or refused, or a review is missing or malformed.
+When `job next` names the same agent that just returned with such a prompt, resume it once with that prompt. If it happens again,
 stop the job and tell the owner. Two exceptions: reviewers follow **Reviewers** below, and the
 approver's rewrite prompt is a respawn, as **approve.** says.
 A spec-writer that returns with no `spec.md` gets the usual `<header>` prompt again:
@@ -503,6 +504,6 @@ new feature, ask.
 - Only the owner sets `concurrency`, in the protected `factory/config.json`. `factory/bin/job`
   and `preflight` refuse anything but a positive whole number.
 - One PR per issue, at most `max_rounds` rounds per job.
-- When an issue is an epic step, the PR keeps that epic's `PLAN.md` and
-  `DEVLOG.md` current. If the steps change, the plan-epic or add-step skill updates the
-  docs and the issues together.
+- A job's PR never edits an epic's `PLAN.md` or `DEVLOG.md`, or the root `CHANGELOG.md`:
+  `job close-out` records the job there after the merge. If the steps change, the plan-epic or
+  add-step skill updates the docs and the issues together.

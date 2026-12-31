@@ -46,6 +46,12 @@ class PlanEpicSkillTest(unittest.TestCase):
         self.assertIn(CONVERT, files)
         self.assertEqual([f for f in files if "planning-epic" in f], [])
 
+    def test_the_close_out_sets_the_status_of_a_factory_step(self):
+        text = " ".join((SOURCE / SKILL).read_text().split())
+        self.assertIn("`job close-out` sets the step's Status to `done <date> (#<pr>)` after the merge. Don't set it by hand "
+                      "for a factory step.", text)
+        self.assertNotIn("builder sets the step's Status", text)
+
     def test_body_keeps_its_gates(self):
         text = (SOURCE / SKILL).read_text()
         body = text.split("\n---\n", 1)[1]

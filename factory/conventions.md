@@ -60,9 +60,9 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
   Unescaped, it splits the cell and `sync-issues.py` rejects the row.
 - `docs/<topic>/DEVLOG.md` is append-only: dated entries, newest last. Never rewrite an old
   entry.
-- Every PR that builds an epic step marks that step's row `done <date> (#<pr>)` in the epic's
-  `PLAN.md` and appends a dated entry to the epic's `DEVLOG.md`.
-- It also updates any doc or config the change makes out of date, including the plan's "Docs to
+- No job PR edits an epic's `PLAN.md` or `DEVLOG.md`, or the root `CHANGELOG.md`. The builder writes
+  `bookkeeping.md` in the job folder, and `job close-out` records it in those files after the merge.
+- A job PR updates any other doc or config the change makes out of date, including the plan's "Docs to
   update" rows for that step. A `config.json` or other protected file that is out of date is not
   edited by the builder: the PR description names it for the owner to update.
 - The code reviewer fails a PR that skips any of these.
