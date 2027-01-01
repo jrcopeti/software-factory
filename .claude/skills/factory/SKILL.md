@@ -439,6 +439,10 @@ new feature, ask.
   itself, and `job next` gives the builder any conflict. When `job feedback` refuses, tell the owner the
   reason and any command it printed. Send the same words again only once the owner says it is fixed.
 
+  While `resolver-<id>` is still running, the feedback waits: tell the owner, finish the small conflict as
+  `references/conflicts.md` says, and send the feedback as soon as the job is `approved` or `needs-human`
+  again, before any `job merge`. With no resolver running, send it at once: the round settles the conflict.
+
   Pass their words verbatim on stdin. Here and
   in the three commands below, a line of their text that is exactly the heredoc's delimiter would
   end it early and run the rest as shell, so when their text has such a line, use another

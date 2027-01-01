@@ -80,6 +80,7 @@ def move(job, to):
                 f"use `job feedback {job['id']}` to send a job back to the "
                 + ("builder" if to == "build" else "prose-writer"))
         take_base(job)
+        job.pop("small_conflict", None)  # settled in the round: left here, it sends the gate to resolve-check
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
         next_round(job)
         label("issue", job["issue"], remove=LABELS["needs_human"] if old == "needs-human" else LABELS["approved"])

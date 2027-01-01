@@ -6,7 +6,7 @@ from lib.config import JOBS
 from lib.issue import epic_marker
 from lib.owners import (check_owners_route, check_owners_state, prose_work, require_ticked, round_prose_files,
                         start_prose, write_brief_add)
-from lib.paths import changed_paths, close_out_files, conflicts, is_regular, not_from_base, round_base
+from lib.paths import changed_paths, close_out_files, conflicts, is_ancestor, is_regular, not_from_base, round_base
 from lib.reports import first_line, read_bookkeeping, section, section_in, unfenced, verdict
 from lib.reviews import fix_pin, fix_prompt, is_rerun, review_findings, start_rerun
 from lib.stages.shared import (build_prompt, earlier_round_files, escalate, feedback_round, open_pr,
@@ -129,7 +129,7 @@ def base_refusal(job):
     left the branch, a commit since then is on the base, or one has the same patch as one there, empty commits aside.
     Reads the local origin/<base>."""
     start, base = round_base(job), f"origin/{BASE}"
-    if git(job, "merge-base", "--is-ancestor", start, "HEAD", check=False).returncode != 0:
+    if not is_ancestor(job, start, "HEAD"):
         found = f"the branch no longer holds {start[:7]}, the commit this round began at, so its history was rewritten"
     else:
         merged = brought_in(job, start, base)

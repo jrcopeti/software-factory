@@ -6,6 +6,7 @@ import shutil
 import unittest
 from datetime import datetime
 
+from tests.conflict_env import SEED, ConflictEnv
 from tests.stage_env import ADVERSARIAL_PASS, BRANCH, GATE, JOB, OWNERS, PROSE_OWNERS, RouteEnv
 
 
@@ -202,6 +203,14 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.ok("feedback", JOB, stdin="Go on.\n")
         self.assertEqual((self.job_state()["round_head"], self.head()), (head, head))
 
+    def test_a_local_commit_is_not_pushed_when_the_branch_has_the_newest_base(self):
+        self.at("needs-human", pr=5)
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        pushed = self.head()
+        self.commit(self.wt, {"mine.py": "z = 1\n"})
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual((self.job_state()["round_head"], self.on_origin()), (self.head(), pushed))
+
     def test_prose_feedback_on_a_branch_only_behind_goes_to_the_prose_writer_on_the_merge(self):
         self.parked(pr=5)
         old = self.head()
@@ -352,6 +361,20 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.assertEqual(self.job_state()["round_head"], self.on_origin())
         for commit in (merge, mine):
             self.git("merge-base", "--is-ancestor", commit, "HEAD", cwd=self.wt)
+
+    def test_an_older_clean_base_merge_is_kept_when_the_push_of_the_newer_one_fails(self):
+        github = self.from_github(self.MERGE)
+        self.base_commit({"newer.py": "z = 1\n"})
+        before, hook = self.job_bytes(), self.origin / "hooks" / "pre-receive"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        self.assertNotEqual(self.job("feedback", JOB, stdin="Go on.\n").returncode, 0)
+        self.assertEqual((self.head(), self.on_origin(), self.job_bytes()), (github, github, before))
+        hook.unlink()
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assert_merges_the_base(github)
+        self.assertEqual((self.job_state()["round_head"], self.on_origin()), (self.head(), self.head()))
 
     def assert_takes_the_printed_command(self, tip):
         res = self.assert_refused_unchanged(f"`git -C {self.wt} merge --ff-only origin/{BRANCH}`")
@@ -527,6 +550,57 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.assert_merges_the_base(old)
         self.assertEqual((self.job_state()["stage"], self.job_state()["round_head"]), ("build", self.head()))
         self.assertEqual(self.on_origin(), "")
+
+
+class FeedbackOnASmallConflictTest(ConflictEnv):
+    """`job feedback` on a job whose small conflict was never settled: the builder's round settles it."""
+
+    def setUp(self):
+        super().setUp()
+        self.push_to_main(SEED)
+        self.wt = self.at_small_conflict()
+        self.d = self.job_dir(JOB)
+
+    def ok(self, *args, stdin=None):
+        res = self.job(*args, stdin=stdin)
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def push(self):
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+
+    def assert_round_two_reaches_review(self):
+        """A READY build of round 2 goes to its own gate and, once that passes, to review."""
+        self.push()
+        self.write_records()
+        (self.d / "build.md").write_text("STATUS: READY\n\n# Build\n")
+        self.ok("advance", JOB)
+        self.assertIn(f"run: {GATE}\n", self.job("next", JOB).stdout)
+        head = self.git("rev-parse", "HEAD", cwd=self.wt)
+        (self.d / "round-2" / "checks.md").write_text(f"GATE: PASS\nCOMMIT: {head}\n")
+        self.ok("advance", JOB)
+        self.assertEqual(self.job_state()["stage"], "review")
+
+    def assert_builder_settles_it(self):
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertIn("origin/main conflicts with the branch", self.job("next", JOB).stdout)
+        self.resolve(self.wt, {"notes.txt": "a\nmine\ntheirs\n"})
+        self.assert_round_two_reaches_review()
+
+    def test_an_approved_job_goes_through_the_builders_round(self):
+        self.assert_builder_settles_it()
+
+    def test_a_job_sent_to_the_owner_goes_through_the_builders_round(self):
+        self.assertNotEqual(self.job("sync-base", JOB).returncode, 0)  # no second resolver for the same base
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        self.assert_builder_settles_it()
+
+    def test_a_conflict_the_owner_settled_by_hand_does_not_hold_the_round(self):
+        self.assertNotEqual(self.job("sync-base", JOB).returncode, 0)
+        self.resolve(self.wt, {"notes.txt": "a\nmine\ntheirs\n"})
+        self.push()
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.commit(self.wt, {"notes.txt": "a\nboth\n"})
+        self.assert_round_two_reaches_review()
 
 
 class ReviewersAfterASyncTest(RouteEnv):

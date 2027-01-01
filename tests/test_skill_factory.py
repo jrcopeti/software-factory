@@ -186,6 +186,12 @@ class FeedbackSyncSkillTest(unittest.TestCase):
                       "words again only once the owner says it is fixed.", self.feedback)
         self.assertIn("never while feedback that `job feedback` refused is still unsent", self.approve)
 
+    def test_feedback_waits_for_a_running_resolver(self):
+        self.assertIn("While `resolver-<id>` is still running, the feedback waits", self.feedback)
+        self.assertIn("send the feedback as soon as the job is `approved` or `needs-human` again, before any `job "
+                      "merge`",
+                      self.feedback)
+
     def test_prose_feedback_on_a_conflicting_branch_goes_to_build(self):
         self.assertIn("goes to `prose`, except when the branch conflicts with the base: then it goes to `build`.",
                       self.feedback)
