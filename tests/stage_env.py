@@ -1,6 +1,7 @@
 """The job setup and the route-table helpers the stage tests share."""
 import json
 import os
+import re
 
 from tests.harness import TRANSITIONS, Env
 
@@ -17,7 +18,7 @@ GATE = f"factory/bin/gate {JOB}"
 WHERE_I_RAN = f"\n## Where I ran\n- Worktree: .worktrees/{JOB}-adversarial\n- Ran: python3 -m unittest → OK\n"
 ADVERSARIAL_PASS = "VERDICT: PASS\n" + WHERE_I_RAN
 # The command builder.md gives for a conflicted prose or close-out file.
-TAKE_BASE_VERSION = 'git checkout "$(git rev-list --first-parent --merges -n 1 HEAD)^2" -- <path>'
+TAKE_BASE_VERSION = "git show <merged base>:<base path> > <path>"
 
 
 class NextEnv(Env):
@@ -107,10 +108,18 @@ class NextEnv(Env):
         self.ok("feedback", JOB, stdin="Go on.\n")
         self.assertEqual(self.job_state()["round_head"], self.head())
         self.assertEqual(self.git("rev-parse", "HEAD^2", cwd=self.wt), self.git("rev-parse", "origin/main"))
+        self.read_merged_base()
 
-    def take_base_version(self, path):
+    def read_merged_base(self):
+        """Keep the commit the builder's prompt says `job` merged."""
+        self.merged_base = re.search(r"`job` merged (\w+) of origin/main", self.job("next", JOB).stdout)[1]
+
+    def take_base_version(self, path, base_path=None):
         """Run the command builder.md gives for a conflicted prose or close-out file, and commit and push it."""
-        res = self.run_cmd(["sh", "-c", TAKE_BASE_VERSION.replace("<path>", path)], cwd=self.wt)
+        command = TAKE_BASE_VERSION
+        for name, value in (("<merged base>", self.merged_base), ("<base path>", base_path or path), ("<path>", path)):
+            command = command.replace(name, value)
+        res = self.run_cmd(["sh", "-c", command], cwd=self.wt)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.push({})
 

@@ -34,8 +34,10 @@ class BuilderBaseBranchTest(unittest.TestCase):
 
     def test_a_prose_or_close_out_file_with_markers_takes_the_merged_bases_version(self):
         self.assertIn("When a file with markers matches `prose_paths`, or is one only `job close-out` writes, write the "
-                      "merged base's whole version of it.", self.text)
-        self.assertIn(f"`{TAKE_BASE_VERSION}`", self.text)
+                      f"merged base's whole version of it: `{TAKE_BASE_VERSION}`.", self.text)
+        self.assertIn("`<merged base>` is the commit of the base your prompt names", self.text)
+        self.assertIn("`<base path>` is the path after `>>>>>>> origin/<base>:` in the file when git wrote one there",
+                      self.text)
         self.assertIn("with `job brief-add`, or put it in `bookkeeping.md` for a close-out file", self.text)
 
     def test_a_builder_that_needs_the_base_with_no_conflict_blocks(self):

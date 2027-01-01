@@ -6,8 +6,8 @@ from lib.config import JOBS
 from lib.issue import epic_marker
 from lib.owners import (check_owners_route, check_owners_state, prose_work, require_ticked, round_prose_files,
                         start_prose, write_brief_add)
-from lib.paths import (changed_paths, close_out_files, is_ancestor, is_regular, not_from_base, round_base, took_base,
-                       unresolved)
+from lib.paths import (changed_paths, close_out_files, is_ancestor, is_regular, merged_base, not_from_base, not_settled,
+                       round_base, unresolved)
 from lib.reports import first_line, read_bookkeeping, section, section_in, unfenced, verdict
 from lib.reviews import fix_pin, fix_prompt, is_rerun, review_findings, start_rerun
 from lib.stages.shared import (build_prompt, earlier_round_files, escalate, feedback_round, open_pr,
@@ -78,8 +78,9 @@ def check_build_ready(job):
     check_owners_state(job)
     base_refusal(job)  # before the push check, whose refusal would invite a forced push of a rewritten branch
     marked = unresolved(job)
-    require(not marked, f"conflict markers are left in {', '.join(marked)}: resolve them by editing the files, then "
-                        "commit and push")
+    if marked:
+        raise Refused(f"conflict markers are left in {', '.join(marked)}: resolve them by editing the files, then "
+                      f"commit and push. The merged base is {merged_base(job)[:7]}")
     if builds_branch(job):
         require(int(git(job, "rev-list", "--count", f"origin/{BASE}..HEAD").stdout) > 0,
                 f"{job['branch']} has no commits on top of origin/{BASE}")
@@ -105,9 +106,8 @@ def check_records(job):
     base's version, and a bookkeeping.md the close-out can't record: missing, of another shape, or, for an epic step,
     with no Devlog item, an item with no bold label ending in a period, or no item labelled `**Checks.**`."""
     start = round_base(job)
-    shared = not_from_base(job, start, close_out_files(changed_paths(job, f"{start}..HEAD")))
-    settled = took_base(job, start, shared)
-    shared = [p for p in shared if p not in settled]
+    shared = not_settled(job, start, not_from_base(job, start,
+                                                   close_out_files(changed_paths(job, f"{start}..HEAD"))))
     require(not shared, f"the round's commits change {', '.join(shared)}, which only `job close-out` writes, after the "
                         "merge: undo the change in a new commit and put the text in bookkeeping.md")
     require(is_regular(JOBS, f"{job['id']}/bookkeeping.md"),

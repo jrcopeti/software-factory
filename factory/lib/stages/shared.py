@@ -6,7 +6,7 @@ from pathlib import Path
 
 from lib.cost import cost_and_tokens
 from lib.digest import write_digest
-from lib.paths import MARKERS, clean_base_merge, conflicts, is_ancestor, is_regular, round_base, unresolved
+from lib.paths import MARKERS, clean_base_merge, conflicts, is_ancestor, is_regular, merged_base, round_base, unresolved
 from lib.reports import header, verdict
 from lib.reviews import round_reviewers
 from lib.store import job_dir, round_dir
@@ -214,8 +214,9 @@ def build_prompt(job, n):
     ends with failed_start's. Reads the local origin/<base>."""
     prompt = f"<header> Build round {n}."
     marked = unresolved(job)
-    conflict = (f" `job` merged origin/{BASE} and left conflict markers in {', '.join(marked)}: resolve them by editing "
-                "the files before the round's other work, and never run a merge.") if marked else ""
+    conflict = (f" `job` merged {merged_base(job)[:7]} of origin/{BASE} and left conflict markers in "
+                f"{', '.join(marked)}: resolve them by editing the files before the round's other work, and never run a "
+                "merge.") if marked else ""
     if n == 1:
         return prompt + conflict
     files, feedback = earlier_round_files(job, n), feedback_round(job, n)

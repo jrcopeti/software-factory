@@ -134,8 +134,11 @@ class FeedbackRouteTest(RouteEnv):
 class FeedbackBehindTheBaseTest(RouteEnv):
     """`job feedback` starts its round on the newest base, and refuses commits that only origin has."""
 
-    CONFLICT = (" `job` merged origin/main and left conflict markers in app.py: resolve them by editing the files before "
-                "the round's other work, and never run a merge.")
+    def conflict(self):
+        """The prompt's sentence on a conflict merge in app.py."""
+        return (f" `job` merged {self.on_origin('main')[:7]} of origin/main and left conflict markers in app.py: "
+                "resolve them by editing the files before the round's other work, and never run a merge.")
+
     BUILDER = ("<header> Build round 2. The user gave feedback: read feedback-1.md and address it, push, and update "
                "build.md for round 2.")
 
@@ -235,7 +238,7 @@ class FeedbackBehindTheBaseTest(RouteEnv):
                          "<<<<<<< HEAD\nx = 1\n=======\nx = 'main'\n>>>>>>> origin/main\n")
         self.assertEqual((self.wt / "other.py").read_text(), "y = 1\n")
         self.assertIn("Merge remote-tracking branch 'origin/main'", self.git("log", "-1", "--format=%s", cwd=self.wt))
-        self.assert_next("build", "builder", self.BUILDER + self.CONFLICT)
+        self.assert_next("build", "builder", self.BUILDER + self.conflict())
 
     def test_a_conflict_in_a_file_both_sides_changed_starts_the_round_on_a_conflict_merge(self):
         seed = self.make_worktree("seed", "test/seed")
@@ -247,7 +250,7 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         old = self.head()
         self.ok("feedback", JOB, stdin="Go on.\n")
         self.assert_on_a_conflict_merge(old, old)
-        self.assert_next("build", "builder", self.BUILDER + self.CONFLICT.replace("app.py", "old.py"))
+        self.assert_next("build", "builder", self.BUILDER + self.conflict().replace("app.py", "old.py"))
 
     def unmarkable(self, name, ours, theirs):
         """Both sides change name, which main had, in a way git leaves without markers, beside a conflict it can
@@ -316,6 +319,38 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.assert_refused_unchanged("deleted or renamed it: link. Run")
         self.assert_no_merge_left()
 
+    def test_a_conflict_the_conflict_test_does_not_see_starts_no_round(self):
+        lines = [f"line {i}\n" for i in range(12)]
+        self.seeded({"old.py": "".join(lines)})
+        self.parked(pr=5)
+        self.push({"old.py": None, "new.py": "".join(["ours\n", *lines[1:]])})
+        self.base_commit({"old.py": None, "new.py": "".join([*lines[:-1], "base\n"])})
+        self.git("config", f"branch.{BRANCH}.mergeOptions", "-X no-renames", cwd=self.wt)
+        self.assert_refused_unchanged(f"merging origin/main into {BRANCH} failed: ")
+        self.assert_no_merge_left()
+
+    def test_the_prompt_names_the_merged_base_after_a_later_merge_of_origins_branch(self):
+        self.parked(pr=5)
+        self.push({"README.md": "# Ours\n"})
+        self.base_commit({"README.md": "# Base\n"})
+        self.fixtures["fail"] = [["issue", "edit"]]  # the label call fails, so the conflict merge is kept
+        self.save_fixtures()
+        self.assertNotEqual(self.job("feedback", JOB, stdin="Go on.\n").returncode, 0)
+        self.fixtures["fail"] = []
+        self.save_fixtures()
+        self.git("checkout", "-q", "--detach", f"origin/{BRANCH}", cwd=self.wt)
+        self.commit(self.wt, {"github.py": "g = 1\n"})
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        self.git("checkout", "-q", BRANCH, cwd=self.wt)
+        self.assertEqual(self.run_printed(self.job("feedback", JOB, stdin="Go on.\n")).returncode, 0)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.read_merged_base()
+        self.assertEqual(self.merged_base, self.on_origin("main")[:7])
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("brief-add", JOB, "README.md", "the title was Ours")
+        self.take_base_version("README.md")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+
     def test_a_hook_that_refuses_the_conflict_merge_refuses_the_feedback(self):
         self.parked(pr=5, base={"app.py": "x = 'main'\n"})
         hooks = self.tmp / "hooks"
@@ -347,7 +382,7 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.base_commit({"other.py": "y = 1\n"})  # merges cleanly on top of the markers
         self.ok("feedback", JOB, stdin=PROSE_ITEMS)
         self.assert_on_a_conflict_merge(kept, old)
-        self.assert_next("build", "builder", self.BUILDER + self.CONFLICT)
+        self.assert_next("build", "builder", self.BUILDER + self.conflict())
 
     def test_the_conflict_sentence_comes_before_the_failed_gates(self):
         self.parked(pr=5, base={"app.py": "x = 'main'\n"})
@@ -357,7 +392,7 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.checks("FAIL", 2)
         self.ok("feedback", JOB, stdin="Both.\n")
         self.assert_next("build", "builder", self.BUILDER.replace("round 2", "round 3").replace("feedback-1", "feedback-2")
-                         + self.CONFLICT + GATE_FAILED.replace("round-1", "round-2"))
+                         + self.conflict() + GATE_FAILED.replace("round-1", "round-2"))
 
     def test_prose_feedback_on_a_conflicting_branch_goes_to_the_builder(self):
         self.parked(pr=5, base={"app.py": "x = 'main'\n"})
@@ -365,7 +400,7 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         state = self.job_state()
         self.assertEqual(state["stage"], "build")
         self.assertEqual([(e["round"], e["path"]) for e in state["brief_add"]], [(2, "README.md"), (2, "README.md")])
-        self.assert_next("build", "builder", self.BUILDER + self.CONFLICT)
+        self.assert_next("build", "builder", self.BUILDER + self.conflict())
 
     def test_a_script_merge_after_a_failed_gate_adds_no_gate_sentence(self):
         self.parked(pr=5)

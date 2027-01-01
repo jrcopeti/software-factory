@@ -76,10 +76,12 @@ outside the job folder.
   editing the files before your other work. Keep what both sides meant, leave no marker, then commit and push as
   usual. The round can't leave `build` while a marker is left.
 - When a file with markers matches `prose_paths`, or is one only `job close-out` writes, write the merged base's
-  whole version of it. That is the second parent of the newest merge on the branch:
-  `git checkout "$(git rev-list --first-parent --merges -n 1 HEAD)^2" -- <path>`. Never take it from
-  `origin/<base>`, which may have moved on. Pass what the branch's version said to the prose-writer with
-  `job brief-add`, or put it in `bookkeeping.md` for a close-out file.
+  whole version of it: `git show <merged base>:<base path> > <path>`. `<merged base>` is the commit of the
+  base your prompt names, the conflict merge's second parent. `<base path>` is the path after
+  `>>>>>>> origin/<base>:` in the file when git wrote one there, because the two sides name the file
+  differently, else `<path>` itself. Keep the file under `<path>`. Never read it from `origin/<base>`, which may
+  have moved on. Pass what the branch's version said to the prose-writer with `job brief-add`, or put it in
+  `bookkeeping.md` for a close-out file.
 - When the work needs something from the base and your prompt names no file with conflict markers, write
   `STATUS: BLOCKED` and name it. The owner's feedback then starts a round on the newest base, with or without a PR.
 - When the branch on origin has commits the worktree lacks (your push is rejected, or your prompt
