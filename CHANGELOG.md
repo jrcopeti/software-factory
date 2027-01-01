@@ -99,6 +99,9 @@ under Upgrading. Each entry links to the pull request that made it.
   changelog lines only when `CHANGELOG.md` has a `## Unreleased` heading, so add one if your project keeps a changelog.
   A job in `spec` whose `## Files` lists one of those three files is refused until the spec is rewritten
   ([#623](https://github.com/jrcopeti/software-factory/pull/623)).
+- A job in `build` whose issue is an epic step needs labelled items in the Devlog of its `bookkeeping.md`, as in
+  `- **The parser.** Built.`, and one labelled `**Checks.**`. `job advance` refuses it until the file has them
+  ([#630](https://github.com/jrcopeti/software-factory/pull/630)).
 
 ### Added
 
@@ -199,6 +202,18 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- The factory skill tells the owner at the start and end of a run how many merged jobs wait for a
+  close-out, and `plan-epic` and `add-step` run the close-out on their branch right after making it
+  ([#624](https://github.com/jrcopeti/software-factory/pull/624)).
+- The Devlog of an epic step has one format, in the Devlog section of `factory/conventions.md`. It records what the
+  reviews found and what changed, and the code reviewer fails one that leaves out a fixed finding
+  ([#630](https://github.com/jrcopeti/software-factory/pull/630)).
+- A review round that only corrects `bookkeeping.md` goes on to the gate with no commit. It no longer stops for the
+  owner ([#630](https://github.com/jrcopeti/software-factory/pull/630)).
+- `job close-out` puts new changelog items first in Added, Changed and Fixed, and last in Upgrading. Each
+  item's pull request link goes before its final period, or on its own line when the last line would pass
+  120 characters. The Changelog section of `factory/conventions.md` states the format
+  ([#627](https://github.com/jrcopeti/software-factory/pull/627)).
 - Recheck asks whether an open item would block shipping and no longer lists what is done. The first line is
   `RECHECK: <f> follow-up, <s> skip, <n> not judged`, and each follow-up has a route: feedback on this job or a
   new step ([#619](https://github.com/jrcopeti/software-factory/pull/619)).
@@ -426,6 +441,8 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Fixed
 
+- `job close-out` no longer takes a line inside an HTML comment in `CHANGELOG.md` for an item or a heading
+  ([#627](https://github.com/jrcopeti/software-factory/pull/627)).
 - When the gate crashes on the base merge of an `approved` job, the message says so and the gate's own error is
   printed. It no longer points to a `checks.md` that is missing or outdated ([#550](https://github.com/jrcopeti/software-factory/pull/550)).
 - The dashboard starts with a `config.json` nested too deep to parse, and uses its defaults
