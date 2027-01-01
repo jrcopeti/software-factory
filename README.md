@@ -156,8 +156,8 @@ a safe PR. See [Merge](docs/agents.md#merge).
 gates it again. If the gate fails, an `approved` job gets its branch back and goes to `needs-human`.
 A `needs-human` job keeps the merge, so the next round can fix it. It doesn't run before your
 feedback: feedback starts a round on the newest base by itself. On a conflict `job` commits the
-merge with git's markers and the builder resolves them by editing. The builder never merges the base.
-See [Sync-base](docs/agents.md#sync-base).
+merge with git's markers and the builder resolves them by editing. The builder never merges
+the base. See [Sync-base](docs/agents.md#sync-base).
 
 ## Follow one issue
 
