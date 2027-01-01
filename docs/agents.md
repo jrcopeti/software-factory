@@ -64,13 +64,15 @@ and each stage leaves one file in the job folder that the next stage reads.
 - **Reads:** `spec.md`, and `digest.md` when the job has one. It works in the job's worktree.
 - **Writes:** commits, `build.md` and `bookkeeping.md`. The first line of `build.md` is `STATUS: READY` or
   `STATUS: BLOCKED`. `bookkeeping.md` holds the devlog entry and the changelog lines that `job close-out`
-  records after the merge. The builder writes it at the end of round 1 and rewrites it when a review changed
-  what was built. It never edits an epic's `PLAN.md` or `DEVLOG.md`, or the root `CHANGELOG.md`. The
+  records after the merge. The builder writes it at the end of round 1. In a later round it also adds what the
+  earlier reviews found and the builder fixed, and what the owner's feedback asked for. The entry's format is in the
+  [Devlog section of the conventions](../factory/conventions.md#devlog). It never edits an epic's `PLAN.md` or `DEVLOG.md`, or the root `CHANGELOG.md`. The
   builder opens the draft PR with `job open-pr` after its first push.
 - **Bookkeeping check:** for a job that builds a branch, `job next` and `job advance` refuse to leave
   `build` when `bookkeeping.md` is missing or misshapen, when an item under Changelog links to a pull
-  request (write `#<n>` instead), when the Devlog is `None.` for an epic step, or when the round's commits
-  change one of those three shared files. Files a base merge brought in and edits from earlier rounds don't
+  request (write `#<n>` instead), when the Devlog is `None.` for an epic step, when a Devlog item of an epic step
+  doesn't start with a bold label ending in a period, when that Devlog has no `**Checks.**` item, or when the
+  round's commits change one of those three shared files. The order of the items and the other labels aren't checked. Files a base merge brought in and edits from earlier rounds don't
   count. A job with no build files is not checked.
 - **Notes:** the builder never edits a file in `prose_paths`. It passes the facts a prose file needs
   to the prose-writer with `job brief-add`. It never merges, rebases onto, cherry-picks from or
@@ -84,6 +86,11 @@ and each stage leaves one file in the job folder that the next stage reads.
   The builder gives a reason for each feedback item under `## No change`. Without a `### Round <N>` entry
   under `## Log`, `job next` and `job advance` refuse the round and name the missing entry. The acceptance
   criteria, the gate and the reviewers still apply. A round a review started can't use the section.
+- **Review round with no commit:** a round a review started may also end with no commit when `build.md` is
+  `STATUS: READY` and was written this round, and each review at CHANGES is one of two. One is the code review, when
+  every finding names `bookkeeping.md` and the builder rewrote that file this round. The other is the mutant review,
+  when equivalent claims answer every finding. The gate runs, then the spec reviewer and each reviewer that asked for
+  changes. Any other review at CHANGES keeps the round in `build`.
 - **Branch tests:** `build.md` has a `## Branch tests` list. For each condition, error type, boundary
   number and default or config value the job adds or changes in code that has tests, it names the test
   that fails when that item is flipped, or gives the reason no test can tell. It says `None.` when
@@ -138,7 +145,9 @@ next round: `job next` names the approver, which always escalates (see [Approve]
   documented standards. It reads `digest.md`, and it is the only reviewer that fails a branch for breaking
   one of the owner's rules. Its finding points at the rule's heading in the digest. It also reads
   `bookkeeping.md`. A statement the branch doesn't support, or a change users need to know that the
-  Changelog leaves out, goes back to the builder.
+  Changelog leaves out, goes back to the builder. From round 2 on it reads every review of the earlier rounds as
+  claims to check. For an epic step, a Devlog that leaves out a fixed finding also goes back to the builder. A fix
+  needs no item when it is pure wording or formatting, a fix to `bookkeeping.md` itself, or a fix by the prose-writer.
 - **Spec**, `.claude/agents/reviewer-spec.md`: always runs. It checks the branch against the spec. In a
   round started by the owner's feedback where `build.md` has a `## No change` section and a
   `### Round <N>` log entry, it also judges each reason against the feedback, whoever committed. A

@@ -110,7 +110,8 @@ each of its `[build]` findings this way:
 - A `[REASONED]` finding is fixed with the test it asks for.
 
 A claim answers only its own finding. Every other finding, from any review, still
-needs its fix, committed and pushed.
+needs its fix, committed and pushed, except a code review finding that names
+`bookkeeping.md`: its fix is the rewritten file, which makes no commit.
 
 ## Answer feedback that needs no code change
 
@@ -208,9 +209,13 @@ the epic's plan folder and the changelog, so `job` refuses a file of any other s
 ```markdown
 ## Devlog
 
-- <what was built, or what the checks found>
+- **<Part>.** <what was built, one item per part, with a label that names the part>
   <more of the same item, indented>
-- <another item>
+- **Decisions.** <a choice the plan left open, and why>
+- **Checks.** <what was run or tried, and what it showed>
+- **Round <n> reviews.** <what the reviews found, and what changed>
+- **Round <n> feedback.** <what the owner asked for, and what changed>
+- **Left open.** <what isn't done, and where it is proposed>
 
 ## Changelog
 
@@ -229,16 +234,24 @@ the epic's plan folder and the changelog, so `job` refuses a file of any other s
 
 - Write no other heading and no text outside an item. An item starts with `- `, and its next lines are
   indented. Leave out a changelog section with no item. An empty Devlog or Changelog is the line `None.`
-- The Devlog items say what was built and what the checks found. They are `None.` only when `issue.md`
-  names no epic step (`Epic: docs/<topic>/PLAN.md, step <n>`).
+- The Devlog items follow the Devlog section of `factory/conventions.md`. An epic step needs at least one
+  Part item and `**Checks.**`, and `job` refuses its file when an item has no bold label ending in a period
+  or none is labelled `**Checks.**`. Leave out an optional item when there is nothing to say. The Devlog is
+  `None.` only when `issue.md` names no epic step (`Epic: docs/<topic>/PLAN.md, step <n>`).
+- For an epic step, from round 2 on, add a `**Round <n> reviews.**` item for each earlier round that has a
+  fixed finding, also one fixed only by a test. `<n>` is the round whose reviews found it. Three kinds of
+  fix need no item: pure wording or formatting, a fix to `bookkeeping.md` itself, and a fix the
+  prose-writer made. A round from the owner's feedback gets a `**Round <n> feedback.**` item, where `<n>`
+  is the round the feedback started.
 - The Changelog items are the lines a user of the project needs, each under its section. Put no link to
   any pull request in them: the close-out adds the job's own link, and you write another one as `#<n>`.
   They are `None.` when a user sees no change or the repo has no `CHANGELOG.md`.
-- In a later round, rewrite the file when a review changed what was built, or found a statement in it
-  wrong.
-- When a finding about this file is the only one open and nothing needs a commit, rewrite the file, then
-  write `STATUS: BLOCKED` in `build.md` and say so under `## Blocked`. A round that a review started
-  can't leave `build` without a commit.
+- In a later round, rewrite the file when it needs a reviews or feedback item, when a review changed what
+  was built, or when one found the file wrong or incomplete.
+- When a review started the round and nothing needs a commit, rewrite the file, then write a READY
+  `build.md`, if each review at CHANGES is one of these:
+  - the code review, with every finding naming `bookkeeping.md`
+  - the mutant review, with every finding answered by an equivalent claim
 - When the gate's leak check names `bookkeeping.md`, reword the file. That needs no commit: write READY,
   and the fix pass's one re-run covers it.
 - Never edit `docs/<topic>/PLAN.md`, `docs/<topic>/DEVLOG.md` or the root `CHANGELOG.md`, even when an
@@ -327,8 +340,10 @@ you didn't change anything.
   mutant review". With no claim, leave the heading out, and never write "None"
   under it. Only numbered entries count as claims. A READY `build.md` with claims
   leaves build without a commit only when every mutant finding has its own
-  numbered claim, none is `[REASONED]`, the mutant review was the only review
-  that asked for changes, and the owner's feedback didn't start the round.
+  numbered claim, none is `[REASONED]`, no other review asked for changes, and
+  the owner's feedback didn't start the round. The code review may have asked
+  too, when every finding in it names `bookkeeping.md` and you rewrote that file
+  this round.
 - Write no line starting with `## Docs brief`: `advance` refuses it.
   Facts for the prose-writer go through `job brief-add`.
 

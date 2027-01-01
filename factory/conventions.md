@@ -69,6 +69,24 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
 - A follow-up (see Follow-up in `GLOSSARY.md`) is proposed in the PR description or in
   the round's `decision-<round>.md`, never filed as an issue. It becomes work only through a merged plan PR.
 
+## Devlog
+
+- This is the format of a step's entry in `docs/<topic>/DEVLOG.md`. The builder writes the items in
+  `bookkeeping.md`, and `job close-out` adds the heading after the merge:
+  `## <date>: <PREFIX>-<n> <step name> (#<pr>)`.
+- Each item starts with its bold label. The items, in order:
+  - `**<Part>.**`: what was built, one item per part, with a label that names the part.
+  - `**Decisions.**`: a choice the plan left open, and why.
+  - `**Checks.**`: what was run or tried, and what it showed.
+  - `**Round <n> reviews.**`: what the reviews found, and what changed.
+  - `**Round <n> feedback.**`: what the owner asked for, and what changed.
+  - `**Left open.**`: what isn't done, and where it is proposed.
+- At least one Part item and `**Checks.**` are always there. The others are there only when there is
+  something to say.
+- 10 to 20 lines is typical, not a limit.
+- This covers new step entries only. An old entry is never rewritten, and a planning entry keeps its
+  free form under a dated heading.
+
 ## Changelog
 
 - This covers only what `job close-out` writes. No existing entry is reformatted or moved.

@@ -1,11 +1,12 @@
 """Tests of the build stage of `job next` and `job advance`."""
 
 import os
+import re
 import unittest
 
-from tests.harness import BOOKKEEPING
+from tests.harness import BOOKKEEPING, SOURCE
 from tests.stage_env import (ADVERSARIAL_PASS, BRANCH, GATE, JOB, NO_OWNERS, OWNERS, PR, PROSE_ONLY, PROSE_OWNERS, ROUTED,
-                              NextEnv, RouteEnv)
+                              WHERE_I_RAN, NextEnv, RouteEnv)
 
 CLAIM = "## Equivalent claims\n1. Round 1, finding 1: no input tells `<` from `<=` here, in isolation.\n"
 TICKED = "STATUS: READY\n\n# Build\n\n## Acceptance criteria\n1. [x] [build] app.py works: ran it\n\n"
@@ -14,6 +15,8 @@ LOG = "\n## Log\n### Round 2\nChecked the limit.\n"
 WITH_MUTANT = {"reviewers": {**ROUTED["reviewers"], "mutant": "sonnet"}}
 MUTANT_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] [SURVIVED] `<` to `<=` survives\n\n## Where I ran\n- Ran: mutmut\n"
 CODE_CHANGES = "VERDICT: CHANGES\n\n## Findings\n1. [build] fix it\n"
+BOOK_CHANGES = ("VERDICT: CHANGES\n\n## Findings\n1. [build] bookkeeping.md:3 says it is fast\n"
+                "2. [build] the Changelog leaves out the flag:\n   add it to bookkeeping.md\n")
 TWO_SURVIVORS = MUTANT_CHANGES.replace("\n\n## Where", "\n2. [build] [SURVIVED] `+` to `-` survives\n\n## Where")
 MUTANT_REASONED = MUTANT_CHANGES.replace("[SURVIVED] `<` to `<=` survives", "[REASONED] no test pins the limit")
 
@@ -389,6 +392,128 @@ class BuildNextTest(NextEnv):
         self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
                                              "every VERDICT: CHANGES, push, and update build.md for round 2.")
 
+    def after_bookkeeping_review(self, code=BOOK_CHANGES, mutant="VERDICT: PASS\n\n## Where I ran\n- Ran: mutmut\n",
+                                 spec="VERDICT: PASS\n", adversarial=ADVERSARIAL_PASS, claims="", rewrite=True):
+        """Round 2 of build with no commit, after every reviewer wrote round 1's reviews on a gated commit, with a
+        READY build.md and, unless rewrite is off, a rewritten bookkeeping.md."""
+        self.set_config(prose_paths=["README.md"], test_paths=["test_*"])
+        self.at("gate", pr=5, agents={"reviewers": {"spec": "sonnet", **WITH_MUTANT["reviewers"]}},
+                owners={"prose": [], "build": ["app.py", "test_app.py"]})
+        self.checks("PASS")
+        self.ok("advance", JOB, "review")
+        for name, text in {"code": code, "mutant": mutant, "spec": spec, "adversarial": adversarial}.items():
+            self.review(name, text)
+        self.ok("advance", JOB, "build")
+        if rewrite:
+            self.write("bookkeeping.md", BOOKKEEPING.replace("Built.", "Built, with a flag."))
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{claims}")
+
+    def assert_gate_then(self, reviewers):
+        """The round leaves for the gate, and after a PASS exactly these reviewers run."""
+        self.assert_next("gate", GATE, "none")
+        self.checks("PASS", 2)
+        self.assert_next("review", reviewers, "<header> Review round 2.")
+
+    def assert_review_prompt_again(self):
+        self.assert_next("build", "builder", "<header> Build round 2. Round 1 reviews are in round-1/. Address "
+                                             "every VERDICT: CHANGES, push, and update build.md for round 2.")
+        self.assertNotEqual(self.job("advance", JOB, "gate").returncode, 0)
+        self.assertEqual(self.job_state()["stage"], "build")
+
+    def test_a_round_that_only_corrects_bookkeeping_goes_to_the_gate_then_to_spec_and_code(self):
+        self.after_bookkeeping_review()
+        self.assert_gate_then("reviewer-spec, reviewer-code")
+
+    def test_a_corrected_bookkeeping_beside_an_equivalent_claim_goes_to_the_gate_then_to_the_mutant_reviewer_too(self):
+        self.after_bookkeeping_review(mutant=MUTANT_CHANGES, claims=CLAIM)
+        self.assert_gate_then("reviewer-spec, reviewer-code, reviewer-mutant")
+
+    def test_a_bookkeeping_finding_with_the_file_not_rewritten_runs_the_builder(self):
+        self.after_bookkeeping_review(rewrite=False)
+        self.assert_review_prompt_again()
+
+    def test_a_rewritten_bookkeeping_with_round_ones_build_md_runs_the_builder(self):
+        self.after_bookkeeping_review()
+        os.utime(self.d / "build.md", (0, 0))
+        self.assert_review_prompt_again()
+
+    def test_a_code_finding_that_does_not_name_bookkeeping_runs_the_builder(self):
+        self.after_bookkeeping_review(code=BOOK_CHANGES + "3. [build] app.py:1 is wrong\n")
+        self.assert_review_prompt_again()
+
+    def test_a_code_review_whose_findings_cannot_be_read_runs_the_builder(self):
+        self.after_bookkeeping_review()
+        self.review("code", "VERDICT: CHANGES\n\nbookkeeping.md is wrong\n")  # the review stage itself never passes this
+        self.write("bookkeeping.md", BOOKKEEPING)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_review_prompt_again()
+
+    def test_a_corrected_bookkeeping_with_an_unanswered_mutant_finding_runs_the_builder(self):
+        self.after_bookkeeping_review(mutant=TWO_SURVIVORS, claims=CLAIM)
+        self.assert_review_prompt_again()
+
+    def test_a_corrected_bookkeeping_when_the_adversarial_review_asked_too_runs_the_builder(self):
+        self.after_bookkeeping_review(
+            adversarial=BOOK_CHANGES.replace("## Findings", "## Caused by this change") + WHERE_I_RAN)
+        self.assert_review_prompt_again()
+
+    def test_a_corrected_bookkeeping_when_the_spec_review_asked_too_runs_the_builder(self):
+        self.after_bookkeeping_review(spec=BOOK_CHANGES)
+        self.assert_review_prompt_again()
+
+    def test_an_equivalent_claim_does_not_answer_the_adversarial_review(self):
+        self.after_bookkeeping_review(
+            mutant=MUTANT_CHANGES, claims=CLAIM, adversarial="VERDICT: CHANGES\n\n## Caused by this change\n"
+                                                             "1. [build] app.py:1 crashes on an empty file\n" + WHERE_I_RAN)
+        self.assert_review_prompt_again()
+
+    def test_a_code_finding_about_bookkeeping_that_does_not_name_the_file_runs_the_builder(self):
+        self.after_bookkeeping_review(
+            code="VERDICT: CHANGES\n\n## Findings\n1. [build] build.py:107 the bookkeeping check crashes on a folder\n")
+        self.assert_review_prompt_again()
+
+    def test_a_claim_for_each_of_a_survivor_and_a_reasoned_finding_runs_the_builder(self):
+        self.after_mutant_review(mutant=TWO_SURVIVORS.replace("2. [build] [SURVIVED]", "2. [build] [REASONED]"))
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}2. Round 1, finding 2: same on zero.\n")
+        self.assert_review_prompt_again()
+
+    def test_a_claim_more_than_the_mutant_findings_goes_to_the_gate(self):
+        self.after_mutant_review()
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}2. An earlier round's finding: same on zero.\n")
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_corrected_bookkeeping_when_another_review_has_no_verdict_runs_the_builder(self):
+        self.after_bookkeeping_review()
+        self.review("spec", "Looked at it.\n")  # the review stage itself never passes this
+        self.write("bookkeeping.md", BOOKKEEPING)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_review_prompt_again()
+
+    def test_a_round_with_no_commit_when_no_review_asked_for_changes_runs_the_builder(self):
+        self.at("build", pr=5, round=2)
+        self.review("code", "VERDICT: PASS\n")
+        self.review("adversarial", ADVERSARIAL_PASS)
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("build", "builder", "<header> Build round 2.")
+
+    def test_a_mutant_review_with_no_finding_and_no_claim_runs_the_builder(self):
+        self.after_mutant_review()
+        self.review("mutant", "VERDICT: CHANGES\n\n## Findings\nNone.\n")  # the review stage itself never passes this
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_review_prompt_again()
+
+    def test_a_corrected_bookkeeping_in_a_feedback_round_with_no_no_change_section_runs_the_builder(self):
+        self.at("review", pr=5)
+        self.review("code", BOOK_CHANGES)
+        self.review("adversarial", ADVERSARIAL_PASS)
+        self.write_job(**{**self.job_state(), "stage": "needs-human"})
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.ok("feedback", JOB, stdin="Correct the devlog.\n")
+        self.write("bookkeeping.md", BOOKKEEPING)
+        self.write("build.md", TICKED + LOG)
+        self.assert_feedback_prompt_again()
+
     def test_build_fix_round_after_review_changes_runs_the_builder(self):
         self.changes(1)
         self.write("build.md", "STATUS: READY\n\n# Build\n")
@@ -574,6 +699,7 @@ class BuildRecordsTest(NextEnv):
 
     EPIC = "<!-- epic:docs/a/PLAN.md step:1 -->"
     NO_DEVLOG = BOOKKEEPING.replace("- Built.", "None.")
+    LABELLED = BOOKKEEPING.replace("- Built.", "- **The flag.** Built.\n- **Checks.** They pass.")
     SHARED = ("docs/a/PLAN.md", "docs/a/DEVLOG.md", "CHANGELOG.md")
 
     def ready(self, **fields):
@@ -632,7 +758,44 @@ class BuildRecordsTest(NextEnv):
             with self.subTest(marker):
                 self.write_records(body=marker, book=self.NO_DEVLOG)
                 self.assert_refused("Devlog of bookkeeping.md is `None.`", "needs Devlog items")
-        self.write_records(body=self.EPIC)
+        self.write_records(body=self.EPIC, book=self.LABELLED)
+        self.assert_next("gate", GATE, "none")
+
+    def test_an_epic_steps_devlog_item_without_a_bold_label_is_refused_by_its_position(self):
+        self.ready()
+        for item in ("Built it.", "**Built** it.", "**Checks:** it", "**Built** it. **Checks.** ran", "** Built.** it",
+                     "**.** it", "*Built.* it", "It is **Built.**", "**Built\n  it.** all", "\\**Built.** it"):
+            with self.subTest(item):
+                self.write_records(body=self.EPIC, book=self.LABELLED.replace("- **Checks.**", f"- {item}\n- **Checks.**"))
+                self.assert_refused("item 2 of the Devlog of bookkeeping.md doesn't start with a bold label ending in a "
+                                    "period: write it as `- **<Part>.** <text>`")
+                self.assertNotIn(item.split("\n")[0], self.job("next", JOB).stdout)
+
+    def test_a_label_in_a_nested_item_is_not_the_items_own(self):
+        self.ready()
+        self.write_records(body=self.EPIC, book=self.LABELLED.replace(
+            "- **The flag.** Built.", "- Built it.\n  - **The flag.** Built."))
+        self.assert_refused("item 1 of the Devlog of bookkeeping.md doesn't start with a bold label")
+
+    def test_an_epic_steps_devlog_with_no_checks_item_is_refused(self):
+        self.ready()
+        for label in ("Tests", "Checks run", "checks", "All Checks", "Checks."):
+            with self.subTest(label):
+                self.write_records(body=self.EPIC, book=self.LABELLED.replace("**Checks.**", f"**{label}.**"))
+                self.assert_refused("has no item labelled `**Checks.**`: add `- **Checks.** <what was run or tried, and "
+                                    "what it showed>`")
+
+    def test_an_epic_steps_labels_may_come_in_any_order_and_hold_any_other_character(self):
+        self.ready()
+        self.write_records(body=self.EPIC, book=BOOKKEEPING.replace(
+            "- Built.", "- **Checks.** They pass.\n-  **The `a*b` v1.2 part.** Built.\n  More of it.\n- **X.** Y."))
+        self.assert_next("gate", GATE, "none")
+
+    def test_the_example_in_the_builders_prompt_leaves_build_on_an_epic_step(self):
+        prompt = (SOURCE / ".claude" / "agents" / "builder.md").read_text()
+        [example] = re.findall(r"(?ms)^```markdown\n(## Devlog\n.*?)^```$", prompt)
+        self.ready()
+        self.write_records(body=self.EPIC, book=example)
         self.assert_next("gate", GATE, "none")
 
     def test_a_job_with_no_marker_may_have_no_devlog_items(self):
@@ -640,6 +803,11 @@ class BuildRecordsTest(NextEnv):
         self.write_records(body=f"Replaces {self.EPIC}", book=self.NO_DEVLOG)
         self.assert_next("gate", GATE, "none", advance=False)
         self.write_records(book=self.NO_DEVLOG)
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_job_with_no_marker_may_have_an_unlabelled_devlog_item(self):
+        self.ready()
+        self.write_records(book=BOOKKEEPING)
         self.assert_next("gate", GATE, "none")
 
     def test_an_issue_that_cannot_be_read_is_refused(self):

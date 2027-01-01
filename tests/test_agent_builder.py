@@ -68,28 +68,58 @@ class BuilderBookkeepingTest(unittest.TestCase):
             path = Path(tmp) / "bookkeeping.md"
             path.write_text(example)
             devlog, changelog = read_bookkeeping(path)
-        self.assertEqual(len(devlog), 2)
-        self.assertIn("\n  ", devlog[0])
+        self.assertTrue(any("\n  " in item for item in devlog))
         self.assertEqual(tuple(changelog), CHANGELOG_SECTIONS)
+
+    def test_the_example_has_the_labels_of_the_devlog_standard_in_order(self):
+        standard = section((SOURCE / "factory" / "conventions.md").read_text(), "## Devlog")
+        labels = re.findall(r"(?m)^  - `(\*\*.+?\*\*)`:", standard)
+        self.assertEqual(len(labels), 6)
+        [example] = re.findall(r"(?ms)^```markdown\n(.*?)^```$", self.raw)
+        self.assertEqual(re.findall(r"(?m)^- (\*\*.+?\*\*)", section(example, "## Devlog")), labels)
+
+    def test_the_devlog_items_an_epic_step_needs(self):
+        self.assertIn("The Devlog items follow the Devlog section of `factory/conventions.md`. An epic step needs at "
+                      "least one Part item and `**Checks.**`", self.part)
+        self.assertIn("Leave out an optional item when there is nothing to say.", self.part)
+        self.assertNotIn("what the checks found", self.part)
+
+    def test_a_reviews_item_for_each_round_with_a_fixed_finding_and_its_three_exceptions(self):
+        self.assertIn("For an epic step, from round 2 on, add a `**Round <n> reviews.**` item for each earlier round "
+                      "that has a fixed finding, also one fixed only by a test. `<n>` is the round whose reviews found "
+                      "it.", self.part)
+        self.assertIn("Three kinds of fix need no item: pure wording or formatting, a fix to `bookkeeping.md` itself, "
+                      "and a fix the prose-writer made.", self.part)
+
+    def test_a_feedback_item_for_a_round_the_owner_started(self):
+        self.assertIn("A round from the owner's feedback gets a `**Round <n> feedback.**` item, where `<n>` is the round "
+                      "the feedback started.", self.part)
 
     def test_when_it_is_written(self):
         self.assertIn("As the last thing of round 1, write `<job folder>/bookkeeping.md`, also when the job has no build "
                       "files. A later round that finds no file writes it.", self.part)
-        self.assertIn("rewrite the file when a review changed what was built, or found a statement in it wrong", self.part)
+        self.assertIn("In a later round, rewrite the file when it needs a reviews or feedback item, when a review "
+                      "changed what was built, or when one found the file wrong or incomplete.", self.part)
         self.assertIn("and write `bookkeeping.md` and a READY `build.md`. The prose stage opens the PR.", self.flat)
 
     def test_when_a_part_is_none(self):
         self.assertIn("An empty Devlog or Changelog is the line `None.`", self.part)
-        self.assertIn("They are `None.` only when `issue.md` names no epic step", self.part)
+        self.assertIn("The Devlog is `None.` only when `issue.md` names no epic step", self.part)
         self.assertIn("They are `None.` when a user sees no change or the repo has no `CHANGELOG.md`.", self.part)
 
     def test_a_changelog_item_links_no_pull_request(self):
         self.assertIn("Put no link to any pull request in them: the close-out adds the job's own link, and you write "
                       "another one as `#<n>`.", self.part)
 
-    def test_a_finding_or_a_leak_only_about_the_file(self):
-        self.assertIn("is the only one open and nothing needs a commit, rewrite the file, then write `STATUS: BLOCKED`",
+    def test_a_round_that_only_corrects_the_file_ends_ready(self):
+        self.assertIn("When a review started the round and nothing needs a commit, rewrite the file, then write a READY "
+                      "`build.md`, if each review at CHANGES is one of these: - the code review, with every finding "
+                      "naming `bookkeeping.md` - the mutant review, with every finding answered by an equivalent claim",
                       self.part)
+        self.assertNotIn("STATUS: BLOCKED", self.part)
+        self.assertNotIn("can't leave `build` without a commit", self.flat)
+
+    def test_a_leak_only_in_the_file(self):
         self.assertIn("When the gate's leak check names `bookkeeping.md`, reword the file. That needs no commit",
                       self.part)
 
@@ -148,15 +178,17 @@ class BuilderMutantAnswerTest(unittest.TestCase):
         self.assertIn('With no claim, leave the heading out, and never write "None" under it.', self.flat)
         self.assertNotIn("any text under it counts", self.flat)
 
-    def test_only_numbered_claims_for_every_survivor_leave_build_and_only_when_the_mutant_alone_asked(self):
+    def test_only_numbered_claims_for_every_survivor_leave_build_and_only_beside_a_bookkeeping_code_review(self):
         self.assertIn("Only numbered entries count as claims. A READY `build.md` with claims leaves build without a "
-                      "commit only when every mutant finding has its own numbered claim, none is `[REASONED]`, the "
-                      "mutant review was the only review that asked for changes, and the owner's feedback didn't "
-                      "start the round.", self.flat)
+                      "commit only when every mutant finding has its own numbered claim, none is `[REASONED]`, no "
+                      "other review asked for changes, and the owner's feedback didn't start the round. The code "
+                      "review may have asked too, when every finding in it names `bookkeeping.md` and you rewrote "
+                      "that file this round.", self.flat)
 
     def test_a_claim_answers_only_its_own_finding(self):
         self.assertIn("A claim answers only its own finding. Every other finding, from any review, still needs its fix, "
-                      "committed and pushed.", self.flat)
+                      "committed and pushed, except a code review finding that names `bookkeeping.md`: its fix is the "
+                      "rewritten file, which makes no commit.", self.flat)
 
     def test_builder_and_mutant_reviewer_use_the_same_heading(self):
         reviewer = (self.ROOT / ".claude" / "agents" / "reviewer-mutant.md").read_text()
