@@ -2,6 +2,7 @@
 
 import os
 import re
+import shutil
 import unittest
 
 from tests.harness import BOOKKEEPING, SOURCE
@@ -79,6 +80,14 @@ class BuildNextTest(NextEnv):
         prompt = self.job("next", JOB).stdout
         self.assertIn("fix pass 1", prompt)
         self.assertNotIn("conflicts", prompt)
+
+    def test_a_git_that_cannot_try_the_merge_is_an_error_and_not_a_conflict(self):
+        self.at("build")
+        fake = self.tmp / "fakebin" / "git"
+        fake.write_text('#!/bin/sh\nif [ "$1" = merge-tree ]; then echo "usage: git merge-tree" >&2; exit 129; fi\n'
+                        f'exec "{shutil.which("git")}" "$@"\n')
+        fake.chmod(0o755)
+        self.assert_fails("git merge-tree failed (it needs git 2.38 or newer): usage: git merge-tree")
 
     def test_a_base_that_conflicts_is_named_after_review_changes_too(self):
         self.changes(1)

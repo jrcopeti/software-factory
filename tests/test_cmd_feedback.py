@@ -342,6 +342,17 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.ok("feedback", JOB, stdin="Go on.\n")
         self.assertEqual((self.job_state()["round_head"], self.head(), self.on_origin()), (merge, merge, merge))
 
+    def test_a_clean_base_merge_made_on_github_refuses_when_the_worktree_has_commits_of_its_own(self):
+        merge = self.from_github(self.MERGE)
+        self.commit(self.wt, {"mine.py": "z = 1\n"})
+        mine = self.head()
+        res = self.assert_refused_unchanged("the worktree has commits that aren't on origin")
+        self.assertEqual(self.run_printed(res).returncode, 0)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.job_state()["round_head"], self.on_origin())
+        for commit in (merge, mine):
+            self.git("merge-base", "--is-ancestor", commit, "HEAD", cwd=self.wt)
+
     def assert_takes_the_printed_command(self, tip):
         res = self.assert_refused_unchanged(f"`git -C {self.wt} merge --ff-only origin/{BRANCH}`")
         self.assertEqual(self.run_printed(res).returncode, 0)
