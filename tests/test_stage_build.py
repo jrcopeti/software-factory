@@ -651,7 +651,8 @@ class BuildNextTest(NextEnv):
 
     def test_a_builders_merge_of_a_base_that_conflicts_leaves_build(self):
         self.at_round_two()
-        self.base_commit({"app.py": "x = 'main'\n", "other.py": "y = 1\n"})
+        self.base_commit({"other.py": "y = 1\n"})
+        self.base_commit({"app.py": "x = 'main'\n"})
         self.merge_with_conflict({"app.py": "x = 'both'\n"})
         self.push({"app.py": "x = 2\n"})
         self.assert_next("gate", GATE, "none")
