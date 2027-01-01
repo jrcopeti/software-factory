@@ -127,3 +127,22 @@
   oldest first, so new items go last there.
 - **Order.** CLO-1a comes before the first close-out. Pull request #624 (CLO-3) waits for it, because after that merge
   the planning skills run a close-out themselves.
+
+## 2027-01-01: step 2a planned, one devlog format
+
+- **Where it comes from.** CLO-3's job was the first to write `bookkeeping.md`, and its Devlog left out what the reviews
+  found. Before CLO-2 the builder's prompt asked for "what the checks and reviews found". CLO-2's row said only "what
+  the checks found", and the prompt took that wording.
+- **The format.** It comes from the 125 entries for a pull request in the twelve devlogs: a median of 15 lines, 88 that
+  mention the reviews, and bold labels in the newest ones. The owner asked for it to be a written standard in
+  `factory/conventions.md`, as the changelog format is.
+- **Who checks it.** A script refuses an item with no label and a Devlog with no Checks item. The code reviewer judges
+  whether a fixed finding is missing. The close-out's reader stays as it is, or files already written would be refused.
+- **A round with no commit.** A missing line is now a finding, and `bookkeeping.md` isn't in the branch, so its fix makes
+  no commit and the round would stop for the owner. Such a round goes on when nothing else is open. Job 200's recheck
+  proposed this.
+- **Turned down:** the missing line as a Note only, which would let the gap through.
+- **The code review of the row found these problems, all fixed.** A round with a `bookkeeping.md` finding and equivalent
+  mutant claims had no way out. The reviewer lacked the builder's exceptions. A fix to `bookkeeping.md` would itself
+  have needed an item, and so a new round each time. The code reviewer read only its own earlier review, so it
+  couldn't see what the others found. A fix by the prose-writer needs no item, because the builder may not run then.
