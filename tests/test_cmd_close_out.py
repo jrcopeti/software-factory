@@ -1084,6 +1084,22 @@ class WriteTest(CloseOutEnv):
         self.assertEqual(self.changelog_with(f"{old}\n{comment}", ["Upgrading"]),
                          f"{old}- New Upgrading {LINK}.\n\n{comment}")
 
+    def test_a_rule_right_under_a_comment_stays_last(self):
+        for comment in ("<!--\n- An example.\n-->\n", "<!--\nAn example.\n-->\n", "<!--\nnote\n\n-->\n", "<!-- A note. -->\n",
+                        "Thanks.\n<!--\nnote\n-->\n"):
+            with self.subTest(comment):
+                old = f"\n### Added\n- a\n\n{comment}"
+                self.assertEqual(self.changelog_with(f"{old}---\n", ["Fixed"]),
+                                 f"{old}\n### Fixed\n\n- New Fixed {LINK}.\n\n---\n")
+                old = f"\n### Fixed\n\n{comment}"
+                self.assertEqual(self.changelog_with(f"{old}---\n", ["Fixed"]), f"{old}\n- New Fixed {LINK}.\n\n---\n")
+
+    def test_a_heading_underlined_right_under_a_comment_is_no_rule(self):
+        for text in ("<!-- A note. -->\nSoon\n---\n", "Soon <!-- a note -->\n---\n"):
+            with self.subTest(text):
+                old = f"\n### Added\n- a\n\n{text}"
+                self.assertEqual(self.changelog_with(old, ["Fixed"]), f"{old}\n### Fixed\n\n- New Fixed {LINK}.\n")
+
     def test_a_section_goes_after_the_text_above_it(self):
         for old in ("\n### Added\n- a\n\nThanks to all.\n", "\nSoon\n---\n"):
             with self.subTest(old):
@@ -1205,6 +1221,7 @@ class WriteTest(CloseOutEnv):
     def test_text_above_the_first_item_stays_above_the_new_one(self):
         for above in ("\n", "Some text.\n\n", "Some text:\n", "- - -\n", "* * *\n\n", "```\n- in a fence\n```\n\n",
                       "<!-- Like this:\n- An example.\n\n- Another.\n-->\n\n", "   <!--\n- An example. -->\n", "<!-- A note. -->\n",
+                      "<!-- Newest first. --> See the docs.\n",
                       "```\n<!--\n```\n\n",
                       "<!--\n### Added\n### Changed\n### Fixed\n## 0.0.1\n-->\n"):
             for section in ("Added", "Changed", "Fixed"):

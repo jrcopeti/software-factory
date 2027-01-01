@@ -155,11 +155,11 @@ def headings(text):
 
 
 def changelog_lines(text):
-    """The lines of `headings`, with the ones after the first of an HTML comment indented too, so none of them reads as
-    an item or a heading."""
+    """The lines of `headings`, with each line after the first of an HTML comment shown as an indented `<!--`, so it
+    reads as a comment and never as an item or a heading."""
     lines, in_comment = [], False
     for line in headings(text):
-        lines.append(f"    {line}".rstrip() if in_comment else line)
+        lines.append(" <!--" if in_comment else line)
         in_comment = (in_comment or COMMENT.match(line) is not None) and "-->" not in line
     return lines
 
@@ -235,8 +235,8 @@ def with_last_line_ended(text):
 
 def is_rule(shown, i):
     """Whether line i draws a rule. A `---` right under a paragraph marks it as a heading, unless an item holds it."""
-    top = i
-    while shown[top - 1] and not any(kind.match(shown[top - 1]) for kind in (ITEM, HEADING, RULE, LINK_REFERENCE)):
+    top, no_paragraph = i, (ITEM, HEADING, RULE, LINK_REFERENCE, COMMENT)
+    while shown[top - 1] and not any(kind.match(shown[top - 1]) for kind in no_paragraph):
         top -= 1
     in_paragraph = top < i and not ITEM.match(shown[top - 1]) and not shown[top].startswith((" ", "\t"))
     return RULE.match(shown[i]) is not None and not (in_paragraph and set(shown[i]) == {"-"})
