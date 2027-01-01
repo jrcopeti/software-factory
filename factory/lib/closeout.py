@@ -22,6 +22,7 @@ from lib.store import TERMINAL, all_jobs, job_dir
 from lib.tools import BASE, BRANCH_TYPES, Refused, gh, gh_json, pr_text_refusal, require, run
 
 CHANGELOG = "CHANGELOG.md"
+CHANGELOG_WIDTH = 120  # the longest last line of an item, in characters, that keeps its link
 BRANCH_PREFIX = "chore/close-out-"
 WORKTREE = REPO / ".worktrees" / "close-out"
 JOB_BRANCH = re.compile(rf"(?:{'|'.join(map(re.escape, BRANCH_TYPES))})/issue-[0-9]+-")
@@ -265,7 +266,8 @@ def insert_block(text, at, block):
 
 
 def add_to_changelog(text, section, items):
-    """text with the items at the end of a `### ` section under Unreleased, which is added in its place when missing."""
+    """text with the items in a `### ` section under Unreleased: after its last item in Upgrading, above its first item
+    in the others. A missing section is added in its place."""
     text = with_last_line_ended(text)
     shown = headings(text)
     top = shown.index("## Unreleased") + 1
@@ -274,7 +276,10 @@ def add_to_changelog(text, section, items):
     start = found.get(f"### {section}")
     if start is not None:
         stop = min((i for i in range(start + 1, bottom) if shown[i].startswith("### ")), default=bottom)
-        at = after_last_item(shown, start + 1, stop)
+        if section == "Upgrading":
+            at = after_last_item(shown, start + 1, stop)
+        else:
+            at = next((i for i in range(start + 1, stop) if ITEM.match(shown[i]) and not RULE.match(shown[i])), None)
         return insert_block(text, at, items) if at else insert_block(text, before_footer(shown, stop), ["", *items])
     later = CHANGELOG_SECTIONS[CHANGELOG_SECTIONS.index(section) + 1:]
     stop = min((found[f"### {name}"] for name in later if f"### {name}" in found), default=bottom)
@@ -297,10 +302,16 @@ def write_record(record, day, files):
         entry = f"\n## {day}: {record.heading}\n\n" + "\n".join(record.devlog) + "\n"
         files.write(name, text + entry.replace("\n", line_end(text)))
         added.append(entry)
+    link = f"([#{pr}]({record.job['pr_url']}))."
     for section, items in record.changelog.items():
-        items = [f"{item} ([#{pr}]({record.job['pr_url']}))" for item in items]
-        files.write(CHANGELOG, add_to_changelog(files.text(CHANGELOG), section, items))
-        added += items
+        linked = []
+        for item in items:
+            item = item.rstrip().removesuffix(".")
+            one_line = f"{item} {link}"
+            fits = len(one_line.split("\n")[-1]) <= CHANGELOG_WIDTH
+            linked.append(one_line if fits else f"{item.rstrip()}\n  {link}")
+        files.write(CHANGELOG, add_to_changelog(files.text(CHANGELOG), section, linked))
+        added += linked
     return "\n\n".join(added)
 
 
@@ -433,7 +444,7 @@ def cmd_close_out(option=None):
 def open_close_out(records, files, commit):
     """Commit the files on a new branch in the close-out's worktree, push it and open the PR. Returns its URL.
     A failure removes the worktree and the local branch, and the refusal names the branch when origin has it."""
-    title = f"chore: close out {len(records)} jobs"
+    title = f"chore: close out {len(records)} {'job' if len(records) == 1 else 'jobs'}"
     body = "".join(f"- {record.job['id']}: {record.name}, #{record.job['pr']}\n" for record, _ in records)
     scan(records)
     pr_text_refusal(title, "close-out's PR title", "the close-out's PR title")
