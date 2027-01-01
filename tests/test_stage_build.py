@@ -468,6 +468,20 @@ class BuildNextTest(NextEnv):
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.assert_review_prompt_again()
 
+    def test_a_round_with_no_commit_when_no_review_asked_for_changes_runs_the_builder(self):
+        self.at("build", pr=5, round=2)
+        self.review("code", "VERDICT: PASS\n")
+        self.review("adversarial", ADVERSARIAL_PASS)
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("build", "builder", "<header> Build round 2.")
+
+    def test_a_mutant_review_with_no_finding_and_no_claim_runs_the_builder(self):
+        self.after_mutant_review()
+        self.review("mutant", "VERDICT: CHANGES\n\n## Findings\nNone.\n")  # the review stage itself never passes this
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_review_prompt_again()
+
     def test_a_corrected_bookkeeping_in_a_feedback_round_with_no_no_change_section_runs_the_builder(self):
         self.at("review", pr=5)
         self.review("code", BOOK_CHANGES)
