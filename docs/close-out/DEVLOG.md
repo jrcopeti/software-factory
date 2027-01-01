@@ -203,3 +203,35 @@
   from `add-step`, or changed to the worktree's own script in `plan-epic`, the tests fail.
 - **Round 1 reviews.** No test showed that `--here` checks for uncommitted changes in the checkout it writes to, and
   not in the main one. Two tests now cover it, and both fail on the reviewer's change to the code.
+
+## 2027-01-01: CLO-4 to CLO-6 changed, `job` makes the conflict merge
+
+- **What happened.** Job 204 built CLO-4 as planned, with a builder that merges a base that conflicts.
+  Its security review showed two cases where such a merge drops the base's code and the reviewer pick
+  doesn't see it: a conflicted code file kept as the branch had it, and a code change of the base put
+  back in a merge where only a prose file conflicted. The builder stopped, because the fix changes
+  the reviewer pick and the row said no rule changes.
+- **The owner's rule.** Only `job` brings the base into a branch. An agent may start the command and
+  never runs the merge.
+- **Options.** Four were put to the owner: `job` commits the conflict and the builder edits; keep the
+  resolver for every conflict; no agent resolves a conflict; rebuild the branch on the newest base.
+  The owner took the first.
+- **The grill.** `job` commits the merge with git's markers, the conflict merge, and keeps it in the
+  worktree until the builder pushes the resolved round. `job advance` refuses to leave `build` while
+  a marker is left. The round gets every routed reviewer by the rule that already exists, so the
+  pick doesn't change. A conflicted prose file takes the base's version with a `job brief-add` note,
+  as job 204 built it. A conflict git can't mark starts no round and goes to the owner, and an
+  approved job with one moves to `needs-human`.
+- **Records.** ADR 18 is amended, and `GLOSSARY.md` has a Conflict merge entry.
+- **The steps.** No number changed. CLO-4 and CLO-5 are rewritten where they named the builder's
+  merge, CLO-6 names the new outcome of CLO-5's move, and CLO-7 is as it was. `unresolved` goes in
+  `factory/lib/paths.py`, because CLO-7 deletes the two files that read markers today.
+- **Job 204** keeps its pull request, #632, and gets the changed row as feedback after this plan is
+  merged. The review of this plan found that feedback never rewrites a job's `spec.md`, and that the
+  spec reviewer judges the branch against it, so the builder and that reviewer would have pulled
+  opposite ways. The owner chose to have the spec rewritten by hand and to read the diff, over
+  closing the pull request and building the step again.
+- **Review.** Six more findings changed the rows: marker lines with git's `:<path>` ending or CRLF, a
+  second try of CLO-5's move after a kept conflict merge, the merged base commit as the version a
+  prose file is compared with, a conflict in a file the close-out writes, a file both sides added,
+  and CLO-6's sentence that it makes no merge.

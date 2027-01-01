@@ -176,6 +176,13 @@ It takes an `approved` or `needs-human` job only. The orchestrator runs it befor
 A clash the script can't settle puts the branch back and sends the job to the owner. A gate FAIL does so only for an `approved` job. For a `needs-human` job the merge is pushed, so the owner's feedback can be sent and the next round fixes the failure. Only an `approved` job's small conflict goes to the resolver. A `git push` that reports failure is undone only when origin doesn't hold the merge.
 _Avoid_: rebase, update branch
 
+**Conflict merge**:
+The merge of the base that `job` commits with git's conflict markers left in, when a round starts on
+a branch that conflicts with the base. The builder resolves the markers by editing the files and
+never makes the merge itself. A conflict git can't mark, as in a binary file, gets no conflict merge
+and goes to the owner.
+_Avoid_: marker commit, builder's merge
+
 **Bookkeeping file**:
 `bookkeeping.md` in a job's folder: the devlog entry and the changelog lines the builder wrote for
 the job, which wait there until a close-out records them. The builder writes it in place of editing
