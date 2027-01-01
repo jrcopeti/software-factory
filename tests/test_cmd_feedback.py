@@ -279,6 +279,9 @@ class FeedbackBehindTheBaseTest(RouteEnv):
     def test_a_conflict_with_a_file_the_base_deleted_starts_no_round(self):
         self.unmarkable("data.bin", b"\0two\n", None)
 
+    def test_a_deleted_file_whose_own_text_holds_a_marker_starts_no_round(self):
+        self.unmarkable("notes.md", b"<<<<<<< HEAD\n", None)
+
     def test_a_conflict_with_a_file_the_branch_deleted_starts_no_round(self):
         self.unmarkable("data.bin", None, b"\0two\n")
 
@@ -292,7 +295,7 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
         return seed
 
-    def test_a_file_each_side_renamed_differently_starts_no_round_though_git_marks_it(self):
+    def test_a_file_each_side_renamed_differently_starts_no_round(self):
         lines = [f"line {i}\n" for i in range(12)]
         self.seeded({"old.py": "".join(lines)})
         self.parked(pr=5)
@@ -306,7 +309,7 @@ class FeedbackBehindTheBaseTest(RouteEnv):
     def test_a_conflict_in_a_symlink_starts_no_round(self):
         seed = self.seeded({"one.py": "a = 1\n"})
         self.parked(pr=5)
-        for tree, target in ((self.wt, "app.py"), (seed, "nowhere")):
+        for tree, target in ((self.wt, "nowhere"), (seed, "app.py")):
             (tree / "link").symlink_to(target)
         self.push({})
         self.base_commit({})
