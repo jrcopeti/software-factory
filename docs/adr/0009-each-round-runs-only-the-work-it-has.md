@@ -7,7 +7,9 @@ feedback is routed by its `[build]` and `[prose]` tags. Amended 2026-12-26 ([#53
 a sync of a job that code reached after the round's gate is recorded as `unreviewed`. Amended 2026-12-28
 ([#551](https://github.com/jrcopeti/software-factory/pull/551)): a round started by the owner's feedback may leave
 build with no commit. Amended 2026-12-29 ([#584](https://github.com/jrcopeti/software-factory/pull/584)):
-at the round limit `job next` names the approver.
+at the round limit `job next` names the approver. Amended 2027-01-01
+([#630](https://github.com/jrcopeti/software-factory/pull/630)): a round that only corrects `bookkeeping.md`
+needs no commit.
 
 Steps 34 and 34a split a job's files between the builder and the prose-writer, but the round
 around them stayed fixed. Every round ran the builder, then the prose-writer (34a sent every round
@@ -71,8 +73,11 @@ So a round runs only the agents that have work, and one script decides which:
   fences, with a `### Round <N>` entry under `## Log`, or `job next` and `job advance` refuse it and name
   the missing entry. An empty section or only `None.` is no reason. Feedback that needs no code change used to send the
   builder round again, because build waited for a commit. The ticked criteria, the pushed branch, the gate
-  and the reviewers all stay. A round started by a review still needs a commit, or equivalent claims for
-  every mutant finding.
+  and the reviewers all stay. A round started by a review still needs a commit, unless each
+  review at CHANGES is the code review, with every finding naming `bookkeeping.md` and that file rewritten this round,
+  or the mutant review, with equivalent claims for every finding. `bookkeeping.md` is in the job folder and not in
+  the branch, so correcting it makes no commit, and such a round used to stop for the owner. The gate, the spec
+  reviewer and each reviewer that asked for changes still run.
 - **At the round limit, the approver judges.** When the last round `max_rounds` allows still has a
   CHANGES review, `job next` names the approver, which always escalates, and the script no longer writes
   that decision. An agent can say whether the findings follow from each other, which a count made by a
