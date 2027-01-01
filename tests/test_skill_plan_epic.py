@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 from tests.harness import SOURCE, Env
+from tests.prompt_text import flat, section
 
 SKILL = ".claude/skills/plan-epic/SKILL.md"
 SCRIPT = ".claude/skills/plan-epic/scripts/sync-issues.py"
@@ -81,6 +82,65 @@ class PlanEpicSkillTest(unittest.TestCase):
         self.assertIn("never renumber", body)
         self.assertIn("When a step comes from an item of a job's `recheck.md`, make its last task "
                       "`<li>**source**: from recheck of job <job-id>: <the item's title></li>`", " ".join(body.split()))
+
+
+class CloseOutStepTest(unittest.TestCase):
+    """plan-epic records the waiting jobs on its own branch, for a new plan and for a changed one."""
+
+    COMMAND = ('"$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/factory/bin/job" close-out --here')
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = (SOURCE / SKILL).read_text()
+        cls.steps = [flat(part) for part in re.split(r"(?m)^\d+\. ", section(cls.text, "## Steps"))[1:]]
+        cls.grill = cls.steps[1]
+        cls.change = flat(section(cls.text, "## When the steps change"))
+
+    def test_the_close_out_runs_between_the_branch_and_the_first_edit(self):
+        order = ["git checkout -b docs/<topic>-plan", "Right after the branch is made, before you write any other file",
+                 "From the checkout of that branch, run `factory/bin/job close-out --here`.", self.COMMAND, "mattpocock-skills:grilling"]
+        places = [self.grill.index(words) for words in order]
+        self.assertEqual(places, sorted(places))
+
+    def test_a_linked_worktree_runs_the_main_checkouts_script(self):
+        self.assertIn(f"\n   ```bash\n   {self.COMMAND}\n   ```\n", self.text)
+        self.assertIn("In a linked worktree, where `git rev-parse --path-format=absolute` gives different paths for "
+                      "`--git-dir` and `--git-common-dir`, run the main checkout's script there instead:", self.grill)
+        self.assertIn("Job folders exist only in the main checkout, so in a linked worktree the worktree's own "
+                      "`factory/bin/job` prints `close-out: nothing to record` while jobs wait.", self.grill)
+
+    def test_a_refused_close_out_stops_the_skill(self):
+        for rule in ("On exit 0 go on, whatever lines it printed.",
+                     "When it refuses because a close-out pull request is still open, tell the owner to merge or close that "
+                     "one first, and stop.",
+                     "On any other non-zero exit, show its output and stop.",
+                     "`bad arguments` in a linked worktree means that the main checkout is behind the base and its script "
+                     "has no `close-out` yet, so ask the owner to pull there."):
+            self.assertIn(rule, self.grill)
+
+    def test_its_files_are_staged_committed_and_listed_with_the_plan(self):
+        self.assertIn("The command can write the root `CHANGELOG.md`, and `PLAN.md` and `DEVLOG.md` of any epic with a "
+                      "recorded job. It commits nothing: those files go in with the plan.", self.steps[1])
+        self.assertIn("and the files the close-out wrote, then call", self.steps[3])
+        self.assertIn("Commit the plan and what the close-out wrote together", self.steps[6])
+        self.assertIn("When the close-out recorded jobs, list them in the message too, from its `record` lines.", self.steps[7])
+
+    def test_the_dry_run_comes_after_it(self):
+        self.assertNotIn("close-out --here", " ".join(self.steps[2:]))
+        self.assertIn("sync-issues.py docs/<topic>/PLAN.md", self.steps[5])
+
+    def test_changed_steps_run_it_right_after_their_own_branch(self):
+        order = ["git checkout -b docs/<topic>-<slug>",
+                 "Right after the branch is made, before you write any other file, run `factory/bin/job close-out --here`, or "
+                 "in a linked worktree the command step 1 gives, and stop where step 1 says to stop.",
+                 "Then change `PLAN.md` and add a DEVLOG entry, and run steps 3 to 8."]
+        places = [self.change.index(words) for words in order]
+        self.assertEqual(places, sorted(places))
+
+    def test_changed_steps_keep_what_it_wrote(self):
+        self.assertIn("Leave the rows, entries and changelog lines the close-out wrote as they are. In your own edits, change "
+                      "only the rows the owner named, and never renumber a row", self.change)
+
 
 PLAN = "docs/topic/PLAN.md"
 HEAD = "| Prefix | # | Step | Summary | Tasks | Done when | Status |\n| - | - | - | - | - | - | - |\n"

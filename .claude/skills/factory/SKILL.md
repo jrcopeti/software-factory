@@ -344,12 +344,31 @@ Then read its `warn base:` lines, before any job starts or resumes:
   the checkout as it is and show the owner the line in your next message.
 - Never switch branches.
 
+## The close-out reminder
+
+Merged jobs wait until a close-out records them in their epic's plan. A run reminds the owner of them
+twice: at its start, after **Before you start** is done and before its first `job queue`, and again
+when its last job has ended. Each time, run this with no option:
+
+```bash
+factory/bin/job close-out
+```
+
+- Each `record` line is one waiting job. When there are any, tell the owner how many jobs wait and that
+  `factory/bin/job close-out --yes` opens the pull request that records them. With no `record` line,
+  say nothing about waiting jobs.
+- Pass each `warn` line on once per run: don't repeat at the end a line you showed at the start.
+- When it exits non-zero, show the owner its output and go on with the run.
+
+The run never waits for the close-out, or for an answer about it. Never run a form of the command
+that writes. Only the owner runs `--yes`.
+
 ## /factory run
 
 1. Run `factory/bin/job archive --auto` once, before anything else. It archives
    the finished jobs older than `dashboard.archive_after_days` and prints a count,
    or nothing when the key is missing or `0`. If it fails, stop and show the owner
-   its output.
+   its output. Then give the start reminder, as **The close-out reminder** says.
 2. Run `factory/bin/job queue`. Each line is `action  issue  job  stage  note`:
    `resume` (pick it up from its stage), `new` (no job yet), `hold` (no free
    slot), `wait` (needs the author or the owner) or `skip`. The script enforces
@@ -369,7 +388,7 @@ Then read its `warn base:` lines, before any job starts or resumes:
    didn't merge, escalated PRs to decide (merge, or give feedback with
    `/factory`), and questions waiting on authors. A running recheck counts as running. For each
    job this run touched whose recheck returned in this run, print its `recheck.md`'s first line
-   (`head -1`) and its path.
+   (`head -1`) and its path. Last, give the end reminder, as **The close-out reminder** says.
 
 A job whose PR the factory merged frees the slot. An approved job that isn't merged
 holds its slot until the owner merges its PR, so the next
@@ -392,12 +411,13 @@ where it is) and follow its last section.
 
 ## /factory run <n>
 
-Run one issue with the same stages. `<n>` is an issue number or a step name
-(`PRW-23`, in either case), which `job` finds by the issue's current title. If
+Run one issue with the same stages. First give the start reminder, as **The close-out reminder**
+says. `<n>` is an issue number or a step name (`PRW-23`, in either case), which `job` finds by the
+issue's current title. If
 `factory/bin/job queue` shows a job for it, resume that job; otherwise
 `factory/bin/job create <n>`. Finish with the summary line for that job. When step 4 of
 **approve.** spawned a recheck for it, finish only after it returns, and add its `recheck.md`'s
-first line (`head -1`) and its path.
+first line (`head -1`) and its path. Last, give the end reminder, as **The close-out reminder** says.
 
 ## /factory <anything>
 

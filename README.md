@@ -83,6 +83,11 @@ Five steps, from an idea to a merged PR. Run them in Claude Code, in the target 
    `docs/<topic>/PLAN.md` and `DEVLOG.md`, and opens a plan PR. You review and merge it.
 2. **Add a step later.** Say "add a step". The `add-step` skill reads the plan and the code, asks
    you one round of questions with its recommended answers, and adds one row to the plan.
+
+   Both skills run `job close-out --here` right after they make their branch. It records the merged
+   jobs that wait for a close-out in the same plan PR, and the message that asks you to review the
+   PR lists them. If a close-out pull request is already open, the skill stops and asks you to
+   merge or close it first.
 3. **File the issues.** The skill dry-runs `sync-issues.py` before the plan PR, and runs it for real
    after you merge. You can run it yourself:
 
@@ -96,6 +101,9 @@ Five steps, from an idea to a merged PR. Run them in Claude Code, in the target 
 4. **Run the factory.** Run `/factory run`, or `/factory run <n>` for one issue. `preflight` checks
    the machine and the base branch first. See the
    [preflight line](docs/agents.md#commands) of the agents guide.
+   At the start and end of a run, the factory tells you how many merged jobs wait for a close-out
+   and that `factory/bin/job close-out --yes` opens the pull request. It never opens it itself, and
+   the run doesn't wait for it.
 5. **Get it merged.** By default you merge each approved PR. The card shows the PR's status and
    reads `MERGE IT`. With `auto_merge.enabled` on, the factory merges a safe PR itself. A PR that
    touches a protected or escalate path always waits for you.

@@ -17,9 +17,28 @@ the two match. The factory starts only when the owner says `/factory run`.
 
 1. **Grill with docs.** Branch first, off a fresh base branch (`<base>` is `base_branch` in
    `factory/config.json`), so the glossary and ADRs the grill writes land on the plan branch:
-   `git checkout <base> && git pull && git checkout -b docs/<topic>-plan`. Read
-   `factory/conventions.md` and the project's docs (for example `AGENTS.md` and `docs/`), then call
-   the Skill tool twice, for `mattpocock-skills:grilling` and `mattpocock-skills:domain-modeling`
+   `git checkout <base> && git pull && git checkout -b docs/<topic>-plan`.
+
+   Right after the branch is made, before you write any other file, record the merged jobs that wait
+   for a close-out. From the checkout of that branch, run `factory/bin/job close-out --here`. In a
+   linked worktree, where `git rev-parse --path-format=absolute` gives different paths for `--git-dir`
+   and `--git-common-dir`, run the main checkout's script there instead:
+
+   ```bash
+   "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/factory/bin/job" close-out --here
+   ```
+
+   Job folders exist only in the main checkout, so in a linked worktree the worktree's own
+   `factory/bin/job` prints `close-out: nothing to record` while jobs wait. The command can write the
+   root `CHANGELOG.md`, and `PLAN.md` and `DEVLOG.md` of any epic with a recorded job. It commits
+   nothing: those files go in with the plan. On exit 0 go on, whatever lines it printed. When it
+   refuses because a close-out pull request is still open, tell the owner to merge or close that one
+   first, and stop. On any other non-zero exit, show its output and stop. `bad arguments` in a linked
+   worktree means that the main checkout is behind the base and its script has no `close-out` yet, so
+   ask the owner to pull there.
+
+   Then read `factory/conventions.md` and the project's docs (for example `AGENTS.md` and `docs/`),
+   and call the Skill tool twice, for `mattpocock-skills:grilling` and `mattpocock-skills:domain-modeling`
    (together they are `grill-with-docs`). Grill until the design tree is empty. A builder that
    never talks to the owner guesses whatever a row leaves open, so before the grill ends it must
    have settled, for every step: a check someone else can run, the docs and config the step makes
@@ -49,10 +68,10 @@ the two match. The factory starts only when the owner says `/factory run`.
    decisions it made. Done when the plan has every section the conventions name and one Steps row
    per step.
 
-3. **Review.** Stage the plan, the devlog and the glossary and ADRs the grill wrote, then call the
-   Skill tool with `code-review` and args `--max-findings all`, no effort level (the Code review
-   section of `factory/conventions.md`). Done when the review has run and its findings are in the
-   conversation: severity, scenario, fix.
+3. **Review.** Stage the plan, the devlog, the glossary and ADRs the grill wrote, and the files the
+   close-out wrote, then call the Skill tool with `code-review` and args `--max-findings all`, no
+   effort level (the Code review section of `factory/conventions.md`). Done when the review has run and
+   its findings are in the conversation: severity, scenario, fix.
 
 4. **Fix** every finding. Done when each one is fixed, or says why not.
 
@@ -71,17 +90,18 @@ the two match. The factory starts only when the owner says `/factory run`.
 
 6. **Commit and open the PR.** Don't ask first: the owner asked for this PR by starting the skill,
    and their say comes at the review in step 7. Check that `git branch --show-current` still prints
-   the branch from step 1, because a review can leave the checkout on another one. Commit with a
-   one-line Conventional Commits message (`docs(<topic>): plan the epic`; the Commits section of
-   `factory/conventions.md`), push, and `gh pr create --base <base> --title "docs: <topic> plan"`.
-   Done when the PR URL is in the conversation.
+   the branch from step 1, because a review can leave the checkout on another one. Commit the
+   plan and what the close-out wrote together, with a one-line Conventional Commits message
+   (`docs(<topic>): plan the epic`; the Commits section of `factory/conventions.md`),
+   push, and `gh pr create --base <base> --title "docs: <topic> plan"`. Done when the PR URL is in the conversation.
 
 7. **Ask** the owner to review the PR: give feedback, or merge it. Stop and wait. Put step 5's
    dry-run output in the message, because merging the PR approves every line of it: step 8 applies
    those lines without asking again. Name each line the owner might not expect (a `close`, a
-   `warn`, an `update` or a `create` for a step this PR doesn't touch) and say what it will do. On
-   feedback, apply it, go back to step 3 and push to the same PR. Never merge yourself. Done when
-   the owner says it is merged. Take their word: don't check with `gh pr view`.
+   `warn`, an `update` or a `create` for a step this PR doesn't touch) and say what it will do. When
+   the close-out recorded jobs, list them in the message too, from its `record` lines. On feedback,
+   apply it, go back to step 3 and push to the same PR. Never merge yourself. Done when the owner
+   says it is merged. Take their word: don't check with `gh pr view`.
 
 8. **File the issues, after the merge only.** `git checkout <base> && git pull`, then look at the
    plan: `git diff <branch> -- docs/<topic>/PLAN.md` shows whether the base branch has this PR's
@@ -112,10 +132,13 @@ that instead.
 ## When the steps change
 
 To add a single step, use `add-step`. For other changes, branch off a fresh base branch
-(`git checkout <base> && git pull && git checkout -b docs/<topic>-<slug>`), change `PLAN.md` and
-add a DEVLOG entry, then run steps 3 to 8. The branch step 6 checks is this one, not step 1's, and
+(`git checkout <base> && git pull && git checkout -b docs/<topic>-<slug>`). Right after the branch is
+made, before you write any other file, run `factory/bin/job close-out --here`, or in a linked worktree
+the command step 1 gives, and stop where step 1 says to stop. Then change `PLAN.md` and add a DEVLOG
+entry, and run steps 3 to 8. The branch step 6 checks is this one, not step 1's, and
 its commit message and PR title say what changed, not `plan the epic`.
-Change only the rows the owner named, and never renumber a row: an issue is tied to its step by
+Leave the rows, entries and changelog lines the close-out wrote as they are. In your own edits, change
+only the rows the owner named, and never renumber a row: an issue is tied to its step by
 the number in its marker, so a renumbered step closes one issue and files another.
 
 Step 5's dry run is done here when it exits zero, whatever it prints: an `update` line for a row

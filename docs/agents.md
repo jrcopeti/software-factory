@@ -363,9 +363,9 @@ The owner runs these:
 - `job archive --older-than <days>`: archives the merged or rejected jobs that ended more than that many days ago.
 - `job archive --auto`: archives the merged or rejected jobs that ended more than `dashboard.archive_after_days` days ago, and prints the count. A missing key or 0 does nothing.
 - `job unarchive`: clears archived on each named job and marks it kept, so `job archive --auto` leaves it.
-- `job close-out`: lists the merged jobs that no record shows yet.
+- `job close-out`: lists the merged jobs that no record shows yet. The orchestrator also runs it at the start and end of a run, to tell the owner how many wait.
 - `job close-out --yes`: writes their plan rows, devlog entries and changelog lines in `.worktrees/close-out` and opens one pull request.
-- `job close-out --here`: writes the same into the current checkout and commits nothing.
+- `job close-out --here`: writes the same into the current checkout and commits nothing. `plan-epic` and `add-step` run it right after they make their branch.
 - `job summary`: prints a table of jobs with issue, stage, PR, cost and time. The orchestrator also runs it at the end of a run, when nothing is queued or running.
 
 The orchestrator runs these:

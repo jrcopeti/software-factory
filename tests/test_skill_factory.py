@@ -252,6 +252,58 @@ class BookkeepingSkillTest(unittest.TestCase):
             self.assertNotIn(old, flat(text))
 
 
+class CloseOutReminderSkillTest(unittest.TestCase):
+    """The reminder runs at both ends of a run and never writes a close-out."""
+
+    START = "give the start reminder, as **The close-out reminder** says."
+    END = "Last, give the end reminder, as **The close-out reminder** says."
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = (SOURCE / SKILL).read_text()
+        cls.raw = section(cls.text, "## The close-out reminder")
+        cls.reminder = flat(cls.raw)
+        cls.run_all = flat(section(cls.text, "## /factory run"))
+        cls.run_one = flat(section(cls.text, "## /factory run <n>"))
+
+    def test_the_command_has_no_option_and_runs_at_both_ends(self):
+        self.assertIn("\n```bash\nfactory/bin/job close-out\n```\n", self.raw)
+        self.assertIn("Each time, run this with no option:", self.reminder)
+        self.assertIn("twice: at its start, after **Before you start** is done and before its first `job queue`, and again "
+                      "when its last job has ended.", self.reminder)
+
+    def test_a_full_run_reminds_between_the_archive_and_the_queue_and_after_the_summary(self):
+        run = self.run_all
+        self.assertEqual((run.count(self.START), run.count(self.END)), (1, 1))
+        self.assertLess(run.index("job archive --auto"), run.index(self.START))
+        self.assertLess(run.index(self.START), run.index("2. Run `factory/bin/job queue`"))
+        self.assertLess(run.index("5. When nothing is queued or running"), run.index(self.END))
+        self.assertLess(run.index("its `recheck.md`'s first line"), run.index(self.END))
+        self.assertLess(run.index(self.END), run.index("A job whose PR the factory merged frees the slot"))
+
+    def test_a_run_of_one_issue_reminds_before_the_queue_and_after_the_recheck(self):
+        run = self.run_one
+        self.assertEqual((run.count(self.START), run.count(self.END)), (1, 1))
+        self.assertLess(run.index(self.START), run.index("job queue"))
+        self.assertLess(run.index("add its `recheck.md`'s first line"), run.index(self.END))
+
+    def test_the_owner_hears_the_count_the_command_and_each_warning_once(self):
+        self.assertIn("Each `record` line is one waiting job. When there are any, tell the owner how many jobs wait and that "
+                      "`factory/bin/job close-out --yes` opens the pull request that records them.", self.reminder)
+        self.assertIn("With no `record` line, say nothing about waiting jobs.", self.reminder)
+        self.assertIn("Pass each `warn` line on once per run: don't repeat at the end a line you showed at the start.",
+                      self.reminder)
+
+    def test_the_run_goes_on_whatever_the_reminder_does(self):
+        self.assertIn("When it exits non-zero, show the owner its output and go on with the run.", self.reminder)
+        self.assertIn("The run never waits for the close-out, or for an answer about it.", self.reminder)
+
+    def test_the_skill_never_writes_a_close_out(self):
+        self.assertIn("Never run a form of the command that writes. Only the owner runs `--yes`.", self.reminder)
+        self.assertNotIn("--here", self.text)
+        self.assertEqual(self.text.count("close-out --yes"), 1, "only the sentence that tells the owner about it")
+
+
 class BeforeYouStartSkillTest(unittest.TestCase):
     def test_a_behind_base_is_pulled_only_when_safe(self):
         text = (SOURCE / SKILL).read_text()
