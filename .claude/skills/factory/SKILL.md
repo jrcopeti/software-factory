@@ -243,8 +243,8 @@ After the move, in this order:
 1. **PR body.** When `pr_body.enabled` is true in `config.json`, spawn the pr-body agent (the
    pr-body prompt below) and, when it returns, run `factory/bin/job pr-body <issue>` before the
    next step.
-2. **Merge**, only after `advance <id> approved`, and never while the owner's feedback waits for a
-   sync (see **Feedback** under `/factory <anything>`). When `auto_merge.enabled` is true in
+2. **Merge**, only after `advance <id> approved`, and never while feedback that `job feedback`
+   refused is still unsent (see **Feedback** under `/factory <anything>`). When `auto_merge.enabled` is true in
    `config.json`, run `factory/bin/job merge <issue>` (see **Auto-merge** below) and read where the
    job ended up. If it is `merged`, spawn no pr-tour, skip step 3 and go on to step 4. If it is still `approved`
    (checks not green, or the 3-call limit reached) or `needs-human`, go on to step 3. The same
@@ -314,8 +314,10 @@ or `job merge`, a `job next` that names `conflict-resolver` or
 `factory/bin/job resolve-check <id>`, or a `resume` row noted
 `resolver merge waiting for resolve-check`.
 
-When `sync-base` ran with no feedback waiting and its line says `failing gate`, tell the owner that
-the PR's last gate failed and that the PR must not be merged until a round has fixed it.
+When the owner has given feedback, send it without a sync: `job feedback` merges the base itself.
+
+When `sync-base`'s line says `failing gate`, tell the owner that the PR's last gate failed and that the
+PR must not be merged until a round has fixed it.
 
 If the owner merges a PR while its job is still running, stop the agents of that job that
 haven't returned, as **Stopping a job's agents** says, except recheck, which that section exempts;
@@ -433,32 +435,11 @@ new feature, ask.
   what the job is waiting for: the question in the round's `decision-<N>.md` for `needs-human`,
   the question in `intake.md` for `needs-info`.
 - **Feedback on a `needs-human` or `approved` job**: `<n>` here and in reject is the issue number or
-  the step name (`PRW-23`). Bring the branch up to the base first, because the builder never does:
+  the step name (`PRW-23`). Send it without a sync: `job feedback` merges the newest base into the branch
+  itself, and `job next` gives the builder any conflict. When `job feedback` refuses, tell the owner the
+  reason and any command it printed. Send the same words again only once the owner says it is fixed.
 
-  - The job has a PR and a pushed branch when `pr` in `job.json` is set and
-    `git ls-remote origin refs/heads/<branch>` prints a line. Then run
-    `factory/bin/job sync-base <n>` and read its result as `references/conflicts.md` says. A job
-    with no PR or no pushed branch gets its feedback with no sync. When a job with no PR has a builder
-    `BLOCKED` on something from the base, or on commits its branch has only on origin, first tell
-    the owner to merge the base into the worktree by hand, with the command `sync-base` prints in its
-    refusal, as `references/conflicts.md` says, and wait until it is done.
-  - Exit 0: send the feedback. When its line says `failing gate`, send the feedback too, and tell the
-    owner that the PR now holds a merge whose gate failed. The next round's agents are told to fix it.
-  - The sync of an `approved` job failed its gate (non-zero exit, and the message says the gate failed
-    after merging the base): the job is now `needs-human` and its merge is undone. Run
-    `factory/bin/job sync-base <n>` once more, which now pushes the merge, and send the feedback after
-    exit 0. This holds only for a gate failure, never for a conflict, and only while feedback waits.
-  - Exit 3: the feedback waits, so tell the owner it hasn't been sent yet. Follow the resolver path
-    until the job is back at `approved` or `needs-human`, then sync again and send the feedback
-    after exit 0. While feedback waits, skip the **approve.** steps for that pass, so `job merge`
-    can't merge the PR first.
-  - `approved`, unchanged after `resolve-check` is a refusal, never a success: tell the owner and
-    send no feedback.
-  - Any other result: tell the owner and send no feedback.
-  - If `job feedback` still refuses and names `sync-base`, the base moved in between: sync again
-    under these same rules.
-
-  Then pass their words verbatim on stdin. Here and
+  Pass their words verbatim on stdin. Here and
   in the three commands below, a line of their text that is exactly the heredoc's delimiter would
   end it early and run the rest as shell, so when their text has such a line, use another
   delimiter, quoted the same way:
@@ -485,7 +466,8 @@ new feature, ask.
 
   It saves `feedback-<k>.md` and starts the next round with a fresh round budget. Each `[prose]`
   item becomes a brief-add entry. All-`[prose]` feedback on a job with a PR and a READY
-  `build.md` goes to `prose`; any other feedback goes to `build`. This is the only way back from
+  `build.md` goes to `prose`, except when the branch conflicts with the base: then it goes to `build`.
+  Any other feedback goes to `build`. This is the only way back from
   `needs-human`: never move such a job with `job advance` by hand. Then run
   `factory/bin/job next <id>`: it names the builder with the feedback prompt, or the
   prose-writer. A finished job's agents aren't resumed, so spawn the one it names, told it

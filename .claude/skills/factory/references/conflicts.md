@@ -7,8 +7,7 @@ sections of `SKILL.md`, and `<header>` is the job header it defines.
 ## Conflicts with the base
 
 When a PR conflicts with the base, run `factory/bin/job sync-base <n>` (it takes an `approved` or
-`needs-human` job). Don't resume the builder for a conflict. `sync-base` also runs before the
-owner's feedback is sent, as **/factory <anything>** says. `job merge` runs the same sync before
+`needs-human` job). Don't resume the builder for a conflict. `job merge` runs the same sync before
 it merges, but read its exit codes as **Auto-merge** says: 0 means merged, and only its
 refusals for checks that aren't green yet, including the one right after a sync,
 are retried. Only its exit 3 follows the small-conflict steps below, exactly as
@@ -19,15 +18,13 @@ from `sync-base`. Read `sync-base`'s result by exit code:
   resolved hunks were posted on the PR. No reviewer runs, and an approved job stays approved.
   On a `needs-human` job it can also mean a merge that was pushed with a failing gate: the line
   then says `failing gate` and names the round's `checks.md`, and the job stays `needs-human`.
-  With feedback waiting, send it as **/factory <anything>** says. With none waiting, tell the owner
-  that the PR's last gate failed and that it must not be merged until a round has fixed it.
+  Tell the owner that the PR's last gate failed and that it must not be merged until a round has
+  fixed it.
 - **3**, with a `SMALL-CONFLICT` line: a small conflict, waiting for one resolver. See below.
-- **any other non-zero exit**: report its message once and don't retry. The one exception is an
-  `approved` job whose merge failed the gate while the owner's feedback waits: run `sync-base` once
-  more, as **/factory <anything>** says. A conflict that needs the owner leaves the job
-  `needs-human` and the worktree at its pre-merge head. So does a gate FAIL on the merge, but only for
-  an `approved` job: it undoes the merge and moves the job to `needs-human`. A gate that crashes with no
-  FAIL verdict does the same to an `approved` job, but don't sync again: tell the owner. Otherwise the script
+- **any other non-zero exit**: report its message once and don't retry. A conflict that needs the
+  owner leaves the job `needs-human` and the worktree at its pre-merge head. So does a gate FAIL on the
+  merge, but only for an `approved` job: it undoes the merge and moves the job to `needs-human`. A gate that
+  crashes with no FAIL verdict does the same to an `approved` job, but don't sync again: tell the owner. Otherwise the script
   refused, for example because the branch on origin isn't the local HEAD, tracked files have
   uncommitted changes, the push failed, the gate gave no verdict on the merge twice, or a
   `needs-human` job's gate crashed with no FAIL verdict for the merge. Then the job keeps its stage,
@@ -91,29 +88,28 @@ Then:
    goes on as usual through `job next`: review files, `CHANGES` to the builder or the
    prose-writer, the approver. `escalate_paths`
    still blocks `approved`, and with auto-merge on, `job merge` runs again within the
-   3-call limit, except while the owner's feedback waits: then sync again and send it first.
+   3-call limit.
 
 ## Fixes the owner makes by hand
 
 Report the command and wait: the orchestrator never runs these itself.
 
 - **The branch on origin has commits the worktree lacks**, for example because the owner resolved the
-  conflict on GitHub. For an `approved` or `needs-human` job, `sync-base` and `job feedback` refuse
-  and print the command that takes them in. After it, run `sync-base` again. The command depends on
-  the worktree:
+  conflict on GitHub. `job feedback` takes in a clean merge of the base that GitHub made, without the
+  owner, when the worktree is only behind. Otherwise it refuses and prints the command that takes it in, and after it the
+  feedback is sent again. `sync-base` refuses both kinds and prints the same command: after it, run
+  `sync-base` again. The command depends on the worktree:
   - It is only behind: a fast-forward.
   - It has diverged, because it also has commits that aren't on origin: a merge of origin's branch
     and a push, which keeps the commits of both sides. If the merge conflicts, the owner resolves and
     commits it, then runs the push.
 
-  A builder blocked on such commits writes `STATUS: BLOCKED`: once the job is `needs-human`, run
-  `sync-base` and give the owner the command it prints.
+  A builder blocked on such commits writes `STATUS: BLOCKED`, and the job goes to `needs-human`. Send the
+  owner's feedback then, and give them the command if `job feedback` prints one.
 - **The job has no PR, and its builder is `BLOCKED` on something from the base or on commits that its
-  branch has only on origin.** `sync-base` can't take the job. Run it once the job is `needs-human`:
-  its refusal prints the command. It fetches, merges `origin/<branch>` when origin has the branch
-  (it may hold a merge the owner made on GitHub), and then merges `origin/<base>`. After the owner
-  has run it, send their feedback, and the next round starts at that head. `job feedback` doesn't
-  check a job with no PR, so nothing else names a missing commit.
+  branch has only on origin.** The owner's feedback is enough once the job is `needs-human`, because the
+  round starts on the newest base. If `job feedback` refuses because of a commit only origin has, do
+  as the item above says.
 
 ## Resuming a small conflict
 

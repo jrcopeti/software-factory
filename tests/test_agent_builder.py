@@ -15,21 +15,41 @@ from lib.reports import CHANGELOG_SECTIONS, read_bookkeeping
 
 
 class BuilderBaseBranchTest(unittest.TestCase):
-    def test_the_builder_never_brings_the_base_in(self):
-        flat = " ".join((Path(__file__).resolve().parents[1] / ".claude" / "agents" / "builder.md").read_text().split())
-        self.assertIn("Never merge, rebase onto, cherry-pick from or squash-merge the base branch", flat)
-        self.assertIn("When the work needs something from the base, write `STATUS: BLOCKED` and name it.", flat)
-        self.assertIn("undo it only while it is unpushed, and never force-push", flat)
-        self.assertNotIn("resolving merge conflicts", flat)
+    def setUp(self):
+        self.text = flat((SOURCE / ".claude" / "agents" / "builder.md").read_text())
+
+    def test_the_builder_merges_the_base_only_when_its_prompt_names_a_conflict(self):
+        self.assertIn("A script merges the base when a round from the owner's feedback starts. Merge `origin/<base>` "
+                      "yourself only when your prompt says the base conflicts: with a merge commit, before the round's "
+                      "other work, and pushed as usual.", self.text)
+        self.assertIn("Never rebase onto, cherry-pick from or squash-merge the base branch, and never force-push.",
+                      self.text)
+        self.assertIn("undo it only while it is unpushed. Once it is pushed, write `STATUS: BLOCKED`", self.text)
+        self.assertNotIn("sync-base", self.text)
+        self.assertNotIn("merge the base by hand", self.text)
+
+    def test_a_conflicted_prose_or_close_out_file_takes_the_bases_version(self):
+        self.assertIn("When a conflicted file matches `prose_paths`, or is one only `job close-out` writes, take the "
+                      "base's whole version of it, before you commit the merge: `git checkout MERGE_HEAD -- <path>`",
+                      self.text)
+        self.assertIn("Do the same for such a file that both sides changed and git merged without a conflict", self.text)
+        self.assertIn("with `job brief-add`, or put it in `bookkeeping.md` for a close-out file", self.text)
+
+    def test_a_builder_that_needs_the_base_with_no_conflict_blocks(self):
+        self.assertIn("When the work needs something from the base and your prompt names no conflict, write `STATUS: "
+                      "BLOCKED` and name it. The owner's feedback then starts a round on the newest base, with or "
+                      "without a PR.", self.text)
 
     def test_a_blocked_builder_leaves_a_clean_pushed_branch(self):
         flat = " ".join((Path(__file__).resolve().parents[1] / ".claude" / "agents" / "builder.md").read_text().split())
         self.assertIn("First leave the worktree clean and the branch pushed", flat)
+        self.assertIn("`job feedback` refuses while tracked files have uncommitted changes.", flat)
 
     def test_a_builder_whose_push_is_rejected_blocks_instead_of_taking_the_commits_in(self):
         flat = " ".join((Path(__file__).resolve().parents[1] / ".claude" / "agents" / "builder.md").read_text().split())
         self.assertIn("don't pull, merge or fast-forward them", flat)
         self.assertIn("leave it unpushed, and write `STATUS: BLOCKED` with that reason", flat)
+        self.assertIn("A clean merge of the base made on GitHub is taken in when the next feedback round starts", flat)
 
 
 class BuilderOpenPrTest(unittest.TestCase):
