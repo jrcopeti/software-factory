@@ -113,3 +113,17 @@
 - **Left open.** A finding only about `bookkeeping.md` ends in `STATUS: BLOCKED`, because a round that a review started
   needs a commit to leave `build`. The pull request proposes a follow-up.
 - **The old way, for the last time.** This job marked its own row and wrote this entry and its changelog lines itself.
+
+## 2027-01-01: step 1a planned, one changelog format
+
+- **Where it comes from.** A smoke run of `job close-out --yes` in a scratch clone, with a copy of CLO-3's job taken
+  as merged, wrote a correct plan row and devlog entry. Its changelog line differed from the file in three ways: the
+  link came after the final period, the last line was about 170 characters, and the item went to the end of Changed,
+  below the oldest entry. CLO-1 was built as its row asked, so the row was wrong, not the code.
+- **A standard for every project.** `closeout.py` is installed with the factory, so the format applies to each
+  project that uses it. The owner chose to write it down in `factory/conventions.md`. A config key was turned down:
+  no second project needs another order yet.
+- **Position.** New items go first in Added, Changed and Fixed, as those sections mostly read today. Upgrading is
+  oldest first, so new items go last there.
+- **Order.** CLO-1a comes before the first close-out. Pull request #624 (CLO-3) waits for it, because after that merge
+  the planning skills run a close-out themselves.
