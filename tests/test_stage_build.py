@@ -461,6 +461,27 @@ class BuildNextTest(NextEnv):
         self.after_bookkeeping_review(spec=BOOK_CHANGES)
         self.assert_review_prompt_again()
 
+    def test_an_equivalent_claim_does_not_answer_the_adversarial_review(self):
+        self.after_bookkeeping_review(
+            mutant=MUTANT_CHANGES, claims=CLAIM, adversarial="VERDICT: CHANGES\n\n## Caused by this change\n"
+                                                             "1. [build] app.py:1 crashes on an empty file\n" + WHERE_I_RAN)
+        self.assert_review_prompt_again()
+
+    def test_a_code_finding_about_bookkeeping_that_does_not_name_the_file_runs_the_builder(self):
+        self.after_bookkeeping_review(
+            code="VERDICT: CHANGES\n\n## Findings\n1. [build] build.py:107 the bookkeeping check crashes on a folder\n")
+        self.assert_review_prompt_again()
+
+    def test_a_claim_for_each_of_a_survivor_and_a_reasoned_finding_runs_the_builder(self):
+        self.after_mutant_review(mutant=TWO_SURVIVORS.replace("2. [build] [SURVIVED]", "2. [build] [REASONED]"))
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}2. Round 1, finding 2: same on zero.\n")
+        self.assert_review_prompt_again()
+
+    def test_a_claim_more_than_the_mutant_findings_goes_to_the_gate(self):
+        self.after_mutant_review()
+        self.write("build.md", f"STATUS: READY\n\n# Build\n\n{CLAIM}2. An earlier round's finding: same on zero.\n")
+        self.assert_next("gate", GATE, "none")
+
     def test_a_corrected_bookkeeping_when_another_review_has_no_verdict_runs_the_builder(self):
         self.after_bookkeeping_review()
         self.review("spec", "Looked at it.\n")  # the review stage itself never passes this
@@ -749,6 +770,12 @@ class BuildRecordsTest(NextEnv):
                 self.assert_refused("item 2 of the Devlog of bookkeeping.md doesn't start with a bold label ending in a "
                                     "period: write it as `- **<Part>.** <text>`")
                 self.assertNotIn(item.split("\n")[0], self.job("next", JOB).stdout)
+
+    def test_a_label_in_a_nested_item_is_not_the_items_own(self):
+        self.ready()
+        self.write_records(body=self.EPIC, book=self.LABELLED.replace(
+            "- **The flag.** Built.", "- Built it.\n  - **The flag.** Built."))
+        self.assert_refused("item 1 of the Devlog of bookkeeping.md doesn't start with a bold label")
 
     def test_an_epic_steps_devlog_with_no_checks_item_is_refused(self):
         self.ready()
