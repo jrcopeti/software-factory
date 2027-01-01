@@ -6,7 +6,7 @@ from lib.config import CONFIG
 from lib.issue import write_issue_md
 from lib.owners import start_prose, write_brief_add
 from lib.paths import matching
-from lib.stages.shared import next_round
+from lib.stages.shared import next_round, take_base
 from lib.store import WAITING, check_conflicts, job_dir, last_move_into, require_slot
 from lib.tools import LABELS, comment, gh, git, label, require, run
 
@@ -79,6 +79,7 @@ def move(job, to):
         require(any(f.stat().st_mtime > since for f in d.glob("feedback-*.md")),
                 f"use `job feedback {job['id']}` to send a job back to the "
                 + ("builder" if to == "build" else "prose-writer"))
+        take_base(job)
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
         next_round(job)
         label("issue", job["issue"], remove=LABELS["needs_human"] if old == "needs-human" else LABELS["approved"])

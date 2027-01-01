@@ -66,6 +66,23 @@ class FewerReviewersTest(NextEnv):
         self.push({"README.md": "# Reworded\n"})
         self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
 
+    def merge_conflicting_base(self, name, ours, theirs, settled):
+        """Round 2 merges a base that conflicts with the branch in name and brings in other.py."""
+        self.round_two()
+        self.push({name: ours})
+        self.start_round_two()
+        self.base_commit({name: theirs, "other.py": "y = 1\n"})
+        self.assertEqual(self.run_cmd(["git", "merge", "origin/main"], cwd=self.wt).returncode, 1)
+        self.push({name: settled})
+
+    def test_a_base_merge_that_conflicts_in_a_prose_file_keeps_the_smaller_pick(self):
+        self.merge_conflicting_base("README.md", "# Ours\n", "# Base\n", "# Base\n")
+        self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
+
+    def test_a_base_merge_that_conflicts_in_a_code_file_names_every_routed_reviewer(self):
+        self.merge_conflicting_base("app.py", "x = 2\n", "x = 'main'\n", "x = 'both'\n")
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
     def test_code_merged_in_from_the_base_counts_as_prose_only_after_branch_code_in_round_one(self):
         self.round_two()
         self.push({"app.py": "x = 2\n"})  # round 1's reviewed change, to a file the base never touches

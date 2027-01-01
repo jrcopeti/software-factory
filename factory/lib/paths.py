@@ -1,11 +1,12 @@
-"""The paths a branch changed, matching paths against config.json patterns, and whether a path is a regular file."""
+"""The paths a branch changed, matching paths against config.json patterns, whether a path is a regular file, and
+whether git can merge two commits by itself."""
 
 import fnmatch
 import stat
 from pathlib import PurePosixPath
 
 from lib.config import CONFIG
-from lib.tools import BASE, git
+from lib.tools import BASE, ToolFailed, git
 
 CLOSE_OUT_FILES = ("docs/*/PLAN.md", "docs/*/DEVLOG.md", "CHANGELOG.md")
 
@@ -50,6 +51,28 @@ def not_from_base(job, start, paths, *, branch_side=False):
                   f"^origin/{BASE}").stdout.split("\0")) if merged else set()
     return [p for p in paths if p in own or not any(p in touched and git(job, "diff", "--quiet", sha, "HEAD", "--", p,
                                                     check=False).returncode == 0 for sha, touched in merged)]
+
+
+def is_ancestor(job, commit, of):
+    """Whether `of` holds commit."""
+    return git(job, "merge-base", "--is-ancestor", commit, of, check=False).returncode == 0
+
+
+def conflicts(job, ours, theirs):
+    """Whether merging two commits conflicts, read-only. A merge git can't try raises ToolFailed."""
+    res = git(job, "merge-tree", "--write-tree", ours, theirs, check=False)
+    if res.returncode not in {0, 1}:
+        raise ToolFailed(f"git merge-tree failed (it needs git 2.38 or newer): {(res.stderr or res.stdout).strip()}")
+    return res.returncode == 1
+
+
+def clean_base_merge(job, commit):
+    """Whether commit is a merge of the base exactly as git makes it with no conflict. Reads the local origin/<base>."""
+    parents = git(job, "rev-list", "--parents", "-n", "1", commit).stdout.split()[1:]
+    if len(parents) != 2 or not is_ancestor(job, parents[1], f"origin/{BASE}"):
+        return False
+    res = git(job, "merge-tree", "--write-tree", *parents, check=False)
+    return res.returncode == 0 and res.stdout.strip() == git(job, "rev-parse", f"{commit}^{{tree}}").stdout.strip()
 
 
 def segments_match(rel, pattern):

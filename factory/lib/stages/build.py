@@ -6,7 +6,7 @@ from lib.config import JOBS
 from lib.issue import epic_marker
 from lib.owners import (check_owners_route, check_owners_state, prose_work, require_ticked, round_prose_files,
                         start_prose, write_brief_add)
-from lib.paths import changed_paths, close_out_files, is_regular, not_from_base, round_base
+from lib.paths import changed_paths, close_out_files, conflicts, is_regular, not_from_base, round_base
 from lib.reports import first_line, read_bookkeeping, section, section_in, unfenced, verdict
 from lib.reviews import fix_pin, fix_prompt, is_rerun, review_findings, start_rerun
 from lib.stages.shared import (build_prompt, earlier_round_files, escalate, feedback_round, open_pr,
@@ -125,25 +125,41 @@ def check_records(job):
 
 
 def base_refusal(job):
-    """Refuse a round in which the base came in: the commit it began at left the branch, or a commit since then is
-    on the base or has the same patch as one there, empty commits aside. Reads the local origin/<base>."""
+    """Refuse a round in which the base came in, except by a merge git couldn't make alone: the commit it began at
+    left the branch, a commit since then is on the base, or one has the same patch as one there, empty commits aside.
+    Reads the local origin/<base>."""
     start, base = round_base(job), f"origin/{BASE}"
     if git(job, "merge-base", "--is-ancestor", start, "HEAD", check=False).returncode != 0:
         found = f"the branch no longer holds {start[:7]}, the commit this round began at, so its history was rewritten"
     else:
-        own = git(job, "rev-list", "HEAD", f"^{start}", f"^{base}").stdout.split()
-        merged = [c for c in git(job, "rev-list", f"{start}..HEAD").stdout.split() if c not in own]
+        merged = brought_in(job, start, base)
         picked = [l[2:] for l in git(job, "cherry", base, "HEAD", start).stdout.splitlines() if l.startswith("- ")
                   and git(job, "diff", "--quiet", f"{l[2:]}^", l[2:], check=False).returncode != 0]
         if merged:
-            found = f"this round brought in {merged[0][:7]}, a commit of {base}"
+            found = f"this round brought in {merged[:7]}, a commit of {base}"
         elif picked:
             found = f"this round's commit {picked[0][:7]} has the same patch as a commit of {base}"
         else:
             return
-    raise Refused(f"{found}: only `job sync-base` brings {BASE} into a job's branch. Undo it if it isn't pushed yet. "
+    raise Refused(f"{found}: a script merges {BASE} when the owner's feedback starts a round, and the builder merges it "
+                  "only when its prompt says the base conflicts. Undo it if it isn't pushed yet. "
                   "If it is pushed, never force-push: write `STATUS: BLOCKED` in build.md and say what you need "
                   f"from {BASE}")
+
+
+def brought_in(job, start, base):
+    """A base commit new in start..HEAD that came in other than as the second parent of a two-parent merge that
+    conflicts, or None."""
+    commits = [line.split() for line in git(job, "rev-list", "--parents", f"{start}..HEAD").stdout.splitlines()]
+    own = set(git(job, "rev-list", "HEAD", f"^{start}", f"^{base}").stdout.split())
+    new = {c for c, *_ in commits} - own
+    if commits and commits[0][0] in new:  # HEAD itself: a fast-forward
+        return commits[0][0]
+    for commit, *parents in commits:
+        found = [p for p in parents if p in new] if commit in own else []
+        if found and (len(parents) != 2 or found != parents[1:] or not conflicts(job, *parents)):
+            return found[0]
+    return None
 
 
 def builds_branch(job):

@@ -131,41 +131,167 @@ class FeedbackRouteTest(RouteEnv):
 
 
 class FeedbackBehindTheBaseTest(RouteEnv):
-    """`job feedback` takes a job with a pushed PR branch only when the branch has the base."""
+    """`job feedback` starts its round on the newest base, and refuses commits that only origin has."""
 
-    def parked(self, **fields):
-        """A needs-human job whose base moved on, with origin/main stale in the checkout."""
-        self.at("needs-human", owners=PROSE_OWNERS, **fields)
+    CONFLICT = (" origin/main conflicts with the branch: merge origin/main, resolve the conflict and commit the merge "
+                "before the round's other work.")
+    BUILDER = ("<header> Build round 2. The user gave feedback: read feedback-1.md and address it, push, and update "
+               "build.md for round 2.")
+
+    def parked(self, stage="needs-human", base={"other.py": "y = 1\n"}, **fields):
+        """A waiting job whose base moved on by a commit of these files, with origin/main stale in the checkout."""
+        self.at(stage, owners=PROSE_OWNERS, **fields)
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
         old = self.git("rev-parse", "origin/main")
-        self.base_commit({"other.py": "y = 1\n"})
+        self.base_commit(base)
         self.git("update-ref", "refs/remotes/origin/main", old)
 
-    def test_feedback_behind_the_base_waits_for_sync_base(self):
-        self.parked(pr=5)
-        before = self.job_bytes()
-        for text in ("Go on.\n", "1. [prose] README.md: reword it\n"):
-            with self.subTest(text):
-                res = self.job("feedback", JOB, stdin=text)
-                self.assertNotEqual(res.returncode, 0)
-                self.assertIn("run `job sync-base 1` first", res.stderr)
-                self.assertEqual(list(self.d.glob("feedback-*.md")), [])
-                self.assertEqual(self.job_bytes(), before)
-                self.assertEqual(self.events(), [])
-        self.ok("sync-base", JOB)
-        self.ok("feedback", JOB, stdin="Go on.\n")
-        self.assertEqual(self.job_state()["stage"], "build")
-        self.assertEqual(self.job_state()["round_head"], self.head())
+    def on_origin(self, ref=BRANCH):
+        return self.run_cmd(["git", "rev-parse", "-q", "--verify", f"refs/heads/{ref}"], cwd=self.origin).stdout.strip()
 
-    def test_feedback_waits_when_only_the_worktree_has_the_base(self):
+    def assert_merges_the_base(self, old):
+        """HEAD is a merge of origin's main into old, with both trees."""
+        self.assertEqual(self.git("rev-list", "--parents", "-n", "1", "HEAD", cwd=self.wt).split()[1:],
+                         [old, self.on_origin("main")])
+        self.assertEqual((self.wt / "other.py").read_text(), "y = 1\n")
+
+    def assert_no_merge_left(self):
+        res = self.run_cmd(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd=self.wt)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.git("status", "--porcelain", "--untracked-files=no", cwd=self.wt), "")
+
+    def assert_refused_unchanged(self, says, text="Go on.\n"):
+        """job feedback refuses with says and starts nothing: same HEAD, origin branch, job files and gh state."""
+        def state():
+            files = sorted(p for p in self.d.rglob("*") if p.name != ".lock")
+            return self.head(), self.on_origin(), self.job_bytes(), self.events(), files
+        before = state()
+        res = self.job("feedback", JOB, stdin=text)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(says, res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual(state(), before)
+        self.assertNotIn(["issue", "edit"], [c[:2] for c in self.gh_calls()])
+        return res
+
+    def starts_on_a_pushed_merge(self, stage):
+        self.parked(stage, pr=5)
+        self.set_checks(1)  # a gate would fail and write checks.md
+        old, keys = self.head(), set(self.job_state())
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        state = self.job_state()
+        self.assertEqual((state["stage"], state["round"], state["round_head"]), ("build", 2, self.head()))
+        self.assert_merges_the_base(old)
+        self.assertEqual(self.on_origin(), self.head())
+        self.assertEqual(list(self.d.glob("round-*/checks.md")), [])
+        self.assertEqual(set(state) - keys, {"last_picked", "tokens"})  # what every new round saves
+        self.assert_next("build", "builder", self.BUILDER)
+
+    def test_feedback_on_a_needs_human_job_behind_the_base_starts_on_a_pushed_merge(self):
+        self.starts_on_a_pushed_merge("needs-human")
+
+    def test_feedback_on_an_approved_job_behind_the_base_starts_on_a_pushed_merge(self):
+        self.starts_on_a_pushed_merge("approved")
+
+    def test_feedback_on_a_branch_with_the_newest_base_adds_no_merge(self):
         self.parked(pr=5)
         self.git("fetch", "-q", "origin", cwd=self.wt)
         self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        head = self.head()
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual((self.job_state()["round_head"], self.head()), (head, head))
+
+    def test_prose_feedback_on_a_branch_only_behind_goes_to_the_prose_writer_on_the_merge(self):
+        self.parked(pr=5)
+        old = self.head()
+        self.ok("feedback", JOB, stdin=PROSE_ITEMS)
+        self.assert_merges_the_base(old)
+        self.assertEqual((self.job_state()["stage"], self.job_state()["round_head"]), ("prose", self.head()))
+
+    def test_a_conflict_starts_the_round_at_the_old_head_and_the_builder_is_told(self):
+        self.parked(pr=5, base={"app.py": "x = 'main'\n"})
+        old = self.head()
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual((self.job_state()["stage"], self.job_state()["round_head"]), ("build", old))
+        self.assertEqual((self.head(), self.on_origin()), (old, old))
+        self.assert_no_merge_left()
+        self.assert_next("build", "builder", self.BUILDER + self.CONFLICT)
+
+    def test_the_conflict_sentence_comes_before_the_failed_gates(self):
+        self.parked(pr=5, base={"app.py": "x = 'main'\n"})
+        self.checks("FAIL")
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assert_next("build", "builder", self.BUILDER + self.CONFLICT + GATE_FAILED)
+
+    def test_prose_feedback_on_a_conflicting_branch_goes_to_the_builder(self):
+        self.parked(pr=5, base={"app.py": "x = 'main'\n"})
+        self.ok("feedback", JOB, stdin=PROSE_ITEMS)
+        state = self.job_state()
+        self.assertEqual(state["stage"], "build")
+        self.assertEqual([(e["round"], e["path"]) for e in state["brief_add"]], [(2, "README.md"), (2, "README.md")])
+        self.assert_next("build", "builder", self.BUILDER + self.CONFLICT)
+
+    def test_a_script_merge_after_a_failed_gate_adds_no_gate_sentence(self):
+        self.parked(pr=5)
+        self.checks("FAIL")
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assert_next("build", "builder", self.BUILDER)
+
+    def test_a_declined_push_undoes_the_merge(self):
+        self.parked(pr=5)
+        hook = self.origin / "hooks" / "pre-receive"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        self.assert_refused_unchanged("push origin")
+        self.assertFalse((self.wt / "other.py").exists())
+        hook.unlink()
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.on_origin(), self.job_state()["round_head"])
+
+    def test_a_push_that_landed_but_reported_failure_is_taken_in_next_time(self):
+        self.parked(pr=5)
+        old, before = self.head(), self.job_bytes()
+        fake = self.tmp / "fakebin" / "git"
+        fake.write_text(f'#!/bin/sh\n"{shutil.which("git")}" "$@" || exit $?\n'
+                        'if [ "$1" = push ]; then echo "the remote end hung up" >&2; exit 128; fi\n')
+        fake.chmod(0o755)
         res = self.job("feedback", JOB, stdin="Go on.\n")
-        self.assertNotEqual(res.returncode, 0)
-        self.assertIn("run `job sync-base 1` first", res.stderr)
-        self.assertEqual(self.job_state()["stage"], "needs-human")
+        fake.unlink()
+        self.assertIn("the remote end hung up", res.stderr)
+        self.assertEqual((self.head(), self.job_bytes(), list(self.d.glob("feedback-*.md"))), (old, before, []))
+        landed = self.on_origin()
+        self.assertNotEqual(landed, old)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual((self.job_state()["round_head"], self.head(), self.on_origin()), (landed, landed, landed))
+
+    def test_uncommitted_changes_refuse(self):
+        self.parked(pr=5)
+        (self.wt / "app.py").write_text("x = 2\n")
+        self.assert_refused_unchanged("the worktree has uncommitted changes")
+        self.assertEqual((self.wt / "app.py").read_text(), "x = 2\n")
+
+    def test_an_unfinished_merge_is_refused_and_not_aborted(self):
+        self.parked(pr=5)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.git("merge", "-q", "--no-commit", "-s", "ours", "origin/main", cwd=self.wt)  # no file differs from HEAD
+        self.assert_refused_unchanged("the worktree has uncommitted changes")
+        self.assertEqual(self.git("rev-parse", "MERGE_HEAD", cwd=self.wt), self.on_origin("main"))
+
+    def test_an_untracked_file_in_the_way_of_the_merge_refuses(self):
+        self.parked(pr=5)
+        (self.wt / "other.py").write_text("mine\n")
+        self.assert_refused_unchanged("untracked working tree files would be overwritten")
+        self.assertEqual((self.wt / "other.py").read_text(), "mine\n")
+        self.assert_no_merge_left()
+
+    def test_an_untracked_file_elsewhere_does_not_refuse(self):
+        self.parked(pr=5)
+        (self.wt / "notes.txt").write_text("mine\n")
+        self.ok("feedback", JOB, stdin="Go on.\n")
 
     def test_a_blocked_builders_leftover_work_is_named_and_pushing_it_unblocks_feedback(self):
         self.parked(pr=5)
@@ -194,21 +320,61 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.assertTrue(command, res.stderr)
         return self.run_cmd(["sh", "-c", command[1]], cwd=self.tmp)
 
-    def test_a_merge_made_on_github_is_taken_in_before_feedback(self):
+    def from_github(self, *steps):
+        """Run these git steps in the worktree of a needs-human job whose base moved on, push the result to the
+        PR branch and put the worktree back. Returns the commit that only origin has."""
+        self.parked(pr=5)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        old = self.head()
+        for step in steps:
+            self.git(*step, cwd=self.wt)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        tip = self.head()
+        self.git("reset", "-q", "--hard", old, cwd=self.wt)
+        self.git("update-ref", f"refs/remotes/origin/{BRANCH}", old)  # nothing has fetched it yet
+        return tip
+
+    MERGE = ("merge", "-q", "--no-edit", "origin/main")
+    EDIT = ("commit", "-q", "--allow-empty", "-m", "by hand")
+
+    def test_a_clean_base_merge_made_on_github_is_taken_in(self):
+        merge = self.from_github(self.MERGE)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual((self.job_state()["round_head"], self.head(), self.on_origin()), (merge, merge, merge))
+
+    def assert_takes_the_printed_command(self, tip):
+        res = self.assert_refused_unchanged(f"`git -C {self.wt} merge --ff-only origin/{BRANCH}`")
+        self.assertEqual(self.run_printed(res).returncode, 0)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.git("merge-base", tip, "HEAD", cwd=self.wt), tip)
+
+    def test_a_plain_commit_only_on_origin_refuses(self):
+        self.assert_takes_the_printed_command(self.from_github(self.EDIT))
+
+    def test_a_plain_commit_under_a_clean_merge_refuses(self):
+        self.assert_takes_the_printed_command(self.from_github(self.EDIT, self.MERGE))
+
+    def test_a_base_merge_edited_by_hand_refuses(self):
+        self.assert_takes_the_printed_command(self.from_github(
+            ("merge", "-q", "--no-commit", "origin/main"), ("rm", "-q", "-f", "other.py"), ("commit", "-q", "--no-edit")))
+
+    def test_a_merge_of_another_branch_refuses(self):
+        self.assert_takes_the_printed_command(self.from_github(
+            ("checkout", "-q", "-b", "side", "origin/main"), self.EDIT, ("checkout", "-q", BRANCH),
+            ("merge", "-q", "--no-edit", "side")))
+
+    def test_a_merge_of_the_base_and_another_branch_refuses(self):
+        self.assert_takes_the_printed_command(self.from_github(
+            ("branch", "-q", "side", "HEAD"), ("checkout", "-q", "side"), self.EDIT, ("checkout", "-q", BRANCH),
+            ("merge", "-q", "--no-edit", "--no-ff", "origin/main", "side")))
+
+    def test_a_conflict_settled_on_github_is_taken_in_by_hand(self):
         self.at("needs-human", pr=5)
         self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
         merge = self.merge_on_github()
-        before = self.job_bytes()
-        command = ["merge", "--ff-only", f"origin/{BRANCH}"]
-        for args in (("sync-base", JOB), ("feedback", JOB)):
-            with self.subTest(args[0]):
-                res = self.job(*args, stdin="Rename x.\n")
-                self.assertNotEqual(res.returncode, 0)
-                self.assertIn(f"`git -C {self.wt} {' '.join(command)}`", res.stderr)
-                self.assertEqual(self.job_bytes(), before)
-                self.assertEqual(list(self.d.glob("feedback-*.md")), [])
+        self.assertIn(f"`git -C {self.wt} merge --ff-only origin/{BRANCH}`", self.job("sync-base", JOB).stderr)
+        res = self.assert_refused_unchanged(f"`git -C {self.wt} merge --ff-only origin/{BRANCH}`")
         self.assertEqual(self.run_printed(res).returncode, 0)
-        self.ok("sync-base", JOB)
         self.ok("feedback", JOB, stdin="Rename x.\n")
         self.assertEqual(self.job_state()["round_head"], merge)
         self.ready_build(2)
@@ -307,20 +473,17 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.ready_build(2)  # its push is a fast-forward of origin's branch
         self.assert_next("gate", GATE, "none")
 
-    def test_feedback_before_the_hand_merge_still_has_a_way_out(self):
+    def test_feedback_on_a_job_with_no_pr_names_the_commits_only_origin_has(self):
         self.at("build")
         self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nI need other.py from main\n")
         self.ok("advance", JOB)
         merge = self.merge_on_github()
+        res = self.job("feedback", JOB, stdin="It is there now.\n")
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        self.assertEqual(self.run_printed(res).returncode, 0)
         self.ok("feedback", JOB, stdin="It is there now.\n")
-        self.commit(self.wt, {"mine.py": "z = 1\n"})  # round 2's push is rejected, so it blocks
-        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\norigin has commits the worktree lacks\n")
-        self.ok("advance", JOB)
-        self.assertEqual(self.run_printed(self.job("sync-base", JOB)).returncode, 0)
-        self.git("merge-base", "--is-ancestor", merge, "HEAD", cwd=self.wt)
-        self.assertTrue((self.wt / "mine.py").exists())
-        self.ok("feedback", JOB, stdin="Go on.\n")
-        self.ready_build(3)
+        self.assertEqual(self.job_state()["round_head"], merge)
+        self.ready_build(2)
         self.assert_next("gate", GATE, "none")
 
     def test_the_printed_hand_merge_brings_the_base_in(self):
@@ -337,16 +500,22 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.ready_build(2)
         self.assert_next("gate", GATE, "none")
 
-    def test_feedback_on_a_job_with_no_pr_skips_the_base_check(self):
+    def test_feedback_on_a_job_with_no_pr_pushes_the_merge_to_its_branch(self):
         self.parked()
+        old = self.head()
         self.ok("feedback", JOB, stdin="Go on.\n")
-        self.assertEqual(self.job_state()["stage"], "build")
+        self.assert_merges_the_base(old)
+        self.assertEqual((self.job_state()["round_head"], self.on_origin()), (self.head(), self.head()))
 
-    def test_feedback_on_a_job_with_no_branch_on_origin_skips_the_base_check(self):
-        self.parked(pr=5)
+    def test_feedback_on_a_job_with_no_branch_on_origin_keeps_the_merge_in_the_worktree(self):
+        self.parked()
         self.git("push", "-q", "origin", "--delete", BRANCH, cwd=self.wt)
+        self.git("update-ref", f"refs/remotes/origin/{BRANCH}", self.on_origin("main"))  # left from an older push
+        old = self.head()
         self.ok("feedback", JOB, stdin="Go on.\n")
-        self.assertEqual(self.job_state()["stage"], "build")
+        self.assert_merges_the_base(old)
+        self.assertEqual((self.job_state()["stage"], self.job_state()["round_head"]), ("build", self.head()))
+        self.assertEqual(self.on_origin(), "")
 
 
 class ReviewersAfterASyncTest(RouteEnv):
@@ -387,6 +556,11 @@ class ReviewersAfterASyncTest(RouteEnv):
         self.base_moves_and_syncs("other.py")
         self.assert_picks_after_prose_round(self.EVERY, 2)
 
+    def test_a_merge_made_when_the_round_starts_names_every_reviewer(self):
+        self.reviewed_round("needs-human")
+        self.base_commit({"other.py": "y = 1\n"})
+        self.assert_picks_after_prose_round(self.EVERY, 2)
+
     def test_a_second_sync_does_not_hide_the_code_pushed_after_the_gate(self):
         self.reviewed_round("approved", late={"app.py": "x = 'never reviewed'\n"})
         self.base_moves_and_syncs("other.py")
@@ -414,9 +588,6 @@ class ReviewersAfterASyncTest(RouteEnv):
         once origin holds its merge. The owner then does only what each refusal prints, up to the feedback."""
         self.reviewed_round("needs-human", late={"app.py": "x = 'never reviewed'\n"})
         self.base_commit({"other.py": "y = 1\n"})
-        res = self.job("feedback", JOB, stdin="1. [prose] README.md: reword it\n")
-        self.assertNotEqual(res.returncode, 0)
-        self.assertIn("job sync-base", res.stderr)
         before = self.head()
         fake = self.tmp / "fakebin" / "git"
         fake.write_text(script.format(git=shutil.which("git"), down=self.tmp / "down"))

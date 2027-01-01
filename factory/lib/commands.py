@@ -14,14 +14,14 @@ from lib.config import CONFIG, JOBS, REPO
 from lib.cost import elapsed
 from lib.issue import fetch_issue, replied_since_question, write_issue_md
 from lib.owners import check_owners_state, check_path, feedback_items, no_owners, spec_owners
-from lib.paths import matching, path_matches
+from lib.paths import conflicts, matching, path_matches
 from lib.reports import first_line
 from lib.stages.machine import advance, route_next, route_target, take_merged
 from lib.stages.shared import create_pr, open_prs, slugify, sync
 from lib.stages.waiting import resolved
 from lib.store import (TERMINAL, WAITING, job_dir, save, all_jobs, running, check_concurrency, check_conflicts,
                        require_finished, require_slot, resolve, set_archived)
-from lib.syncbase import require_reviewed, require_synced, sync_with_base
+from lib.syncbase import require_reviewed, sync_with_base
 from lib.tools import (BASE, CONCURRENCY, LABELS, Refused, comment, die, gh, gh_json, git, now, operator,
                        pr_text_refusal, require)
 
@@ -154,7 +154,9 @@ def cmd_feedback(job, text):
     require(not (prose_only and job["stage"] == "approved" and resolved(job)),
             f"resolve-check accepted a merge for {job['id']} that hasn't moved yet: run `job advance {job['id']}` "
             "first, and give the [prose] feedback when the job is waiting again")
-    require_synced(job)
+    git(job, "fetch", "origin", BASE)
+    if prose_only and conflicts(job, "HEAD", f"origin/{BASE}"):
+        prose_only = False  # only the builder resolves a conflict
     k = len(list(d.glob("feedback-*.md"))) + 1
     feedback = d / f"feedback-{k}.md"
     feedback.write_text(f"# Feedback {k}\n\nFrom @{operator()} after the job was {job['stage']}.\n\n{text.strip()}\n")

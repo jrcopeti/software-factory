@@ -3,7 +3,6 @@
 import fnmatch
 import json
 import re
-import shlex
 import sys
 from pathlib import Path
 
@@ -13,7 +12,7 @@ from lib.conflicts import (BASE_MARKER, CLOSE_MARKER, OPEN_MARKER, Unresolvable,
 from lib.reports import header
 from lib.reviews import head_moved
 from lib.stages.machine import advance, hand_to_owner, route_next
-from lib.stages.shared import gate_failed_on, origin_head, sync
+from lib.stages.shared import UNCOMMITTED, by_hand, gate_failed_on, origin_head, require_origins_commits, sync
 from lib.store import check_conflicts, round_dir, save
 from lib.tools import BASE, Refused, comment, git, require, run
 
@@ -88,27 +87,6 @@ def resolve_conflicts(job, files):
     return resolved
 
 
-def by_hand(job, *steps):
-    """These git steps in the job's worktree as one shell line, for a refusal to print for the owner."""
-    return " && ".join(f"git -C {shlex.quote(job['worktree'])} {step}" for step in steps)
-
-
-def require_origins_commits(job):
-    """Refuse a worktree that lacks commits its branch has on origin, such as a merge made on GitHub. Reads the
-    fetched origin/<branch>. The owner takes them in by hand, because no factory agent made them."""
-    branch, theirs = job["branch"], f"origin/{job['branch']}"
-    if git(job, "merge-base", "--is-ancestor", theirs, "HEAD", check=False).returncode == 0:
-        return
-    lacks = f"{branch} on origin isn't the local HEAD: it has commits the worktree lacks"
-    later = "`job merge` then sends an approved job to needs-human if the round's gate never checked those commits"
-    behind = git(job, "merge-base", "--is-ancestor", "HEAD", theirs, check=False).returncode == 0
-    require(not behind, f"{lacks}. Look at them, run `{by_hand(job, f'merge --ff-only {theirs}')}`, then try again. {later}")
-    command = by_hand(job, f"merge --no-edit {theirs}", f"push origin HEAD:refs/heads/{branch}")
-    raise Refused(f"{lacks}, and the worktree has commits that aren't on origin. Look at both, run `{command}`, which "
-                  "keeps and pushes them all, then try again. If the merge conflicts, resolve and commit it, then run "
-                  f"the push. {later}")
-
-
 def head_ungated(job):
     """Why the round's gate never saw HEAD, or None when the commit it gated is HEAD or contains it, as the merge
     that a failed push undid does."""
@@ -136,8 +114,7 @@ def sync_with_base(job):
         return False
     if git(job, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode != 0:
         require(not git(job, "status", "--porcelain", "--untracked-files=no").stdout.strip(),
-                "the worktree has uncommitted changes, which undoing a failed merge would erase: commit and push "
-                "them, or discard them, then sync again")
+                UNCOMMITTED)
     ungated = head_ungated(job)  # read before the merge's gate writes checks.md
     resolved = {}
     if git(job, "merge", "--no-edit", f"origin/{BASE}", check=False).returncode != 0:
@@ -201,17 +178,6 @@ def sync_with_base(job):
         except Refused as e:
             print(f"job: pushed, but the PR comment failed: {e}", file=sys.stderr)
     return True
-
-
-def require_synced(job):
-    """Refuse a job whose PR branch on origin is behind the base, or ahead of the worktree the next round starts from.
-    One with no PR or no branch there passes."""
-    if not job["pr"] or not origin_head(job):
-        return
-    git(job, "fetch", "origin", BASE, job["branch"])
-    behind = git(job, "merge-base", "--is-ancestor", f"origin/{BASE}", f"origin/{job['branch']}", check=False).returncode
-    require(not behind, f"{job['branch']} is behind {BASE}: run `job sync-base {job['issue']}` first, then give the feedback")
-    require_origins_commits(job)
 
 
 def head_parents(job):
