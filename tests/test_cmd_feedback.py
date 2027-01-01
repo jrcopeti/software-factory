@@ -285,6 +285,34 @@ class FeedbackBehindTheBaseTest(RouteEnv):
     def test_a_conflict_in_a_binary_file_starts_no_round(self):
         self.unmarkable("data.bin", b"\0two\n", b"\0three\n")
 
+    def seeded(self, files):
+        """The seed worktree, with these files pushed to main before the branch starts."""
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, files)
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        return seed
+
+    def test_a_file_each_side_renamed_differently_starts_no_round_though_git_marks_it(self):
+        lines = [f"line {i}\n" for i in range(12)]
+        self.seeded({"old.py": "".join(lines)})
+        self.parked(pr=5)
+        self.push({"old.py": None, "ours.py": "".join(["ours\n", *lines[1:]])})
+        self.base_commit({"old.py": None, "theirs.py": "".join(["base\n", *lines[1:]])})
+        res = self.assert_refused_unchanged("deleted or renamed it: ")
+        for name in ("old.py", "ours.py", "theirs.py"):
+            self.assertIn(name, res.stderr)
+        self.assert_no_merge_left()
+
+    def test_a_conflict_in_a_symlink_starts_no_round(self):
+        seed = self.seeded({"one.py": "a = 1\n"})
+        self.parked(pr=5)
+        for tree, target in ((self.wt, "app.py"), (seed, "nowhere")):
+            (tree / "link").symlink_to(target)
+        self.push({})
+        self.base_commit({})
+        self.assert_refused_unchanged("deleted or renamed it: link. Run")
+        self.assert_no_merge_left()
+
     def test_a_hook_that_refuses_the_conflict_merge_refuses_the_feedback(self):
         self.parked(pr=5, base={"app.py": "x = 'main'\n"})
         hooks = self.tmp / "hooks"

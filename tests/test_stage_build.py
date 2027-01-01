@@ -761,6 +761,31 @@ class BuildNextTest(NextEnv):
         self.push({"new.py": "".join(["both\n", *lines[1:]])})
         self.assert_next("gate", GATE, "none")
 
+    def test_markers_from_a_merge_of_another_branch_are_not_the_bases(self):
+        self.at("build", pr=5)
+        self.git("checkout", "-q", "-b", "side", "origin/main", cwd=self.wt)
+        self.commit(self.wt, {"app.py": "x = 'side'\n"})
+        self.git("checkout", "-q", BRANCH, cwd=self.wt)
+        self.assertEqual(self.run_cmd(["git", "merge", "side"], cwd=self.wt).returncode, 1)
+        self.push({})
+        self.assertIn("<<<<<<< HEAD\n", (self.wt / "app.py").read_text())
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_merge_of_the_base_and_another_branch_at_once_has_no_markers(self):
+        self.at("build", pr=5)
+        self.base_commit({"other.py": "y = 1\n"})
+        self.git("branch", "-q", "side", cwd=self.wt)
+        self.git("checkout", "-q", "side", cwd=self.wt)
+        self.commit(self.wt, {"side.py": "z = 1\n"})
+        self.git("checkout", "-q", BRANCH, cwd=self.wt)
+        self.commit(self.wt, {"mine.py": "m = 1\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", "side", cwd=self.wt)
+        self.assertEqual(len(self.git("rev-list", "--parents", "-n", "1", "HEAD", cwd=self.wt).split()), 4)
+        self.push({"app.py": "x = 2\n"})
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.assert_next("build", "builder", "<header> Build round 1.")
+
     def conflict_in_prose(self):
         """Round 2 on a conflict merge in README.md."""
         self.conflict_round({"README.md": "# Ours\n"}, {"README.md": "# Base\n"}, owners=PROSE_OWNERS)
