@@ -175,7 +175,7 @@ The round's own gate judges the merge made when that round started.
 _Avoid_: CI, tests
 
 **Sync-base**:
-`job sync-base <job>` merges the base into a job's branch, gates the merge and pushes it. It never merges the PR. The base also reaches a job's branch through the same sync inside `job merge`, through the merge `job feedback` makes by script when the owner's feedback starts a round, through the conflict merge `job feedback` commits for a base that conflicts, through the conflict-resolver's merge of a small conflict, and through a merge the owner makes by hand, for example on GitHub or for a job with no PR.
+`job sync-base <job>` merges the base into a job's branch, gates the merge and pushes it. It never merges the PR. The base also reaches a job's branch through the same sync inside `job merge`, through the merge `job feedback` makes by script when the owner's feedback starts a round, through the conflict merge `job feedback` commits for a base that conflicts (the builder resolves its markers), through the conflict-resolver's merge of a small conflict, and through a merge the owner makes by hand, for example on GitHub or for a job with no PR.
 It takes an `approved` or `needs-human` job only. `job feedback` doesn't need it first and no longer refuses a branch that is behind the base.
 A clash the script can't settle puts the branch back and sends the job to the owner. A gate FAIL does so only for an `approved` job. For a `needs-human` job the merge is pushed and the next round fixes the failure. Only an `approved` job's small conflict goes to the resolver. A `git push` that reports failure is undone only when origin doesn't hold the merge.
 _Avoid_: rebase, update branch

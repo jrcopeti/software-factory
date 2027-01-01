@@ -75,11 +75,12 @@ and each stage leaves one file in the job folder that the next stage reads.
   round's commits change one of those three shared files. The order of the items and the other labels aren't checked. Files a base merge brought in and edits from earlier rounds don't
   count. A job with no build files is not checked.
 - **Notes:** the builder never edits a file in `prose_paths`. It passes the facts a prose file needs
-  to the prose-writer with `job brief-add`. It never merges, rebases onto, cherry-picks from or squash-merges
+  to the prose-writer with `job brief-add`. It never merges, rebases onto or cherry-picks from
   the base, and any such commit in a round is refused: only `job` brings the base in. When its prompt names
   files with conflict markers, it resolves them by editing before other work, and the round can't leave
-  build while a marker is left. For a `prose_paths` file with markers it writes the base's version and passes
-  the branch's facts on with `job brief-add`. A `prose_paths` file git merged by itself beside a conflict is
+  build while a marker is left. For a `prose_paths` file with markers it writes the base's version, which its prompt points to in the
+  merged base commit, and passes the branch's facts on with `job brief-add`. When the branch renamed
+  the file, the base's text goes under the new name. A `prose_paths` file git merged by itself beside a conflict is
   already in the conflict merge, so it leaves that file alone. When it needs something from the base and its
   prompt names no conflict, it writes `STATUS: BLOCKED` and names it. A builder that writes `STATUS: BLOCKED` first leaves the worktree clean and
   the branch pushed, because `job feedback` refuses uncommitted changes to tracked files. The one exception:
@@ -233,8 +234,9 @@ the PR. `job merge` starts with the same base merge. `job sync-base` takes a job
 
 `job feedback` doesn't need a sync first. Before it starts a round, it takes in the clean base merges that
 GitHub made, merges the newest base and pushes the result when origin has the branch. A job with no
-branch on origin keeps the merge in its worktree. It runs no gate, and every routed reviewer runs in
-the round, also for prose-only work. It refuses a merge that fails with no conflict, for example when an
+branch on origin keeps the merge in its worktree. It runs no gate. When the merge moved the branch, every routed reviewer runs in
+the round, also for prose-only work. When the branch already had the newest base, no merge is made and the
+usual smaller pick can apply. It refuses a merge that fails with no conflict, for example when an
 untracked file is in the way.
 
 `job feedback` takes in a clean base merge made on GitHub only when the worktree has no unpushed commits.
@@ -245,7 +247,7 @@ also has commits that aren't on origin, the command is a merge of origin's branc
 both sides.
 
 When the merge conflicts, `job feedback` commits it with git's conflict markers and doesn't push it. The round
-starts on that commit, every routed reviewer runs, and the builder resolves the markers before its other work.
+starts on that commit, every routed reviewer runs, and the builder resolves the markers of that conflict merge before its other work.
 All-`[prose]` feedback goes to the builder then. A conflict git can't mark, because the file is binary or one
 side deleted or renamed it, starts no round: the command refuses, names the files and prints the command that
 merges the base in the worktree. Resolve, commit, push and send the feedback again. A conflict merge a refused
