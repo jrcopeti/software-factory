@@ -22,6 +22,7 @@ from lib.store import TERMINAL, all_jobs, job_dir
 from lib.tools import BASE, BRANCH_TYPES, Refused, gh, gh_json, pr_text_refusal, require, run
 
 CHANGELOG = "CHANGELOG.md"
+CHANGELOG_WIDTH = 120  # the longest last line of an item, in characters, that keeps its link
 BRANCH_PREFIX = "chore/close-out-"
 WORKTREE = REPO / ".worktrees" / "close-out"
 JOB_BRANCH = re.compile(rf"(?:{'|'.join(map(re.escape, BRANCH_TYPES))})/issue-[0-9]+-")
@@ -29,6 +30,7 @@ PR_URL = r"https://[!-'*-~]+/pull/"  # printable ASCII with no space or parenthe
 ITEM = re.compile(r"[-*+] ")
 HEADING = re.compile(r"#{1,6}(\s|$)")
 RULE = re.compile(r"(?:(?:- *){3,}|(?:\* *){3,}|(?:_ *){3,})$")
+COMMENT = re.compile(r" {0,3}<!--")
 LINK_REFERENCE = re.compile(r"\[[^\]]+\]:")
 STEP_MARKER = re.compile(r"<!-- epic:(docs/(?!\.{1,2}/)[A-Za-z0-9._-]+/PLAN\.md) step:([0-9]+[a-z]*) -->")
 # what a failed call or a value of the wrong type in a gh answer or a job file raises
@@ -142,7 +144,7 @@ def find_row(text, plan, num):
 def changelog_text(files):
     """The changelog's text. Raises ValueError, with the reason, when a close-out can't write it."""
     text = files.text(CHANGELOG)
-    if "## Unreleased" not in headings(text):
+    if "## Unreleased" not in changelog_lines(text):
         raise ValueError(f"{CHANGELOG} has no `## Unreleased` heading")
     return text
 
@@ -150,6 +152,16 @@ def changelog_text(files):
 def headings(text):
     """The text's lines, right-stripped, with the ones in a code fence indented so none reads as a heading."""
     return [line.rstrip() for line in unfenced(text).split("\n")]
+
+
+def changelog_lines(text):
+    """The lines of `headings`, with each line after the first of an HTML comment shown as an indented `<!--`, so it
+    reads as a comment and never as an item or a heading."""
+    lines, in_comment = [], False
+    for line in headings(text):
+        lines.append(" <!--" if in_comment else line)
+        in_comment = (in_comment or COMMENT.match(line) is not None) and "-->" not in line
+    return lines
 
 
 def find_record(job, files):
@@ -223,8 +235,8 @@ def with_last_line_ended(text):
 
 def is_rule(shown, i):
     """Whether line i draws a rule. A `---` right under a paragraph marks it as a heading, unless an item holds it."""
-    top = i
-    while shown[top - 1] and not any(kind.match(shown[top - 1]) for kind in (ITEM, HEADING, RULE, LINK_REFERENCE)):
+    top, no_paragraph = i, (ITEM, HEADING, RULE, LINK_REFERENCE, COMMENT)
+    while shown[top - 1] and not any(kind.match(shown[top - 1]) for kind in no_paragraph):
         top -= 1
     in_paragraph = top < i and not ITEM.match(shown[top - 1]) and not shown[top].startswith((" ", "\t"))
     return RULE.match(shown[i]) is not None and not (in_paragraph and set(shown[i]) == {"-"})
@@ -265,16 +277,20 @@ def insert_block(text, at, block):
 
 
 def add_to_changelog(text, section, items):
-    """text with the items at the end of a `### ` section under Unreleased, which is added in its place when missing."""
+    """text with the items in a `### ` section under Unreleased: after its last item in Upgrading, above its first item
+    in the others. A missing section is added in its place."""
     text = with_last_line_ended(text)
-    shown = headings(text)
+    shown = changelog_lines(text)
     top = shown.index("## Unreleased") + 1
     bottom = next((i for i in range(top, len(shown)) if shown[i].startswith("## ")), len(shown))
     found = {shown[i]: i for i in reversed(range(top, bottom)) if shown[i].startswith("### ")}
     start = found.get(f"### {section}")
     if start is not None:
         stop = min((i for i in range(start + 1, bottom) if shown[i].startswith("### ")), default=bottom)
-        at = after_last_item(shown, start + 1, stop)
+        if section == "Upgrading":
+            at = after_last_item(shown, start + 1, stop)
+        else:
+            at = next((i for i in range(start + 1, stop) if ITEM.match(shown[i]) and not RULE.match(shown[i])), None)
         return insert_block(text, at, items) if at else insert_block(text, before_footer(shown, stop), ["", *items])
     later = CHANGELOG_SECTIONS[CHANGELOG_SECTIONS.index(section) + 1:]
     stop = min((found[f"### {name}"] for name in later if f"### {name}" in found), default=bottom)
@@ -297,10 +313,16 @@ def write_record(record, day, files):
         entry = f"\n## {day}: {record.heading}\n\n" + "\n".join(record.devlog) + "\n"
         files.write(name, text + entry.replace("\n", line_end(text)))
         added.append(entry)
+    link = f"([#{pr}]({record.job['pr_url']}))."
     for section, items in record.changelog.items():
-        items = [f"{item} ([#{pr}]({record.job['pr_url']}))" for item in items]
-        files.write(CHANGELOG, add_to_changelog(files.text(CHANGELOG), section, items))
-        added += items
+        linked = []
+        for item in items:
+            item = item.rstrip().removesuffix(".")
+            one_line = f"{item} {link}"
+            fits = len(one_line.split("\n")[-1]) <= CHANGELOG_WIDTH
+            linked.append(one_line if fits else f"{item.rstrip()}\n  {link}")
+        files.write(CHANGELOG, add_to_changelog(files.text(CHANGELOG), section, linked))
+        added += linked
     return "\n\n".join(added)
 
 
@@ -433,7 +455,7 @@ def cmd_close_out(option=None):
 def open_close_out(records, files, commit):
     """Commit the files on a new branch in the close-out's worktree, push it and open the PR. Returns its URL.
     A failure removes the worktree and the local branch, and the refusal names the branch when origin has it."""
-    title = f"chore: close out {len(records)} jobs"
+    title = f"chore: close out {len(records)} {'job' if len(records) == 1 else 'jobs'}"
     body = "".join(f"- {record.job['id']}: {record.name}, #{record.job['pr']}\n" for record, _ in records)
     scan(records)
     pr_text_refusal(title, "close-out's PR title", "the close-out's PR title")

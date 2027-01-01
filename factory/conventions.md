@@ -69,6 +69,24 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
 - A follow-up (see Follow-up in `GLOSSARY.md`) is proposed in the PR description or in
   the round's `decision-<round>.md`, never filed as an issue. It becomes work only through a merged plan PR.
 
+## Changelog
+
+- This covers only what `job close-out` writes. No existing entry is reformatted or moved.
+- After a job's merge, the close-out writes the job's items under `## Unreleased` of the root
+  `CHANGELOG.md`. It writes none when that file or heading is missing.
+- The sections, in order: Upgrading, Added, Changed, Fixed.
+- New items go above the first item of Added, Changed and Fixed, so the newest merge is on top. In
+  Upgrading, which reads oldest first, they go after the last item. One job's items keep their order.
+- An item ends with a space, the link to its pull request and a period. One final period of the item
+  moves behind the link, and any other ending stays before it:
+
+  ```markdown
+  - Uploads retry three times ([#7](https://github.com/<owner>/<repo>/pull/7)).
+  ```
+
+- When the item's last line would be longer than 120 characters with the link and its period, they go
+  on a new line, indented two spaces. The item's own text is never rewrapped.
+
 ## Public prose
 
 - The builder never edits a file on `prose_paths`. The spec's `## Files` and `## Docs brief` decide the

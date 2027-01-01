@@ -258,8 +258,10 @@ resolver fixed a public prose file, the job goes to prose instead.
 ## Close-out
 
 `job close-out` records merged jobs. For each one it marks the plan row `done <date> (#<pr>)`, appends the
-devlog entry and adds the changelog lines, oldest merge first. It first moves to `merged` each unfinished
-job whose pull request is merged on GitHub.
+devlog entry and adds the changelog lines. It writes the jobs oldest merge first, and the newest merge ends up
+on top in Added, Changed and Fixed. It first moves to `merged` each unfinished job whose pull request is merged
+on GitHub. Where an item goes and how its link is written is in the
+[Changelog section of the conventions](../factory/conventions.md#changelog).
 
 The text comes from `bookkeeping.md` in the job's folder, which a script reads in a fixed shape. The
 builder writes that file.

@@ -326,13 +326,13 @@ class YesTest(CloseOutEnv):
         self.assertEqual(self.pushed(D), DEVLOG + "\n## 2026-02-03: ABC-1 The `a | b` step (#7)\n\n"
                                                   "- **Built.** It works.\n  More of it.\n- Checked.\n")
         self.assertEqual(self.pushed("CHANGELOG.md"), CHANGELOG.replace(
-            "pull/3)).\n", f"pull/3)).\n- A thing\n  on two lines. {LINK}\n"))
+            "- Old thing", f"- A thing\n  on two lines {LINK}.\n- Old thing"))
         self.assertEqual(self.creates(), [["pr", "create", "--base", "main", "--head", self.branch(),
-                                           "--title=chore: close out 1 jobs", "--body=- 001-a: ABC-1, #7\n"]])
+                                           "--title=chore: close out 1 job", "--body=- 001-a: ABC-1, #7\n"]])
         worktree = self.repo / ".worktrees" / "close-out"
         self.assertEqual(self.git("status", "--porcelain", cwd=worktree), "")
         self.assertEqual(self.git("branch", "--show-current", cwd=worktree), self.branch())
-        self.assertEqual(self.git("log", "--format=%s", f"{main}..HEAD", cwd=worktree), "chore: close out 1 jobs")
+        self.assertEqual(self.git("log", "--format=%s", f"{main}..HEAD", cwd=worktree), "chore: close out 1 job")
         self.assertEqual(self.git("diff", "--name-only", main, "HEAD", cwd=worktree).split(), ["CHANGELOG.md", D, P])
         self.assertEqual(self.git("ls-remote", "origin", "refs/heads/main").split()[0], main)
         self.assertEqual(self.read(P), PLAN)
@@ -350,8 +350,8 @@ class YesTest(CloseOutEnv):
         self.assertEqual([line for line in self.pushed(D).splitlines() if line.startswith("## ")][1:],
                          ["## 2026-02-03: ABC-2 Second (#8)", "## 2026-02-03: ABC-1 The `a | b` step (#7)"])
         added = self.pushed("CHANGELOG.md")
-        self.assertLess(added.index("[#8]"), added.index("[#7]"))
-        self.assertLess(added.index("[#9]"), added.index("[#10]"))
+        self.assertLess(added.index("[#7]"), added.index("[#8]"))
+        self.assertLess(added.index("[#10]"), added.index("[#9]"))
         self.assertEqual(self.creates()[0][-2:], [
             "--title=chore: close out 4 jobs",
             "--body=- 002-b: ABC-2, #8\n- 001-a: ABC-1, #7\n- 004-d: no step, #9\n- 003-c: no step, #10\n"])
@@ -360,6 +360,18 @@ class YesTest(CloseOutEnv):
         self.merged()
         self.merged("002-b", pr=9, step=None, book=NO_DEVLOG)
         self.done("--yes")
+        self.git("push", "-q", "origin", f"{self.branch()}:main")
+        self.fixtures["pr_list"] = []
+        self.save_fixtures()
+        before = self.state()
+        self.assertEqual(self.done(), NOTHING)
+        self.assertEqual(self.done("--yes"), NOTHING)
+        self.assertEqual(self.state(), before)
+
+    def test_a_second_run_finds_a_link_on_its_own_line(self):
+        self.merged(step=None, book=NO_DEVLOG.replace("A fix.", f"{'x' * 120}."))
+        self.done("--yes")
+        self.assertIn(f"x\n  {LINK}.\n", self.pushed("CHANGELOG.md"))
         self.git("push", "-q", "origin", f"{self.branch()}:main")
         self.fixtures["pr_list"] = []
         self.save_fixtures()
@@ -642,6 +654,11 @@ class ScanTest(CloseOutEnv):
     def test_a_private_value_in_a_changelog_item(self):
         self.set_private_value("secret-repo")
         self.merged(book=BOOK.replace("on two lines", "on secret-repo"))
+        self.assert_both_refuse("001-a", "the private-values check refused")
+
+    def test_a_private_value_in_the_link_of_a_changelog_item(self):
+        self.set_private_value("secret-host")
+        self.merged(pr_url="https://secret-host.invalid/pull/7")
         self.assert_both_refuse("001-a", "the private-values check refused")
 
     def test_a_private_value_in_the_step_cell(self):
@@ -1008,7 +1025,8 @@ class WriteTest(CloseOutEnv):
         self.merged()
         self.merged("002-b", pr=9, step=None, book=NO_DEVLOG)
         for name, content in (("missing", None), ("no heading", "# Changelog\n\n## 0.1.0\n"),
-                              ("in a fence", "```\n## Unreleased\n```\n"), ("other bytes", b"## Unreleased\n\xff\n")):
+                              ("in a fence", "```\n## Unreleased\n```\n"),
+                              ("in a comment", "<!--\n## Unreleased\n-->\n"), ("other bytes", b"## Unreleased\n\xff\n")):
             with self.subTest(name):
                 start = self.git("rev-parse", "HEAD")
                 self.publish({"CHANGELOG.md": content})
@@ -1034,44 +1052,70 @@ class WriteTest(CloseOutEnv):
 
     def test_a_missing_section_goes_in_its_place(self):
         def new(*sections):
-            return [f"### {s}\n\n- New {s}. {LINK}\n" for s in sections]
+            return [f"### {s}\n\n- New {s} {LINK}.\n" for s in sections]
 
-        self.assertEqual(self.changelog_with("", ["Added"]), "\n### Added\n\n" + f"- New Added. {LINK}\n")
+        self.assertEqual(self.changelog_with("", ["Added"]), "\n### Added\n\n" + f"- New Added {LINK}.\n")
         self.assertEqual(self.changelog_with("\n### Added\n- a\n\n### Fixed\n- f\n", ["Fixed", "Changed", "Upgrading"]),
-                         f"\n{new('Upgrading')[0]}\n### Added\n- a\n\n{new('Changed')[0]}\n### Fixed\n- f\n- New Fixed. {LINK}\n")
+                         f"\n{new('Upgrading')[0]}\n### Added\n- a\n\n{new('Changed')[0]}\n### Fixed\n- New Fixed {LINK}.\n- f\n")
         self.assertEqual(self.changelog_with("\n### Added\n- a\n### Changed\n- c\n", ["Fixed", "Upgrading"]),
                          f"\n{new('Upgrading')[0]}\n### Added\n- a\n### Changed\n- c\n\n{new('Fixed')[0]}")
         self.assertEqual(self.changelog_with("\n### Upgrading\n- u\n### Fixed\n- f\n", ["Added"]),
                          f"\n### Upgrading\n- u\n\n{new('Added')[0]}\n### Fixed\n- f\n")
 
     def test_text_that_belongs_to_no_section_stays_at_the_end(self):
-        item, new = f"- New Fixed. {LINK}\n", f"\n### Fixed\n\n- New Fixed. {LINK}\n"
+        item, new = f"- New Upgrading {LINK}.\n", f"\n### Fixed\n\n- New Fixed {LINK}.\n"
         for name, foot in (("a rule", "\n---\n"), ("a link reference", "\n[docs]: https://example.invalid/docs\n"),
                            ("both", "\n[docs]: https://example.invalid/docs\n\n* * *\n"), ("a paragraph", "\nThanks to all.\n")):
             with self.subTest(name):
-                fixed = "\n### Fixed\n- f\n  more\n\n  and more\n"
-                self.assertEqual(self.changelog_with(fixed + foot, ["Fixed"]), fixed + item + foot)
+                old = "\n### Upgrading\n- u\n  more\n\n  and more\n"
+                self.assertEqual(self.changelog_with(old + foot, ["Upgrading"]), old + item + foot)
                 if name != "a paragraph":
                     self.assertEqual(self.changelog_with("\n### Added\n- a\n" + foot, ["Fixed"]), "\n### Added\n- a\n" + new + foot)
                     self.assertEqual(self.changelog_with("\n### Fixed\n" + foot, ["Fixed"]), new + foot)
                     self.assertEqual(self.changelog_with(foot, ["Fixed"]), new + foot)
 
+    def test_a_comment_with_no_item_outside_it_stays_whole(self):
+        comment = "<!-- Like this:\n- An example.\n-->\n"
+        for section in ("Upgrading", "Added", "Changed", "Fixed"):
+            with self.subTest(section):
+                old = f"\n### {section}\n{comment}"
+                self.assertEqual(self.changelog_with(old, [section]), f"{old}\n- New {section} {LINK}.\n")
+        old = "\n### Upgrading\n- u\n"
+        self.assertEqual(self.changelog_with(f"{old}\n{comment}", ["Upgrading"]),
+                         f"{old}- New Upgrading {LINK}.\n\n{comment}")
+
+    def test_a_rule_right_under_a_comment_stays_last(self):
+        for comment in ("<!--\n- An example.\n-->\n", "<!--\nAn example.\n-->\n", "<!--\nnote\n\n-->\n", "<!-- A note. -->\n",
+                        "Thanks.\n<!--\nnote\n-->\n"):
+            with self.subTest(comment):
+                old = f"\n### Added\n- a\n\n{comment}"
+                self.assertEqual(self.changelog_with(f"{old}---\n", ["Fixed"]),
+                                 f"{old}\n### Fixed\n\n- New Fixed {LINK}.\n\n---\n")
+                old = f"\n### Fixed\n\n{comment}"
+                self.assertEqual(self.changelog_with(f"{old}---\n", ["Fixed"]), f"{old}\n- New Fixed {LINK}.\n\n---\n")
+
+    def test_a_heading_underlined_right_under_a_comment_is_no_rule(self):
+        for text in ("<!-- A note. -->\nSoon\n---\n", "<!--\nnote\n-->\nSoon\n---\n", "Soon <!-- a note -->\n---\n"):
+            with self.subTest(text):
+                old = f"\n### Added\n- a\n\n{text}"
+                self.assertEqual(self.changelog_with(old, ["Fixed"]), f"{old}\n### Fixed\n\n- New Fixed {LINK}.\n")
+
     def test_a_section_goes_after_the_text_above_it(self):
         for old in ("\n### Added\n- a\n\nThanks to all.\n", "\nSoon\n---\n"):
             with self.subTest(old):
-                self.assertEqual(self.changelog_with(old, ["Fixed"]), f"{old}\n### Fixed\n\n- New Fixed. {LINK}\n")
+                self.assertEqual(self.changelog_with(old, ["Fixed"]), f"{old}\n### Fixed\n\n- New Fixed {LINK}.\n")
 
-    def test_an_item_goes_right_after_the_last_one(self):
+    def test_an_upgrading_item_goes_right_after_the_last_one(self):
         refs = "\n[a]: https://example.invalid/a\n[b]: https://example.invalid/b\n"
         for name, items, rest in (("two lines after it", "- f\n", refs), ("blank lines between items", "- a\n\n- b\n", ""),
                                   ("a tab-indented paragraph", "- a\n\n\tmore\n", ""), ("a star", "* f\n", "\nThanks.\n"),
                                   ("a plus", "+ f\n", "\nThanks.\n"), ("a lower heading under it", "- f\n", "#### Later\n")):
             with self.subTest(name):
-                self.assertEqual(self.changelog_with(f"\n### Fixed\n{items}{rest}", ["Fixed"]),
-                                 f"\n### Fixed\n{items}- New Fixed. {LINK}\n{rest}")
+                self.assertEqual(self.changelog_with(f"\n### Upgrading\n{items}{rest}", ["Upgrading"]),
+                                 f"\n### Upgrading\n{items}- New Upgrading {LINK}.\n{rest}")
 
     def test_a_section_goes_above_a_rule_and_below_text(self):
-        new = f"\n### Fixed\n\n- New Fixed. {LINK}\n"
+        new = f"\n### Fixed\n\n- New Fixed {LINK}.\n"
         for above, rule in (("- a\n", "\n___\n"), ("- a\n", "---\n"), ("* a\n", "---\n"), ("+ a\n", "---\n"),
                             ("- a\nmore\n", "---\n"), ("- a\n  more\n", "---\n"), ("- a\n\n  more\n", "---\n"),
                             ("- a\n\nThanks.\n", "***\n"), ("- a\n\n[a]: https://example.invalid/a\n\nThanks.\n", "\n---\n"),
@@ -1086,26 +1130,104 @@ class WriteTest(CloseOutEnv):
                 self.assertEqual(self.changelog_with(old, ["Fixed"]), old + new)
 
     def test_an_item_that_goes_on_with_no_indent_is_kept_whole(self):
-        old = "\n### Fixed\n- f\nmore\n"
-        self.assertEqual(self.changelog_with(old + "---\n", ["Fixed"]), old + f"- New Fixed. {LINK}\n---\n")
+        old = "\n### Upgrading\n- u\nmore\n"
+        self.assertEqual(self.changelog_with(old + "---\n", ["Upgrading"]), old + f"- New Upgrading {LINK}.\n---\n")
 
     def test_an_empty_section_takes_the_item(self):
         self.assertEqual(self.changelog_with("\n### Added\n\n### Fixed\n- f\n", ["Added"]),
-                         f"\n### Added\n\n- New Added. {LINK}\n\n### Fixed\n- f\n")
+                         f"\n### Added\n\n- New Added {LINK}.\n\n### Fixed\n- f\n")
 
     def test_a_heading_in_a_fence_ends_no_section(self):
-        old = "\n### Added\n- a\n  ```\n  x\n## y\n### z\n  ```\n"
-        self.assertEqual(self.changelog_with(old, ["Added"]), old + f"- New Added. {LINK}\n")
+        old = "\n### Upgrading\n- a\n  ```\n  x\n## y\n### z\n  ```\n"
+        self.assertEqual(self.changelog_with(old, ["Upgrading"]), old + f"- New Upgrading {LINK}.\n")
 
     def test_a_changelog_that_ends_after_unreleased(self):
-        self.assertEqual(self.changelog_with("\n### Added\n- a", ["Added", "Fixed"], tail=""),
-                         f"\n### Added\n- a\n- New Added. {LINK}\n\n### Fixed\n\n- New Fixed. {LINK}\n")
+        self.assertEqual(self.changelog_with("\n### Upgrading\n- u", ["Upgrading", "Fixed"], tail=""),
+                         f"\n### Upgrading\n- u\n- New Upgrading {LINK}.\n\n### Fixed\n\n- New Fixed {LINK}.\n")
+        self.assertEqual(self.changelog_with("\n### Added\n- a", ["Added"], tail=""),
+                         f"\n### Added\n- New Added {LINK}.\n- a\n")
 
     def test_the_changelog_keeps_its_crlf(self):
         self.merged(step=None)
         self.here({"CHANGELOG.md": CHANGELOG.replace("\n", "\r\n")})
         self.assertEqual(self.read("CHANGELOG.md"), CHANGELOG.replace(
-            "pull/3)).\n", f"pull/3)).\n- A thing\n  on two lines. {LINK}\n").replace("\n", "\r\n"))
+            "- Old thing", f"- A thing\n  on two lines {LINK}.\n- Old thing").replace("\n", "\r\n"))
+
+    def assert_written(self, item, expected):
+        """A job's Fixed item is written as expected, above the old one, and nothing else in the changelog changes."""
+        old = self.read("CHANGELOG.md")
+        self.merged(step=None, book=f"## Devlog\nNone.\n## Changelog\n### Fixed\n{item}\n")
+        self.here()
+        end = "\r\n" if "\r\n" in old else "\n"
+        new = f"{expected}\n".replace("\n", end)
+        self.assertEqual(self.read("CHANGELOG.md"), old.replace("- Old fix", f"{new}- Old fix"))
+        self.git("reset", "-q", "--hard")
+
+    def text_for(self, length, start="- "):
+        """An item's text whose last line has this many characters once the link and its period follow it."""
+        return start + "é" * (length - len(f"{start} {LINK}.".split("\n")[-1]))
+
+    def assert_split_after_120(self):
+        for start in ("- ", "- A thing\n  ", f"- {'x' * 130}\n  "):
+            with self.subTest(start=start):
+                fits, too_long = self.text_for(120, start), self.text_for(121, start)
+                self.assert_written(f"{fits}.", f"{fits} {LINK}.")
+                self.assert_written(f"{too_long}.", f"{too_long}\n  {LINK}.")
+
+    def test_the_link_goes_before_one_final_period(self):
+        for item, expected in (("- A fix.", "- A fix"), ("- Wait...", "- Wait.."), ("- Works!", "- Works!"),
+                               ("- No end", "- No end"), ("- A fix.  ", "- A fix")):
+            with self.subTest(item):
+                self.assert_written(item, f"{expected} {LINK}.")
+
+    def test_a_last_line_over_120_characters_puts_the_link_on_the_next(self):
+        self.assert_split_after_120()
+
+    def test_a_last_line_over_120_characters_in_crlf(self):
+        self.publish({"CHANGELOG.md": CHANGELOG.replace("\n", "\r\n")})
+        self.assert_split_after_120()
+
+    def test_an_item_over_120_characters_is_not_rewrapped(self):
+        text = "- " + "word " * 30 + "end"
+        self.assert_written(f"{text}.", f"{text}\n  {LINK}.")
+        self.assert_written(f"{text} .", f"{text}\n  {LINK}.")
+
+    def test_a_jobs_items_go_first_and_in_upgrading_last(self):
+        sections = ("Upgrading", "Added", "Changed", "Fixed")
+        old = {s: f"- Old {s} 1.\n- Old {s} 2.\n" for s in sections}
+        new = {s: f"- New {s} 1 {LINK}.\n- New {s} 2 {LINK}.\n" for s in sections}
+        self.merged(step=None, book="## Devlog\nNone.\n## Changelog\n" + "".join(
+            f"### {s}\n- New {s} 1.\n- New {s} 2.\n" for s in sections))
+        self.here({"CHANGELOG.md": "## Unreleased\n" + "".join(f"\n### {s}\n{old[s]}" for s in sections)})
+        self.assertEqual(self.read("CHANGELOG.md"), "## Unreleased\n" + "".join(
+            f"\n### {s}\n" + (old[s] + new[s] if s == "Upgrading" else new[s] + old[s]) for s in sections))
+
+    def test_the_newest_merge_is_on_top_and_in_upgrading_last(self):
+        sections = ("Upgrading", "Added", "Changed", "Fixed")
+        book = "## Devlog\nNone.\n## Changelog\n" + "".join(f"### {s}\n- {{0}} {s}.\n" for s in sections)
+        self.merged("001-a", pr=7, step=None, book=book.format("Newer"), at="2026-02-04T10:00:00Z")
+        self.merged("002-b", pr=8, step=None, book=book.format("Older"), at="2026-02-03T10:00:00Z")
+        older_link = LINK.replace("7", "8")
+        for name, gap, old in (("old items", "", "- Old.\n"), ("sections the run makes", "\n", "")):
+            with self.subTest(name):
+                self.here({"CHANGELOG.md": "## Unreleased\n" + "".join(f"\n### {s}\n{old}" for s in sections if old)})
+                expected = "## Unreleased\n"
+                for s in sections:
+                    newer, older = f"- Newer {s} {LINK}.\n", f"- Older {s} {older_link}.\n"
+                    expected += f"\n### {s}\n{gap}" + (old + older + newer if s == "Upgrading" else newer + older + old)
+                self.assertEqual(self.read("CHANGELOG.md"), expected)
+                self.git("reset", "-q", "--hard")
+
+    def test_text_above_the_first_item_stays_above_the_new_one(self):
+        for above in ("\n", "Some text.\n\n", "Some text:\n", "- - -\n", "* * *\n\n", "```\n- in a fence\n```\n\n",
+                      "<!-- Like this:\n- An example.\n\n- Another.\n-->\n\n", "   <!--\n- An example. -->\n", "<!-- A note. -->\n",
+                      "<!-- Newest first. --> See the docs.\n",
+                      "```\n<!--\n```\n\n",
+                      "<!--\n### Added\n### Changed\n### Fixed\n## 0.0.1\n-->\n"):
+            for section in ("Added", "Changed", "Fixed"):
+                with self.subTest(above=above, section=section):
+                    self.assertEqual(self.changelog_with(f"\n### {section}\n{above}- a\n- b\n", [section]),
+                                     f"\n### {section}\n{above}- New {section} {LINK}.\n- a\n- b\n")
 
 
 class BookkeepingShapeTest(unittest.TestCase):
