@@ -146,3 +146,92 @@
   mutant claims had no way out. The reviewer lacked the builder's exceptions. A fix to `bookkeeping.md` would itself
   have needed an item, and so a new round each time. The code reviewer read only its own earlier review, so it
   couldn't see what the others found. A fix by the prose-writer needs no item, because the builder may not run then.
+
+## 2027-01-01: CLO-1a The close-out writes one changelog format (#627)
+
+- **One item format.** `write_record` puts the pull request link before the item's final period. When the
+  last line would pass 120 characters with them, the link and the period go on a new line, indented two
+  spaces. The item's own text is never rewrapped.
+- **Newest merge on top.** `add_to_changelog` puts a job's items above the first item of Added, Changed
+  and Fixed, and after the last item of Upgrading. The order in which jobs are processed stays oldest
+  merge first, and that is what puts the newest on top.
+- **HTML comments are text.** Review found that a commented-out example item above the first real one took
+  the new item into the comment, where no reader sees it. Items and headings inside an HTML comment in the
+  changelog no longer count.
+  A `---` right under a comment counts as a rule, so a new section or item stays above it.
+- **Title.** The commit and the pull request say `1 job` or `<n> jobs`.
+- **The standard.** `factory/conventions.md` has a Changelog section that covers only what the close-out
+  writes.
+- The tests that exercise the end of a section's items now use Upgrading, the one section that still adds
+  there.
+
+## 2027-01-01: CLO-2a The devlog entry has one format and records the reviews (#630)
+
+- **The standard.** `factory/conventions.md` has a `## Devlog` section with the heading and the labelled items of a
+  step's entry, in order. Planning entries and old entries stay as they are.
+- **The builder's prompt.** Its `bookkeeping.md` example shows that format. From round 2 on it adds a reviews item for
+  each earlier round with a fixed finding, with three exceptions, and a feedback item for a round the owner started. A
+  round that only corrects `bookkeeping.md` ends READY and no longer BLOCKED.
+- **The code reviewer's prompt.** From round 2 on it reads every review of the earlier rounds, as claims to check. A
+  Devlog that leaves out a fixed finding is a finding, with the builder's three exceptions.
+- **The label check.** `check_records` refuses an epic step's Devlog when an item has no bold label ending in a period,
+  or when no item is labelled `**Checks.**`. The refusal gives the item's position and not its text.
+- **The round with no commit.** `builder_ran` accepts one when each review at CHANGES is the code review, with every
+  finding naming a `bookkeeping.md` rewritten this round, or the mutant review, answered by equivalent claims.
+- **Decisions.** A label may hold any character but a second `**`, so `**Built** it. **Checks.** ran` isn't read as
+  one long label. The reviewer's prompt says to keep a code problem in its own finding, because the route only looks
+  for the file's name in a finding.
+- **Checks.** The tests of the build stage and of the two prompts pass. They drive both new routes through `job next`
+  and `job advance`, up to the reviewers the next round names. Nine conditions were flipped by hand, and the tests caught
+  eight. The ninth, a mutant review with no finding and no claim, got a test that catches it.
+- **Round 1 reviews.** The code, spec and adversarial reviews passed. The mutant review found five changes to the code
+  that no test caught: a claim answering the adversarial review, a claim covering a finding that asks for a test, a label
+  in a nested item, a code finding that says "bookkeeping" without the file's name, and one claim more than the findings.
+  Each got a test that fails on its change. The code stayed as it was.
+
+## 2027-01-01: CLO-3 The skills run and announce the close-out (#624)
+
+- **Factory skill.** One section, The close-out reminder, holds the rule, and both run forms name it at
+  their start and end. It lists the waiting jobs and never writes. A failed reminder doesn't stop the run.
+- **Planning skills.** `plan-epic`, for a new plan and for changed steps, and `add-step` run
+  `job close-out --here` right after making their branch. In a linked worktree they call the main
+  checkout's script. What it wrote is staged, committed and announced with the plan.
+- **Diff rules.** The checks that allowed only the plan and devlog in the diff now also allow the files
+  the close-out wrote. The skills' own edits stay limited as before.
+- **Checks.** A test takes the linked worktree command from both skill files and runs it in a linked
+  worktree. The job is recorded there, and the main checkout stays unchanged. With the command removed
+  from `add-step`, or changed to the worktree's own script in `plan-epic`, the tests fail.
+- **Round 1 reviews.** No test showed that `--here` checks for uncommitted changes in the checkout it writes to, and
+  not in the main one. Two tests now cover it, and both fail on the reviewer's change to the code.
+
+## 2027-01-01: CLO-4 to CLO-6 changed, `job` makes the conflict merge
+
+- **What happened.** Job 204 built CLO-4 as planned, with a builder that merges a base that conflicts.
+  Its security review showed two cases where such a merge drops the base's code and the reviewer pick
+  doesn't see it: a conflicted code file kept as the branch had it, and a code change of the base put
+  back in a merge where only a prose file conflicted. The builder stopped, because the fix changes
+  the reviewer pick and the row said no rule changes.
+- **The owner's rule.** Only `job` brings the base into a branch. An agent may start the command and
+  never runs the merge.
+- **Options.** Four were put to the owner: `job` commits the conflict and the builder edits; keep the
+  resolver for every conflict; no agent resolves a conflict; rebuild the branch on the newest base.
+  The owner took the first.
+- **The grill.** `job` commits the merge with git's markers, the conflict merge, and keeps it in the
+  worktree until the builder pushes the resolved round. `job advance` refuses to leave `build` while
+  a marker is left. The round gets every routed reviewer by the rule that already exists, so the
+  pick doesn't change. A conflicted prose file takes the base's version with a `job brief-add` note,
+  as job 204 built it. A conflict git can't mark starts no round and goes to the owner, and an
+  approved job with one moves to `needs-human`.
+- **Records.** ADR 18 is amended, and `GLOSSARY.md` has a Conflict merge entry.
+- **The steps.** No number changed. CLO-4 and CLO-5 are rewritten where they named the builder's
+  merge, CLO-6 names the new outcome of CLO-5's move, and CLO-7 is as it was. `unresolved` goes in
+  `factory/lib/paths.py`, because CLO-7 deletes the two files that read markers today.
+- **Job 204** keeps its pull request, #632, and gets the changed row as feedback after this plan is
+  merged. The review of this plan found that feedback never rewrites a job's `spec.md`, and that the
+  spec reviewer judges the branch against it, so the builder and that reviewer would have pulled
+  opposite ways. The owner chose to have the spec rewritten by hand and to read the diff, over
+  closing the pull request and building the step again.
+- **Review.** Six more findings changed the rows: marker lines with git's `:<path>` ending or CRLF, a
+  second try of CLO-5's move after a kept conflict merge, the merged base commit as the version a
+  prose file is compared with, a conflict in a file the close-out writes, a file both sides added,
+  and CLO-6's sentence that it makes no merge.
