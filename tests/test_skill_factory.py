@@ -193,7 +193,8 @@ class FeedbackSyncSkillTest(unittest.TestCase):
                       self.feedback)
 
     def test_prose_feedback_on_a_conflicting_branch_goes_to_build(self):
-        self.assertIn("goes to `prose`, except when the branch conflicts with the base: then it goes to `build`.",
+        self.assertIn("goes to `prose`, except when the branch conflicts with the base or still holds "
+                      "conflict markers: then it goes to `build`.",
                       self.feedback)
 
     def test_a_failing_gate_warns_the_owner(self):

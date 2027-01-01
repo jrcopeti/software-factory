@@ -2,10 +2,11 @@
 
 import re
 import shlex
+from pathlib import Path
 
 from lib.cost import cost_and_tokens
 from lib.digest import write_digest
-from lib.paths import clean_base_merge, conflicts, is_ancestor, round_base
+from lib.paths import MARKERS, clean_base_merge, conflicts, is_ancestor, is_regular, round_base, unresolved
 from lib.reports import header, verdict
 from lib.reviews import round_reviewers
 from lib.store import job_dir, round_dir
@@ -97,8 +98,8 @@ def require_origins_commits(job):
 
 def take_base(job):
     """Bring the job's branch to the newest base for a round: take in the clean base merges only origin's branch has,
-    merge the base, and push when origin has the branch. A conflict leaves HEAD for the builder. Any other failure
-    refuses and undoes the merge. It runs no gate and saves nothing."""
+    merge the base, and push when origin has the branch. A conflict is committed with git's markers and not pushed.
+    Any other failure refuses and undoes the merge. It runs no gate and saves nothing."""
     unfinished = git(job, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0
     require(not unfinished and not git(job, "status", "--porcelain", "--untracked-files=no").stdout.strip(), UNCOMMITTED)
     base, theirs, pushed = f"origin/{BASE}", f"origin/{job['branch']}", origin_head(job)
@@ -113,16 +114,38 @@ def take_base(job):
     head = git(job, "rev-parse", "HEAD").stdout.strip()
     merged = git(job, "merge", "--no-edit", base, check=False)
     if merged.returncode != 0:
-        git(job, "merge", "--abort", check=False)  # a merge git refused to start leaves nothing to abort
-        # git merge exits 1 for a conflict and for an untracked file in the way
-        require(conflicts(job, "HEAD", base), f"merging {base} into {job['branch']} failed: "
-                                              f"{(merged.stderr or merged.stdout).strip()}")
-    elif pushed:
+        commit_conflict(job, (merged.stderr or merged.stdout).strip())
+    elif pushed and not unresolved(job):  # markers from an earlier try stay off origin
         try:
             git(job, "push", "origin", f"HEAD:refs/heads/{job['branch']}")
         except Refused:
             git(job, "reset", "--hard", head)
             raise
+
+
+def commit_conflict(job, said):
+    """Commit the merge of the base that stopped on a conflict, with git's markers left in the files. Abort it and
+    refuse when git can't mark a file, when a hook refuses the commit, or when the merge failed for another reason,
+    which `said`, git's message, tells."""
+    base, stages = f"origin/{BASE}", {}
+    for entry in git(job, "ls-files", "-u", "-z").stdout.split("\0")[:-1]:
+        info, name = entry.split("\t", 1)
+        stages.setdefault(name, set()).add(info.split()[2])
+    root = Path(job["worktree"])
+    unmarked = [name for name, found in stages.items() if not {"2", "3"} <= found or not is_regular(root, name)
+                or not MARKERS.search((root / name).read_bytes())]
+    try:
+        # git merge exits 1 for a conflict and for an untracked file in the way, which leaves no unmerged path
+        require(stages and conflicts(job, "HEAD", base), f"merging {base} into {job['branch']} failed: {said}")
+        require(not unmarked, f"{base} conflicts with {job['branch']} in a way git can't mark in the file, because it "
+                              f"is binary or one side deleted or renamed it: {', '.join(unmarked)}. Run "
+                              f"`{by_hand(job, f'merge --no-edit {base}')}`, resolve the conflict and commit it, run "
+                              f"`{by_hand(job, 'push origin HEAD:refs/heads/' + job['branch'])}`, then send the "
+                              "feedback again")
+        git(job, "commit", "-a", "--no-edit")
+    except Refused:
+        git(job, "merge", "--abort", check=False)  # a merge git refused to start leaves nothing to abort
+        raise
 
 
 def pushed_refusal(job):
@@ -187,11 +210,12 @@ def failed_start(job, n):
 
 def build_prompt(job, n):
     """The builder's prompt for round n, with what the round is for: the owner's feedback when it came after
-    everything in round n-1, else round n-1's CHANGES reviews. A base that conflicts with HEAD adds a sentence, and
-    it ends with failed_start's. Reads the local origin/<base>."""
+    everything in round n-1, else round n-1's CHANGES reviews. Files with conflict markers add a sentence, and it
+    ends with failed_start's. Reads the local origin/<base>."""
     prompt = f"<header> Build round {n}."
-    conflict = (f" origin/{BASE} conflicts with the branch: merge origin/{BASE}, resolve the conflict and commit the "
-                "merge before the round's other work.") if conflicts(job, "HEAD", f"origin/{BASE}") else ""
+    marked = unresolved(job)
+    conflict = (f" `job` merged origin/{BASE} and left conflict markers in {', '.join(marked)}: resolve them by editing "
+                "the files before the round's other work, and never run a merge.") if marked else ""
     if n == 1:
         return prompt + conflict
     files, feedback = earlier_round_files(job, n), feedback_round(job, n)

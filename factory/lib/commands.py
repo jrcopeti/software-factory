@@ -14,7 +14,7 @@ from lib.config import CONFIG, JOBS, REPO
 from lib.cost import elapsed
 from lib.issue import fetch_issue, replied_since_question, write_issue_md
 from lib.owners import check_owners_state, check_path, feedback_items, no_owners, spec_owners
-from lib.paths import conflicts, matching, path_matches
+from lib.paths import conflicts, matching, path_matches, unresolved
 from lib.reports import first_line
 from lib.stages.machine import advance, route_next, route_target, take_merged
 from lib.stages.shared import create_pr, open_prs, slugify, sync
@@ -155,7 +155,7 @@ def cmd_feedback(job, text):
             f"resolve-check accepted a merge for {job['id']} that hasn't moved yet: run `job advance {job['id']}` "
             "first, and give the [prose] feedback when the job is waiting again")
     git(job, "fetch", "origin", BASE)
-    if prose_only and conflicts(job, "HEAD", f"origin/{BASE}"):
+    if prose_only and (conflicts(job, "HEAD", f"origin/{BASE}") or unresolved(job)):
         prose_only = False  # only the builder resolves a conflict
     k = len(list(d.glob("feedback-*.md"))) + 1
     feedback = d / f"feedback-{k}.md"

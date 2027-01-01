@@ -16,6 +16,8 @@ PROSE_ONLY = {"prose": ["README.md"], "build": []}
 GATE = f"factory/bin/gate {JOB}"
 WHERE_I_RAN = f"\n## Where I ran\n- Worktree: .worktrees/{JOB}-adversarial\n- Ran: python3 -m unittest → OK\n"
 ADVERSARIAL_PASS = "VERDICT: PASS\n" + WHERE_I_RAN
+# The command builder.md gives for a conflicted prose or close-out file.
+TAKE_BASE_VERSION = 'git checkout "$(git rev-list --first-parent --merges -n 1 HEAD)^2" -- <path>'
 
 
 class NextEnv(Env):
@@ -97,6 +99,20 @@ class NextEnv(Env):
         """A commit on the worktree, pushed."""
         self.commit(self.wt, files)
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+
+    def on_conflict_merge(self, **fields):
+        """Feedback starts round 2 of a needs-human job on the conflict merge of the base commits made since."""
+        self.write_job(**{**self.job_state(), "stage": "needs-human", **fields})
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.job_state()["round_head"], self.head())
+        self.assertEqual(self.git("rev-parse", "HEAD^2", cwd=self.wt), self.git("rev-parse", "origin/main"))
+
+    def take_base_version(self, path):
+        """Run the command builder.md gives for a conflicted prose or close-out file, and commit and push it."""
+        res = self.run_cmd(["sh", "-c", TAKE_BASE_VERSION.replace("<path>", path)], cwd=self.wt)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.push({})
 
     def assert_fails(self, text):
         """next exits non-zero with text in its error and prints no route."""

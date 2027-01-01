@@ -1,14 +1,18 @@
 """The paths a branch changed, matching paths against config.json patterns, whether a path is a regular file, and
-whether git can merge two commits by itself."""
+whether git can merge two commits by itself, and which files still hold the conflict markers of a base merge."""
 
 import fnmatch
+import re
 import stat
+import subprocess
 from pathlib import PurePosixPath
 
 from lib.config import CONFIG
 from lib.tools import BASE, ToolFailed, git
 
 CLOSE_OUT_FILES = ("docs/*/PLAN.md", "docs/*/DEVLOG.md", "CHANGELOG.md")
+# The lines git puts around a conflict with the base. It adds `:<path>` when the two sides name the file differently.
+MARKERS = re.compile(rb"^(?:<<<<<<< HEAD|>>>>>>> " + re.escape(f"origin/{BASE}").encode() + rb")(?:[:\r]|$)", re.M)
 
 
 def changed_paths(job, span):
@@ -64,6 +68,30 @@ def conflicts(job, ours, theirs):
     if res.returncode not in {0, 1}:
         raise ToolFailed(f"git merge-tree failed (it needs git 2.38 or newer): {(res.stderr or res.stdout).strip()}")
     return res.returncode == 1
+
+
+def base_merges(job, commit):
+    """The two parents of each merge of the base in the branch up to commit, newest first."""
+    merges = [line.split()[1:] for line in git(job, "rev-list", "--merges", "--parents", commit,
+                                               f"^origin/{BASE}").stdout.splitlines()]
+    return [m for m in merges if len(m) == 2 and is_ancestor(job, m[1], f"origin/{BASE}")]
+
+
+def unresolved(job, commit="HEAD"):
+    """The files that conflicted in a merge of the base and still hold one of git's conflict markers at commit."""
+    files = {name for ours, theirs in base_merges(job, commit) if conflicts(job, ours, theirs)
+             for name in git(job, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", ours, theirs,
+                             check=False).stdout.split("\0")[1:-1]}
+    # read as bytes: git() decodes text, which drops carriage returns and fails on other encodings
+    return [name for name in sorted(files) if MARKERS.search(subprocess.run(
+        ["git", "cat-file", "blob", f"{commit}:{name}"], cwd=job["worktree"], capture_output=True).stdout)]
+
+
+def took_base(job, start, paths):
+    """The paths still unresolved at start that hold at HEAD the version of the newest base commit merged by then."""
+    waiting = [p for p in unresolved(job, start) if p in paths]
+    return [p for p in waiting if git(job, "diff", "--quiet", base_merges(job, start)[0][1], "HEAD", "--", p,
+                                      check=False).returncode == 0]
 
 
 def clean_base_merge(job, commit):

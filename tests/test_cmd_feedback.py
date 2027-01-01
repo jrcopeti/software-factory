@@ -134,8 +134,8 @@ class FeedbackRouteTest(RouteEnv):
 class FeedbackBehindTheBaseTest(RouteEnv):
     """`job feedback` starts its round on the newest base, and refuses commits that only origin has."""
 
-    CONFLICT = (" origin/main conflicts with the branch: merge origin/main, resolve the conflict and commit the merge "
-                "before the round's other work.")
+    CONFLICT = (" `job` merged origin/main and left conflict markers in app.py: resolve them by editing the files before "
+                "the round's other work, and never run a merge.")
     BUILDER = ("<header> Build round 2. The user gave feedback: read feedback-1.md and address it, push, and update "
                "build.md for round 2.")
 
@@ -218,21 +218,115 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.assert_merges_the_base(old)
         self.assertEqual((self.job_state()["stage"], self.job_state()["round_head"]), ("prose", self.head()))
 
-    def test_a_conflict_starts_the_round_at_the_old_head_and_the_builder_is_told(self):
-        self.parked(pr=5, base={"app.py": "x = 'main'\n"})
+    def assert_on_a_conflict_merge(self, old, pushed):
+        """The round starts on a merge of origin's main into old, with no merge left and origin at pushed."""
+        self.assertEqual((self.job_state()["stage"], self.job_state()["round_head"]), ("build", self.head()))
+        self.assertEqual(self.git("rev-list", "--parents", "-n", "1", "HEAD", cwd=self.wt).split()[1:],
+                         [old, self.on_origin("main")])
+        self.assertEqual(self.on_origin(), pushed)
+        self.assert_no_merge_left()
+
+    def test_a_conflict_in_a_file_both_sides_added_starts_the_round_on_a_conflict_merge(self):
+        self.parked(pr=5, base={"app.py": "x = 'main'\n", "other.py": "y = 1\n"})
         old = self.head()
         self.ok("feedback", JOB, stdin="Go on.\n")
-        self.assertEqual((self.job_state()["stage"], self.job_state()["round_head"]), ("build", old))
-        self.assertEqual((self.head(), self.on_origin()), (old, old))
+        self.assert_on_a_conflict_merge(old, old)
+        self.assertEqual((self.wt / "app.py").read_text(),
+                         "<<<<<<< HEAD\nx = 1\n=======\nx = 'main'\n>>>>>>> origin/main\n")
+        self.assertEqual((self.wt / "other.py").read_text(), "y = 1\n")
+        self.assertIn("Merge remote-tracking branch 'origin/main'", self.git("log", "-1", "--format=%s", cwd=self.wt))
+        self.assert_next("build", "builder", self.BUILDER + self.CONFLICT)
+
+    def test_a_conflict_in_a_file_both_sides_changed_starts_the_round_on_a_conflict_merge(self):
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"old.py": "a = 1\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.parked(pr=5)
+        self.push({"old.py": "a = 2\n"})
+        self.base_commit({"old.py": "a = 3\n"})
+        old = self.head()
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assert_on_a_conflict_merge(old, old)
+        self.assert_next("build", "builder", self.BUILDER + self.CONFLICT.replace("app.py", "old.py"))
+
+    def unmarkable(self, name, ours, theirs):
+        """Both sides change name, which main had, in a way git leaves without markers, beside a conflict it can
+        mark. The owner does what the refusal prints, and the feedback then starts the round."""
+        seed = self.make_worktree("seed", "test/seed")
+        (seed / name).write_bytes(b"\0one\n")
+        self.commit(seed, {})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.parked(pr=5, base={"app.py": "x = 'main'\n"})
+        for tree, data in ((self.wt, ours), (seed, theirs)):
+            if data is None:
+                (tree / name).unlink()
+            else:
+                (tree / name).write_bytes(data)
+        self.push({})
+        self.base_commit({})
+        res = self.assert_refused_unchanged(f"deleted or renamed it: {name}. Run `git -C {self.wt} merge --no-edit "
+                                            "origin/main`, resolve the conflict and commit it, run")
         self.assert_no_merge_left()
+        merge, push = re.findall(r"`(git -C [^`]+)`", res.stderr)
+        self.assertEqual(self.run_cmd(["sh", "-c", merge], cwd=self.tmp).returncode, 1)
+        (self.wt / name).write_bytes(b"\0both\n")
+        self.commit(self.wt, {"app.py": "x = 'both'\n"})
+        self.assertEqual(self.run_cmd(["sh", "-c", push], cwd=self.tmp).returncode, 0)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual((self.job_state()["round_head"], self.on_origin()), (self.head(), self.head()))
+        self.assert_next("build", "builder", self.BUILDER)
+
+    def test_a_conflict_with_a_file_the_base_deleted_starts_no_round(self):
+        self.unmarkable("data.bin", b"\0two\n", None)
+
+    def test_a_conflict_with_a_file_the_branch_deleted_starts_no_round(self):
+        self.unmarkable("data.bin", None, b"\0two\n")
+
+    def test_a_conflict_in_a_binary_file_starts_no_round(self):
+        self.unmarkable("data.bin", b"\0two\n", b"\0three\n")
+
+    def test_a_hook_that_refuses_the_conflict_merge_refuses_the_feedback(self):
+        self.parked(pr=5, base={"app.py": "x = 'main'\n"})
+        hooks = self.tmp / "hooks"
+        hooks.mkdir()
+        (hooks / "pre-commit").write_text("#!/bin/sh\necho 'no markers here' >&2\nexit 1\n")
+        (hooks / "pre-commit").chmod(0o755)
+        self.git("config", "core.hooksPath", str(hooks), cwd=self.wt)
+        self.assert_refused_unchanged("no markers here")
+        self.assert_no_merge_left()
+
+    def test_an_untracked_file_in_the_way_of_a_merge_that_conflicts_refuses(self):
+        self.parked(pr=5, base={"app.py": "x = 'main'\n", "other.py": "y = 1\n"})
+        (self.wt / "other.py").write_text("mine\n")
+        self.assert_refused_unchanged("untracked working tree files would be overwritten")
+        self.assertEqual((self.wt / "other.py").read_text(), "mine\n")
+        self.assert_no_merge_left()
+
+    def test_a_conflict_merge_of_a_refused_try_is_kept_and_stays_off_origin(self):
+        self.parked(pr=5, base={"app.py": "x = 'main'\n"})
+        old = self.head()
+        self.fixtures["fail"] = [["issue", "edit"]]
+        self.save_fixtures()
+        self.assertNotEqual(self.job("feedback", JOB, stdin=PROSE_ITEMS).returncode, 0)
+        self.assertEqual((self.job_state()["stage"], list(self.d.glob("feedback-*.md"))), ("needs-human", []))
+        kept = self.head()
+        self.assertNotEqual(kept, old)
+        self.fixtures["fail"] = []
+        self.save_fixtures()
+        self.base_commit({"other.py": "y = 1\n"})  # merges cleanly on top of the markers
+        self.ok("feedback", JOB, stdin=PROSE_ITEMS)
+        self.assert_on_a_conflict_merge(kept, old)
         self.assert_next("build", "builder", self.BUILDER + self.CONFLICT)
 
     def test_the_conflict_sentence_comes_before_the_failed_gates(self):
         self.parked(pr=5, base={"app.py": "x = 'main'\n"})
-        self.checks("FAIL")
-        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
         self.ok("feedback", JOB, stdin="Go on.\n")
-        self.assert_next("build", "builder", self.BUILDER + self.CONFLICT + GATE_FAILED)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich one?\n")
+        self.ok("advance", JOB)
+        self.checks("FAIL", 2)
+        self.ok("feedback", JOB, stdin="Both.\n")
+        self.assert_next("build", "builder", self.BUILDER.replace("round 2", "round 3").replace("feedback-1", "feedback-2")
+                         + self.CONFLICT + GATE_FAILED.replace("round-1", "round-2"))
 
     def test_prose_feedback_on_a_conflicting_branch_goes_to_the_builder(self):
         self.parked(pr=5, base={"app.py": "x = 'main'\n"})
@@ -582,8 +676,8 @@ class FeedbackOnASmallConflictTest(ConflictEnv):
 
     def assert_builder_settles_it(self):
         self.ok("feedback", JOB, stdin="Go on.\n")
-        self.assertIn("origin/main conflicts with the branch", self.job("next", JOB).stdout)
-        self.resolve(self.wt, {"notes.txt": "a\nmine\ntheirs\n"})
+        self.assertIn("left conflict markers in notes.txt", self.job("next", JOB).stdout)
+        self.commit(self.wt, {"notes.txt": "a\nmine\ntheirs\n"})
         self.assert_round_two_reaches_review()
 
     def test_an_approved_job_goes_through_the_builders_round(self):

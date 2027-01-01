@@ -3,7 +3,7 @@
 import re
 
 from lib.config import CONFIG
-from lib.paths import changed_paths, close_out_files, matching, not_from_base, round_base
+from lib.paths import changed_paths, close_out_files, matching, not_from_base, round_base, took_base
 from lib.reports import section, section_in, unfenced
 from lib.reviews import review_tags
 from lib.store import job_dir
@@ -12,12 +12,15 @@ from lib.tools import Refused, git, require
 
 def round_prose_files(job):
     """Prose files this round changed, from the round's first HEAD (the merge base for an older job), or from
-    fix.head once a gate failure in this round started a fix pass, less the files not_from_base leaves out and the
-    close-out's, which the build stage checks over the whole round."""
+    fix.head once a gate failure in this round started a fix pass, less the files not_from_base leaves out, a
+    conflicted file settled with the merged base's version (took_base), and the close-out's, which the build stage
+    checks over the whole round."""
     start = job["fix"]["head"] if job.get("fix") else round_base(job)
     changed = changed_paths(job, f"{start}..HEAD")
     shared = close_out_files(changed)
-    return not_from_base(job, start, matching([p for p in changed if p not in shared], CONFIG.get("prose_paths", [])))
+    prose = not_from_base(job, start, matching([p for p in changed if p not in shared], CONFIG.get("prose_paths", [])))
+    settled = took_base(job, start, prose)
+    return [p for p in prose if p not in settled]
 
 
 def check_path(path, where):

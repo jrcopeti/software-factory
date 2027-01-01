@@ -66,21 +66,33 @@ class FewerReviewersTest(NextEnv):
         self.push({"README.md": "# Reworded\n"})
         self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
 
-    def merge_conflicting_base(self, name, ours, theirs, settled):
-        """Round 2 merges a base that conflicts with the branch in name and brings in other.py."""
+    def round_two_on_a_conflict(self, ours, theirs):
+        """Round 1 passed its gate with ours, then feedback starts round 2 on the conflict merge with theirs. Main
+        had lib.py before the branch."""
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"lib.py": "fixed = False\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
         self.round_two()
-        self.push({name: ours})
-        self.start_round_two()
-        self.base_commit({name: theirs, "other.py": "y = 1\n"})
-        self.assertEqual(self.run_cmd(["git", "merge", "origin/main"], cwd=self.wt).returncode, 1)
-        self.push({name: settled})
+        self.push(ours)
+        self.checks("PASS", 1)
+        self.base_commit(theirs)
+        self.write_job(**{**self.job_state(), "round": 1})
+        self.on_conflict_merge()
 
-    def test_a_base_merge_that_conflicts_in_a_prose_file_keeps_the_smaller_pick(self):
-        self.merge_conflicting_base("README.md", "# Ours\n", "# Base\n", "# Base\n")
-        self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
+    def in_gate(self):
+        self.write_job(**{**self.job_state(), "stage": "gate"})
 
-    def test_a_base_merge_that_conflicts_in_a_code_file_names_every_routed_reviewer(self):
-        self.merge_conflicting_base("app.py", "x = 2\n", "x = 'main'\n", "x = 'both'\n")
+    def test_a_conflicted_code_file_settled_as_the_branch_had_it_names_every_routed_reviewer(self):
+        self.round_two_on_a_conflict({"app.py": "x = 2\n"}, {"app.py": "x = 'main'\n"})
+        self.push({"app.py": "x = 2\n"})
+        self.in_gate()
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
+    def test_old_code_put_back_beside_a_prose_conflict_names_every_routed_reviewer(self):
+        self.round_two_on_a_conflict({"README.md": "# Ours\n"}, {"README.md": "# Base\n", "lib.py": "fixed = True\n"})
+        self.take_base_version("README.md")
+        self.push({"lib.py": "fixed = False\n"})
+        self.in_gate()
         self.gate_passes(EVERY, ["code", "spec", "adversarial"])
 
     def test_code_merged_in_from_the_base_counts_as_prose_only_after_branch_code_in_round_one(self):

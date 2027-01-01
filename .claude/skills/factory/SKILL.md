@@ -470,8 +470,8 @@ new feature, ask.
 
   It saves `feedback-<k>.md` and starts the next round with a fresh round budget. Each `[prose]`
   item becomes a brief-add entry. All-`[prose]` feedback on a job with a PR and a READY
-  `build.md` goes to `prose`, except when the branch conflicts with the base: then it goes to `build`.
-  Any other feedback goes to `build`. This is the only way back from
+  `build.md` goes to `prose`, except when the branch conflicts with the base or still holds conflict
+  markers: then it goes to `build`. Any other feedback goes to `build`. This is the only way back from
   `needs-human`: never move such a job with `job advance` by hand. Then run
   `factory/bin/job next <id>`: it names the builder with the feedback prompt, or the
   prose-writer. A finished job's agents aren't resumed, so spawn the one it names, told it
