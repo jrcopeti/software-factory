@@ -1095,7 +1095,7 @@ class WriteTest(CloseOutEnv):
                 self.assertEqual(self.changelog_with(f"{old}---\n", ["Fixed"]), f"{old}\n- New Fixed {LINK}.\n\n---\n")
 
     def test_a_heading_underlined_right_under_a_comment_is_no_rule(self):
-        for text in ("<!-- A note. -->\nSoon\n---\n", "Soon <!-- a note -->\n---\n"):
+        for text in ("<!-- A note. -->\nSoon\n---\n", "<!--\nnote\n-->\nSoon\n---\n", "Soon <!-- a note -->\n---\n"):
             with self.subTest(text):
                 old = f"\n### Added\n- a\n\n{text}"
                 self.assertEqual(self.changelog_with(old, ["Fixed"]), f"{old}\n### Fixed\n\n- New Fixed {LINK}.\n")
