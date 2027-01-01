@@ -30,6 +30,7 @@ PR_URL = r"https://[!-'*-~]+/pull/"  # printable ASCII with no space or parenthe
 ITEM = re.compile(r"[-*+] ")
 HEADING = re.compile(r"#{1,6}(\s|$)")
 RULE = re.compile(r"(?:(?:- *){3,}|(?:\* *){3,}|(?:_ *){3,})$")
+COMMENT = re.compile(r" {0,3}<!--")
 LINK_REFERENCE = re.compile(r"\[[^\]]+\]:")
 STEP_MARKER = re.compile(r"<!-- epic:(docs/(?!\.{1,2}/)[A-Za-z0-9._-]+/PLAN\.md) step:([0-9]+[a-z]*) -->")
 # what a failed call or a value of the wrong type in a gh answer or a job file raises
@@ -143,7 +144,7 @@ def find_row(text, plan, num):
 def changelog_text(files):
     """The changelog's text. Raises ValueError, with the reason, when a close-out can't write it."""
     text = files.text(CHANGELOG)
-    if "## Unreleased" not in headings(text):
+    if "## Unreleased" not in changelog_lines(text):
         raise ValueError(f"{CHANGELOG} has no `## Unreleased` heading")
     return text
 
@@ -151,6 +152,16 @@ def changelog_text(files):
 def headings(text):
     """The text's lines, right-stripped, with the ones in a code fence indented so none reads as a heading."""
     return [line.rstrip() for line in unfenced(text).split("\n")]
+
+
+def changelog_lines(text):
+    """The lines of `headings`, with the ones after the first of an HTML comment indented too, so none of them reads as
+    an item or a heading."""
+    lines, in_comment = [], False
+    for line in headings(text):
+        lines.append(f"    {line}".rstrip() if in_comment else line)
+        in_comment = (in_comment or COMMENT.match(line) is not None) and "-->" not in line
+    return lines
 
 
 def find_record(job, files):
@@ -269,7 +280,7 @@ def add_to_changelog(text, section, items):
     """text with the items in a `### ` section under Unreleased: after its last item in Upgrading, above its first item
     in the others. A missing section is added in its place."""
     text = with_last_line_ended(text)
-    shown = headings(text)
+    shown = changelog_lines(text)
     top = shown.index("## Unreleased") + 1
     bottom = next((i for i in range(top, len(shown)) if shown[i].startswith("## ")), len(shown))
     found = {shown[i]: i for i in reversed(range(top, bottom)) if shown[i].startswith("### ")}

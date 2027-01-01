@@ -1025,7 +1025,8 @@ class WriteTest(CloseOutEnv):
         self.merged()
         self.merged("002-b", pr=9, step=None, book=NO_DEVLOG)
         for name, content in (("missing", None), ("no heading", "# Changelog\n\n## 0.1.0\n"),
-                              ("in a fence", "```\n## Unreleased\n```\n"), ("other bytes", b"## Unreleased\n\xff\n")):
+                              ("in a fence", "```\n## Unreleased\n```\n"),
+                              ("in a comment", "<!--\n## Unreleased\n-->\n"), ("other bytes", b"## Unreleased\n\xff\n")):
             with self.subTest(name):
                 start = self.git("rev-parse", "HEAD")
                 self.publish({"CHANGELOG.md": content})
@@ -1072,6 +1073,16 @@ class WriteTest(CloseOutEnv):
                     self.assertEqual(self.changelog_with("\n### Added\n- a\n" + foot, ["Fixed"]), "\n### Added\n- a\n" + new + foot)
                     self.assertEqual(self.changelog_with("\n### Fixed\n" + foot, ["Fixed"]), new + foot)
                     self.assertEqual(self.changelog_with(foot, ["Fixed"]), new + foot)
+
+    def test_a_comment_with_no_item_outside_it_stays_whole(self):
+        comment = "<!-- Like this:\n- An example.\n-->\n"
+        for section in ("Upgrading", "Added", "Changed", "Fixed"):
+            with self.subTest(section):
+                old = f"\n### {section}\n{comment}"
+                self.assertEqual(self.changelog_with(old, [section]), f"{old}\n- New {section} {LINK}.\n")
+        old = "\n### Upgrading\n- u\n"
+        self.assertEqual(self.changelog_with(f"{old}\n{comment}", ["Upgrading"]),
+                         f"{old}- New Upgrading {LINK}.\n\n{comment}")
 
     def test_a_section_goes_after_the_text_above_it(self):
         for old in ("\n### Added\n- a\n\nThanks to all.\n", "\nSoon\n---\n"):
@@ -1192,7 +1203,10 @@ class WriteTest(CloseOutEnv):
                 self.git("reset", "-q", "--hard")
 
     def test_text_above_the_first_item_stays_above_the_new_one(self):
-        for above in ("\n", "Some text.\n\n", "Some text:\n", "- - -\n", "* * *\n\n", "```\n- in a fence\n```\n\n"):
+        for above in ("\n", "Some text.\n\n", "Some text:\n", "- - -\n", "* * *\n\n", "```\n- in a fence\n```\n\n",
+                      "<!-- Like this:\n- An example.\n\n- Another.\n-->\n\n", "   <!--\n- An example. -->\n", "<!-- A note. -->\n",
+                      "```\n<!--\n```\n\n",
+                      "<!--\n### Added\n### Changed\n### Fixed\n## 0.0.1\n-->\n"):
             for section in ("Added", "Changed", "Fixed"):
                 with self.subTest(above=above, section=section):
                     self.assertEqual(self.changelog_with(f"\n### {section}\n{above}- a\n- b\n", [section]),
