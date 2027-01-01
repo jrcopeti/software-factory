@@ -75,13 +75,16 @@ and each stage leaves one file in the job folder that the next stage reads.
   round's commits change one of those three shared files. The order of the items and the other labels aren't checked. Files a base merge brought in and edits from earlier rounds don't
   count. A job with no build files is not checked.
 - **Notes:** the builder never edits a file in `prose_paths`. It passes the facts a prose file needs
-  to the prose-writer with `job brief-add`. It never merges, rebases onto, cherry-picks from or
-  squash-merges the base. When it needs something from there, it writes `STATUS: BLOCKED` and names
-  it. A round that holds a merge, rebase or cherry-pick of the base is refused. A builder that writes
-  `STATUS: BLOCKED` first leaves the worktree clean and the branch pushed, because `job sync-base`
-  refuses uncommitted or unpushed work. The one exception: when its push is rejected because origin
-  has commits the worktree lacks, it doesn't take them in. It leaves its commits unpushed and writes
-  `STATUS: BLOCKED`.
+  to the prose-writer with `job brief-add`. It merges the base only when its prompt says the base
+  conflicts, and it never rebases onto, cherry-picks from or squash-merges it. Any other merge,
+  rebase or cherry-pick of the base in a round is refused. For a conflict in a `prose_paths` file it takes the
+  base's version and passes the branch's facts on with `job brief-add`. A `prose_paths` file that both
+  sides changed also takes the base's version when git merged it by itself, because `job` counts the mix
+  as the builder's edit. When it needs something from the base and its prompt names no conflict, it writes
+  `STATUS: BLOCKED` and names it. A builder that writes `STATUS: BLOCKED` first leaves the worktree clean and
+  the branch pushed, because `job feedback` refuses uncommitted changes to tracked files. The one exception:
+  when its push is rejected because origin has commits the worktree lacks, it doesn't take them in. It
+  leaves its commits unpushed and writes `STATUS: BLOCKED`.
 - **No-change round:** a round the owner's feedback started may end with no commit when nothing needs one.
   The builder gives a reason for each feedback item under `## No change`. Without a `### Round <N>` entry
   under `## Log`, `job next` and `job advance` refuse the round and name the missing entry. The acceptance
@@ -228,24 +231,31 @@ and pushed itself doesn't count as an unchecked commit.
 the PR. `job merge` starts with the same base merge. `job sync-base` takes a job in `approved` or
 `needs-human`.
 
-`job feedback` needs the branch to be up to date with the base, so the orchestrator runs `sync-base`
-before it. The sync stops without changing anything when tracked files have uncommitted changes. It
-also stops, and `job feedback` refuses, when the branch on origin has commits the worktree lacks, such
-as a merge made on GitHub. The job then gets one of two printed commands. `git merge --ff-only` takes
-the commits in when the worktree is only behind. When the worktree also has commits that aren't on
-origin, the command is a merge of origin's branch plus a push, which keeps both sides. A builder
-blocked on that reason, or on something from the base, writes `STATUS: BLOCKED`. Once the job is
-`needs-human`, the owner runs `job sync-base`. When the base was the reason, `job sync-base` merges
-it and pushes, and the owner then gives feedback. When origin's extra commits were the reason, the
-owner runs the command it prints, runs `job sync-base` again and then gives feedback. Feedback
-starts a new round at the new head. A failed push undoes the merge and keeps the job's stage, unless
+`job feedback` doesn't need a sync first. Before it starts a round, it takes in the clean base merges that
+GitHub made, merges the newest base and pushes the result when origin has the branch. A job with no
+branch on origin keeps the merge in its worktree. It runs no gate, and every routed reviewer runs in
+the round, also for prose-only work.
+
+`job feedback` takes in a clean base merge made on GitHub only when the worktree has no unpushed commits.
+It refuses, and starts no round, for uncommitted changes to tracked files, for any other commit that only
+origin has, and for a failed push, which puts the branch back. For a commit from origin it prints the
+command that takes it in. `git merge --ff-only` does it when the worktree is only behind. When the worktree
+also has commits that aren't on origin, the command is a merge of origin's branch plus a push, which keeps
+both sides.
+
+When the merge conflicts, the round starts at the old head and the builder merges the base before its
+other work. All-`[prose]` feedback goes to the builder then. A builder blocked on something from the
+base, or on commits only origin has, writes `STATUS: BLOCKED`, and the owner's feedback starts a new round at the new head.
+
+A `job sync-base` run merges the base the same way and then gates it. A failed push undoes the merge and keeps the job's stage, unless
 origin already holds the merge: then the merge stays. A clash the script can't settle puts the branch back and sends the job to the owner. A failed gate
 does so only for an `approved` job. For a `needs-human` job the merge stays and is pushed,
 `job sync-base` exits 0 and prints `<job-id>: pushed <short sha> to <branch> with a failing gate: see round-<N>/checks.md`,
-and the stage doesn't change. The feedback can then be sent. A gate that crashes and gives no FAIL
+and the stage doesn't change. A gate that crashes and gives no FAIL
 verdict for the merge still undoes it. When the next round starts at that merge, the first prompt of
 the builder and of the prose-writer includes `The gate failed on the commit this round began at: read
-round-<N-1>/checks.md and checks.log, and fix what is yours to fix.` Fix-pass prompts never have it.
+round-<N-1>/checks.md and checks.log, and fix what is yours to fix.` Fix-pass prompts never have it,
+and a round that starts after a script merge doesn't either, since it doesn't begin at the commit that failed.
 A PR that holds such a merge must not be merged until a round has fixed it. `job merge` never pushes
 a failing merge. When code was pushed after the round's
 gate, the sync's own gate would make that code look reviewed. So a sync records the round as
@@ -253,10 +263,8 @@ gate, the sync's own gate would make that code look reviewed. So a sync records 
 interrupted sync can't lose it. A merge that is then undone keeps the record, and the next round runs
 every reviewer.
 
-A job with no PR can't be synced. When its builder is blocked on something from the base, or on commits
-its branch has only on origin, the owner runs the hand merge that `job sync-base` prints. It fetches
-and merges the job's own branch on origin first, when it is there, and then the base, so a merge made
-on GitHub comes in too. Then the owner gives feedback. The next round starts at that merge.
+A job with no PR can't be synced, but its feedback is enough: the round starts on the newest base, and the
+merge stays in the worktree when the branch isn't on origin.
 
 On a small conflict of an `approved` job the command exits with a `SMALL-CONFLICT` line. The
 resolver is for `approved` jobs only. Then `.claude/agents/conflict-resolver.md`,
@@ -356,7 +364,7 @@ The `job` commands come from the usage text at the top of `factory/bin/job`. Whe
 
 The owner runs these:
 
-- `job feedback`: sends a needs-human or approved job back to build or prose, with your feedback as `feedback-<k>.md`. It refuses a job with a PR and a pushed branch that is behind the base, and names `job sync-base`. A job with no PR or no pushed branch is not checked.
+- `job feedback`: sends a needs-human or approved job back to build or prose, with your feedback as `feedback-<k>.md`. It merges the newest base first and no longer refuses a branch behind the base. All-`[prose]` feedback goes to build when the base conflicts.
 - `job reject`: moves a needs-info or needs-human job to rejected, with your reason as `rejection.md`.
 - `job archive <job>...`: marks each named merged or rejected job as archived. An unfinished job refuses the run.
 - `job archive --all`: archives every merged or rejected job not archived yet.
