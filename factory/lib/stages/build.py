@@ -98,7 +98,8 @@ def check_build_ready(job):
 
 def check_records(job):
     """Refuse a round that changes a file only the close-out writes, and a bookkeeping.md the close-out can't record:
-    missing, of another shape, or with no Devlog item for an epic step."""
+    missing, of another shape, or, for an epic step, with no Devlog item, an item with no bold label ending in a
+    period, or no item labelled `**Checks.**`."""
     start = round_base(job)
     shared = not_from_base(job, start, close_out_files(changed_paths(job, f"{start}..HEAD")))
     require(not shared, f"the round's commits change {', '.join(shared)}, which only `job close-out` writes, after the "
@@ -110,8 +111,17 @@ def check_records(job):
         marker = epic_marker(job)
     except ValueError as e:
         raise Refused(str(e)) from None
-    require(devlog or marker is None,
-            "the Devlog of bookkeeping.md is `None.`, but the issue is an epic step, which needs Devlog items")
+    if marker is None:
+        return
+    require(devlog, "the Devlog of bookkeeping.md is `None.`, but the issue is an epic step, which needs Devlog items")
+    labels = []
+    for n, item in enumerate(devlog, 1):
+        label = re.match(r"- +\*\*(?! )((?:(?!\*\*).)+)\.\*\*", item)
+        require(label, f"item {n} of the Devlog of bookkeeping.md doesn't start with a bold label ending in a period: "
+                       "write it as `- **<Part>.** <text>`")
+        labels.append(label[1])
+    require("Checks" in labels, "the Devlog of bookkeeping.md has no item labelled `**Checks.**`: add "
+                                "`- **Checks.** <what was run or tried, and what it showed>`")
 
 
 def base_refusal(job):
@@ -148,8 +158,8 @@ def committed_this_round(job):
 
 def builder_ran(job, earlier):
     """Whether this round's builder ran: a commit since the round began, or a READY build.md newer than every file in
-    earlier that needs none, because owners.build is empty, a feedback round has a no_change_reason, or equivalent
-    claims answer a mutant review."""
+    earlier that needs none: owners.build is empty, a feedback round has a no_change_reason, or each review at CHANGES
+    is a code review that bookkeeping_answers or a mutant review that claims_answer."""
     if committed_this_round(job):
         return True
     b, n = job_dir(job["id"]) / "build.md", job["round"]
@@ -159,13 +169,27 @@ def builder_ran(job, earlier):
         return ready
     if feedback_round(job, n):
         return ready and no_change_reason(b.read_text())
-    # Claims count only when the mutant review alone was at CHANGES, with one for each finding, all `[SURVIVED]`.
-    reviews = {p.name: verdict(p) for p in earlier_round_files(job, n) if re.fullmatch(r"review-.*\.md", p.name)}
-    if not (ready and reviews.pop("review-mutant.md", None) == "CHANGES"
-            and all(v == "PASS" for v in reviews.values())):
-        return False
-    findings = review_findings("mutant", round_dir(job, n - 1) / "review-mutant.md")
-    claims = re.findall(r"^\d+\. ", section_in(unfenced(b.read_text()), "Equivalent claims") or "", re.M)
+    # Only these two reviews can be answered with no commit: one more at CHANGES, or with no verdict, needs the builder.
+    reviews = {p: verdict(p) for p in earlier_round_files(job, n) if re.fullmatch(r"review-.*\.md", p.name)}
+    asked = [p for p, v in reviews.items() if v == "CHANGES"]
+    return (ready and bool(asked) and all(reviews.values())
+            and all(p.name == "review-code.md" and bookkeeping_answers(job, p, earlier)
+                    or p.name == "review-mutant.md" and claims_answer(b.read_text(), p) for p in asked))
+
+
+def bookkeeping_answers(job, review, earlier):
+    """Whether every finding of a code review, at least one, names bookkeeping.md, and that file is newer than every
+    file in earlier."""
+    findings = review_findings("code", review)
+    return (bool(findings) and all("bookkeeping.md" in text for _, _, text in findings)
+            and written_this_round(job_dir(job["id"]) / "bookkeeping.md", earlier))
+
+
+def claims_answer(text, review):
+    """Whether text, a build.md, has an equivalent claim for each finding of a mutant review, at least one, and every
+    finding is `[build] [SURVIVED]`."""
+    findings = review_findings("mutant", review)
+    claims = re.findall(r"^\d+\. ", section_in(unfenced(text), "Equivalent claims") or "", re.M)
     return (all(re.match(r"\d+\. \[build\] \[SURVIVED\]", text) for _, _, text in findings)
             and len(claims) >= max(1, len(findings)))
 
