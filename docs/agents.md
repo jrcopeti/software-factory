@@ -75,13 +75,13 @@ and each stage leaves one file in the job folder that the next stage reads.
   round's commits change one of those three shared files. The order of the items and the other labels aren't checked. Files a base merge brought in and edits from earlier rounds don't
   count. A job with no build files is not checked.
 - **Notes:** the builder never edits a file in `prose_paths`. It passes the facts a prose file needs
-  to the prose-writer with `job brief-add`. It merges the base only when its prompt says the base
-  conflicts, and it never rebases onto, cherry-picks from or squash-merges it. Any other merge,
-  rebase or cherry-pick of the base in a round is refused. For a conflict in a `prose_paths` file it takes the
-  base's version and passes the branch's facts on with `job brief-add`. A `prose_paths` file that both
-  sides changed also takes the base's version when git merged it by itself, because `job` counts the mix
-  as the builder's edit. When it needs something from the base and its prompt names no conflict, it writes
-  `STATUS: BLOCKED` and names it. A builder that writes `STATUS: BLOCKED` first leaves the worktree clean and
+  to the prose-writer with `job brief-add`. It never merges, rebases onto, cherry-picks from or squash-merges
+  the base, and any such commit in a round is refused: only `job` brings the base in. When its prompt names
+  files with conflict markers, it resolves them by editing before other work, and the round can't leave
+  build while a marker is left. For a `prose_paths` file with markers it writes the base's version and passes
+  the branch's facts on with `job brief-add`. A `prose_paths` file git merged by itself beside a conflict is
+  already in the conflict merge, so it leaves that file alone. When it needs something from the base and its
+  prompt names no conflict, it writes `STATUS: BLOCKED` and names it. A builder that writes `STATUS: BLOCKED` first leaves the worktree clean and
   the branch pushed, because `job feedback` refuses uncommitted changes to tracked files. The one exception:
   when its push is rejected because origin has commits the worktree lacks, it doesn't take them in. It
   leaves its commits unpushed and writes `STATUS: BLOCKED`.
@@ -234,7 +234,8 @@ the PR. `job merge` starts with the same base merge. `job sync-base` takes a job
 `job feedback` doesn't need a sync first. Before it starts a round, it takes in the clean base merges that
 GitHub made, merges the newest base and pushes the result when origin has the branch. A job with no
 branch on origin keeps the merge in its worktree. It runs no gate, and every routed reviewer runs in
-the round, also for prose-only work.
+the round, also for prose-only work. It refuses a merge that fails with no conflict, for example when an
+untracked file is in the way.
 
 `job feedback` takes in a clean base merge made on GitHub only when the worktree has no unpushed commits.
 It refuses, and starts no round, for uncommitted changes to tracked files, for any other commit that only
@@ -243,11 +244,18 @@ command that takes it in. `git merge --ff-only` does it when the worktree is onl
 also has commits that aren't on origin, the command is a merge of origin's branch plus a push, which keeps
 both sides.
 
-When the merge conflicts, the round starts at the old head and the builder merges the base before its
-other work. All-`[prose]` feedback goes to the builder then. A builder blocked on something from the
+When the merge conflicts, `job feedback` commits it with git's conflict markers and doesn't push it. The round
+starts on that commit, every routed reviewer runs, and the builder resolves the markers before its other work.
+All-`[prose]` feedback goes to the builder then. A conflict git can't mark, because the file is binary or one
+side deleted or renamed it, starts no round: the command refuses, names the files and prints the command that
+merges the base in the worktree. Resolve, commit, push and send the feedback again. A conflict merge a refused
+try left behind is kept and the next feedback starts on it. While its markers are unresolved, `job feedback`
+pushes no merge made on top of it. A builder blocked on something from the
 base, or on commits only origin has, writes `STATUS: BLOCKED`, and the owner's feedback starts a new round at the new head.
 
-A `job sync-base` run merges the base the same way and then gates it. A failed push undoes the merge and keeps the job's stage, unless
+A `job sync-base` run differs: it refuses uncommitted changes to tracked files, every commit only origin has
+(GitHub's clean base merges too) and local unpushed commits, settles some conflicts by script, and then gates
+the merge. A failed push undoes the merge and keeps the job's stage, unless
 origin already holds the merge: then the merge stays. A clash the script can't settle puts the branch back and sends the job to the owner. A failed gate
 does so only for an `approved` job. For a `needs-human` job the merge stays and is pushed,
 `job sync-base` exits 0 and prints `<job-id>: pushed <short sha> to <branch> with a failing gate: see round-<N>/checks.md`,
@@ -364,7 +372,7 @@ The `job` commands come from the usage text at the top of `factory/bin/job`. Whe
 
 The owner runs these:
 
-- `job feedback`: sends a needs-human or approved job back to build or prose, with your feedback as `feedback-<k>.md`. It merges the newest base first and no longer refuses a branch behind the base. All-`[prose]` feedback goes to build when the base conflicts.
+- `job feedback`: sends a needs-human or approved job back to build or prose, with your feedback as `feedback-<k>.md`. It merges the newest base first and no longer refuses a branch behind the base. All-`[prose]` feedback goes to build when the base conflicts or a file on the branch still holds conflict markers from a merge of the base.
 - `job reject`: moves a needs-info or needs-human job to rejected, with your reason as `rejection.md`.
 - `job archive <job>...`: marks each named merged or rejected job as archived. An unfinished job refuses the run.
 - `job archive --all`: archives every merged or rejected job not archived yet.

@@ -145,7 +145,7 @@ tagged, every numbered item must carry exactly one of the two, and a `[prose]` i
 `owners.prose`, as a whole path: `templates/README.md` doesn't name `README.md`. Otherwise `job feedback`
 refuses, names the item and writes nothing. When every item is `[prose]` and the job has a PR and a build
 that starts with `STATUS: READY`, the job goes to the prose-writer with no builder run, unless the branch
-conflicts with the base. Then it goes to the builder first, because only the builder resolves a conflict, and the
+conflicts with the base. Then it goes to the builder first, because only the builder resolves the markers of a conflict merge, and the
 items are passed on to the prose-writer. Otherwise it goes to the builder, and the `[prose]` items still reach the prose-writer. On an approved job whose resolver merge
 `resolve-check` accepted but that hasn't moved yet, `job feedback` refuses all-`[prose]` feedback and says
 to run `job advance <id>` first. Untagged feedback goes to the builder, as
@@ -161,8 +161,8 @@ _Avoid_: empty round, skipped round
 **Round**:
 One build, gate and review pass inside a job. Gate fix passes happen inside the round, so rounds
 count review rounds. A round the owner's feedback starts begins with a merge of the newest base, made by script
-with no gate of its own. When that merge conflicts, the round starts at the old head and the builder resolves the
-conflict first. Rounds a review starts get no such merge. When the last round a job may have ends in CHANGES, the job goes to the approver
+with no gate of its own. When that merge conflicts, `job` commits it with git's markers, the round starts on that
+commit and the builder resolves the markers first. Rounds a review starts get no such merge. When the last round a job may have ends in CHANGES, the job goes to the approver
 and then to the owner.
 _Avoid_: iteration, attempt
 
@@ -175,7 +175,7 @@ The round's own gate judges the merge made when that round started.
 _Avoid_: CI, tests
 
 **Sync-base**:
-`job sync-base <job>` merges the base into a job's branch, gates the merge and pushes it. It never merges the PR. The base also reaches a job's branch through the same sync inside `job merge`, through the merge `job feedback` makes by script when the owner's feedback starts a round, through the builder's merge of a base that conflicts, through the conflict-resolver's merge of a small conflict, and through a merge the owner makes by hand, for example on GitHub or for a job with no PR.
+`job sync-base <job>` merges the base into a job's branch, gates the merge and pushes it. It never merges the PR. The base also reaches a job's branch through the same sync inside `job merge`, through the merge `job feedback` makes by script when the owner's feedback starts a round, through the conflict merge `job feedback` commits for a base that conflicts, through the conflict-resolver's merge of a small conflict, and through a merge the owner makes by hand, for example on GitHub or for a job with no PR.
 It takes an `approved` or `needs-human` job only. `job feedback` doesn't need it first and no longer refuses a branch that is behind the base.
 A clash the script can't settle puts the branch back and sends the job to the owner. A gate FAIL does so only for an `approved` job. For a `needs-human` job the merge is pushed and the next round fixes the failure. Only an `approved` job's small conflict goes to the resolver. A `git push` that reports failure is undone only when origin doesn't hold the merge.
 _Avoid_: rebase, update branch
