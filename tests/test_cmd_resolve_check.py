@@ -109,16 +109,6 @@ class ResolveTest(ConflictEnv):
         self.assertEqual(res.returncode, 3)
         self.assertIn("model=resolver-model", res.stdout)
 
-    def test_merge_command_stops_at_a_small_conflict(self):
-        self.set_config(auto_merge={"enabled": True})
-        self.at_job({"notes.txt": "a\nmine\n"})
-        (self.job_dir(JOB) / "round-1" / "checks.md").write_text(f"GATE: PASS\nCOMMIT: {self.tip()}\n")
-        self.push_to_main({"notes.txt": "a\ntheirs\n"})
-        res = self.job("merge", JOB)
-        self.assertEqual(res.returncode, 3)
-        self.assertEqual(self.job_state()["stage"], "approved")
-        self.assertEqual(self.merge_calls(), [])
-
     def assert_counts(self, style):
         self.run_cmd(["git", "config", "merge.conflictstyle", style])
         self.push_to_main({"notes.txt": "a\nB1\nB2\nz\n"})

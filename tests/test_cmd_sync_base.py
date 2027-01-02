@@ -200,17 +200,6 @@ class SyncBaseTest(Env):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(self.job_state()["stage"], "needs-human")
 
-    def test_merge_resolves_then_merges_on_green_checks(self):
-        self.set_config(auto_merge={"enabled": True})
-        self.at_job({"CHANGELOG.md": CHANGELOG + "- job\n"})
-        (self.job_dir(JOB) / "round-1" / "checks.md").write_text(f"GATE: PASS\nCOMMIT: {self.tip()}\n")
-        self.push_to_main({"CHANGELOG.md": CHANGELOG + "- base\n"})
-        res = self.job("merge", JOB)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(len(self.merge_calls()), 1)
-        self.assertEqual(len(self.comments()), 1)
-        self.assertEqual(self.job_state()["stage"], "merged")
-
     def test_merge_refuses_an_escalate_pr_before_syncing_it(self):
         self.set_config(auto_merge={"enabled": True})
         self.at_job({"CHANGELOG.md": CHANGELOG + "- job\n", ".claude/agents/x.md": "x\n"})

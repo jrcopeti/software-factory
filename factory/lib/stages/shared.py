@@ -118,6 +118,16 @@ def require_origins_commits(job):
                   f"the push. {later}")
 
 
+def take_origins_merges(job):
+    """Fast-forward the worktree over the clean base merges only origin's branch has, such as GitHub's. Refuse any other
+    commit it lacks, as require_origins_commits does. Reads the fetched origin/<branch> and origin/<base>."""
+    theirs = f"origin/{job['branch']}"
+    lacks = git(job, "rev-list", "--first-parent", f"HEAD..{theirs}").stdout.split()
+    if lacks and is_ancestor(job, "HEAD", theirs) and all(clean_base_merge(job, c) for c in lacks):
+        git(job, "merge", "--ff-only", theirs)
+    require_origins_commits(job)
+
+
 def fetch_tips(job):
     """Fetch the base, and the job's branch when origin has it. Returns whether origin has it."""
     pushed = bool(origin_head(job))
@@ -139,12 +149,9 @@ def take_base(job):
     Any other failure refuses and undoes the merge. It runs no gate and saves nothing."""
     unfinished = git(job, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0
     require(not unfinished and not git(job, "status", "--porcelain", "--untracked-files=no").stdout.strip(), UNCOMMITTED)
-    base, theirs, pushed = f"origin/{BASE}", f"origin/{job['branch']}", fetch_tips(job)
-    if pushed and not is_ancestor(job, theirs, "HEAD"):
-        lacks = git(job, "rev-list", "--first-parent", f"HEAD..{theirs}").stdout.split()
-        if is_ancestor(job, "HEAD", theirs) and all(clean_base_merge(job, c) for c in lacks):
-            git(job, "merge", "--ff-only", theirs)
-        require_origins_commits(job)
+    base, pushed = f"origin/{BASE}", fetch_tips(job)
+    if pushed:
+        take_origins_merges(job)
     if is_ancestor(job, base, "HEAD"):
         return
     head = git(job, "rev-parse", "HEAD").stdout.strip()
@@ -200,7 +207,7 @@ def commit_conflict(job, said):
 
 
 def pushed_refusal(job):
-    """advance's refusal when HEAD isn't the branch on origin, read with ls-remote instead of its fetch."""
+    """Refuse when HEAD isn't the branch on origin, read with ls-remote instead of a fetch."""
     head = git(job, "rev-parse", "HEAD").stdout.strip()
     remote = origin_head(job)
     require(head == remote, f"{job['branch']} isn't pushed: local {head[:7]}, origin {remote[:7] or 'missing'}")

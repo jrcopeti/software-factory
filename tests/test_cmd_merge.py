@@ -1,6 +1,5 @@
 import json
 import unittest
-from pathlib import Path
 
 from tests.harness import Env
 
@@ -8,7 +7,8 @@ JOB = "001-add-dark-mode"
 BRANCH = "feat/issue-1-add-dark-mode-to"
 GREEN = {"status": "COMPLETED", "conclusion": "SUCCESS"}
 IN_PROGRESS = {"status": "IN_PROGRESS", "conclusion": ""}
-CONFIG = json.loads((Path(__file__).resolve().parents[1] / "factory" / "config.json").read_text())
+FAILED = {"status": "COMPLETED", "conclusion": "FAILURE"}
+NOT_GATED = "HEAD isn't the commit round 1's checks.md gated"
 
 
 class MergeTest(Env):
@@ -25,6 +25,7 @@ class MergeTest(Env):
         self.write_job(stage=stage, branch=BRANCH, round=1, pr=5, worktree=str(wt))
         (self.job_dir(JOB) / "round-1").mkdir()
         self.write_checks(self.git("rev-parse", "HEAD", cwd=wt))
+        (self.job_dir(JOB) / "decision-1.md").write_text("APPROVE\n\n## Why\nIt works.\n")
         self.set_pr(5, checks=checks)
         return wt
 
@@ -37,24 +38,34 @@ class MergeTest(Env):
         self.commit(wt, files)
         self.git("push", "-q", "origin", "test/seed:main", cwd=wt)
         self.git("worktree", "remove", "--force", wt)
+        self.git("branch", "-q", "-D", "test/seed")
         self.git("fetch", "-q", "origin")
 
     def assert_refused(self, *words, arg=JOB):
         before = self.job_bytes()
         res = self.job("merge", arg)
-        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(res.returncode, 1, res.stderr)
         for word in words:
             self.assertIn(word, res.stderr)
         self.assertEqual(self.job_state()["stage"], "approved")
         self.assertEqual(self.job_bytes(), before)
         self.assert_no_merge_call()
 
-    def large(self, who):
-        """A file body with more lines than conflicts.small_lines, so two of them conflict largely."""
-        return "".join(f"{who}{i}\n" for i in range(CONFIG["conflicts"]["small_lines"] + 10))
-
     def merge_calls(self):
         return [c for c in self.gh_calls() if c[:2] == ["pr", "merge"]]
+
+    def update_calls(self):
+        return [c for c in self.gh_calls() if c[:2] == ["pr", "update-branch"]]
+
+    def comments(self):
+        return [c[c.index("--body") + 1].split("\n", 1)[1] for c in self.gh_calls() if c[:3] == ["pr", "comment", "5"]]
+
+    def assert_merges(self, head):
+        """job merge merges the PR, pinned to head."""
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.merge_calls(), [["pr", "merge", "5", "--merge", "--match-head-commit", head]])
+        self.assertEqual(self.job_state()["stage"], "merged")
 
     # ---- refusals
 
@@ -212,149 +223,165 @@ class MergeTest(Env):
         self.assertEqual(self.job_state()["stage"], "merged")
         self.assertEqual(self.job_state()["merged_by"], "factory")
 
-    def test_behind_branch_is_merged_gated_and_pushed(self):
+    # ---- a branch behind the base
+
+    def github_merges_main(self):
+        """What GitHub does for `gh pr update-branch`: a merge of main on the PR's branch, made outside the worktree."""
+        other = self.repo / ".worktrees" / "github"
+        if not other.exists():
+            self.make_worktree("github", "test/github")
+        self.git("fetch", "-q", "origin", cwd=other)
+        self.git("reset", "-q", "--hard", f"origin/{BRANCH}", cwd=other)
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=other)
+        self.git("push", "-q", "origin", f"test/github:{BRANCH}", cwd=other)
+        return self.tip()
+
+    def test_a_branch_behind_the_base_is_updated_on_github(self):
         wt = self.at_approved()
         self.push_to_main({"other.txt": "theirs\n"})
-        main = self.git("rev-parse", "origin/main")
-        res = self.job("merge", JOB)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        # the branch is deleted from origin once merged: read it as it was when gh was asked to merge
-        refs = dict(l.split() for l in (self.gh_dir / "origin-at-merge.txt").read_text().splitlines())
-        tip = refs[f"refs/heads/{BRANCH}"]
-        parents = self.git("rev-list", "--parents", "-n", "1", tip, cwd=self.origin).split()
-        self.assertEqual(len(parents), 3, "HEAD of the pushed branch isn't a merge commit")
-        self.assertIn(main, parents)
-        self.assertEqual(refs["refs/heads/main"], main)
-        self.assertEqual(self.git("rev-parse", "main", cwd=self.origin), main)
-        checks = (self.job_dir(JOB) / "round-1" / "checks.md").read_text()
-        self.assertIn("GATE: PASS", checks)
-        self.assertIn(f"COMMIT: {parents[0]}", checks)
-        self.assertEqual(len(self.merge_calls()), 1)
-        self.assertEqual(self.merge_calls()[0][-1], parents[0])
-        rechecks = [c for c in self.gh_calls() if c[:2] == ["pr", "view"] and "statusCheckRollup" in c]
-        self.assertEqual(len(rechecks), 2, "checks must be read again after the sync push")
-        self.assertEqual(self.job_state()["stage"], "merged")
+        path = self.job_dir(JOB) / "round-1" / "checks.md"
+        before = self.tip(), path.read_bytes()
+        for name, checks in {"green": [GREEN], "pending": [IN_PROGRESS], "no checks": []}.items():
+            with self.subTest(name):
+                self.set_pr(5, checks=checks)
+                (self.gh_dir / "calls.jsonl").unlink(missing_ok=True)
+                self.assert_refused("GitHub updated its branch", "run `job merge` again when its checks are green")
+                self.assertEqual(self.update_calls(), [["pr", "update-branch", "5"]])
+                self.assertEqual((self.tip(), path.read_bytes()), before)
+                self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), before[0])
 
-    def test_remote_branch_ahead_of_local_refuses(self):
-        self.at_approved()
-        other = self.make_worktree("other", "test/other")
-        self.git("fetch", "-q", "origin", BRANCH, cwd=other)
-        self.git("checkout", "-q", "-B", "test/other", f"origin/{BRANCH}", cwd=other)
-        self.commit(other, {".githooks/pre-commit": "x\n"})
-        self.git("push", "-q", "origin", f"test/other:{BRANCH}", cwd=other)
-        self.assert_refused("isn't the local HEAD")
-
-    def test_sync_push_names_the_job_branch(self):
+    def test_an_updated_branch_merges_once_its_checks_are_green(self):
         wt = self.at_approved()
-        self.git("branch", f"--set-upstream-to=origin/main", cwd=wt)
         self.push_to_main({"other.txt": "theirs\n"})
-        main = self.git("rev-parse", "origin/main")
-        res = self.job("merge", JOB)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(self.git("rev-parse", "main", cwd=self.origin), main)
-
-    def test_conflict_goes_to_needs_human(self):
-        wt = self.at_approved(files={"notes.txt": self.large("mine")})
-        self.push_to_main({"notes.txt": self.large("theirs")})
-        res = self.job("merge", JOB)
-        self.assertNotEqual(res.returncode, 0)
-        self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
-        self.assertFalse((wt / ".git").is_dir() and (wt / ".git" / "MERGE_HEAD").exists())
-        self.assertEqual(self.git("rev-list", "--merges", "--count", "HEAD", cwd=wt), "0")
-        self.assertEqual(self.job_state()["stage"], "needs-human")
-        self.assertTrue((self.job_dir(JOB) / "decision-1.md").read_text().startswith("ESCALATE"))
-        self.assert_no_merge_call()
-
-    def test_a_large_conflict_with_no_checks_goes_to_needs_human(self):
-        self.at_approved(checks=[], files={"notes.txt": self.large("mine")})
-        self.push_to_main({"notes.txt": self.large("theirs")})
-        res = self.job("merge", JOB)
-        self.assertNotEqual(res.returncode, 0)
-        self.assertNotEqual(res.returncode, 3)
-        self.assertNotIn("SMALL-CONFLICT", res.stdout)
-        self.assertEqual(self.job_state()["stage"], "needs-human")
-        self.assertNotIn("small_conflict", self.job_state())
-        self.assert_no_merge_call()
-
-    # ---- a conflicting PR gets no checks from GitHub
-
-    def conflicting(self, checks=(), files=None):
-        """An approved PR whose files conflict with a new commit on main."""
-        files = files or {"notes.txt": "mine\n"}
-        self.at_approved(checks=checks, files=files)
-        self.push_to_main({name: "theirs\n" for name in files})
-        return self.git("rev-parse", BRANCH, cwd=self.origin)
-
-    def test_no_checks_and_a_small_conflict_reaches_the_resolver(self):
-        self.conflicting()
-        res = self.job("merge", JOB)
-        self.assertEqual(res.returncode, 3, res.stderr)
-        self.assertIn("SMALL-CONFLICT", res.stdout)
-        self.assertEqual(self.job_state()["small_conflict"]["files"], ["notes.txt"])
-        self.assert_no_merge_call()
-
-    def test_no_checks_and_no_conflict_refuses(self):
-        self.at_approved(checks=[])
-        self.push_to_main({"other.txt": "theirs\n"})
-        tip = self.git("rev-parse", BRANCH, cwd=self.origin)
+        self.assert_refused("GitHub updated its branch")
+        merge = self.github_merges_main()
+        self.set_pr(5, checks=[IN_PROGRESS])
         self.assert_refused("no checks yet, or one is still pending")
-        self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), tip)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), merge)
+        self.set_pr(5, checks=[GREEN])
+        self.assert_merges(merge)
+        self.assertEqual(len(self.update_calls()), 1)
 
-    def test_failed_check_and_a_conflict_refuses(self):
-        tip = self.conflicting(checks=[{"status": "COMPLETED", "conclusion": "CANCELLED"}])
-        self.assert_refused("has a failing check")
-        self.assertNotIn("small_conflict", self.job_state())
-        self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), tip)
+    def test_two_updates_merge(self):
+        self.at_approved()
+        for name in ("other.txt", "another.txt"):
+            self.push_to_main({name: "theirs\n"})
+            merge = self.github_merges_main()
+        self.assert_merges(merge)
+        self.assertEqual(self.update_calls(), [])
 
-    def test_no_checks_and_a_conflict_on_a_protected_path_refuses(self):
-        self.conflicting(files={".github/x.yml": "mine\n"})
-        self.assert_refused("protected_paths")
-        self.assertNotIn("small_conflict", self.job_state())
+    def test_a_failed_update_leaves_the_job_approved(self):
+        self.at_approved()
+        self.push_to_main({"other.txt": "theirs\n"})
+        self.fixtures["fail"] = [["pr", "update-branch"]]
+        self.save_fixtures()
+        self.assert_refused("Bad credentials")
 
-    def assert_reaches_the_resolver(self, check):
-        self.conflicting(checks=[check])
-        res = self.job("merge", JOB)
-        self.assertEqual(res.returncode, 3, res.stderr)
-        self.assertIn("SMALL-CONFLICT", res.stdout)
-        self.assert_no_merge_call()
+    def test_a_branch_with_a_local_commit_is_not_updated(self):
+        wt = self.at_approved()
+        self.commit(wt, {"local.txt": "local\n"})
+        self.push_to_main({"other.txt": "theirs\n"})
+        self.assert_refused("isn't pushed")
+        self.assertEqual(self.update_calls(), [])
 
-    def test_pending_check_run_and_a_conflict_reaches_the_resolver(self):
-        self.assert_reaches_the_resolver(IN_PROGRESS)
-
-    def test_pending_status_and_a_conflict_reaches_the_resolver(self):
-        self.assert_reaches_the_resolver({"state": "PENDING"})
-
-    def test_expected_status_and_a_conflict_reaches_the_resolver(self):
-        self.assert_reaches_the_resolver({"state": "EXPECTED"})
-
-    def test_failing_and_pending_checks_with_a_conflict_refuse(self):
-        tip = self.conflicting(checks=[IN_PROGRESS, {"status": "COMPLETED", "conclusion": "FAILURE"}])
-        self.assert_refused("has a failing check")
-        self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), tip)
-
-    def test_merge_tree_failure_refuses(self):
-        self.at_approved(checks=[])
-        self.patch_job('"merge-tree", "--write-tree", "HEAD"', '"merge-tree", "--bogus-flag", "HEAD"')
-        self.assert_refused("git merge-tree failed")
-
-    def test_no_checks_and_a_base_rewound_after_the_conflict_test_refuses(self):
-        """Simulated: the sync is stubbed to push nothing, as if the base had been rewound."""
-        self.conflicting()
-        self.patch_job("pushed = sync_with_base(job)", "pushed = False")
-        self.assert_refused("is clean but its checks are not green yet")
-
-    def test_failing_gate_after_sync_goes_to_needs_human(self):
+    def test_a_merge_of_the_base_that_is_not_on_origin_is_refused(self):
         wt = self.at_approved()
         self.push_to_main({"other.txt": "theirs\n"})
-        self.set_checks(1)
-        head, tip = self.git("rev-parse", "HEAD", cwd=wt), self.git("rev-parse", BRANCH, cwd=self.origin)
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=wt)
+        self.assert_refused("isn't pushed")
+
+    def test_a_failed_conflict_test_refuses(self):
+        self.at_approved()
+        self.push_to_main({"other.txt": "theirs\n"})
+        self.patch_job('"--write-tree", ours, theirs', '"--bogus-flag", ours, theirs')
+        self.assert_refused("git merge-tree failed")
+        self.assertEqual(self.update_calls(), [])
+
+    # ---- a branch that conflicts with the base
+
+    def conflicting(self, checks=(GREEN,), files=None):
+        """An approved PR whose files conflict with a new commit on main. Returns its worktree."""
+        files = files or {"notes.txt": "mine\n"}
+        wt = self.at_approved(checks=checks, files=files)
+        self.push_to_main({name: "theirs\n" for name in files})
+        return wt
+
+    def assert_starts_a_round(self, checks):
+        wt = self.conflicting(checks)
+        tip = self.tip()
         res = self.job("merge", JOB)
-        self.assertNotEqual(res.returncode, 0)
-        self.assertEqual(self.job_state()["stage"], "needs-human")
-        self.assertEqual(self.git("rev-parse", BRANCH, cwd=self.origin), tip)
-        self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), head)
-        self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
+        self.assertEqual(res.returncode, 1, res.stderr)
+        self.assertIn("conflicts with origin/main, so round 2 started", res.stderr)
+        self.assertIn("nothing was merged", res.stderr)
+        state, head = self.job_state(), self.git("rev-parse", "HEAD", cwd=wt)
+        self.assertEqual((state["stage"], state["round"], state["round_head"]), ("build", 2, head))
+        self.assertEqual(self.git("rev-list", "--parents", "-n", "1", "HEAD", cwd=wt).split()[1:],
+                         [tip, self.git("rev-parse", "main", cwd=self.origin)])
+        self.assertIn("<<<<<<< HEAD\n", (wt / "notes.txt").read_text())
+        self.assertEqual(self.tip(), tip)
+        [comment] = self.comments()
+        self.assertTrue(comment.startswith("### Factory: conflict round\n"), comment)
+        self.assertIn(["issue", "edit", "1", "--remove-label", "factory:approved"], self.gh_calls())
+        self.assertEqual(self.update_calls(), [])
         self.assert_no_merge_call()
+
+    def test_a_conflict_with_green_checks_starts_a_round(self):
+        self.assert_starts_a_round([GREEN])
+
+    def test_a_conflict_with_no_checks_starts_a_round(self):
+        self.assert_starts_a_round([])
+
+    def test_a_conflict_with_a_pending_check_run_starts_a_round(self):
+        self.assert_starts_a_round([IN_PROGRESS])
+
+    def test_a_conflict_with_a_pending_status_starts_a_round(self):
+        self.assert_starts_a_round([{"state": "PENDING"}])
+
+    def test_a_conflict_with_an_expected_status_starts_a_round(self):
+        self.assert_starts_a_round([{"state": "EXPECTED"}])
+
+    def test_a_conflict_git_cannot_mark_goes_to_the_owner(self):
+        self.push_to_main({"old.txt": "one\n"})
+        wt = self.at_approved(files={"old.txt": "two\n"})
+        self.push_to_main({"old.txt": None})
+        head = self.tip()
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 1, res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual((self.job_state()["stage"], self.job_state()["round"]), ("needs-human", 1))
+        [comment] = self.comments()
+        self.assertTrue(comment.startswith("### Factory: conflict for the owner\n"), comment)
+        self.assertIn("old.txt", comment)
+        self.assertEqual((self.git("rev-parse", "HEAD", cwd=wt), self.tip()), (head, head))
+        self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
+        self.assertEqual(self.update_calls(), [])
+        self.assert_no_merge_call()
+
+    def assert_refused_before_any_update(self, *words):
+        tip = self.tip()
+        self.assert_refused(*words)
+        self.assertEqual((self.update_calls(), self.comments(), self.tip()), ([], [], tip))
+
+    def test_a_failing_check_refuses_before_an_update(self):
+        self.at_approved(checks=[IN_PROGRESS, FAILED])
+        self.push_to_main({"other.txt": "theirs\n"})
+        self.assert_refused_before_any_update("has a failing check")
+
+    def test_a_failing_check_refuses_before_a_conflict_round(self):
+        self.conflicting()
+        for check in (FAILED, {"status": "COMPLETED", "conclusion": "CANCELLED"}):
+            with self.subTest(check["conclusion"]):
+                self.set_pr(5, checks=[IN_PROGRESS, check])
+                self.assert_refused_before_any_update("has a failing check")
+
+    def test_a_protected_path_refuses_before_an_update(self):
+        self.at_approved(files={".github/x.yml": "mine\n"})
+        self.push_to_main({"other.txt": "theirs\n"})
+        self.assert_refused_before_any_update(".github/x.yml")
+
+    def test_an_escalated_path_refuses_before_a_conflict_round(self):
+        self.conflicting(files={".claude/agents/x.md": "mine\n"})
+        self.assert_refused_before_any_update(".claude/agents/x.md")
 
     # ---- a commit no gate or reviewer saw
 
@@ -370,10 +397,11 @@ class MergeTest(Env):
         self.git("merge", "-q", "--ff-only", f"origin/{BRANCH}", cwd=wt)
 
     def assert_sent_to_owner(self, wt, *words):
-        """job merge moves the job to needs-human for these words, and syncs, pushes and merges nothing."""
+        """job merge moves the job to needs-human for these words, and updates, pushes and merges nothing."""
         head, tip = self.git("rev-parse", "HEAD", cwd=wt), self.tip()
         res = self.job("merge", JOB)
-        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(res.returncode, 1, res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
         self.assertEqual(self.job_state()["stage"], "needs-human", res.stderr)
         decision = (self.job_dir(JOB) / "decision-1.md").read_text()
         self.assertTrue(decision.startswith("ESCALATE"), decision)
@@ -381,7 +409,7 @@ class MergeTest(Env):
             self.assertIn(word, decision)
         self.assertNotIn(str(self.tmp), decision)
         self.assert_no_merge_call()
-        self.assertEqual([c for c in self.gh_calls() if "statusCheckRollup" in c], [], "the PR's checks were read")
+        self.assertEqual(self.update_calls(), [])
         self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), head)
         self.assertEqual(self.git("status", "--porcelain", cwd=wt), "")
         self.assertEqual(self.tip(), tip)
@@ -392,46 +420,68 @@ class MergeTest(Env):
         gated = self.tip()
         self.push_late(wt)
         self.assertNotEqual(self.tip(), gated)
-        self.assert_sent_to_owner(wt, f"HEAD isn't the commit round 1's checks.md gated ({gated[:7]})")
+        self.assert_sent_to_owner(wt, f"{NOT_GATED} ({gated[:7]})")
 
-    def test_an_ungated_commit_is_refused_before_the_checks_and_the_sync(self):
-        wt = self.at_approved(checks=[{"status": "COMPLETED", "conclusion": "FAILURE"}])
+    def test_an_unseen_commit_goes_to_the_owner_before_pending_checks_are_read(self):
+        wt = self.at_approved(checks=[IN_PROGRESS])
+        self.push_late(wt)
+        self.assert_sent_to_owner(wt, NOT_GATED)
+
+    def test_an_unseen_commit_under_an_update_goes_to_the_owner(self):
+        wt = self.at_approved()
         self.push_late(wt)
         self.push_to_main({"other.txt": "theirs\n"})
-        self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
+        self.assert_refused("GitHub updated its branch")
+        (self.gh_dir / "calls.jsonl").unlink()
+        self.github_merges_main()
+        self.git("fetch", "-q", "origin", cwd=wt)
+        self.git("merge", "-q", "--ff-only", f"origin/{BRANCH}", cwd=wt)
+        self.assert_sent_to_owner(wt, NOT_GATED)
 
-    def test_an_unreviewed_round_goes_to_the_owner(self):
+    def test_a_base_merge_edited_by_hand_goes_to_the_owner(self):
         wt = self.at_approved()
-        self.write_job(**{**self.job_state(), "unreviewed": 1})
-        self.assert_sent_to_owner(wt, "Round 1 is marked unreviewed")
+        gated = self.tip()
+        self.push_to_main({"other.txt": "theirs\n"})
+        self.git("merge", "-q", "--no-commit", "--no-ff", "origin/main", cwd=wt)
+        self.commit(wt, {"extra.txt": "nobody saw this\n"}, "merge")
+        self.git("push", "-q", "origin", f"HEAD:{BRANCH}", cwd=wt)
+        self.assertEqual(self.git("rev-list", "--count", "--merges", f"{gated}..HEAD", cwd=wt), "1")
+        self.assert_sent_to_owner(wt, f"{NOT_GATED} ({gated[:7]})")
 
-    def test_an_unreviewed_round_is_named_before_an_ungated_commit(self):
+    def test_a_gated_merge_that_was_undone_goes_to_the_owner(self):
         wt = self.at_approved()
-        self.write_job(**{**self.job_state(), "unreviewed": 1})
-        self.push_late(wt)
-        decision = self.assert_sent_to_owner(wt, "Round 1 is marked unreviewed")
-        self.assertNotIn("HEAD isn't the commit", decision)
+        self.push_to_main({"other.txt": "theirs\n"})
+        hook = self.failing_push()
+        self.assertIn("push declined", self.job("sync-base", JOB).stderr)  # checks.md names the merge it then undid
+        hook.unlink()
+        self.github_merges_main()
+        self.git("fetch", "-q", "origin", cwd=wt)
+        self.git("merge", "-q", "--ff-only", f"origin/{BRANCH}", cwd=wt)
+        gated = (self.job_dir(JOB) / "round-1" / "checks.md").read_text().split("COMMIT: ")[1][:7]
+        self.assert_sent_to_owner(wt, f"{NOT_GATED} ({gated})")
 
-    def test_an_earlier_unreviewed_round_merges(self):
-        self.at_approved()
-        (self.job_dir(JOB) / "round-1").rename(self.job_dir(JOB) / "round-2")
-        self.write_job(**{**self.job_state(), "round": 2, "unreviewed": 1})
-        res = self.job("merge", JOB)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(self.job_state()["stage"], "merged")
-
-    def test_a_round_with_no_gated_commit_goes_to_the_owner(self):
-        checks = {"no checks.md": None, "no COMMIT": "GATE: PASS\n",
-                  "an unknown commit": f"GATE: PASS\nCOMMIT: {'0' * 40}\n"}
+    def test_checks_that_pass_no_known_commit_go_to_the_owner(self):
         wt = self.at_approved()
+        head = self.tip()
+        checks = {"no checks.md": (None, "none"), "no COMMIT": ("GATE: PASS\n", "none"),
+                  "no GATE": (f"COMMIT: {head}\n", head[:7]), "a failed gate": (f"GATE: FAIL\nCOMMIT: {head}\n", head[:7]),
+                  "an unknown commit": (f"GATE: PASS\nCOMMIT: {'0' * 40}\n", "0000000"),
+                  "a ref name": ("GATE: PASS\nCOMMIT: HEAD\n", "none"),
+                  "a short sha": (f"GATE: PASS\nCOMMIT: {head[:12]}\n", "none"),
+                  "an option": ("GATE: PASS\nCOMMIT: --all\n", "none")}
         approved, path = self.job_state(), self.job_dir(JOB) / "round-1" / "checks.md"
-        for name, text in checks.items():
+        for name, (text, sha) in checks.items():
             with self.subTest(name):
                 self.write_job(**approved)
                 path.unlink(missing_ok=True)
                 if text:
                     path.write_text(text)
-                self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
+                self.assert_sent_to_owner(wt, f"{NOT_GATED} ({sha})")
+
+    def test_an_old_unreviewed_key_changes_nothing(self):
+        self.at_approved()
+        self.write_job(**{**self.job_state(), "unreviewed": 1})
+        self.assert_merges(self.tip())
 
     def test_a_merge_sync_base_gated_and_pushed_merges(self):
         wt = self.at_approved()
@@ -454,48 +504,6 @@ class MergeTest(Env):
         hook.chmod(0o755)
         return hook
 
-    def pending_after_push(self):
-        """As on GitHub, a push makes a new PR head, whose checks are pending until CI finishes."""
-        hook, path = self.origin / "hooks" / "post-receive", self.gh_dir / "fixtures.json"
-        hook.parent.mkdir(exist_ok=True)
-        hook.write_text("#!/usr/bin/env python3\nimport json\n"
-                        f"p = {str(path)!r}\nfx = json.load(open(p))\n"
-                        f"fx['prs']['5']['statusCheckRollup'] = [{IN_PROGRESS!r}]\njson.dump(fx, open(p, 'w'))\n")
-        hook.chmod(0o755)
-
-    def test_a_merge_after_a_failed_push_syncs_again(self):
-        wt = self.at_approved()
-        head = self.tip()
-        self.push_to_main({"other.txt": "theirs\n"})
-        hook = self.failing_push()
-        self.assert_refused("push declined")
-        self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), head)
-        self.assertNotIn(head, (self.job_dir(JOB) / "round-1" / "checks.md").read_text())  # it names the undone merge
-        hook.unlink()
-        res = self.job("merge", JOB)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        merged = self.merge_calls()[0][-1]
-        parents = self.git("rev-list", "--parents", "-n", "1", merged).split()[1:]
-        self.assertEqual(parents, [head, self.git("rev-parse", "origin/main")])
-        self.assertEqual(self.job_state()["stage"], "merged")
-
-    def test_a_retry_that_stops_at_pending_checks_merges_once_they_are_green(self):
-        self.at_approved()
-        self.push_to_main({"other.txt": "theirs\n"})
-        hook = self.failing_push()
-        self.assert_refused("push declined")
-        hook.unlink()
-        self.pending_after_push()
-        before = self.tip()
-        res = self.job("merge", JOB)
-        self.assertNotEqual(res.returncode, 0)
-        self.assertIn("run `job merge` again when its checks are green", res.stderr)
-        self.assertNotEqual(self.tip(), before)
-        self.assert_no_merge_call()
-        self.set_pr(5, checks=[GREEN])
-        res = self.job("merge", JOB)
-        self.assertEqual(self.job_state()["stage"], "merged", res.stderr)
-
     def test_a_job_sync_base_retried_after_a_failed_push_merges(self):
         self.at_approved()
         self.push_to_main({"other.txt": "theirs\n"})
@@ -507,64 +515,13 @@ class MergeTest(Env):
         res = self.job("merge", JOB)
         self.assertEqual(self.job_state()["stage"], "merged", res.stderr)
 
-    def test_a_failed_push_keeps_the_mark_of_a_commit_no_reviewer_saw(self):
-        wt = self.at_approved()
-        self.push_late(wt)
-        self.push_to_main({"other.txt": "theirs\n"})
-        hook = self.failing_push()
-        self.assertIn("push declined", self.job("sync-base", JOB).stderr)
-        hook.unlink()
-        res = self.job("sync-base", JOB)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(self.job_state()["unreviewed"], 1)
-        self.assert_sent_to_owner(wt, "Round 1 is marked unreviewed")
-
-    def at_small_conflict(self):
-        """An approved job whose sync stopped at a small conflict for the resolver."""
-        wt = self.at_approved()
-        self.push_to_main({"notes.txt": "theirs\n"})
-        res = self.job("sync-base", JOB)
-        self.assertEqual(res.returncode, 3, res.stderr)
+    def test_a_resolvers_merge_nobody_checked_goes_to_the_owner(self):
+        wt = self.conflicting()
+        self.assertEqual(self.job("sync-base", JOB).returncode, 3)
         self.assertNotIn("merge", self.job_state()["small_conflict"])
-        return wt
-
-    def resolve(self, wt):
-        """What the resolver agent does: merge the base, fix the file, commit the merge."""
         self.assertNotEqual(self.run_cmd(["git", "merge", "--no-edit", "origin/main"], cwd=wt).returncode, 0)
         self.commit(wt, {"notes.txt": "mine\ntheirs\n"}, "merge")
-
-    def test_a_resolver_merge_waiting_for_resolve_check_stays_approved(self):
-        wt = self.at_small_conflict()
-        self.resolve(wt)
-        for unreviewed in ({}, {"unreviewed": 1}):
-            with self.subTest(unreviewed):
-                self.write_job(**{**self.job_state(), **unreviewed})
-                self.assert_refused("isn't the local HEAD")
-
-    def test_a_leftover_small_conflict_lets_no_ungated_commit_through(self):
-        with self.subTest("an unpushed ordinary commit"):
-            wt = self.at_small_conflict()
-            approved = self.job_state()
-            self.commit(wt, {"late.txt": "late\n"})
-            self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
-        with self.subTest("a pushed ordinary commit"):
-            self.write_job(**approved)
-            self.git("push", "-q", "origin", f"HEAD:{BRANCH}", cwd=wt)
-            self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
-
-    def test_a_merge_of_the_base_onto_another_commit_goes_to_the_owner(self):
-        wt = self.at_small_conflict()
-        self.commit(wt, {"late.txt": "late\n"})
-        self.resolve(wt)
-        self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
-
-    def test_an_ungated_merge_resolve_check_already_took_goes_to_the_owner(self):
-        wt = self.at_small_conflict()
-        self.resolve(wt)
-        state = self.job_state()
-        state["small_conflict"]["merge"] = self.git("rev-parse", "HEAD", cwd=wt)
-        self.write_job(**state)
-        self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
+        self.assert_sent_to_owner(wt, NOT_GATED)
 
     def test_the_printed_fast_forward_says_where_the_job_goes_next(self):
         wt = self.at_approved()
@@ -575,11 +532,10 @@ class MergeTest(Env):
         res = self.job("merge", JOB)
         self.assertEqual(self.job_state()["stage"], "approved")
         self.assertIn("`job merge` then sends an approved job to needs-human", res.stderr)
-        (self.gh_dir / "calls.jsonl").unlink()  # the first call got as far as the PR's checks
         command = res.stderr.split("run `")[1].split("`")[0]
         self.assertEqual(self.run_cmd(["sh", "-c", command]).returncode, 0)
         self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), self.tip())
-        self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
+        self.assert_sent_to_owner(wt, NOT_GATED)
 
     def test_the_refusal_when_both_sides_have_commits_says_where_the_job_goes_next(self):
         wt = self.at_approved()
@@ -593,19 +549,9 @@ class MergeTest(Env):
         self.assertIn("the worktree has commits that aren't on origin", res.stderr)
         self.assertIn("`job merge` then sends an approved job to needs-human if the round's gate never checked those "
                       "commits", res.stderr)
-        (self.gh_dir / "calls.jsonl").unlink(missing_ok=True)
         command = res.stderr.split("run `")[1].split("`")[0]
         self.assertEqual(self.run_cmd(["sh", "-c", command]).returncode, 0)
-        self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
-
-    def test_a_pushed_merge_shaped_like_the_resolvers_goes_to_the_owner(self):
-        wt = self.at_small_conflict()
-        self.resolve(wt)
-        self.git("push", "-q", "origin", f"HEAD:{BRANCH}", cwd=wt)
-        sc = self.job_state()["small_conflict"]
-        self.assertEqual(self.git("rev-list", "--parents", "-n", "1", "HEAD", cwd=wt).split()[1:], [sc["head"], sc["base"]])
-        self.assert_sent_to_owner(wt, "HEAD isn't the commit round 1's checks.md gated")
-
+        self.assert_sent_to_owner(wt, NOT_GATED)
 
 if __name__ == "__main__":
     unittest.main()
