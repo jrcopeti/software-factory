@@ -978,6 +978,31 @@ class BuildNextTest(NextEnv):
         self.assertEqual((self.wt / "README.md").read_text(), "# Newer\n")
         self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
 
+    def test_a_conflict_merged_in_the_round_does_not_settle_prose_that_had_none_when_it_began(self):
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"README.md": "# Old\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.at("needs-human", pr=5, owners=PROSE_OWNERS)
+        self.push({"README.md": "# Ours\n<<<<<<< HEAD\n"})
+        before = self.head()
+        self.base_commit({"README.md": "# Older\n"})
+        older = self.git("rev-parse", "origin/main")
+        self.base_commit({"README.md": "# Old\n"})
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        began = self.head()
+        self.assertEqual((self.wt / "README.md").read_text(), "# Ours\n<<<<<<< HEAD\n")  # a clean merge
+        self.git("reset", "-q", "--hard", before, cwd=self.wt)
+        for ref in (older, began):
+            self.assertEqual(self.run_cmd(["git", "merge", ref], cwd=self.wt).returncode, 1)
+            self.commit(self.wt, {"README.md": "# Both\n"})
+        self.push({"README.md": "# Old\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("brief-add", JOB, "README.md", "the title was Ours")
+        lines = self.job("next", JOB).stdout.splitlines()
+        self.assertEqual(lines[:2], ["stage: build", "run: builder"])
+        self.assertIn("the round's commits change prose files (README.md)", lines[2])
+
     def conflict_with_emptied_prose(self):
         """Round 2 on a conflict in README.md, which the branch changed and the base emptied."""
         seed = self.make_worktree("seed", "test/seed")
