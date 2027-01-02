@@ -444,6 +444,17 @@ class TempBoardTest(unittest.TestCase):
         (self.factory / "config.json").write_text("[1, 2]")
         self.assertEqual(board(self.jobs_dir)["repo"], "o/r")
 
+    def test_repo_from_a_config_with_a_utf8_bom(self):
+        (self.factory / "config.json").write_bytes(b'\xef\xbb\xbf{"name": "my-repo"}')
+        self.job("001-a", issue_url="https://example.invalid/o/r/issues/1")
+        self.assertEqual(board(self.jobs_dir)["repo"], "my-repo")
+
+    def test_repo_with_a_config_that_holds_nan_in_another_key(self):
+        (self.factory / "config.json").write_text('{"name": "my-repo", "max_rounds": NaN}')
+        self.job("001-a", issue_url="https://example.invalid/o/r/issues/1")
+        result = board(self.jobs_dir)
+        self.assertEqual((result["repo"], result["problems"]), ("o/r", []))
+
     def test_board_runs_with_only_a_copy_of_lib_and_no_config(self):
         shutil.copytree(SOURCE / "factory" / "lib", self.factory / "lib")
         self.job("001-a", stage="review")

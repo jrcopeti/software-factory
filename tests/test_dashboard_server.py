@@ -578,6 +578,23 @@ class ReadConfigTest(unittest.TestCase):
             self.assertIsNone(mod.read_config())
             self.assertEqual(mod.read_cache_seconds(), 60)
 
+    def read_with(self, content):
+        """The cache seconds and the euro rate the server reads from a config.json of these bytes."""
+        mod = load()
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        (tmp / "config.json").write_bytes(content)
+        with mock.patch.object(mod, "FACTORY", tmp):
+            return mod.read_cache_seconds(), mod.read_eur_per_usd()
+
+    def test_a_config_with_a_utf8_bom_is_read(self):
+        content = b'\xef\xbb\xbf{"dashboard": {"pr_state_cache_seconds": 120, "eur_per_usd": 0.5}}'
+        self.assertEqual(self.read_with(content), (120, 0.5))
+
+    def test_a_config_that_holds_nan_in_another_key_gives_the_defaults(self):
+        content = b'{"max_rounds": NaN, "dashboard": {"pr_state_cache_seconds": 120, "eur_per_usd": 0.5}}'
+        self.assertEqual(self.read_with(content), (60, None))
+
 
 class EurPerUsdTest(unittest.TestCase):
     def test_a_finite_number_above_0_is_the_rate_and_anything_else_none(self):

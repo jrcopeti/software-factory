@@ -114,8 +114,9 @@ report so the owner can clear it.
 
 - **Files other programs write.** Code that reads `job.json`, `config.json`, a report or a `gh`
   answer treats every field as possibly wrong: a wrong type, `NaN` or an infinite number, a huge
-  number, deep nesting, or bytes that are not UTF-8. One bad file costs one problem line, never a
-  traceback or the whole page. A test feeds the code each kind.
+  number, deep nesting, or bytes that are not UTF-8. Read such a JSON file with `read_json` from
+  `factory/lib/jsonfile.py`. One bad file costs one problem line, never a traceback or the whole
+  page. A test feeds the code each kind.
 - **Late answers.** In `factory/dashboard/*.js`, after every `await`, check that the job and the
   file are still the open ones before drawing or reporting an error. Test it with an answer held
   back.

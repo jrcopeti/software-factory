@@ -1,11 +1,11 @@
 """The dashboard's board: every card worked out from the job folders, read-only, with no config."""
 
-import json
 import math
 import os
 import re
 from pathlib import Path
 
+from lib.jsonfile import BadJson, read_json
 from lib.reports import first_line, reviewers, round_reviewers, verdict
 
 COLUMNS = [
@@ -91,13 +91,12 @@ def job_folders(jobs_dir):
 def read_job(folder):
     """A folder's job.json as (job, None), or (None, its problem line); (None, None) when it has no job.json."""
     try:
-        job = json.loads((folder / "job.json").read_text(encoding="utf-8-sig"),
-                         parse_int=number, parse_float=number, parse_constant=no_constant)
+        job = read_json(folder / "job.json")
     except FileNotFoundError:
         return None, None
     except OSError as err:
         return None, f"Job {folder.name}: job.json can't be read ({err.strerror or err})"
-    except (ValueError, RecursionError) as err:
+    except BadJson as err:
         return None, f"Job {folder.name}: job.json is not valid JSON ({err})"
     if not isinstance(job, dict):
         return None, f"Job {folder.name}: job.json is not a JSON object"
@@ -200,17 +199,6 @@ def tone(line):
     if re.fullmatch(r"ESCALATE|REJECTED|STATUS:\s*BLOCKED|GATE:\s*FAIL|DECISION:\s*REJECT", line):
         return "stop"
     return None
-
-
-def number(text):
-    """A job.json number, refused beyond a float's range, which board.json can't carry."""
-    if not math.isfinite(float(text)):
-        raise ValueError(f"number {text[:20]} is out of range")
-    return int(text) if text.lstrip("-").isdigit() else float(text)
-
-
-def no_constant(name):
-    raise ValueError(f"{name} is not a JSON number")
 
 
 def card(folder, job, answers=None):
@@ -338,8 +326,8 @@ def stage_badge(folder, stage, own, label):
 def repo(jobs_dir, jobs):
     """config.json's name, read here so a broken config never stops the board, else the first issue_url's owner/name."""
     try:
-        name = json.loads((jobs_dir.parent / "config.json").read_text()).get("name")
-    except (OSError, ValueError, AttributeError, RecursionError):
+        name = read_json(jobs_dir.parent / "config.json").get("name")
+    except (OSError, BadJson, AttributeError):
         name = None
     if isinstance(name, str) and name.strip():
         return name.strip()

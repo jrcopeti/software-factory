@@ -7,6 +7,8 @@ amended_by: [ADR 14](0014-the-dashboard-server-builds-the-board.md), 2026-12-20.
 
 amended_by: issue #580, 2027-01-02. The modules `conflicts` and `syncbase` are removed.
 
+amended_by: issue #558, 2027-01-02. The module `jsonfile` is added.
+
 `factory/bin/job` grew to 2,224 lines in one file and changed in 86 commits in December 2026. It
 held the job files, the GitHub and git calls, the routes, the moves, conflict resolution, the brain
 pin and the cost count together, and any function could call any other. A change to one stage was
@@ -20,7 +22,7 @@ So the code moves into a package, `factory/lib/`, and three rules hold it in sha
   nothing else. `factory/bin/dashboard` follows the rule too: it keeps only `main` and imports the
   server code (the HTTP handler, the port choice and the PR state cache) from `lib.dashboard_server`.
 - **Imports point one way.** The modules are in one ordered list, and a module imports only from
-  modules earlier in it: `config`, `checkskey`, `leakcheck`, `reports`, `board`, and `dashboard_server`, then
+  modules earlier in it: `config`, `jsonfile`, `checkskey`, `leakcheck`, `reports`, `board`, and `dashboard_server`, then
   `tools`, then `paths` and `store`, then `issue`, `cost`, `brain`, `digest` and `reviews`, then `owners`, `stages`,
   `closeout` and `commands`. `tests/test_repo_lib_layers.py` holds the list and fails on an import that
   points the other way. BRN-14 dropped its 400-line limit, because the limit made a new command need a module made to fit a number. `reviewers` and `round_reviewers` live in
@@ -44,6 +46,8 @@ writes no file. `gate` and `preflight` go through `store` and read `config.json`
 The exceptions are `dashboard_server` and `board`, which read `config.json` themselves. `board` reads
 only its `name` key. Both fall back to a default when the file can't be read or parsed: `lib.config`
 stops on a broken file, and the dashboard must still start on one.
+`store`, `board` and `dashboard_server` read these files through `read_json` in `jsonfile`, so a bad file is
+refused the same way by all three. `lib.config` keeps its own read.
 
 Plain modules and a dict were chosen over a `Stage` base class with a subclass per stage: nothing
 varies between stages that a base class would hold, and two functions are less to learn. `gh` and

@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote
 
 from lib.board import board, job_files, job_folder, pr_numbers, read_job
+from lib.jsonfile import BadJson, read_json
 
 FACTORY = Path(__file__).resolve().parents[1]
 HOST = "127.0.0.1"
@@ -53,8 +54,8 @@ def port_for(path):
 def read_config():
     """The parsed config.json, or None when it can't be read or parsed."""
     try:
-        return json.loads((FACTORY / "config.json").read_text())
-    except (OSError, ValueError, RecursionError):
+        return read_json(FACTORY / "config.json")
+    except (OSError, BadJson):
         return None
 
 
