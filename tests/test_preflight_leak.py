@@ -75,15 +75,13 @@ class LeakPreflightTest(LeakBase):
         res = self.preflight()
         lines = self.leak_lines(res)
         self.assertEqual(1, len(lines), res.stdout)
-        self.assertIn("docs/old.md", lines[0])
-        self.assertIn("first at line 2", lines[0])
-        self.assertIn("notes/idea.md", lines[0])
+        self.assertIn("brain leak: runs 1, tracked files 1; run factory/bin/preflight --leaks", lines[0])
         self.assertEqual(clean.returncode, res.returncode)
 
     def many(self, files, brain_rel="notes/many.md"):
         """Track `files` base files, file i holding i+1 brain runs on separate lines."""
         runs = [[f"w{i}x{j}y{k}" for k in range(self.n)] for i in range(files) for j in range(i + 1)]
-        self.add_brain_file(brain_rel, [w for r in runs for w in (*r, "|")])  # "|" so no run spans two lines
+        self.add_brain_file(brain_rel, [w for r in runs for w in (*r, "between")])  # "between" so no run spans two lines
         tracked = {f"docs/f{i:02d}.md": "".join(" ".join(runs[sum(range(i + 1)) + j]) + "\n" for j in range(i + 1))
                    for i in range(files)}
         self.commit(self.repo, tracked, "add many")
@@ -108,26 +106,20 @@ class LeakPreflightTest(LeakBase):
         self.assertTrue(lines[0].startswith("ok"), lines)
         self.assertIn("brain leak scan: 7 files", lines[0])
 
-    def test_groups_warnings_to_ten_files(self):
+    def test_many_files_give_one_line_whose_command_lists_every_run(self):
         self.many(25)
-        res = self.preflight()
-        lines = self.leak_lines(res)
-        files = [l for l in lines if "more files" not in l]
-        self.assertEqual(10, len(files), res.stdout)
-        self.assertEqual([f"docs/f{i:02d}.md" for i in range(24, 14, -1)], [l.split()[3] for l in files])
-        self.assertIn("runs 25", files[0])
-        self.assertIn("line 1", files[0])
-        self.assertIn("notes/many.md", files[0])
-        more = [l for l in lines if "more files" in l]
-        self.assertEqual(1, len(more))
-        self.assertIn("15 more files", more[0])
-        self.assertIn("preflight --leaks", more[0])
-
-    def test_ten_files_or_fewer_print_no_more_line(self):
-        self.many(10)
+        runs = sum(range(1, 26))
         lines = self.leak_lines(self.preflight())
-        self.assertEqual(10, len(lines))
-        self.assertEqual([], [l for l in lines if "more files" in l])
+        self.assertEqual([f"warn brain leak: runs {runs}, tracked files 25; "
+                          "run factory/bin/preflight --leaks to list every one"], lines)
+        command = lines[0].split("; run ")[1].split(" to list")[0]
+        listed = self.leak_lines(self.run_cmd(command.split(), cwd=self.repo))
+        self.assertEqual(runs, len(listed))
+        self.assertEqual({f"docs/f{i:02d}.md:{j + 1}" for i in range(25) for j in range(i + 1)},
+                         {l.split()[3] for l in listed})
+
+    def test_no_run_gives_no_warning(self):
+        self.assertEqual([], self.leak_lines(self.preflight()))
 
     def test_leaks_flag_lists_every_finding(self):
         self.many(25)
@@ -135,7 +127,6 @@ class LeakPreflightTest(LeakBase):
         lines = self.leak_lines(res)
         self.assertEqual(sum(range(1, 26)), len(lines))
         self.assertIn("docs/f00.md:1 copies brain file notes/many.md", "\n".join(lines))
-        self.assertEqual([], [l for l in res.stdout.splitlines() if "more files" in l])
 
     def test_allow_silences_the_warning(self):
         self.track()
