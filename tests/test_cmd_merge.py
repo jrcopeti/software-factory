@@ -29,6 +29,9 @@ class MergeTest(Env):
         self.set_pr(5, checks=checks)
         return wt
 
+    def set_pr(self, number, **fields):
+        super().set_pr(number, headRefName=BRANCH, **fields)
+
     def write_checks(self, commit):
         """The round's checks.md, as a gate that passed on commit leaves it."""
         (self.job_dir(JOB) / "round-1" / "checks.md").write_text(f"GATE: PASS\nCOMMIT: {commit}\n")
@@ -262,6 +265,32 @@ class MergeTest(Env):
         self.assert_merges(merge)
         self.assertEqual(len(self.update_calls()), 1)
 
+    def test_checks_of_the_head_before_an_update_do_not_count(self):
+        """GitHub's branch has the update, and the PR still reports the head before it."""
+        self.at_approved()
+        old = self.tip()
+        self.push_to_main({"other.txt": "theirs\n"})
+        self.assert_refused("GitHub updated its branch")
+        merge = self.github_merges_main()
+        for check in (GREEN, FAILED):
+            with self.subTest(check["conclusion"]):
+                self.set_pr(5, checks=[check], headRefOid=old)
+                self.assert_refused("no checks yet, or one is still pending")
+        self.set_pr(5, checks=[GREEN])
+        self.assert_merges(merge)
+
+    def test_an_update_that_moves_the_change_to_an_escalated_path_is_refused(self):
+        """The branch edits tool.py and the base renames it, so GitHub's clean merge changes the new path."""
+        self.set_config(escalate_paths=["factory/bin/*"])
+        text = "".join(f"line {i}\n" for i in range(20))
+        self.push_to_main({"tool.py": text})
+        self.at_approved(files={"tool.py": text.replace("line 3\n", "line three\n")})
+        self.push_to_main({"tool.py": None, "factory/bin/tool.py": text})
+        self.assert_refused("GitHub updated its branch")
+        merge = self.github_merges_main()
+        self.assertIn("line three", self.git("show", f"{merge}:factory/bin/tool.py"))
+        self.assert_refused("escalate_paths match factory/bin/tool.py")
+
     def test_two_updates_merge(self):
         self.at_approved()
         for name in ("other.txt", "another.txt"):
@@ -339,6 +368,24 @@ class MergeTest(Env):
 
     def test_a_conflict_with_an_expected_status_starts_a_round(self):
         self.assert_starts_a_round([{"state": "EXPECTED"}])
+
+    def test_a_kept_conflict_merge_gets_its_round_when_the_base_moves_on(self):
+        """A try that failed partway keeps the conflict merge, and the newer base commit doesn't conflict."""
+        wt = self.conflicting()
+        tip = self.tip()
+        self.fixtures["fail_once"] = [["issue", "edit"]]
+        self.save_fixtures()
+        self.assert_refused("Bad Gateway")
+        self.push_to_main({"other.txt": "theirs\n"})
+        res = self.job("merge", JOB)
+        self.assertEqual(res.returncode, 1, res.stderr)
+        self.assertEqual((self.job_state()["stage"], self.job_state()["round"]), ("build", 2), res.stderr)
+        self.assertEqual([c.split("\n")[0] for c in self.comments()], ["### Factory: conflict round"])
+        self.assertIn("<<<<<<< HEAD\n", (wt / "notes.txt").read_text())
+        self.assertTrue((wt / "other.txt").exists())
+        self.assertEqual(self.tip(), tip)
+        self.assertEqual(self.update_calls(), [])
+        self.assert_no_merge_call()
 
     def test_a_conflict_git_cannot_mark_goes_to_the_owner(self):
         self.push_to_main({"old.txt": "one\n"})
@@ -552,6 +599,7 @@ class MergeTest(Env):
         command = res.stderr.split("run `")[1].split("`")[0]
         self.assertEqual(self.run_cmd(["sh", "-c", command]).returncode, 0)
         self.assert_sent_to_owner(wt, NOT_GATED)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -258,8 +258,12 @@ def cmd_pr_body(job):
 
 def checks_state(job):
     """"green" when the PR has checks and every one passed (skipped and neutral pass), "failing" when
-    one failed, else "open": nothing failed but the result isn't final (no checks, or one pending)."""
-    rollup = gh_json("pr", "view", str(job["pr"]), "--json", "statusCheckRollup")["statusCheckRollup"] or []
+    one failed, else "open": nothing failed but the result isn't final (no checks, or one pending), or GitHub still
+    reports the checks of another commit than the fetched origin/<branch>, as it can just after an update."""
+    pr = gh_json("pr", "view", str(job["pr"]), "--json", "headRefOid,statusCheckRollup")
+    if pr["headRefOid"] != git(job, "rev-parse", f"origin/{job['branch']}").stdout.strip():
+        return "open"
+    rollup = pr["statusCheckRollup"] or []
     # A check run has status and conclusion; a commit status has only state.
     results = [(c.get("conclusion") or c.get("state") or "").upper() for c in rollup]
     pending = [(c.get("status") or "COMPLETED").upper() != "COMPLETED" or r in {"PENDING", "EXPECTED"}
@@ -269,20 +273,26 @@ def checks_state(job):
     return "green" if rollup and not any(pending) else "open"
 
 
+def refuse_listed_paths(job):
+    """Refuse a branch that changes a file on protected_paths or escalate_paths at HEAD."""
+    hits = path_matches(job)
+    require(not hits, f"protected_paths or escalate_paths match {', '.join(hits)}: the owner merges this PR")
+
+
 def cmd_merge(job):
     """The only place the factory merges a PR (ADR 6). Off unless the owner enables auto_merge. In order: the stage and
-    config checks, the fetch, the paths, a failing check, then origin's clean base merges. A branch behind the base then
-    refuses, after its conflict round or GitHub's update. Then reviewed_head sends unseen code to the owner, and the
-    merge needs HEAD on origin and green checks."""
+    config checks, the fetch, the paths, a failing check, then origin's clean base merges and the paths again. A branch
+    behind the base then refuses, after its conflict round or GitHub's update. Then reviewed_head sends unseen code to
+    the owner, and the merge needs HEAD on origin and green checks."""
     require(job["stage"] == "approved", f"{job['id']} is in {job['stage']}, not approved")
     require((CONFIG.get("auto_merge") or {}).get("enabled") is True, "auto_merge.enabled isn't true in config.json")
     require(CONFIG.get("escalate_paths"), "escalate_paths is missing or empty in config.json")
     git(job, "fetch", "origin", BASE, job["branch"])
-    hits = path_matches(job)
-    require(not hits, f"protected_paths or escalate_paths match {', '.join(hits)}: the owner merges this PR")
+    refuse_listed_paths(job)
     state = checks_state(job)
     require(state != "failing", f"PR #{job['pr']} has a failing check")
     take_origins_merges(job)
+    refuse_listed_paths(job)  # again: a base that renamed a file moves the branch's change of it to the new path
     if not is_ancestor(job, f"origin/{BASE}", "HEAD"):
         if branch_conflicts(job):
             job = advance_and_save(job, "build")
