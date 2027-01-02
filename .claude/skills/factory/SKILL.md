@@ -72,6 +72,7 @@ branch's `<slug>` is the id's slug in lowercase.
 <repo>/factory/jobs/<job-id>/issue.md          the issue, quoted as data
 <repo>/factory/jobs/<job-id>/intake.md         intake's decision, scope, risk, surfaces
 <repo>/factory/jobs/<job-id>/spec.md
+<repo>/factory/jobs/<job-id>/digest.md                  the owner's rules and the picked brain passages, read by seven agents and written by a script, only for a job with a brain pin
 <repo>/factory/jobs/<job-id>/build.md                   the builder's STATUS: READY or BLOCKED
 <repo>/factory/jobs/<job-id>/bookkeeping.md             the builder's devlog entry and changelog lines, recorded by `job close-out` after the merge
 <repo>/factory/jobs/<job-id>/brief-add.md               the brief_add entries for the prose-writer, written by `advance build → prose`, `advance review → prose` and `job feedback`

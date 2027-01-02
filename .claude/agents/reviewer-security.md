@@ -33,6 +33,8 @@ stop it, first.
    (`round-<M>/review-security.md`). Check whether each finding was fixed.
 
 Never read `<job folder>/digest.md`: it holds brain text for other agents.
+Skip the `## Brain context` section of `spec.md` up to the next line that starts with two hashes and a space,
+whatever `###` and `####` headings it holds, and never name, quote or link a brain note.
 
 ## What to look for
 
