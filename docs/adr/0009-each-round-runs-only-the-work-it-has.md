@@ -9,7 +9,9 @@ a sync of a job that code reached after the round's gate is recorded as `unrevie
 build with no commit. Amended 2026-12-29 ([#584](https://github.com/jrcopeti/software-factory/pull/584)):
 at the round limit `job next` names the approver. Amended 2027-01-01
 ([#630](https://github.com/jrcopeti/software-factory/pull/630)): a round that only corrects `bookkeeping.md`
-needs no commit.
+needs no commit. Amended 2027-01-02
+([#634](https://github.com/jrcopeti/software-factory/pull/634)): an approved job whose branch conflicts with the base
+gets a conflict round.
 
 Steps 34 and 34a split a job's files between the builder and the prose-writer, but the round
 around them stayed fixed. Every round ran the builder, then the prose-writer (34a sent every round
@@ -30,7 +32,8 @@ So a round runs only the agents that have work, and one script decides which:
   `job feedback` to build or prose, `approved → needs-human` for a closed PR or with a reason,
   `needs-info → intake` when `job queue` sees the author's reply) and the
   orchestrator's retry rule (`review → needs-human` for a review
-  still missing or malformed after one resume and one respawn). Only `job feedback` makes the move to prose
+  still missing or malformed after one resume and one respawn), and the conflict round (`approved → build` with no
+  feedback, made by the orchestrator when the branch conflicts with the base). Only `job feedback` makes the move to prose
   from `needs-human` or `approved`, and `job advance <id> prose` refuses it. The
   orchestrator does what `job next` prints and never probes.
 - **Findings are tagged like criteria.** Every review finding starts with `[build]` or `[prose]`.
