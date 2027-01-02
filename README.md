@@ -260,6 +260,10 @@ job. Each job records the brain commit and the files it used.
 
 A leak check keeps brain text out of the public repo. It runs before a push, through a pre-push
 hook the owner adds, and before a PR is opened. The gate checks again after the push.
+It compares only letters and digits, so punctuation and markdown don't hide a copy. It doesn't catch
+a paraphrase or a copy with words changed. When the base branch already holds brain text, `preflight`
+prints one warning line with the number of runs and the number of tracked files, and
+`factory/bin/preflight --leaks` lists each one.
 `git push --no-verify` and a clone with no `core.hooksPath` skip the hook, and `preflight` warns
 until it is there. [INSTALL.md](INSTALL.md) shows how to add it.
 
