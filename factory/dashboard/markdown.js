@@ -30,9 +30,7 @@ export function markdown(src, tone) {
   let html = ''
   const first = (lines[0] || '').trim()
   if (tone) {
-    const blocked = first.startsWith('BLOCKED:')
-    html += `<div class="verdict ${tone}">${blocked ? 'RESOLVE: BLOCKED' : esc(first)}</div>`
-    if (blocked && first.slice(8).trim()) html += `<p>${inline(first.slice(8).trim())}</p>`
+    html += `<div class="verdict ${tone}">${esc(first)}</div>`
     i = 1
     // The rest of a KEY: value header block (intake.md, checks.md).
     const extra = []

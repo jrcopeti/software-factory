@@ -256,7 +256,7 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .rounds { margin-top: 10px; display: grid; gap: 5px; }
-  /* min-width: 0 keeps a row at the card's width, so a long resolver line can't widen the grid track. */
+  /* min-width: 0 keeps a row at the card's width, so a wide chip can't widen the grid track. */
   .round { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-width: 0; }
   .round .r { font: var(--text-xs) var(--mono); color: var(--faint); width: 40px; flex: none; }
   /* Chips grow but never shrink, so a row that can't fit wraps instead of cutting a label off. */
@@ -266,8 +266,6 @@
     white-space: nowrap;
   }
   .chip.gate { flex: 0 0 38px; }
-  /* A resolver chip shows a report line of any length, so it alone shrinks and clips to its card. */
-  .round.res .chip { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-transform: lowercase; }
   .chip.PASS, .chip.CHANGES, .chip.FAIL, .chip.merged, .chip.pr-status.bad {
     border: 1px solid transparent; background: color-mix(in srgb, currentColor var(--tint), var(--card));
   }
@@ -276,8 +274,7 @@
   .chip.FAIL { color: var(--human); }
   .chip.merged { color: var(--merged); }
   .chip.bad { border: 1px solid var(--human); color: var(--human); }
-  .chip.stage-run, .chip.resolver-run { border: 1px solid var(--active); color: var(--active); }
-  .chip.resolver-run { animation: pulse 1.6s ease-in-out infinite; }
+  .chip.stage-run { border: 1px solid var(--active); color: var(--active); }
   .chip.stage-run { animation: pulse 1.6s ease-in-out infinite; }
   /* The PR status is a pill that never grows, so it can't be read as a round chip. */
   .chip.pr-status { flex: none; padding: 2px 9px; border-radius: var(--radius-pill); }
@@ -288,7 +285,7 @@
   }
 
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-  @media (prefers-reduced-motion: reduce) { .pulse, .chip.resolver-run, .chip.stage-run { animation: none; } .card { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .pulse, .chip.stage-run { animation: none; } .card { transition: none; } }
 
   /* Drawer */
   .scrim {

@@ -365,21 +365,16 @@ class DashboardVersionTest(unittest.TestCase):
         self.assertNotIn("trim", guard)
 
 
-class DashboardResolverRowTest(unittest.TestCase):
-    """The resolver row's styles and the drawer's place for its report; text pins, as the repo has no JS runner."""
+class DashboardRoundRowTest(unittest.TestCase):
+    """The round row's styles; text pins, as the repo has no JS runner."""
 
     def setUp(self):
         self.src = source()
 
-    def test_chips_stay_on_one_line_and_the_label_column_fits_res_10(self):
+    def test_chips_stay_on_one_line_and_the_label_column_keeps_its_width(self):
         chip = re.search(r"\n  \.chip \{(.*?)\}", self.src, re.S).group(1)
         self.assertIn("white-space: nowrap", chip)
         self.assertRegex(self.src, r"\.round \.r \{[^}]*width: 40px; flex: none;")
-
-    def test_reduced_motion_stops_the_flash(self):
-        rule = re.search(r"@media \(prefers-reduced-motion: reduce\) \{(.*?)\}", self.src).group(1)
-        self.assertIn(".chip.resolver-run", rule)
-
 
 class DashboardChipsTest(unittest.TestCase):
     """The routed-reviewer chips come from dashboard.html's text; the repo has no JS runner."""
@@ -433,36 +428,23 @@ class DashboardColumnWidthTest(unittest.TestCase):
             self.assertNotIn(gone, chip)
         self.assertIn("flex-wrap: wrap", self.rule(".round"))
 
-    def test_only_the_resolver_chip_shrinks_and_clips_its_report_line(self):
-        self.assertIn('<div class="round res"><span class="r">Res ${esc(res.n)}</span><span class="chip ${cls}"',
-                      js_function(self.src, "resolverRow"))
-        res = self.rule(".round.res .chip")
-        for rule in ("flex: 1 1 0", "min-width: 0", "overflow: hidden", "text-overflow: ellipsis"):
-            self.assertIn(rule, res)
-
     def test_rows_never_widen_the_rounds_grid_track(self):
         self.assertIn("display: grid", self.rule(".rounds"))
         self.assertIn("min-width: 0", self.rule(".round"))
 
 
 class DashboardStatusBadgesTest(unittest.TestCase):
-    """Card order, resolver tags and pulsing chips; text pins, as the repo has no JS runner."""
+    """Card order and pulsing chips; text pins, as the repo has no JS runner."""
 
     def setUp(self):
         self.src = source()
         self.card = js_function(self.src, "card")
 
-    def test_card_rows_are_builder_then_rounds_then_resolver_rows_in_one_block(self):
-        order = ['class="links"', 'class="rounds"', '<span class="r">B</span>${stages}', "${rounds}${resolver}", 'class="meta"', "${brain}"]
+    def test_card_rows_are_builder_then_rounds_in_one_block(self):
+        order = ['class="links"', 'class="rounds"', '<span class="r">B</span>${stages}', "${rounds}</div>", 'class="meta"', "${brain}"]
         at = [self.card.index(x) for x in order]
         self.assertEqual(at, sorted(at))
         self.assertNotIn("badges", self.card)
-
-    def test_drawer_tags_blocked_and_keeps_the_why_as_first_paragraph(self):
-        md = js_function(self.src, "markdown")
-        self.assertIn("'RESOLVE: BLOCKED'", md)
-        self.assertIn("<p>${inline(first.slice(8).trim())}</p>", md)
-        self.assertLess(md.index("<p>${inline(first.slice(8)"), md.index("while (i < lines.length"))
 
     def test_every_pulsing_class_stops_under_reduced_motion(self):
         rule = re.search(r"@media \(prefers-reduced-motion: reduce\) \{(.*?)\}", self.src).group(1)

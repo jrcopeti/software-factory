@@ -199,11 +199,12 @@ class DashboardDrawerBrowserTest(Env):
                                  ["SPAN", "Mergeable", None]])
 
     def test_the_banner_takes_its_tone_from_the_server(self):
+        (self.job_dir("008-approved") / "build.md").write_text("STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
         self.open_board()
         self.open_drawer("008-approved")
-        self.click('[data-file="resolver-2.md"]')
-        shown = self.wait_for(DRAWER, lambda d: d["on"] == ["resolver-2.md"] and d["verdict"], "the resolver-2 banner")
-        self.assertEqual(shown["verdict"], [["verdict stop", "RESOLVE: BLOCKED"]])
+        self.click('[data-file="build.md"]')
+        shown = self.wait_for(DRAWER, lambda d: d["on"] == ["build.md"] and d["verdict"], "the build banner")
+        self.assertEqual(shown["verdict"], [["verdict stop", "STATUS: BLOCKED"]])
         self.click('[data-file="decision-1.md"]')
         shown = self.wait_for(DRAWER, lambda d: d["on"] == ["decision-1.md"] and d["verdict"]
                               and "good" in d["verdict"][0][0], "the decision-1 banner")

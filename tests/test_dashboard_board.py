@@ -70,12 +70,6 @@ class FixtureBoardTest(unittest.TestCase):
                          ["code", "spec", "adversarial", "mutant", "security", "ux", "ui"])
         self.assertEqual(set(rounds[0]["reviews"].values()), {"PASS"})
 
-    def test_fixture_resolvers(self):
-        self.assertEqual(self.jobs["008-approved"]["resolvers"], [
-            {"n": 1, "state": "PASS", "label": "RESOLVED 1a2b3c4", "title": "RESOLVED 1a2b3c4"},
-            {"n": 2, "state": "bad", "label": "RESOLVE: BLOCKED",
-             "title": "BLOCKED: the rebase has a conflict in a docs file"}])
-
     def test_fixture_repo_falls_back_to_empty(self):
         self.assertEqual(self.result["repo"], "")
 
@@ -217,23 +211,15 @@ class TempBoardTest(unittest.TestCase):
         self.assertEqual([self.entry(i)["rounds"][0]["gate"] for i in ("001-later", "002-first", "003-dir")],
                          ["PASS", "invalid", "invalid"])
 
-    def test_badges_and_resolvers_with_bad_bytes_or_an_unreadable_file(self):
-        self.job("001-a", stage="approved", resolver_bases=["a", "b"], small_conflict={"round": 1},
-                 files={"build.md": b"STATUS: READY\n\xff", "resolver-1.md": b"RESOLVED abc1234\n\xe2\x80"})
-        self.job("002-b", stage="approved", resolver_bases=["a"])
+    def test_badges_with_bad_bytes_or_an_unreadable_file(self):
+        self.job("001-a", stage="approved", files={"build.md": b"STATUS: READY\n\xff"})
+        self.job("002-b", stage="approved")
         (self.jobs_dir / "001-a" / "prose.md").mkdir()
-        (self.jobs_dir / "001-a" / "resolver-2.md").mkdir()
         (self.jobs_dir / "002-b" / "build.md").mkdir()
-        (self.jobs_dir / "002-b" / "resolver-1.md").mkdir()
         a, b = self.entry("001-a"), self.entry("002-b")
         self.assertEqual(a["builder"], {"label": "builder", "state": "PASS", "title": "STATUS: READY"})
         self.assertEqual(a["prose"], {"label": "prose", "state": "bad", "title": "prose.md empty"})
-        self.assertEqual(a["resolvers"], [
-            {"n": 1, "state": "PASS", "label": "RESOLVED abc1234", "title": "RESOLVED abc1234"},
-            {"n": 2, "state": "bad", "label": "resolver report empty", "title": "resolver report empty"}])
         self.assertEqual(b["builder"], {"label": "builder", "state": "bad", "title": "build.md empty"})
-        self.assertEqual(b["resolvers"],
-                         [{"n": 1, "state": "bad", "label": "resolver report empty", "title": "resolver report empty"}])
 
     def test_job_without_reviewers_draws_no_one(self):
         self.gated("001-a", {}, stage="review", agents=None)
@@ -268,19 +254,6 @@ class TempBoardTest(unittest.TestCase):
         self.assertEqual(self.entry("004-empty")["builder"],
                          {"label": "builder", "state": "bad", "title": "build.md empty"})
         self.assertEqual(self.entry("005-prose")["prose"], {"label": "prose", "state": "run", "title": "prose working"})
-
-    def test_resolvers(self):
-        self.job("001-a", stage="approved", resolver_bases=["a", "b", "c", "d"], small_conflict={"round": 1},
-                 files={"resolver-1.md": "RESOLVED abc1234\n", "resolver-2.md": "BLOCKED: no\n",
-                        "resolver-3.md": "\n"})
-        self.job("002-b", stage="approved", resolver_bases=["a", "b"], files={"resolver-2.md": "RESOLVEDX\n"})
-        self.assertEqual(self.entry("001-a")["resolvers"], [
-            {"n": 1, "state": "PASS", "label": "RESOLVED abc1234", "title": "RESOLVED abc1234"},
-            {"n": 2, "state": "bad", "label": "RESOLVE: BLOCKED", "title": "BLOCKED: no"},
-            {"n": 3, "state": "bad", "label": "resolver report empty", "title": "resolver report empty"},
-            {"n": 4, "state": "run", "label": "resolver", "title": "resolver working"}])
-        self.assertEqual(self.entry("002-b")["resolvers"],
-                         [{"n": 2, "state": "bad", "label": "RESOLVEDX", "title": "RESOLVEDX"}])
 
     def test_unknown_stage_is_a_problem_and_in_no_column(self):
         self.job("001-a", stage="limbo")
@@ -451,11 +424,6 @@ class TempBoardTest(unittest.TestCase):
         self.job("002-b", issue_url="https://example.invalid/own/name/issues/2")
         self.job("003-c", issue_url="https://example.invalid/other/repo/issues/3")
         self.assertEqual(board(self.jobs_dir)["repo"], "own/name")
-
-    def test_only_the_last_resolver_of_a_small_conflict_runs(self):
-        self.job("001-a", stage="approved", resolver_bases=["a", "b"], small_conflict={"round": 1})
-        self.assertEqual(self.entry("001-a")["resolvers"],
-                         [{"n": 2, "state": "run", "label": "resolver", "title": "resolver working"}])
 
     def test_repo_with_a_name_that_is_not_a_string(self):
         self.job("001-a", issue_url="https://example.invalid/o/r/issues/1")
@@ -674,13 +642,13 @@ class JobFilesTest(unittest.TestCase):
         result = job_files(FIXTURES, "008-approved")
         self.assertEqual(result["card"], next(j for j in board(FIXTURES)["jobs"] if j["id"] == "008-approved"))
         self.assertEqual([(f["path"], f["group"]) for f in result["files"]],
-                         [("decision-1.md", "Job"), ("resolver-1.md", "Job"), ("resolver-2.md", "Job"),
+                         [("decision-1.md", "Job"),
                           ("round-1/checks.md", "Round 1"), ("round-1/review-code.md", "Round 1"),
                           ("round-1/review-spec.md", "Round 1")])
 
     def test_order_of_stage_decision_extra_and_round_files(self):
         order = ["issue.md", "intake.md", "spec.md", "build.md", "prose.md", "decision-1.md", "decision-2.md",
-                 "decision.md", "rejection.md", "feedback-1.md", "intake-1.md", "resolver-1.md",
+                 "decision.md", "rejection.md", "feedback-1.md", "intake-1.md",
                  "round-2/checks.md", "round-2/review-code.md", "round-2/review-spec.md",
                  "round-2/review-adversarial.md", "round-2/review-mutant.md", "round-2/review-security.md",
                  "round-2/review-ux.md", "round-2/review-ui.md", "round-10/checks.md"]
@@ -718,7 +686,7 @@ class JobFilesTest(unittest.TestCase):
     def test_tone_of_each_first_line(self):
         lines = {
             "good": ["VERDICT: PASS", "VERDICT:PASS", "VERDICT:   PASS", "GATE: PASS", "GATE:PASS", "APPROVE",
-                     "STATUS: READY", "STATUS:READY", "DECISION: ACCEPT", "DECISION:ACCEPT", "RESOLVED 1a2b3c4",
+                     "STATUS: READY", "STATUS:READY", "DECISION: ACCEPT", "DECISION:ACCEPT",
                      "  APPROVE  ", "RECHECK: 0 follow-up, 8 skip, 0 not judged",
                      "RECHECK:0 follow-up, 0 skip, 3 not judged", "RECHECK: 0 follow-up, 8 skip, 4 done, 0 not judged",
                      "RECHECK: 00 follow-up, 1 skip, 0 not judged",
@@ -727,9 +695,9 @@ class JobFilesTest(unittest.TestCase):
                      "RECHECK: 1 follow-up, 8 skip, 0 not judged", "RECHECK: 10 follow-up, 0 skip, 2 not judged",
                      "RECHECK: 9 follow-up, 20 skip, 24 done, 24 not judged",
                      "RECHECK: " + "1" * 5000 + " follow-up, 0 skip, 0 not judged"],
-            "stop": ["BLOCKED: no way", "BLOCKED:", "ESCALATE", "REJECTED", "STATUS: BLOCKED", "STATUS:BLOCKED",
+            "stop": ["ESCALATE", "REJECTED", "STATUS: BLOCKED", "STATUS:BLOCKED",
                      "GATE: FAIL", "GATE:FAIL", "DECISION: REJECT", "DECISION:REJECT"],
-            None: ["APPROVED", "VERDICT: PASSED", "RESOLVED", "RESOLVED a b", "XBLOCKED: no", "ESCALATE now",
+            None: ["APPROVED", "VERDICT: PASSED", "RESOLVED 1a2b3c4", "BLOCKED: no way", "BLOCKED:", "ESCALATE now",
                    "verdict: pass", "# Build", "", "RECHECK: 0 follow-up",
                    "RECHECK: no follow-up, 1 skip, 0 not judged",
                    "RECHECK: 0 follow-up, 8 skip, 0 not judged, more", "RECHECK: -1 follow-up, 8 skip, 0 not judged"],
