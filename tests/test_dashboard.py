@@ -376,6 +376,7 @@ class DashboardRoundRowTest(unittest.TestCase):
         self.assertIn("white-space: nowrap", chip)
         self.assertRegex(self.src, r"\.round \.r \{[^}]*width: 40px; flex: none;")
 
+
 class DashboardChipsTest(unittest.TestCase):
     """The routed-reviewer chips come from dashboard.html's text; the repo has no JS runner."""
 

@@ -261,6 +261,7 @@ class FeedbackSyncSkillTest(unittest.TestCase):
         self.assertIn("If the job comes back (owner feedback or a conflict round), spawn a fresh agent", text)
         self.assertIn("(after a conflict round or the owner's feedback) and a recheck", text)
 
+
 class RoundLimitSkillTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

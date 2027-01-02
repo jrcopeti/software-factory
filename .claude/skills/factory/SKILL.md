@@ -182,9 +182,8 @@ current state does better than an old one working from stale context.
    - a script (`factory/bin/job route <id>` or `factory/bin/gate <id>`): run it, then go back to step 1. A
      `factory/bin/gate <id>` that exits 2 wrote no verdict: run it once more. After a second exit 2,
      report the gate's `gate:` message and stop that job.
-   - `none`: the job is finished for this run, or the prompt is a note for the owner (a worktree
-     to clean, an intake that can't start its branch, a job specced before `owners` existed):
-     report it and stop that job.
+   - `none`: the job is finished for this run, or the prompt is a note for the owner (an intake
+     that can't start its branch, a job specced before `owners` existed): report it and stop that job.
 
 Report one short line per transition, e.g. `004-dark-mode #12: gate PASS → reviewing (code, adversarial, ux, ui)`.
 

@@ -129,6 +129,7 @@ class FeedbackRouteTest(RouteEnv):
         self.assertNotIn("conflict", res.stderr)
         self.assertEqual(self.job_bytes(), before)
 
+
 class FeedbackBehindTheBaseTest(BehindTheBaseEnv):
     """`job feedback` starts its round on the newest base, and refuses commits that only origin has."""
 
