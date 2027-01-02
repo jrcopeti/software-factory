@@ -167,12 +167,13 @@ class DigestLineSkillTest(unittest.TestCase):
 class FeedbackSyncSkillTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        text = (SOURCE / SKILL).read_text()
+        text = cls.text = (SOURCE / SKILL).read_text()
         start = text.index("- **Feedback on a `needs-human` or `approved` job**")
         cls.feedback = " ".join(text[start : text.index("- **Rejecting or benching", start)].split())
         cls.approve = " ".join(text[text.index("**approve.**") : text.index("**pr-tour prompt.**")].split())
         start = text.index("**Conflicts with the base.**")
         cls.conflicts = " ".join(text[start : text.index("## Before you start", start)].split())
+        cls.reference = flat((SOURCE / ".claude/skills/factory/references/conflicts.md").read_text())
 
     def test_feedback_is_sent_without_a_sync(self):
         self.assertIn("Send it without a sync: `job feedback` merges the newest base into the branch itself, and `job "
@@ -197,9 +198,40 @@ class FeedbackSyncSkillTest(unittest.TestCase):
                       "conflict markers: then it goes to `build`.",
                       self.feedback)
 
-    def test_a_failing_gate_warns_the_owner(self):
-        self.assertIn("When `sync-base`'s line says `failing gate`, tell the owner that the PR's last gate failed and "
-                      "that the PR must not be merged until a round has fixed it.", self.conflicts)
+    def test_a_conflicting_approved_job_gets_a_conflict_round(self):
+        for text in (self.conflicts, self.reference):
+            self.assertIn("run `factory/bin/job advance <id> build`", text)
+            self.assertIn("A small conflict already recorded by exit 3 from `job merge` follows the",
+                          text.replace("a small conflict", "A small conflict"))
+            self.assertIn("read the stage in `job.json`, not only the exit code", text)
+            self.assertIn("`### Factory: conflict for the owner` once", text)
+            self.assertIn("once its cause is gone, and", text)
+        self.assertIn("you never run this move while `resolver-<id>` is running", self.conflicts)
+        self.assertIn("Never run the move while `resolver-<id>` is running", self.reference)
+
+    def test_a_conflicting_needs_human_job_waits_for_feedback(self):
+        for text in (self.conflicts, self.reference):
+            self.assertIn("start nothing. Tell the owner that the job's next round resolves the conflict and that any "
+                          "feedback starts it, for example `resolve the conflict with the base`.", text)
+
+    def test_a_refused_conflict_round_is_tried_again_whatever_the_pr_shows(self):
+        self.assertIn("run `factory/bin/job advance <id> build` again when it was the conflict round that refused, "
+                      "whether or not the PR still conflicts.", self.reference)
+        self.assertIn("While any file still holds markers, the owner doesn't push: the next round's builder resolves "
+                      "them. Once the owner has resolved and committed them all, they run the push.", self.reference)
+
+    def test_nothing_sends_a_conflict_to_sync_base(self):
+        self.assertNotIn("sync-base", self.text)
+        self.assertNotIn("sync-base", self.reference)
+        self.assertNotIn("failing gate", self.conflicts)
+
+    def test_the_other_passages_name_the_conflict_round(self):
+        text = flat(self.text)
+        self.assertIn("is exempt (the owner's commands below, the conflict round of **Conflicts with the base**, and the "
+                      "reviewers' retry rule)", text)
+        self.assertIn("If the job comes back (owner feedback, a conflict round, a resolver's merge that sends it to "
+                      "`review`", text)
+        self.assertIn("(after a resolver, a conflict round or the owner's feedback) and a recheck", text)
 
     def test_the_conflicts_reference_has_no_sync_before_feedback(self):
         text = flat((SOURCE / ".claude/skills/factory/references/conflicts.md").read_text())

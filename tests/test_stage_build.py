@@ -640,8 +640,8 @@ class BuildNextTest(NextEnv):
         """next sends the builder back with found and the way out, and advance takes no other stage."""
         lines = self.job("next", JOB).stdout.splitlines()
         self.assertEqual(lines[:2], ["stage: build", "run: builder"])
-        way_out = ("only `job` merges main, when a round from the owner's feedback starts, and the builder never does. "
-                   "Undo it if it isn't pushed yet. If it is pushed, never force-push: write `STATUS: BLOCKED`")
+        way_out = ("only `job` merges main, when a round from the owner's feedback or a conflict round starts, and the "
+                   "builder never does. Undo it if it isn't pushed yet. If it is pushed, never force-push: write `STATUS: BLOCKED`")
         for text in (found, way_out):
             self.assertIn(text, lines[2])
         for text in ("isn't pushed:", "prose files", "sync-base"):

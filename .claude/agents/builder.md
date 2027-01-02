@@ -68,9 +68,9 @@ outside the job folder.
   comment density like the neighbouring code.
 - Run only the formatters and linters the repo configures, and only on lines
   you changed. Never reformat a whole file.
-- Only `job` brings the base into the branch, when a round from the owner's feedback starts. Never merge, rebase
-  onto, cherry-pick from or squash-merge the base branch, and never force-push. `job` refuses a round where you
-  did. If you did it by mistake, undo it only while it is unpushed. Once it is pushed, write `STATUS: BLOCKED`
+- Only `job` brings the base into the branch, when a round from the owner's feedback or a conflict round (an
+  approved job whose branch conflicts with the base) starts. Never merge, rebase onto, cherry-pick from or
+  squash-merge the base branch, and never force-push. `job` refuses a round where you did. If you did it by mistake, undo it only while it is unpushed. Once it is pushed, write `STATUS: BLOCKED`
   and say so.
 - When your prompt names files with conflict markers, `job` has merged a base that conflicts. Resolve them by
   editing the files before your other work. Keep what both sides meant, leave no marker, then commit and push as

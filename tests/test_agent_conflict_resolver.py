@@ -46,11 +46,10 @@ class ConflictResolverAgentTest(unittest.TestCase):
 
     def test_skill_says_when_to_read_the_reference(self):
         p = self.pointer
-        self.assertIn("run `factory/bin/job sync-base <n>`", p)
-        self.assertIn("Don't resume the builder for a conflict", p)
+        self.assertIn("run `factory/bin/job advance <id> build`", p)
         self.assertIn(f"`<repo>/{REFERENCE}`", p)
         self.assertIn("Read that file in full before you act", p)
-        for trigger in ("the result of `sync-base`", "`SMALL-CONFLICT` line from `sync-base` or `job merge`",
+        for trigger in ("a PR that conflicts with the base", "`SMALL-CONFLICT` line from `job merge`",
                         "`conflict-resolver`", "`factory/bin/job resolve-check <id>`",
                         "resolver merge waiting for resolve-check"):
             self.assertIn(trigger, p)
@@ -177,7 +176,7 @@ class ConflictResolverAgentTest(unittest.TestCase):
         c = self.conflicts
         self.assertIn("read its exit codes as **Auto-merge** says: 0 means merged", c)
         self.assertIn("only its refusals for checks that aren't green yet", c)
-        self.assertIn("Only its exit 3 follows the small-conflict steps", c)
+        self.assertIn("Only its exit 3, with a `SMALL-CONFLICT` line, follows the small-conflict steps", c)
         self.assertNotIn("everything below applies to it too", c)
         self.assertIn("Exit 0 means it merged the PR and the job is `merged`.", self.auto_merge)
 

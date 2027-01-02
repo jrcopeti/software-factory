@@ -16,6 +16,15 @@ UNCOMMITTED = ("the worktree has uncommitted changes, which undoing a failed mer
                "them, or discard them, then sync again")
 
 
+class Unmarkable(Refused):
+    """git can't mark a conflict with the base. `handover` tells the owner the same for a public comment: it holds no
+    absolute path."""
+
+    def __init__(self, msg, handover):
+        super().__init__(msg)
+        self.handover = handover
+
+
 def sync(job):
     d = job_dir(job["id"])
     intake = d / "intake.md"
@@ -77,7 +86,12 @@ def origin_head(job):
 
 def by_hand(job, *steps):
     """These git steps in the job's worktree as one shell line, for a refusal to print for the owner."""
-    return " && ".join(f"git -C {shlex.quote(job['worktree'])} {step}" for step in steps)
+    return git_steps(job["worktree"], *steps)
+
+
+def git_steps(worktree, *steps):
+    """These git steps in the worktree at this path as one shell line."""
+    return " && ".join(f"git -C {shlex.quote(worktree)} {step}" for step in steps)
 
 
 def require_origins_commits(job):
@@ -90,10 +104,33 @@ def require_origins_commits(job):
     later = "`job merge` then sends an approved job to needs-human if the round's gate never checked those commits"
     behind = git(job, "merge-base", "--is-ancestor", "HEAD", theirs, check=False).returncode == 0
     require(not behind, f"{lacks}. Look at them, run `{by_hand(job, f'merge --ff-only {theirs}')}`, then try again. {later}")
-    command = by_hand(job, f"merge --no-edit {theirs}", f"push origin HEAD:refs/heads/{branch}")
+    merge, push = f"merge --no-edit {theirs}", f"push origin HEAD:refs/heads/{branch}"
+    marked = unresolved(job)
+    if marked:  # a push in the same command as the merge would put these markers on origin
+        raise Refused(f"{lacks}, and the worktree has commits that aren't on origin. Look at both, run "
+                      f"`{by_hand(job, merge)}`, which keeps them all. If the merge conflicts, resolve and commit it. An "
+                      f"earlier try left conflict markers in {', '.join(marked)}. While any file still holds markers, "
+                      "don't push: try again, and the next round's builder resolves them. Once you have resolved and "
+                      f"committed them all, run `{by_hand(job, push)}`, then try again. {later}")
+    command = by_hand(job, merge, push)
     raise Refused(f"{lacks}, and the worktree has commits that aren't on origin. Look at both, run `{command}`, which "
                   "keeps and pushes them all, then try again. If the merge conflicts, resolve and commit it, then run "
                   f"the push. {later}")
+
+
+def fetch_tips(job):
+    """Fetch the base, and the job's branch when origin has it. Returns whether origin has it."""
+    pushed = bool(origin_head(job))
+    git(job, "fetch", "origin", BASE, *([job["branch"]] if pushed else []))
+    return pushed
+
+
+def branch_conflicts(job):
+    """Whether the branch conflicts with the newest base or holds markers of a conflict merge. Fetches first, and tests
+    the branch on origin when the worktree is only behind it, as after a merge of the base made on GitHub."""
+    theirs = f"origin/{job['branch']}"
+    tip = theirs if fetch_tips(job) and is_ancestor(job, "HEAD", theirs) else "HEAD"
+    return conflicts(job, tip, f"origin/{BASE}") or bool(unresolved(job, tip))
 
 
 def take_base(job):
@@ -102,8 +139,7 @@ def take_base(job):
     Any other failure refuses and undoes the merge. It runs no gate and saves nothing."""
     unfinished = git(job, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0
     require(not unfinished and not git(job, "status", "--porcelain", "--untracked-files=no").stdout.strip(), UNCOMMITTED)
-    base, theirs, pushed = f"origin/{BASE}", f"origin/{job['branch']}", origin_head(job)
-    git(job, "fetch", "origin", BASE, *([job["branch"]] if pushed else []))
+    base, theirs, pushed = f"origin/{BASE}", f"origin/{job['branch']}", fetch_tips(job)
     if pushed and not is_ancestor(job, theirs, "HEAD"):
         lacks = git(job, "rev-list", "--first-parent", f"HEAD..{theirs}").stdout.split()
         if is_ancestor(job, "HEAD", theirs) and all(clean_base_merge(job, c) for c in lacks):
@@ -124,6 +160,23 @@ def take_base(job):
             raise
 
 
+def unmarkable(job, names):
+    """The refusal of a conflict with the base that git can't mark in these files. It also names the files that hold
+    markers from an earlier try, since the push it prints would publish them."""
+    base, marked = f"origin/{BASE}", unresolved(job)
+    resolve = "resolve the conflict" + (f" and the conflict markers an earlier try left in {', '.join(marked)}"
+                                        if marked else "")
+
+    def steps(worktree):
+        return (f"`{git_steps(worktree, f'merge --no-edit {base}')}`, {resolve} and commit it, run "
+                f"`{git_steps(worktree, 'push origin HEAD:refs/heads/' + job['branch'])}`, then")
+    found = (f"{base} conflicts with {job['branch']} in a way git can't mark in the file, for example because it is "
+             f"binary or one side deleted or renamed it: {', '.join(names)}.")
+    return Unmarkable(f"{found} Run {steps(job['worktree'])} send the feedback again",
+                      f"{found} From the main checkout, run {steps('.worktrees/' + job['id'])} give any feedback, which "
+                      "starts the next round.")
+
+
 def commit_conflict(job, said):
     """Commit the merge of the base that stopped on a conflict, with git's markers left in the files. Abort it and
     refuse when git can't mark a file, when a hook refuses the commit, or when the merge failed for another reason,
@@ -138,12 +191,8 @@ def commit_conflict(job, said):
     try:
         # git merge exits 1 for a conflict and for an untracked file in the way, which leaves no unmerged path
         require(stages and conflicts(job, "HEAD", base), f"merging {base} into {job['branch']} failed: {said}")
-        require(not unmarked, f"{base} conflicts with {job['branch']} in a way git can't mark in the file, for "
-                              "example because it is binary or one side deleted or renamed it: "
-                              f"{', '.join(unmarked)}. Run "
-                              f"`{by_hand(job, f'merge --no-edit {base}')}`, resolve the conflict and commit it, run "
-                              f"`{by_hand(job, 'push origin HEAD:refs/heads/' + job['branch'])}`, then send the "
-                              "feedback again")
+        if unmarked:
+            raise unmarkable(job, unmarked)
         git(job, "commit", "-a", "--no-edit")
     except Refused:
         git(job, "merge", "--abort", check=False)  # a merge git refused to start leaves nothing to abort

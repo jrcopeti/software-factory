@@ -44,7 +44,7 @@ pr-body (pr_body.model)     → when pr_body.enabled is on, on APPROVE, ESCALATE
 pr-tour (pr_tour.model)     → on ESCALATE, and on APPROVE unless the factory merged the PR, when the PR changes more than `pr_tour.when_files_over` files: a reading tour for the owner
 recheck (recheck.model)     → when recheck.enabled is on, last, after the PR body, the merge and the tour: a report for the owner on what the job left open
 owner                → merges the PR on GitHub, or gives feedback with /factory
-conflict-resolver (conflicts.model) → only on a SMALL-CONFLICT from sync-base or job merge: one merge commit;
+conflict-resolver (conflicts.model) → only on a SMALL-CONFLICT from job merge: one merge commit;
                        resolve-check gates and pushes it, reviewers review the merge commit only
 ```
 
@@ -165,8 +165,8 @@ them its worktree needs cleaning. Once `job resolve-check` has run, `resolver-<i
 whatever it decided: never resume it or spawn another for that base.
 
 Don't resume a finished job's agents with `SendMessage` either. This loses nothing: every agent's
-work is in the job's files and on the branch. If the job comes back (owner feedback, a conflict
-resolution that sends it to `review`, a gate failure after one), spawn a fresh agent told it is
+work is in the job's files and on the branch. If the job comes back (owner feedback, a conflict round,
+a resolver's merge that sends it to `review`, a gate failure after one), spawn a fresh agent told it is
 resuming, as above. By then the base has often moved, so a fresh builder that reads the
 current state does better than an old one working from stale context.
 
@@ -181,8 +181,8 @@ current state does better than an old one working from stale context.
 2. When `stage:` differs from the job's stage in `job.json`, run `factory/bin/job advance <id>`,
    with no stage. It makes that move with its side effects (comments, labels, the worktree, the PR
    number, `brief-add.md`) and logs it to `events.jsonl`. `advance` takes only the stage `job next`
-   picks: a stage you name is refused unless the move is exempt (the owner's commands below, and the
-   reviewers' retry rule). If `advance` refuses, report it and stop the job.
+   picks: a stage you name is refused unless the move is exempt (the owner's commands below, the
+   conflict round of **Conflicts with the base**, and the reviewers' retry rule). If `advance` refuses, report it and stop the job.
 3. Run what `run:` names, with the `prompt:`:
    - an agent (`intake`, `spec-writer`, `builder`, `prose-writer`, `approver`, `conflict-resolver`,
      or a comma-separated list of `reviewer-<r>`): spawn it as **Spawning agents** says, with the
@@ -259,7 +259,7 @@ After the move, in this order:
    `recheck.model` (or the model the owner named) and the prompt `<header> PR: #<pr>.` When step 3
    spawned a tour, spawn recheck only after the tour returns, fails or is stopped. A missing or
    failed tour never cancels it. When step 2 merged the PR, step 3 is skipped but this step still
-   runs. When the job leaves `approve` again (after a resolver or the owner's feedback) and a recheck
+   runs. When the job leaves `approve` again (after a resolver, a conflict round or the owner's feedback) and a recheck
    for it is still running, wait for that one to return before spawning the new one, which
    rewrites `recheck.md`. Its return doesn't start `job next`. When it returns, give the owner the
    first line of its reply and the path of `recheck.md`. When it fails or writes no `recheck.md`,
@@ -305,19 +305,31 @@ commit wasn't gated or its round is unreviewed, report that once with no retry t
 owner the reason it printed. Exit 3 (`SMALL-CONFLICT`) from `job merge` is not a retry: it
 follows the resolver path in `references/conflicts.md` (spawn the resolver, then `job resolve-check`).
 
-**Conflicts with the base.** When a PR conflicts with the base, run
-`factory/bin/job sync-base <n>` (it takes an `approved` or `needs-human` job). Don't resume the
-builder for a conflict. The steps are rare, so they live in
+**Conflicts with the base.** When a PR conflicts with the base, what you do depends on the job's stage:
+
+- **`approved`**: run `factory/bin/job advance <id> build`. It starts a conflict round without the owner's
+  feedback, and then you follow `job next`, which names the builder. Two exceptions: a small conflict already
+  recorded by exit 3 from `job merge` follows the resolver steps, and you never run this move while
+  `resolver-<id>` is running.
+- **`needs-human`**: start nothing. Tell the owner that the job's next round resolves the conflict and that any
+  feedback starts it, for example `resolve the conflict with the base`.
+
+After that command, read the stage in `job.json`, not only the exit code, because a handover to the owner also
+exits non-zero:
+
+- `build`: the round started. Follow `job next`.
+- `needs-human`: git can't mark the conflict. Give the owner the text of the PR comment headed
+  `### Factory: conflict for the owner` once, and start nothing.
+- `approved`: the move was refused. Report the refusal. You can run the same command again once its cause is
+  gone, and you don't run `job merge` before that.
+
+The resolver steps are rare, so they live in
 `<repo>/.claude/skills/factory/references/conflicts.md`. Read that file in full before you act on
-any of these: the result of `sync-base`, an exit 3 with a `SMALL-CONFLICT` line from `sync-base`
-or `job merge`, a `job next` that names `conflict-resolver` or
-`factory/bin/job resolve-check <id>`, or a `resume` row noted
+any of these: a PR that conflicts with the base, an exit 3 with a `SMALL-CONFLICT` line from `job merge`, a
+`job next` that names `conflict-resolver` or `factory/bin/job resolve-check <id>`, or a `resume` row noted
 `resolver merge waiting for resolve-check`.
 
 When the owner has given feedback, send it without a sync: `job feedback` merges the base itself.
-
-When `sync-base`'s line says `failing gate`, tell the owner that the PR's last gate failed and that the
-PR must not be merged until a round has fixed it.
 
 If the owner merges a PR while its job is still running, stop the agents of that job that
 haven't returned, as **Stopping a job's agents** says, except recheck, which that section exempts;

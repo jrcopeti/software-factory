@@ -20,8 +20,8 @@ class BuilderBaseBranchTest(unittest.TestCase):
         self.text = flat((SOURCE / ".claude" / "agents" / "builder.md").read_text())
 
     def test_only_job_brings_the_base_in(self):
-        self.assertIn("Only `job` brings the base into the branch, when a round from the owner's feedback starts. Never "
-                      "merge, rebase onto, cherry-pick from or squash-merge the base branch, and never force-push.",
+        self.assertIn("Only `job` brings the base into the branch, when a round from the owner's feedback or a conflict "
+                      "round (an approved job whose branch conflicts with the base) starts. Never merge, rebase onto, cherry-pick from or squash-merge the base branch, and never force-push.",
                       self.text)
         self.assertIn("undo it only while it is unpushed. Once it is pushed, write `STATUS: BLOCKED`", self.text)
         for gone in ("sync-base", "merge the base by hand", "MERGE_HEAD", "yourself only"):

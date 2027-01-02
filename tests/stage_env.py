@@ -323,3 +323,36 @@ class RouteEnv(NextEnv):
         self.assertIn("could not log the move to events.jsonl", res.stderr)
         self.assertEqual(self.job_state()["stage"], "approved")
         self.assertEqual(list(self.d.glob("feedback-*.md")), [])
+
+
+class BehindTheBaseEnv(RouteEnv):
+    """A waiting job whose base moved on."""
+
+    def conflict(self):
+        """The prompt's sentence on a conflict merge in app.py."""
+        return (f" `job` merged {self.on_origin('main')[:7]} of origin/main and left conflict markers in app.py: "
+                "resolve them by editing the files before the round's other work, and never run a merge.")
+
+    def parked(self, stage="needs-human", base={"other.py": "y = 1\n"}, **fields):
+        """A waiting job whose base moved on by a commit of these files, with origin/main stale in the checkout."""
+        self.at(stage, owners=PROSE_OWNERS, **fields)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        old = self.git("rev-parse", "origin/main")
+        self.base_commit(base)
+        self.git("update-ref", "refs/remotes/origin/main", old)
+
+    def on_origin(self, ref=BRANCH):
+        return self.run_cmd(["git", "rev-parse", "-q", "--verify", f"refs/heads/{ref}"], cwd=self.origin).stdout.strip()
+
+    def assert_no_merge_left(self):
+        res = self.run_cmd(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd=self.wt)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.git("status", "--porcelain", "--untracked-files=no", cwd=self.wt), "")
+
+    def seeded(self, files):
+        """The seed worktree, with these files pushed to main before the branch starts."""
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, files)
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        return seed

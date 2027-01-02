@@ -231,7 +231,15 @@ and pushed itself doesn't count as an unchecked commit.
 
 `job sync-base` merges the base branch into a job's branch, gates it and pushes it. It never merges
 the PR. `job merge` starts with the same base merge. `job sync-base` takes a job in `approved` or
-`needs-human`.
+`needs-human`. No step of a factory run calls it.
+
+When an approved PR conflicts with the base, `job advance <job> build` needs no feedback. It fetches the base, commits
+the conflict merge and doesn't push it, then starts a round with a fresh round limit. The PR gets a comment headed
+`### Factory: conflict round`. The command is refused when the branch doesn't conflict. A try that failed on GitHub is
+kept, and the next try starts on its merge. A conflict git can't mark moves the approved job to `needs-human`, with
+no round and one comment headed `### Factory: conflict for the owner`. Every other failure leaves the job approved. A
+`needs-human` job waits for feedback, which starts the round that resolves the conflict. The resolver now runs only for
+exit 3 from `job merge` in a factory run.
 
 `job feedback` doesn't need a sync first. Before it starts a round, it takes in the clean base merges that
 GitHub made, merges the newest base and pushes the result when origin has the branch. A job with no
@@ -245,7 +253,10 @@ It refuses, and starts no round, for uncommitted changes to tracked files, for a
 origin has, and for a failed push, which puts the branch back. For a commit from origin it prints the
 command that takes it in. `git merge --ff-only` does it when the worktree is only behind. When the worktree
 also has commits that aren't on origin, the command is a merge of origin's branch plus a push, which keeps
-both sides.
+both sides. When an earlier try left conflict markers in the worktree, the refusal names every such file and
+prints the merge and the push as two separate commands. While any file still holds markers, don't push: try
+again, and the next round's builder resolves them. Once you have resolved and committed them all, run the
+printed push, then try again.
 
 When the merge conflicts, `job feedback` commits it with git's conflict markers and doesn't push it. The round
 starts on that commit, every routed reviewer runs, and the builder resolves the markers of that conflict merge before its other work.
@@ -376,6 +387,7 @@ The `job` commands come from the usage text at the top of `factory/bin/job`. Whe
 The owner runs these:
 
 - `job feedback`: sends a needs-human or approved job back to build or prose, with your feedback as `feedback-<k>.md`. It merges the newest base first and no longer refuses a branch behind the base. All-`[prose]` feedback goes to build when the base conflicts or a file on the branch still holds conflict markers from a merge of the base.
+- `job sync-base`: merges the base into an approved or needs-human job's branch, gates it and pushes it. No step of a factory run calls it.
 - `job reject`: moves a needs-info or needs-human job to rejected, with your reason as `rejection.md`.
 - `job archive <job>...`: marks each named merged or rejected job as archived. An unfinished job refuses the run.
 - `job archive --all`: archives every merged or rejected job not archived yet.
@@ -391,13 +403,12 @@ The orchestrator runs these:
 
 - `job queue`: tells `/factory run` what to do with each labeled issue.
 - `job create`: makes a new job for an open issue with the queue label and prints the job id.
-- `job advance`: moves a job to the stage `job next` picks. A stage that `next` didn't pick is refused, unless the move is exempt.
+- `job advance`: moves a job to the stage `job next` picks. A stage that `next` didn't pick is refused, unless the move is exempt. `job advance <job> build` on an approved job whose branch conflicts with the base starts a conflict round.
 - `job next`: prints the stage a job should be in next, what runs there and the prompt line. It changes nothing.
 - `job route`: records the job's agent set from intake's risk and surfaces.
 - `job sync`: refreshes reviews, gate and cost from the job's files.
 - `job pr-body`: posts `pr-body.md` as the PR body, after the leak, secret and private-value checks.
 - `job merge`: merges an approved PR, only when `auto_merge.enabled` is on and the PR is safe. It first merges the base the way `job sync-base` does, so it can also exit with a `SMALL-CONFLICT` line. It sends the job to `needs-human` instead of merging when its newest commit wasn't gated or its round is unreviewed.
-- `job sync-base`: merges the base into an approved or needs-human job's branch, gates it and pushes it.
 - `job resolve-check`: checks the resolver's merge commit, gates and pushes it, then sends it to review or to prose.
 
 Agents run these:

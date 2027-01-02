@@ -74,15 +74,15 @@ stage it is already in. `run:` is the agents or script to run there, or `none`. 
 `<header>` still to fill in, or a note to the orchestrator when nothing runs. At the round limit, when the last
 round has a CHANGES review, it names the approver with the reviewers still at CHANGES in the prompt. When every
 review passes, the prompt is the plain one. It changes nothing. It is the only route: `job advance <job>` takes its pick, and refuses any other stage unless the move is exempt (the owner's
-commands, and the orchestrator's retry rule for a missing or malformed review).
+commands, the orchestrator's retry rule for a missing or malformed review, and the conflict round the orchestrator starts).
 _Avoid_: plan. Don't confuse it with `job route <job>`, which picks the agents.
 
 **Move**:
 One change of a job's stage. `job advance` makes it, and so do the commands that change a stage
 (`job queue`, `job feedback`, `job reject`, `job merge`, `job resolve-check`, `job close-out`), each after checking the
 files that justify it. A move that fails its checks is refused and changes nothing. Most moves are the
-one **Next** picks. The exempt moves are the owner's commands and the orchestrator's retry rule for a
-missing or malformed review. `job sync-base` also moves an `approved` job to `needs-human`, when the
+one **Next** picks. The exempt moves are the owner's commands, the orchestrator's retry rule for a
+missing or malformed review, and the conflict round the orchestrator starts. `job sync-base` also moves an `approved` job to `needs-human`, when the
 gate fails or crashes on the merge or a clash needs the owner.
 _Avoid_: hop, jump
 
@@ -162,7 +162,7 @@ _Avoid_: empty round, skipped round
 One build, gate and review pass inside a job. Gate fix passes happen inside the round, so rounds
 count review rounds. A round the owner's feedback starts begins with a merge of the newest base, made by script
 with no gate of its own. When that merge conflicts, `job` commits it with git's markers, the round starts on that
-commit and the builder resolves the markers first. Rounds a review starts get no such merge. When the last round a job may have ends in CHANGES, the job goes to the approver
+commit and the builder resolves the markers first. A conflict round also starts on the base. Rounds a review starts get no such merge. When the last round a job may have ends in CHANGES, the job goes to the approver
 and then to the owner.
 _Avoid_: iteration, attempt
 
@@ -175,7 +175,7 @@ The round's own gate judges the merge made when that round started.
 _Avoid_: CI, tests
 
 **Sync-base**:
-`job sync-base <job>` merges the base into a job's branch, gates the merge and pushes it. It never merges the PR. The base also reaches a job's branch through the same sync inside `job merge`, through the merge `job feedback` makes by script when the owner's feedback starts a round, through the conflict merge `job feedback` commits for a base that conflicts (the builder resolves its markers), through the conflict-resolver's merge of a small conflict, and through a merge the owner makes by hand, for example on GitHub or for a job with no PR.
+`job sync-base <job>` merges the base into a job's branch, gates the merge and pushes it. It never merges the PR. The orchestrator no longer runs it for a conflicting PR, and the command itself still works as described here. The base also reaches a job's branch through the same sync inside `job merge`, through the merge `job feedback` makes by script when the owner's feedback starts a round, through the conflict merge `job feedback` commits for a base that conflicts (the builder resolves its markers), through the conflict merge of a conflict round, through the conflict-resolver's merge of a small conflict, and through a merge the owner makes by hand, for example on GitHub or for a job with no PR.
 It takes an `approved` or `needs-human` job only. `job feedback` doesn't need it first and no longer refuses a branch that is behind the base.
 A clash the script can't settle puts the branch back and sends the job to the owner. A gate FAIL does so only for an `approved` job. For a `needs-human` job the merge is pushed and the next round fixes the failure. Only an `approved` job's small conflict goes to the resolver. A `git push` that reports failure is undone only when origin doesn't hold the merge.
 _Avoid_: rebase, update branch
@@ -184,8 +184,15 @@ _Avoid_: rebase, update branch
 The merge of the base that `job` commits with git's conflict markers left in, when a round starts on
 a branch that conflicts with the base. The builder resolves the markers by editing the files and
 never makes the merge itself. A conflict git can't mark, as in a binary file, gets no conflict merge
-and goes to the owner.
+and goes to the owner. That holds for a conflict round too: the approved job goes to `needs-human`.
 _Avoid_: marker commit, builder's merge
+
+**Conflict round**:
+The round an `approved` job gets when its branch conflicts with the base. `job advance <job> build` starts it with no
+feedback, on the conflict merge, with a fresh round limit. The approved label comes off, and the usual gate and
+reviewers follow. The branch must conflict, or still hold markers from an earlier conflict merge: otherwise the command
+refuses and names `job feedback`. A `needs-human` job is never moved this way.
+_Avoid_: sync round
 
 **Bookkeeping file**:
 `bookkeeping.md` in a job's folder: the devlog entry and the changelog lines the builder wrote for
@@ -215,7 +222,9 @@ _Avoid_: automerge, auto-approve
 
 **Approval**:
 The approver's recommendation that the owner merge a pull request. It never merges anything, and
-with auto-merge on it is still only a recommendation. A round with a CHANGES review can't be approved.
+with auto-merge on it is still only a recommendation. A round with a CHANGES review can't be approved. An approved job
+whose branch conflicts with the base loses its approval: it goes to the builder in a conflict round, or to the owner as
+`needs-human` when git can't mark the conflict.
 _Avoid_: merge, sign-off
 
 **Decision**:
