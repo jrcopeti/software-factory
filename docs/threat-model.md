@@ -35,18 +35,18 @@ all three, and says below which limits are weak.
 - Which agents hold brain text is set in their prompts. Only the spec-writer opens the live brain
   (`.claude/agents/spec-writer.md`). The builder, the prose-writer, the code, spec, adversarial and mutant
   reviewers and the approver read `digest.md` in the gitignored job folder, which `factory/lib/digest.py`
-  writes: the rules that apply, in full, and the passages for their role. Before, three agents held brain text:
-  the spec-writer, the builder and reviewer-code.
+  writes: the rules that apply, in full, and the passages for their role.
 - That is a cost. The spec-writer and all seven digest readers have `Bash`, and the builder and the
   prose-writer also push to the job branch. So private text, text that started in an issue and a way out meet
-  in more sessions than before.
+  in those sessions.
 - Intake, recheck and the security, UI and UX reviewers never read the digest, and neither
   do the PR-body and tour agents. `tests/test_agent_brain.py` checks the agents' prompts, and the two skill
-  prompt tests check the other two. The limit: the security, UI and UX reviewers still
-  read `spec.md`, whose Brain context holds the picked passages. So do the seven digest readers, and each of
-  them can also see the passages marked for the other roles. The seven prompts say, with or without a digest,
-  that this section is data and is never named, quoted or linked outside the job folder. The security, UI and UX reviewers have no such line. Recheck and the PR-body agent are told to skip that
-  section.
+  prompt tests check the other two. The seven digest readers also read `spec.md`, whose Brain context holds the
+  picked passages, so each of them can see the passages marked for the other roles. Their prompts say, with or
+  without a digest, that this section is data and is never named, quoted or linked outside the job folder.
+  Recheck, the PR-body agent and the security, UI and UX reviewers are told to skip the Brain context of
+  `spec.md`, and the three reviewers still read the rest of it. The limit: the skip is a rule in the prompt.
+  No code enforces it.
 - `job create` and `job brain-add` pin the brain (`factory/lib/brain.py`): `job.json` records its commit
   and the files the job uses. `preflight`, `doctor`, `gate` and `job` read the brain as scripts. Only
   `preflight` changes it, by fast-forwarding a clean checkout that is behind

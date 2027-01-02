@@ -180,7 +180,8 @@ next round: `job next` names the approver, which always escalates (see [Approve]
   change matches the existing visual design.
 
 The spec, adversarial and mutant reviewers also read `digest.md` and use it for their own judgment: they raise
-no finding for a broken rule. The security, UX and UI reviewers never read it.
+no finding for a broken rule. The security, UX and UI reviewers never read it. They also skip the `## Brain context` section of `spec.md` and
+read the rest of the spec.
 
 ## Approve
 
