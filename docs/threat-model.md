@@ -73,8 +73,8 @@ all three, and says below which limits are weak.
   and its prompt forbids `gh pr merge` (`.claude/agents/approver.md`). `factory/bin/job merge` is the only
   merge path, and it runs only when `auto_merge.enabled` is true in `factory/config.json`, which is off
   when the key is missing ([ADR 4](adr/0004-only-the-owner-merges.md),
-  [ADR 6](adr/0006-auto-merge-is-opt-in.md)). Its sync push goes only to the job branch, never to the base, never
-  with force.
+  [ADR 6](adr/0006-auto-merge-is-opt-in.md)). `job merge` pushes no commit. It asks GitHub to merge the base into the
+  job's PR branch, and it never rebases or forces.
 - `factory/config.json` is in `protected_paths`, so no job can change `auto_merge`, `concurrency` or the
   path lists: `factory/bin/gate` fails a branch that modifies or deletes a protected file. This repo's
   list also holds its checks, CI, git hooks and secret-scan rules; the list itself lives in the config.
@@ -156,7 +156,9 @@ all three, and says below which limits are weak.
    the owner must read it.
 4. **Auto-merge skips the owner's reading.** With `auto_merge.enabled` on, a PR with green checks that
    touches no protected or escalate path merges without the owner reading the diff (ADR 6). Green checks
-   and the path lists stand in for review. A gap in the lists is a gap in this control. The checks are
+   and the path lists stand in for review. On a base merge the PR's checks stand in, with no local gate run on it:
+   the script accepts only clean base merges on top of the gated commit. A gap in the lists is a gap in this control,
+   and a project whose PRs have weak checks has less protection. The checks are
    weaker than they look: the tests come from the branch, and every file under `tests/` except
    `tests/run.py` is on neither list. A PR can weaken its own tests, or add a file there that ends the
    run with a pass, and only the model reviewers would have read it.
@@ -172,7 +174,7 @@ all three, and says below which limits are weak.
    because git reads a relative `core.hooksPath` from the worktree, and `preflight` gives no warning
    for it.
 8. **Parallel jobs.** Above `concurrency` 1, jobs build on a base that may be stale. `job` does not check
-   for conflicts when starting them (ADR 5); a conflict is found when `job merge` syncs the branch.
+   for conflicts when starting them (ADR 5); a conflict is found when `job merge` or `job advance <id> build` tests the branch against the newest base, and it starts a round.
 
 9. **A paraphrase gets past the leak check.** `factory/lib/leakcheck.py` matches only verbatim runs of
    words, so brain content put in other words is not caught. `leak-push` also reads only the net added

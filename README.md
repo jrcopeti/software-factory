@@ -151,7 +151,9 @@ Its decision tells you which findings came from earlier fixes and what could be 
 None of them blocks the job. See [PR extras](docs/agents.md#pr-extras).
 
 **Merge.** A script. By default you merge on GitHub. With auto-merge on, only `job merge` merges
-a safe PR. See [Merge](docs/agents.md#merge).
+a safe PR. It asks GitHub to update a branch that is behind the base and merges once the checks on
+the updated branch are green. A branch that conflicts goes back to the builder in a new round.
+See [Merge](docs/agents.md#merge).
 
 **Sync-base.** A script. When the base branch moves, it merges the base into the job's branch and
 gates it again. If the gate fails, an `approved` job gets its branch back and goes to `needs-human`.
@@ -283,6 +285,8 @@ and the [threat model](docs/threat-model.md).
   and only an approved PR with green checks that touches no protected or escalate path.
 - On GitHub, make the CI check that runs `factory/checks.sh` required on the base branch. It blocks
   the merge button on a PR whose checks fail.
+- On GitHub, require branches to be up to date before merging, in the ruleset of the base branch.
+  `job merge` enforces this for itself, and the ruleset covers a merge you make by hand.
 - `concurrency` sets how many jobs run at once, and only the owner changes it in
   `factory/config.json`.
 - `protected_paths` forbids edits, and the gate fails a branch that changes one. `escalate_paths`

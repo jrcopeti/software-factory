@@ -222,15 +222,29 @@ No agent and no model. By default the owner merges the PR on GitHub, and `job qu
 job to `merged`. `job close-out` does the same for each unfinished job whose PR is merged on GitHub. When `auto_merge.enabled` is on, only `job merge` merges, and only a safe PR. See
 [ADR 4](adr/0004-only-the-owner-merges.md) and [ADR 6](adr/0006-auto-merge-is-opt-in.md).
 
-`job merge` sends an approved job to `needs-human` when its newest commit wasn't checked by the round's gate
-or its round is marked `unreviewed`. Nothing is merged, the reason is in `decision-<N>.md`, and the owner's
-feedback starts a round in which every reviewer runs. A merge that `job sync-base` or `job merge` made, gated
-and pushed itself doesn't count as an unchecked commit.
+`job merge` runs no gate and pushes nothing. After the checks for paths and for a failing check, it goes in this
+order:
+
+1. It takes in the clean base merges that only origin's branch has, such as GitHub's. Any other commit only origin
+   has is refused, and the job stays `approved`.
+2. When the branch is behind the base and conflicts with it, `job merge` starts the same conflict round as
+   `job advance <job> build` and refuses. A conflict git can't mark goes to `needs-human` instead.
+3. When the branch is behind and doesn't conflict, it refuses if HEAD isn't the branch's commit on origin. Otherwise
+   it runs `gh pr update-branch` and refuses until the checks on the updated branch are green. A failed update
+   leaves the job `approved`.
+4. Once the branch holds the newest base, the reviewed-commit rule applies: the round's `checks.md` must say
+   `GATE: PASS` for a commit that is HEAD or an ancestor of it, with only clean base merges on top. A job that
+   fails this goes to `needs-human`, the reason is in `decision-<N>.md`, and the owner's feedback starts a round
+   in which every reviewer runs.
+5. It merges only when HEAD is the branch's commit on origin and the checks are green.
+
+`job merge` also refuses, and leaves the job `approved`, when HEAD isn't the branch's commit on origin. It checks this
+before it asks GitHub for an update and again before it merges.
 
 ## Sync-base
 
 `job sync-base` merges the base branch into a job's branch, gates it and pushes it. It never merges
-the PR. `job merge` starts with the same base merge. `job sync-base` takes a job in `approved` or
+the PR. `job sync-base` takes a job in `approved` or
 `needs-human`. No step of a factory run calls it.
 
 When an approved PR conflicts with the base, `job advance <job> build` needs no feedback. It fetches the base, commits
@@ -238,8 +252,8 @@ the conflict merge and doesn't push it, then starts a round with a fresh round l
 `### Factory: conflict round`. The command is refused when the branch doesn't conflict. A try that failed on GitHub is
 kept, and the next try starts on its merge. A conflict git can't mark moves the approved job to `needs-human`, with
 no round and one comment headed `### Factory: conflict for the owner`. Every other failure leaves the job approved. A
-`needs-human` job waits for feedback, which starts the round that resolves the conflict. The resolver now runs only for
-exit 3 from `job merge` in a factory run.
+`needs-human` job waits for feedback, which starts the round that resolves the conflict. `job merge` makes the same
+move. No step of a factory run records a new small conflict: only `job sync-base` run by hand does.
 
 `job feedback` doesn't need a sync first. Before it starts a round, it takes in the clean base merges that
 GitHub made, merges the newest base and pushes the result when origin has the branch. A job with no
@@ -279,11 +293,8 @@ the builder and of the prose-writer includes `The gate failed on the commit this
 round-<N-1>/checks.md and checks.log, and fix what is yours to fix.` Fix-pass prompts never have it,
 and a round that starts after a script merge doesn't either, since it doesn't begin at the commit that failed.
 A PR that holds such a merge must not be merged until a round has fixed it. `job merge` never pushes
-a failing merge. When code was pushed after the round's
-gate, the sync's own gate would make that code look reviewed. So a sync records the round as
-`unreviewed` in `job.json` before the sync's own gate runs, not once the sync is pushed, so an
-interrupted sync can't lose it. A merge that is then undone keeps the record, and the next round runs
-every reviewer.
+a failing merge. When code was pushed after the round's gate, the sync's own gate makes that code look
+reviewed, so don't run `job sync-base` on a branch with such commits.
 
 A job with no PR can't be synced, but its feedback is enough: the round starts on the newest base, and the
 merge stays in the worktree when the branch isn't on origin.
@@ -408,7 +419,7 @@ The orchestrator runs these:
 - `job route`: records the job's agent set from intake's risk and surfaces.
 - `job sync`: refreshes reviews, gate and cost from the job's files.
 - `job pr-body`: posts `pr-body.md` as the PR body, after the leak, secret and private-value checks.
-- `job merge`: merges an approved PR, only when `auto_merge.enabled` is on and the PR is safe. It first merges the base the way `job sync-base` does, so it can also exit with a `SMALL-CONFLICT` line. It sends the job to `needs-human` instead of merging when its newest commit wasn't gated or its round is unreviewed.
+- `job merge`: merges an approved PR, only when `auto_merge.enabled` is on and the PR is safe. It runs no gate and pushes nothing. A branch that is behind the base gets a conflict round or GitHub's update, and the command refuses until the checks are green. It sends the job to `needs-human` instead of merging when anything but clean base merges lies on top of the commit the round's gate passed.
 - `job resolve-check`: checks the resolver's merge commit, gates and pushes it, then sends it to review or to prose.
 
 Agents run these:
