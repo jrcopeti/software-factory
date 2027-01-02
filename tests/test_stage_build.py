@@ -623,7 +623,7 @@ class BuildNextTest(NextEnv):
         self.base_commit({"README.md": "# Three\n"})
         self.git("merge", "-q", "--no-edit", "-X", "theirs", "origin/main", cwd=self.wt)  # keeps the base's version
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
-        self.write_job(**{**self.job_state(), "round_head": self.head()})  # sync-base's merge starts the round
+        self.write_job(**{**self.job_state(), "round_head": self.head()})  # the round starts at a merge of the base
         self.push({"app.py": "x = 2\n"})
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         res = self.job("advance", JOB)
@@ -644,7 +644,7 @@ class BuildNextTest(NextEnv):
                    "builder never does. Undo it if it isn't pushed yet. If it is pushed, never force-push: write `STATUS: BLOCKED`")
         for text in (found, way_out):
             self.assertIn(text, lines[2])
-        for text in ("isn't pushed:", "prose files", "sync-base"):
+        for text in ("isn't pushed:", "prose files"):
             self.assertNotIn(text, lines[2])
         for stage in ("gate", "prose"):
             self.assertNotEqual(self.job("advance", JOB, stage).returncode, 0)
@@ -1130,7 +1130,7 @@ class BuildNextTest(NextEnv):
         self.assertEqual(self.job("advance", JOB).returncode, 0)
         self.assertIn("I need other.py from main", (self.d / "decision-2.md").read_text())
 
-    def test_a_round_that_starts_at_a_sync_base_merge_leaves_build(self):
+    def test_a_round_that_starts_at_a_base_merge_leaves_build(self):
         seed = self.make_worktree("seed", "test/seed")
         readme = [f"line {i}\n" for i in range(12)]
         self.commit(seed, {"README.md": "".join(readme)})
@@ -1139,7 +1139,6 @@ class BuildNextTest(NextEnv):
         self.push({"README.md": "".join(["ours\n", *readme[1:]])})  # an earlier round's edit, blended by the merge
         self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
         self.base_commit({"README.md": "".join([*readme[:-1], "theirs\n"])})
-        self.ok("sync-base", JOB)
         self.ok("feedback", JOB, stdin="Go on.\n")
         self.assertEqual((self.job_state()["stage"], self.job_state()["round_head"]), ("build", self.head()))
         self.push({"app.py": "x = 2\n"})
@@ -1327,7 +1326,6 @@ class BuildRecordsTest(NextEnv):
         self.at("needs-human", pr=5)
         self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
         self.base_commit({name: "text\n" for name in self.SHARED})
-        self.ok("sync-base", JOB)
         self.ok("feedback", JOB, stdin="Go on.\n")
         self.push({"app.py": "x = 2\n"})
         self.write("build.md", "STATUS: READY\n\n# Build\n")

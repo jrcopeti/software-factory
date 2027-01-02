@@ -115,7 +115,6 @@ sessions. Project-specific rules go in `factory/project.md`, not here.
   either brief, the spec or the code supports.
 - The prose-writer fixes each claim the branch diff makes false, even when the brief doesn't name it. It reads
   every file in `prose.files` for such claims and lists each fix in `prose.md`.
-- A small-conflict fix on a prose file is only reworded, and never changes a claim.
 
 ## Code review
 

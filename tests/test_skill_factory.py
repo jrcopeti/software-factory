@@ -53,14 +53,14 @@ class OrchestratorMergeSkillTest(unittest.TestCase):
         self.assertIn("When `job merge` moves the job to `needs-human` because its newest commits weren't reviewed, show "
                       "the owner the reason it printed.", self.auto_merge())
         self.assertIn("or another `needs-human` result: report it once with no retry.", self.auto_merge())
-        self.assertNotIn("unreviewed", self.text)
 
     def test_an_update_is_retried_inside_the_call_limit(self):
         self.assertIn('**The branch was updated** ("GitHub updated its branch") or **the checks aren\'t green yet** ("no '
                       'checks yet, or one is still pending"): wait with `gh pr checks <pr> --watch` and run `job merge` '
                       "again, within the same limit of calls.", self.auto_merge())
-        self.assertIn("counting every call, including any made after a conflict round or a resolver and re-approval",
+        self.assertIn("counting every call, including any made after a conflict round and re-approval",
                       self.auto_merge())
+        self.assertIn("Exit 0 means it merged the PR and the job is `merged`.", self.auto_merge())
 
     def test_the_quoted_refusals_are_the_ones_job_merge_prints(self):
         source = (SOURCE / "factory/lib/commands.py").read_text()
@@ -75,10 +75,6 @@ class OrchestratorMergeSkillTest(unittest.TestCase):
                       self.auto_merge())
         self.assertIn("If the job is `build`, a conflict round started: skip steps 3 and 4 and follow `job next`.",
                       flat(self.approve))
-
-    def test_job_merge_never_leads_to_the_resolver(self):
-        self.assertNotRegex(flat(self.text), r"(?i)exits? 3|SMALL-CONFLICT`? (line )?from")
-        self.assertNotIn("resolve-check", self.auto_merge())
 
     def test_end_of_run_list_names_merged_prs(self):
         step5 = self.run_section[self.run_section.index("5. When nothing is queued") :]
@@ -139,13 +135,35 @@ class OrchestratorSpecWriterSkillTest(unittest.TestCase):
         self.assertIn("use another delimiter, quoted the same way", " ".join(talk.split()))
 
     def test_only_the_stopping_section_names_taskstop(self):
-        reference = (SOURCE / ".claude/skills/factory/references/conflicts.md").read_text()
         start = self.text.index("## Stopping a job's agents")
         end = self.text.index("## Advancing a job")
-        outside = self.text[:start] + self.text[end:] + reference
+        outside = self.text[:start] + self.text[end:]
         self.assertNotIn("TaskStop", outside)
-        for relic in ("were stopped", "stays idle", "stop its agents (", "Stop `resolver-<id>` as soon as"):
-            self.assertNotIn(relic, self.text + reference, relic)
+        for relic in ("were stopped", "stays idle", "stop its agents ("):
+            self.assertNotIn(relic, self.text, relic)
+
+    def stopping(self):
+        return flat(self.text[self.text.index("## Stopping a job's agents") : self.text.index("## Advancing a job")])
+
+    def test_a_returned_agent_is_never_stopped(self):
+        s = self.stopping()
+        self.assertIn("never call `TaskStop` on an agent that has returned", s)
+        self.assertIn("`TaskStop` only stops a task that is still running", s)
+        self.assertIn("call `TaskStop` once for each agent of that job that hasn't returned yet", s)
+        self.assertIn("If a call fails because the agent is already gone", s)
+        self.assertIn("don't retry it", s)
+        self.assertIn("It can still be resumed with `SendMessage` while its job is moving", s)
+        self.assertIn("wait for it too, unless one of those two cases applies. Then stop it with the others", s)
+
+    def test_a_finished_jobs_agents_are_never_resumed(self):
+        s = self.stopping()
+        self.assertIn("Don't resume a finished job's agents with `SendMessage` either", s)
+        self.assertIn("If the job comes back", s)
+        self.assertIn("spawn a fresh agent told it is resuming", s)
+
+    def test_a_job_the_owner_stops_has_its_running_agents_stopped(self):
+        self.assertIn("Never stop an agent that hasn't returned yet, unless the owner merged the job's PR (see below) or "
+                      "told you to stop the job", self.stopping())
 
     def test_a_job_that_comes_back_gets_fresh_agents(self):
         flat = " ".join(self.text.split())
@@ -184,7 +202,7 @@ class DigestLineSkillTest(unittest.TestCase):
         self.assertIn(self.LINE, self.part("**Reviewers.**", "**approve.**"))
 
     def test_a_resumed_jobs_reviewer_line_names_the_digest(self):
-        self.assertIn(self.LINE, self.part("**Resuming.**", "An `approved` job with a `resume` row"))
+        self.assertIn(self.LINE, self.part("**Resuming.**", "## /factory run <n>"))
 
 
 class FeedbackSyncSkillTest(unittest.TestCase):
@@ -196,25 +214,18 @@ class FeedbackSyncSkillTest(unittest.TestCase):
         cls.approve = " ".join(text[text.index("**approve.**") : text.index("**pr-tour prompt.**")].split())
         start = text.index("**Conflicts with the base.**")
         cls.conflicts = " ".join(text[start : text.index("## Before you start", start)].split())
-        cls.reference = flat((SOURCE / ".claude/skills/factory/references/conflicts.md").read_text())
 
     def test_feedback_is_sent_without_a_sync(self):
         self.assertIn("Send it without a sync: `job feedback` merges the newest base into the branch itself, and `job "
                       "next` gives the builder any conflict.", self.feedback)
-        for gone in ("sync-base", "git ls-remote", "Exit 0", "Exit 3", "resolve-check"):
-            self.assertNotIn(gone, self.feedback)
-        self.assertIn("When the owner has given feedback, send it without a sync", self.conflicts)
+        self.assertIn("A feedback round begins with the newest base: send the owner's feedback without a sync, because `job "
+                      "feedback` merges the base itself. A conflict is committed with git's markers in the files, and the "
+                      "builder resolves it.", self.conflicts)
 
     def test_refused_feedback_is_sent_again_only_once_the_owner_fixed_it(self):
         self.assertIn("When `job feedback` refuses, tell the owner the reason and any command it printed. Send the same "
                       "words again only once the owner says it is fixed.", self.feedback)
         self.assertIn("never while feedback that `job feedback` refused is still unsent", self.approve)
-
-    def test_feedback_waits_for_a_running_resolver(self):
-        self.assertIn("While `resolver-<id>` is still running, the feedback waits", self.feedback)
-        self.assertIn("send the feedback as soon as the job is `approved` or `needs-human` again, before any `job "
-                      "merge`",
-                      self.feedback)
 
     def test_prose_feedback_on_a_conflicting_branch_goes_to_build(self):
         self.assertIn("goes to `prose`, except when the branch conflicts with the base or still holds "
@@ -222,48 +233,33 @@ class FeedbackSyncSkillTest(unittest.TestCase):
                       self.feedback)
 
     def test_a_conflicting_approved_job_gets_a_conflict_round(self):
-        for text in (self.conflicts, self.reference):
-            self.assertIn("run `factory/bin/job advance <id> build`", text)
-            self.assertIn("A small conflict already recorded in `job.json` with no `merge` follows",
-                          text.replace("a small conflict", "A small conflict"))
-            self.assertIn("read the stage in `job.json`, not only the exit code", text)
-            self.assertIn("`### Factory: conflict for the owner` once", text)
-            self.assertIn("once its cause is gone, and", text)
-        self.assertIn("you never run this move while `resolver-<id>` is running", self.conflicts)
-        self.assertIn("Never run the move while `resolver-<id>` is running", self.reference)
+        self.assertIn("run `factory/bin/job advance <id> build`. It starts a conflict round without the owner's feedback",
+                      self.conflicts)
+        self.assertIn("`job merge` starts the same round when it finds the conflict.", self.conflicts)
+        self.assertIn("read the stage in `job.json`, not only the exit code", self.conflicts)
+        self.assertIn("`build`: the round started. Follow `job next`.", self.conflicts)
+        self.assertIn("`### Factory: conflict for the owner` once", self.conflicts)
+        self.assertIn("once its cause is gone, and", self.conflicts)
+
+    def test_a_branch_only_behind_is_updated_by_job_merge(self):
+        self.assertIn("For a branch that is only behind, `job merge` has GitHub update it, as **Auto-merge** says.",
+                      self.conflicts)
 
     def test_a_conflicting_needs_human_job_waits_for_feedback(self):
-        for text in (self.conflicts, self.reference):
-            self.assertIn("start nothing. Tell the owner that the job's next round resolves the conflict and that any "
-                          "feedback starts it, for example `resolve the conflict with the base`.", text)
+        self.assertIn("start nothing. Tell the owner that the job's next round resolves the conflict and that any "
+                      "feedback starts it, for example `resolve the conflict with the base`.", self.conflicts)
 
-    def test_a_refused_conflict_round_is_tried_again_whatever_the_pr_shows(self):
-        self.assertIn("run `factory/bin/job advance <id> build` again when it was the conflict round that refused, "
-                      "whether or not the PR still conflicts.", self.reference)
-        self.assertIn("While any file still holds markers, the owner doesn't push: the next round's builder resolves "
-                      "them. Once the owner has resolved and committed them all, they run the push.", self.reference)
-
-    def test_nothing_sends_a_conflict_to_sync_base(self):
-        self.assertNotIn("sync-base", self.text)
-        self.assertNotIn("sync-base", self.reference)
-        self.assertNotIn("failing gate", self.conflicts)
+    def test_commits_only_origin_has_are_taken_in_by_the_owner(self):
+        self.assertIn("give the owner the printed command and never run it yourself. Once they have run it, send the "
+                      "feedback again or repeat `factory/bin/job advance <id> build`, whichever refused.", self.conflicts)
+        self.assertIn("While a file still holds conflict markers, the owner doesn't push", self.conflicts)
 
     def test_the_other_passages_name_the_conflict_round(self):
         text = flat(self.text)
         self.assertIn("is exempt (the owner's commands below, the conflict round of **Conflicts with the base**, and the "
                       "reviewers' retry rule)", text)
-        self.assertIn("If the job comes back (owner feedback, a conflict round, a resolver's merge that sends it to "
-                      "`review`", text)
-        self.assertIn("(after a resolver, a conflict round or the owner's feedback) and a recheck", text)
-
-    def test_the_conflicts_reference_has_no_sync_before_feedback(self):
-        text = flat((SOURCE / ".claude/skills/factory/references/conflicts.md").read_text())
-        for gone in ("before the owner's feedback", "feedback waits", "With feedback waiting", "sync again and send"):
-            self.assertNotIn(gone, text)
-        self.assertIn("`job feedback` takes in a clean merge of the base that GitHub made, without the owner", text)
-        self.assertIn("The owner's feedback is enough once the job is `needs-human`, because the round starts on the "
-                      "newest base.", text)
-
+        self.assertIn("If the job comes back (owner feedback or a conflict round), spawn a fresh agent", text)
+        self.assertIn("(after a conflict round or the owner's feedback) and a recheck", text)
 
 class RoundLimitSkillTest(unittest.TestCase):
     @classmethod

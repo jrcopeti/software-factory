@@ -220,20 +220,23 @@ class FixPassTest(Env):
         events.write_text(events.read_text() + "[" * 100000 + "]" * 100000 + "\n")
         self.assert_fix("prose", "prose-writer", prose_fix(1, self.since_pass(passed)))
 
-    def round_two_after_a_failing_sync(self, base, feedback):
-        """Round 1 passed its gate, sync-base pushed a merge of base that fails it, and feedback began round 2.
+    def round_two_after_a_failing_merge(self, base, feedback):
+        """Round 1 passed its gate, a pushed merge of base then failed it, and feedback began round 2.
         checks.sh wants README.md to name other.py once that exists. Returns the commit that passed."""
         self.write_checks("#!/usr/bin/env bash\ntest ! -e other.py || grep -q other.py README.md\n")
         self.push({"README.md": "# Hi\n", "app.py": "x = 1\n\n\n\ny = 1\n"})
         passed = self.head()
         self.run_gate("PASS")
         self.write_build()
-        (self.d / "decision-1.md").write_text("ESCALATE\n\nThe owner decides.\n")
-        self.write_job(**{**self.job_state(), "stage": "needs-human"})
         seed = self.make_worktree("seed", "test/seed")
         self.commit(seed, base)
         self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
-        self.assertIn("failing gate", self.ok("sync-base", JOB).stdout)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        self.run_gate("FAIL")
+        (self.d / "decision-1.md").write_text("ESCALATE\n\nThe owner decides.\n")
+        self.write_job(**{**self.job_state(), "stage": "needs-human"})
         res = self.job("feedback", JOB, stdin=feedback)
         self.assertEqual(res.returncode, 0, res.stderr)
         return passed
@@ -246,12 +249,12 @@ class FixPassTest(Env):
         self.assertEqual(self.next(), [f"stage: {stage}", f"run: {run}",
                                        f"prompt: {prompt.replace('round 1', 'round 2').replace('round-1', 'round-2')}"])
 
-    def test_a_prose_only_round_after_a_failing_sync_goes_to_the_prose_writer(self):
-        passed = self.round_two_after_a_failing_sync({"other.py": "z = 1\n"}, "1. [prose] README.md: name the new file\n")
+    def test_a_prose_only_round_after_a_failing_merge_goes_to_the_prose_writer(self):
+        passed = self.round_two_after_a_failing_merge({"other.py": "z = 1\n"}, "1. [prose] README.md: name the new file\n")
         self.push({"README.md": "# Hi, there is a new file\n"})
         self.assert_round_two_pin("prose", prose_fix(1, self.since_pass(passed)))
 
-    def test_a_file_changed_on_both_sides_of_a_failing_sync_still_counts(self):
+    def test_a_file_changed_on_both_sides_of_a_failing_merge_still_counts(self):
         # the base makes the branch's change to app.py too, and one more, so the merge leaves the base's version
         seed = self.make_worktree("first", "test/first")
         self.commit(seed, {"app.py": "x = 0\n\n\n\ny = 1\n"})
@@ -259,13 +262,13 @@ class FixPassTest(Env):
         self.git("fetch", "-q", "origin")
         self.git("reset", "-q", "--hard", "origin/main", cwd=self.wt)
         self.write_job(**{**self.job_state(), "round_head": self.head()})
-        passed = self.round_two_after_a_failing_sync({"other.py": "z = 1\n", "app.py": "x = 1\n\n\n\ny = 2\n"},
+        passed = self.round_two_after_a_failing_merge({"other.py": "z = 1\n", "app.py": "x = 1\n\n\n\ny = 2\n"},
                                                      "1. [prose] README.md: name the new file\n")
         self.push({"README.md": "# Hi, there is a new file\n"})
         self.assert_round_two_pin("build", build_fix(1, self.since_pass(passed)))
 
-    def test_no_change_but_the_failing_syncs_goes_to_the_builder(self):
-        passed = self.round_two_after_a_failing_sync({"other.py": "z = 1\n"}, "Go on.\n")
+    def test_no_change_but_the_failing_merges_goes_to_the_builder(self):
+        passed = self.round_two_after_a_failing_merge({"other.py": "z = 1\n"}, "Go on.\n")
         self.git("commit", "-q", "--allow-empty", "-m", "nothing", cwd=self.wt)
         self.assert_round_two_pin("build", build_fix(1, self.since_pass(passed)))
 

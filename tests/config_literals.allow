@@ -12,7 +12,6 @@ templates/README.md: sonnet | | `models` |  # the Configuration table lists the 
 templates/README.md: sonnet | | `routing` |  # the Configuration table lists the template defaults
 templates/README.md: sonnet | | `surface_reviewers` |  # the Configuration table lists the template defaults
 templates/README.md: sonnet | | `pr_tour.model` |  # the Configuration table lists the template defaults
-templates/README.md: sonnet | | `conflicts.model` |  # the Configuration table lists the template defaults
 templates/README.md: sonnet | | `pr_body.model` |  # the Configuration table lists the template defaults
 templates/README.md: opus | | `recheck.model` |  # the Configuration table lists the template defaults
 templates/README.md: .claude/* | | `escalate_paths` |  # the Configuration table lists the template defaults
@@ -40,5 +39,5 @@ templates/README.md: *_spec.* | | `test_paths` |  # the Configuration table list
 templates/README.md: *Test.* | | `test_paths` |  # the Configuration table lists the template defaults
 templates/README.md: max_mutants 10 | | `mutant.max_mutants` |  # the Configuration table lists the template defaults
 factory/project.md: test_* | module not named `test_*`  # this repo's test module naming rule, not a copy of test_paths
-templates/README.md: .github/*  # items 12 and 13 explain why the template lists it on both path lists
+templates/README.md: .github/*  # items 11 and 12 explain why the template lists it on both path lists
 docs/agents.md: `factory` | The owner, with `/factory run`  # the skills table names the factory skill, not the queue label

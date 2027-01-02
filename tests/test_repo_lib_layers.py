@@ -17,10 +17,10 @@ STAGE_MODULES = ("intake", "spec", "build", "prose", "gate", "review", "approve"
 # ADR 10's order: a module imports only from modules in earlier entries. The stage modules share one entry,
 # so none of them imports another.
 ORDER = [
-    "config", "checkskey", "leakcheck", "reports", "board", "dashboard_server", "conflicts", "tools", "paths", "store",
+    "config", "checkskey", "leakcheck", "reports", "board", "dashboard_server", "tools", "paths", "store",
     "issue", "cost", "brain", "digest", "reviews", "owners",
     "stages/shared", {f"stages/{name}" for name in STAGE_MODULES}, "stages/machine",
-    "syncbase", "closeout", "commands",
+    "closeout", "commands",
 ]
 RANK = {name: i for i, entry in enumerate(ORDER) for name in (entry if isinstance(entry, set) else [entry])}
 
@@ -142,9 +142,9 @@ class LayerCheckTest(unittest.TestCase):
         self.stages()
         for form in ("from lib import stages\n", "from lib.stages import nope\n"):
             with self.subTest(form=form):
-                self.module("syncbase", form)
+                self.module("commands", form)
                 self.assertEqual(layer_problems(self.lib),
-                                 ["syncbase: imports stages, which is not in the module order"])
+                                 ["commands: imports stages, which is not in the module order"])
 
     def test_a_legal_import_passes(self):
         self.module("config", "import json\n")

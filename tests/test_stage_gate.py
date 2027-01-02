@@ -28,18 +28,6 @@ class GateNextTest(NextEnv):
         self.past_max_fix_passes()
         self.assert_next("needs-human", "none", "none")
 
-    def test_gate_with_an_unpushed_small_conflict_merge(self):
-        self.at("gate", pr=5)
-        self.checks("PASS")
-        self.write_job(**{**self.job_state(), "small_conflict": {"base": "a", "head": "b", "files": ["app.py"],
-                                                                 "lines": 2, "small_lines": 20}})
-        self.assert_next("gate", f"factory/bin/job resolve-check {JOB}", "none")
-
-    def test_gate_with_an_unpushed_small_conflict_merge_and_no_checks_md(self):
-        self.at("gate", pr=5, small_conflict={"base": "a", "head": "b", "files": ["app.py"], "lines": 2,
-                                              "small_lines": 20})
-        self.assert_next("gate", f"factory/bin/job resolve-check {JOB}", "none")
-
     def test_gate_with_checks_md_for_another_commit(self):
         self.at("gate", pr=5)
         self.write("round-1/checks.md", "GATE: PASS\nCOMMIT: " + self.git("rev-parse", "origin/main") + "\n")

@@ -24,7 +24,7 @@ class BuilderBaseBranchTest(unittest.TestCase):
                       "round (an approved job whose branch conflicts with the base) starts. Never merge, rebase onto, cherry-pick from or squash-merge the base branch, and never force-push.",
                       self.text)
         self.assertIn("undo it only while it is unpushed. Once it is pushed, write `STATUS: BLOCKED`", self.text)
-        for gone in ("sync-base", "merge the base by hand", "MERGE_HEAD", "yourself only"):
+        for gone in ("merge the base by hand", "MERGE_HEAD", "yourself only"):
             self.assertNotIn(gone, self.text)
 
     def test_conflict_markers_are_resolved_by_editing_before_other_work(self):

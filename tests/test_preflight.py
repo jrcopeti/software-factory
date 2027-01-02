@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sys
 import unittest
 
@@ -553,6 +554,19 @@ class RecheckPreflightTest(Env):
             [line] = [l for l in self.recheck_lines(block) if l.startswith("FAIL")]
             self.assertIn("set recheck.model to a model name", line)
 
+    def test_only_a_name_the_agent_tool_takes_passes(self):
+        for model in ("sonnet", "claude-opus-5-5[1m]", "opus[1m]"):
+            lines = self.recheck_lines({"enabled": True, "model": model})
+            self.assertTrue(all(l.startswith("ok") for l in lines), (model, lines))
+        for model in ("", "  ", "my model", "a=b", "--x", "-", "[", "a:b", "a@b", "a/b"):
+            [line] = [l for l in self.recheck_lines({"enabled": True, "model": model}) if l.startswith("FAIL")]
+            self.assertIn("set recheck.model to a model name", line, model)
+
+    def test_lib_config_holds_the_only_model_name_rule(self):
+        config = (SOURCE / "factory" / "lib" / "config.py").read_text()
+        self.assertEqual(1, len(re.findall(r'^MODEL_NAME = re\.compile\(r".*?"\)', config, re.M)))
+        self.assertNotIn("MODEL_NAME =", (SOURCE / "factory" / "bin" / "preflight").read_text())
+
     def test_enabled_without_the_agent_file_fails(self):
         self.agent.unlink()
         [line] = [l for l in self.recheck_lines({"enabled": True, "model": "opus"}) if l.startswith("FAIL")]
@@ -562,6 +576,21 @@ class RecheckPreflightTest(Env):
         lines = self.recheck_lines({"enabled": True, "model": "opus"})
         self.assertEqual(len(lines), 2, lines)
         self.assertTrue(all(l.startswith("ok") for l in lines), lines)
+
+
+class OldConflictsBlockTest(Env):
+    def preflight(self, **config):
+        self.set_config(**config)
+        res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight", "--offline"])
+        return res.returncode, res.stdout, res.stderr
+
+    def test_a_conflicts_block_changes_nothing(self):
+        before = self.preflight()
+        for block in ({"small_lines": 20, "model": "sonnet"}, {"small_lines": 0, "model": "two words"}, 5, None):
+            with self.subTest(block=block):
+                after = self.preflight(conflicts=block)
+                self.assertEqual(after, before)
+                self.assertNotIn("conflicts", after[1] + after[2])
 
 
 if __name__ == "__main__":

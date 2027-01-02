@@ -13,7 +13,7 @@ from lib.store import job_dir, round_dir
 from lib.tools import BASE, Refused, gh, gh_json, git, pr_text_refusal, require
 
 UNCOMMITTED = ("the worktree has uncommitted changes, which undoing a failed merge would erase: commit and push "
-               "them, or discard them, then sync again")
+               "them, or discard them, then try again")
 
 
 class Unmarkable(Refused):

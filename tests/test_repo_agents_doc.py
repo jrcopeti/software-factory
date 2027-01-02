@@ -37,8 +37,8 @@ def job_files():
 
 
 def model_keys():
-    """`models.<key>` per key under `models` in factory/config.json, and `<section>.model` per section with one."""
-    config = json.loads((ROOT / "factory" / "config.json").read_text())
+    """`models.<key>` per key under `models` in templates/config.json, and `<section>.model` per section with one."""
+    config = json.loads((ROOT / "templates" / "config.json").read_text())
     keys = [f"models.{k}" for k in config["models"]]
     keys += [f"{name}.model" for name, value in config.items() if isinstance(value, dict) and "model" in value]
     return sorted(keys)
@@ -96,9 +96,9 @@ class AgentsDocTest(unittest.TestCase):
         self.assertEqual({"model keys": ["models.add-step"]}, missing(page))
 
     def test_each_model_key_in_the_config_is_reported_when_removed(self):
-        config = json.loads((ROOT / "factory" / "config.json").read_text())
+        config = json.loads((ROOT / "templates" / "config.json").read_text())
         keys = [f"models.{k}" for k in config["models"]]
-        keys += ["conflicts.model", "pr_tour.model", "pr_body.model", "recheck.model"]
+        keys += ["pr_tour.model", "pr_body.model", "recheck.model"]
         for key in keys:
             with self.subTest(key=key):
                 page = full_page().replace(f"`{key}`", "")

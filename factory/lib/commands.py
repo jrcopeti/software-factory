@@ -1,5 +1,4 @@
-"""The functions behind the `job` commands; syncbase holds sync-base and resolve-check, and closeout
-holds close-out."""
+"""The functions behind the `job` commands; closeout holds close-out."""
 
 import re
 import sys
@@ -20,9 +19,8 @@ from lib.reviews import reviewed_head
 from lib.stages.machine import advance, hand_to_owner, route_next, route_target, take_merged
 from lib.stages.shared import (Unmarkable, branch_conflicts, create_pr, open_prs, pushed_refusal, slugify, sync,
                                take_origins_merges)
-from lib.stages.waiting import resolved
-from lib.store import (TERMINAL, WAITING, job_dir, save, all_jobs, running, check_concurrency, check_conflicts,
-                       require_finished, require_slot, resolve, set_archived)
+from lib.store import (TERMINAL, WAITING, job_dir, save, all_jobs, running, check_concurrency, require_finished,
+                       require_slot, resolve, set_archived)
 from lib.tools import (BASE, CONCURRENCY, LABELS, Refused, comment, die, gh, gh_json, git, now, operator,
                        pr_text_refusal, require)
 
@@ -90,7 +88,6 @@ def cmd_queue():
     jobs = {j["issue"]: j for j in all_jobs()}
     # A job is done once its PR is merged on GitHub, which also closes the issue.
     check_concurrency()
-    check_conflicts()
     for j in jobs.values():
         if take_merged(j) == "CLOSED" and j["stage"] == "approved":
             save(advance(sync(j), "needs-human"))
@@ -108,8 +105,6 @@ def cmd_queue():
                 replied_rows.append(("resume", n, j["id"], j["stage"], "author replied"))
             else:
                 other_rows.append(("wait", n, j["id"], j["stage"], "waiting for the author"))
-        elif j["stage"] == "approved" and j.get("small_conflict") and "merge" not in j["small_conflict"]:
-            running_rows.append(("resume", n, j["id"], j["stage"], "resolver merge waiting for resolve-check"))
         elif j["stage"] in {"needs-human", "approved"}:
             other_rows.append(("wait", n, j["id"], j["stage"], f"owner: merge PR #{j['pr']}, or give feedback"
                                if j["pr"] else "give feedback"))
@@ -151,10 +146,6 @@ def cmd_feedback(job, text):
     # all-[prose] feedback skips the builder only when a READY build already reached a PR
     prose_only = items and all(tag == "[prose]" for tag, _, _ in items) and job["pr"] \
         and first_line(d / "build.md") == "STATUS: READY"
-    # the move to prose would take the resolver's path and leave the items unbriefed
-    require(not (prose_only and job["stage"] == "approved" and resolved(job)),
-            f"resolve-check accepted a merge for {job['id']} that hasn't moved yet: run `job advance {job['id']}` "
-            "first, and give the [prose] feedback when the job is waiting again")
     git(job, "fetch", "origin", BASE)
     if prose_only and (conflicts(job, "HEAD", f"origin/{BASE}") or unresolved(job)):
         prose_only = False  # only the builder resolves a conflict

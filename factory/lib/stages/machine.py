@@ -41,7 +41,7 @@ def require_legal(job, stage):
 def advance(job, stage, why=None, heading="needs a human"):
     """Check and make one move, with its side effects. The CLI's `job advance` first checks the move is the one
     `job next` picks, or exempt (route_target). `job feedback`, `job reject`, `job queue`, `job merge`,
-    `job resolve-check`, hand_to_owner and take_merged (`job queue`, `job close-out`) call this directly.
+    hand_to_owner and take_merged (`job queue`, `job close-out`) call this directly.
     `heading` is the title of the comment a move to needs-human posts."""
     old = job["stage"]
     require_legal(job, stage)

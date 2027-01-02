@@ -171,12 +171,9 @@ From your second run on, before any new mutant:
 3. Then new mutants. This lens mutates only lines of `git diff <base>...<branch>`
    that changed since its last review: lines also in
    `git diff <last reviewed commit> <branch>`. Code a merge brought in from the
-   base is never in the first diff, so it is never mutated. In a round that
-   reviews a resolver's merge commit (a `resolver-<k>.md` in the job folder,
-   newer than your last review, whose first line is `RESOLVED <sha>`), mutate
-   only such lines in the conflicted files it lists. The four groups of the
-   order, the spot check included, take only the lines this item allows, so never
-   spot-check a mark on a line unchanged since its last review.
+   base is never in the first diff, so it is never mutated. The four groups of
+   the order, the spot check included, take only the lines this item allows, so
+   never spot-check a mark on a line unchanged since its last review.
 
 Replants and judged claims don't count against the cap.
 

@@ -10,12 +10,9 @@ from lib.tools import git, require
 
 def route(job):
     n, jid = job["round"], job["id"]
-    sc = job.get("small_conflict")
     checks = round_dir(job) / "checks.md"
     h = header(checks) if checks.exists() else {}
     verdict = h.get("COMMIT") == git(job, "rev-parse", "HEAD").stdout.strip() and h.get("GATE") in ("PASS", "FAIL")
-    if sc and "merge" not in sc:  # resolve-check gates its merge commit, reusing a recorded PASS, then pushes it
-        return "gate", f"factory/bin/job resolve-check {jid}", "none"
     if not verdict:
         return "gate", f"factory/bin/gate {jid}", "none"
     if h["GATE"] == "PASS":
