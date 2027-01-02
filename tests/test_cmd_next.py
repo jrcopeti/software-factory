@@ -353,6 +353,16 @@ class OldConflictKeysTest(RouteEnv):
         self.assertEqual(self.assert_same_with_old_keys(self.next, older, {**older, "merge": self.head()}),
                          ["stage: review", "run: reviewer-code", "prompt: <header> Review round 2."])
 
+    def test_the_removed_commands_get_the_usage_text(self):
+        for name in ("sync-base", "resolve-check"):
+            with self.subTest(name):
+                res = self.job(name, JOB)
+                self.assertEqual(res.returncode, 1)
+                error, usage = res.stderr.split("\n", 1)
+                self.assertEqual(error, f"job: bad arguments: {name} {JOB}")
+                self.assertIn("Usage:\n  job queue", usage)
+                self.assertNotIn(name, usage)
+
     def test_an_old_report_does_not_send_the_prose_writer_back(self):
         self.prose_round_two("STATUS: READY\n\n## Log\n### Round 1\nwritten\n")
         before = self.next()
