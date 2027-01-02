@@ -11,7 +11,7 @@ at the round limit `job next` names the approver. Amended 2027-01-01
 ([#630](https://github.com/jrcopeti/software-factory/pull/630)): a round that only corrects `bookkeeping.md`
 needs no commit. Amended 2027-01-02
 ([#634](https://github.com/jrcopeti/software-factory/pull/634)): an approved job whose branch conflicts with the base
-gets a conflict round.
+gets a conflict round. Amended 2027-01-02 (#579): `unreviewed` is no longer recorded, and `job merge` reads the commits instead.
 
 Steps 34 and 34a split a job's files between the builder and the prose-writer, but the round
 around them stayed fixed. Every round ran the builder, then the prose-writer (34a sent every round
@@ -69,8 +69,7 @@ So a round runs only the agents that have work, and one script decides which:
   the spec reviewer and each reviewer that said CHANGES last round, so an unfixed `[build]` finding
   is always checked again. A reviewer picked last round whose review was missing or malformed runs again too.
   `next_round` records the picked reviewers as `last_picked` in `job.json`; a job with none counts every
-  routed reviewer as picked. Every routed reviewer also runs when code pushed after last round's gate was then
-  gated by a base sync (`unreviewed` in `job.json` names that round).
+  routed reviewer as picked.
 - **A feedback round may end with no commit.** It holds only when the owner's feedback started the round
   and `build.md` is READY, was written this round and gives a reason under `## No change` outside code
   fences, with a `### Round <N>` entry under `## Log`, or `job next` and `job advance` refuse it and name

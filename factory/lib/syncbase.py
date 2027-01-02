@@ -9,11 +9,9 @@ from pathlib import Path
 from lib.config import BIN, CONFIG
 from lib.conflicts import (BASE_MARKER, CLOSE_MARKER, OPEN_MARKER, Unresolvable, conflict_hunks, count_conflicted_lines,
                            count_marker_lines, fence, resolve_appends, resolve_rows, table_header)
-from lib.reports import header
-from lib.reviews import head_moved
 from lib.stages.machine import advance, hand_to_owner, route_next
 from lib.stages.shared import UNCOMMITTED, by_hand, gate_failed_on, origin_head, require_origins_commits, sync
-from lib.store import check_conflicts, round_dir, save
+from lib.store import check_conflicts, save
 from lib.tools import BASE, Refused, comment, git, require, run
 
 
@@ -87,16 +85,6 @@ def resolve_conflicts(job, files):
     return resolved
 
 
-def head_ungated(job):
-    """Why the round's gate never saw HEAD, or None when the commit it gated is HEAD or contains it, as the merge
-    that a failed push undid does."""
-    why, checks = head_moved(job), round_dir(job) / "checks.md"
-    gated = header(checks).get("COMMIT") if why and checks.exists() else None
-    if gated and git(job, "merge-base", "--is-ancestor", "HEAD", gated, check=False).returncode == 0:
-        return None
-    return why
-
-
 def sync_with_base(job):
     """Bring the branch up to origin/<base> with a merge commit, gate it, push it.
     Conflicts only in PLAN.md, DEVLOG.md or CHANGELOG.md resolve by script, with a PR comment
@@ -115,7 +103,6 @@ def sync_with_base(job):
     if git(job, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode != 0:
         require(not git(job, "status", "--porcelain", "--untracked-files=no").stdout.strip(),
                 UNCOMMITTED)
-    ungated = head_ungated(job)  # read before the merge's gate writes checks.md
     resolved = {}
     if git(job, "merge", "--no-edit", f"origin/{BASE}", check=False).returncode != 0:
         why = f"Merging origin/{BASE} into {job['branch']} conflicts."
@@ -139,9 +126,6 @@ def sync_with_base(job):
             save(job)
             raise SmallConflict(f"SMALL-CONFLICT {job['id']} base={base} files={json.dumps(files)} "
                                 f"lines={lines} small_lines={limit} model={model}")
-    if ungated:  # the merge's checks.md would hide that code from the next pick; saved first, so nothing loses it
-        job["unreviewed"] = job["round"]
-        save(job)
     for _ in range(2):  # exit 2 is no verdict: run the gate once more
         gated = run([sys.executable, str(BIN / "gate"), job["id"]], check=False)
         if gated.returncode != 2:
@@ -182,30 +166,6 @@ def sync_with_base(job):
 
 def head_parents(job):
     return git(job, "rev-list", "--parents", "-n", "1", "HEAD").stdout.split()[1:]
-
-
-def resolver_merge_waits(job):
-    """Whether HEAD is a resolver's unpushed merge that `job resolve-check` hasn't taken yet."""
-    sc = job.get("small_conflict")
-    if not sc or "merge" in sc or head_parents(job) != [sc["head"], sc["base"]]:
-        return False
-    return git(job, "rev-parse", "HEAD").stdout != git(job, "rev-parse", f"origin/{job['branch']}").stdout
-
-
-def require_reviewed(job):
-    """Send an approved job to the owner when its round is unreviewed or the round's gate never checked HEAD.
-    Reads the fetched origin/<branch>. A resolver's waiting merge passes: sync_with_base refuses it, and
-    resolve-check needs the job approved."""
-    if resolver_merge_waits(job):
-        return
-    if job.get("unreviewed") == job["round"]:
-        why = f"Round {job['round']} is marked unreviewed: its branch may have code that no reviewer saw."
-    else:
-        why = head_ungated(job)
-        if not why:
-            return
-        why += ", so no gate or reviewer of the round saw it."
-    hand_to_owner(job, f"{why} The owner's feedback starts a round in which every reviewer runs.")
 
 
 def cmd_sync_base(job):

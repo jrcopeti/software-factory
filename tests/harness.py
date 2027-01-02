@@ -38,7 +38,14 @@ elif args[:2] == ["issue", "list"]:  # honours --state and --label, ignores --se
                       if state in ("all", i["state"].lower()) and label in [None, *[l["name"] for l in i["labels"]]]]))
 elif args[:2] == ["pr", "view"]:
     time.sleep(fx.get("pr_view_sleep", 0))  # a slow gh, for a test that must not wait on it
-    print(json.dumps(fx["prs"][args[2]]))
+    pr = fx["prs"][args[2]]
+    if "headRefName" in pr and "headRefOid" not in pr:  # the branch's commit on origin, unless the test sets another
+        pr["headRefOid"] = subprocess.run(["git", "--git-dir", fx["origin"], "rev-parse", pr["headRefName"]],
+                                          capture_output=True, text=True).stdout.strip()
+    if "--json" in args and isinstance(pr, dict):  # as gh does, only the fields asked for
+        asked = args[args.index("--json") + 1].split(",")
+        pr = {{k: v for k, v in pr.items() if k in asked}}
+    print(json.dumps(pr))
 elif args[:2] == ["pr", "merge"]:
     refs = subprocess.run(["git", "--git-dir", fx["origin"], "for-each-ref", "--format=%(refname) %(objectname)"],
                           capture_output=True, text=True).stdout
@@ -192,9 +199,11 @@ class Env(unittest.TestCase):
         }
         self.save_fixtures()
 
-    def set_pr(self, number, state="OPEN", is_draft=False, checks=()):
-        """checks are statusCheckRollup entries, as `gh pr view --json statusCheckRollup` prints them."""
-        self.fixtures["prs"][str(number)] = {"state": state, "isDraft": is_draft, "statusCheckRollup": list(checks)}
+    def set_pr(self, number, state="OPEN", is_draft=False, checks=(), **fields):
+        """checks are statusCheckRollup entries, as `gh pr view --json statusCheckRollup` prints them. With headRefName in
+        fields, headRefOid is that branch's commit on origin."""
+        self.fixtures["prs"][str(number)] = {"state": state, "isDraft": is_draft, "statusCheckRollup": list(checks),
+                                             **fields}
         self.save_fixtures()
 
     def gh_calls(self):

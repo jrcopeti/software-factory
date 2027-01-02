@@ -14,14 +14,15 @@ from lib.config import CONFIG, JOBS, REPO
 from lib.cost import elapsed
 from lib.issue import fetch_issue, replied_since_question, write_issue_md
 from lib.owners import check_owners_state, check_path, feedback_items, no_owners, spec_owners
-from lib.paths import conflicts, matching, path_matches, unresolved
+from lib.paths import conflicts, is_ancestor, matching, path_matches, unresolved
 from lib.reports import first_line
+from lib.reviews import reviewed_head
 from lib.stages.machine import advance, hand_to_owner, route_next, route_target, take_merged
-from lib.stages.shared import Unmarkable, create_pr, open_prs, slugify, sync
+from lib.stages.shared import (Unmarkable, branch_conflicts, create_pr, open_prs, pushed_refusal, slugify, sync,
+                               take_origins_merges)
 from lib.stages.waiting import resolved
 from lib.store import (TERMINAL, WAITING, job_dir, save, all_jobs, running, check_concurrency, check_conflicts,
                        require_finished, require_slot, resolve, set_archived)
-from lib.syncbase import require_reviewed, sync_with_base
 from lib.tools import (BASE, CONCURRENCY, LABELS, Refused, comment, die, gh, gh_json, git, now, operator,
                        pr_text_refusal, require)
 
@@ -183,16 +184,21 @@ def cmd_reject(job, text):
     print(f"{job['id']}: rejected")
 
 
-def cmd_advance(job_ref, stage):
-    """Move a job to the stage `job next` picks, or to the given one when allowed. A conflict round that git can't
-    mark sends the job to the owner instead."""
-    job = sync(resolve(job_ref))
-    brain_drift(job)
+def advance_and_save(job, stage):
+    """Make one move and save the job. A conflict round that git can't mark sends the job to the owner instead."""
     try:
-        job = advance(job, route_target(job, stage))
+        job = advance(job, stage)
     except Unmarkable as e:
         hand_to_owner(job, e.handover, "conflict for the owner")
     save(sync(job))
+    return job
+
+
+def cmd_advance(job_ref, stage):
+    """Move a job to the stage `job next` picks, or to the given one when allowed."""
+    job = sync(resolve(job_ref))
+    brain_drift(job)
+    job = advance_and_save(job, route_target(job, stage))
     print(f"{job['id']}: {job['stage']} (round {job['round']})")
 
 
@@ -252,8 +258,12 @@ def cmd_pr_body(job):
 
 def checks_state(job):
     """"green" when the PR has checks and every one passed (skipped and neutral pass), "failing" when
-    one failed, else "open": nothing failed but the result isn't final (no checks, or one pending)."""
-    rollup = gh_json("pr", "view", str(job["pr"]), "--json", "statusCheckRollup")["statusCheckRollup"] or []
+    one failed, else "open": nothing failed but the result isn't final (no checks, or one pending), or GitHub still
+    reports the checks of another commit than the fetched origin/<branch>, as it can just after an update."""
+    pr = gh_json("pr", "view", str(job["pr"]), "--json", "headRefOid,statusCheckRollup")
+    if pr["headRefOid"] != git(job, "rev-parse", f"origin/{job['branch']}").stdout.strip():
+        return "open"
+    rollup = pr["statusCheckRollup"] or []
     # A check run has status and conclusion; a commit status has only state.
     results = [(c.get("conclusion") or c.get("state") or "").upper() for c in rollup]
     pending = [(c.get("status") or "COMPLETED").upper() != "COMPLETED" or r in {"PENDING", "EXPECTED"}
@@ -263,36 +273,40 @@ def checks_state(job):
     return "green" if rollup and not any(pending) else "open"
 
 
-def checks_green(job):
-    """True when the PR has checks and every one succeeded (skipped and neutral count as passing).
-    A pending check, or no checks at all, is not green."""
-    return checks_state(job) == "green"
+def refuse_listed_paths(job):
+    """Refuse a branch that changes a file on protected_paths or escalate_paths at HEAD."""
+    hits = path_matches(job)
+    require(not hits, f"protected_paths or escalate_paths match {', '.join(hits)}: the owner merges this PR")
 
 
 def cmd_merge(job):
-    """The only place the factory merges a PR (ADR 6). Off unless the owner enables auto_merge.
-    The config requires and the fetch come first, then paths, then require_reviewed, which sends unseen code to
-    the owner, then failing checks. Missing or pending checks go on to the sync only when the branch conflicts with
-    its base. The merge needs green checks: after the sync, or before it when nothing was synced."""
+    """The only place the factory merges a PR (ADR 6). Off unless the owner enables auto_merge. In order: the stage and
+    config checks, the fetch, the paths, a failing check, then origin's clean base merges and the paths again. A branch
+    behind the base then refuses, after its conflict round or GitHub's update. Then reviewed_head sends unseen code to
+    the owner, and the merge needs HEAD on origin and green checks."""
     require(job["stage"] == "approved", f"{job['id']} is in {job['stage']}, not approved")
     require((CONFIG.get("auto_merge") or {}).get("enabled") is True, "auto_merge.enabled isn't true in config.json")
     require(CONFIG.get("escalate_paths"), "escalate_paths is missing or empty in config.json")
     git(job, "fetch", "origin", BASE, job["branch"])
-    hits = path_matches(job)
-    require(not hits, f"protected_paths or escalate_paths match {', '.join(hits)}: the owner merges this PR")
-    require_reviewed(job)
+    refuse_listed_paths(job)
     state = checks_state(job)
     require(state != "failing", f"PR #{job['pr']} has a failing check")
-    if state == "open":  # GitHub runs no CI on a PR that conflicts with its base: let that PR reach the sync
-        tree = git(job, "merge-tree", "--write-tree", "HEAD", f"origin/{BASE}", check=False)  # needs git 2.38+
-        require(tree.returncode in {0, 1}, "git merge-tree failed (it needs git 2.38 or newer)"
-                + (f": {tree.stderr.strip()}" if tree.stderr.strip() else ""))
-        require(tree.returncode == 1, f"PR #{job['pr']} has no checks yet, or one is still pending")
-    pushed = sync_with_base(job)  # the pushed merge commit is a new PR head: its checks must pass too
-    if pushed:
-        require(checks_green(job), f"PR #{job['pr']} was synced with {BASE}; run `job merge` again when its checks are green")
-    elif state == "open":  # the base was rewound since the conflict test: nothing was synced, and the checks aren't green
-        require(checks_green(job), f"PR #{job['pr']} is clean but its checks are not green yet")
+    take_origins_merges(job)
+    refuse_listed_paths(job)  # again: a base that renamed a file moves the branch's change of it to the new path
+    if not is_ancestor(job, f"origin/{BASE}", "HEAD"):
+        if branch_conflicts(job):
+            job = advance_and_save(job, "build")
+            raise Refused(f"{job['branch']} conflicts with origin/{BASE}, so round {job['round']} started for the "
+                          "builder to resolve it; nothing was merged")
+        pushed_refusal(job)
+        gh("pr", "update-branch", str(job["pr"]))
+        raise Refused(f"PR #{job['pr']} was behind {BASE}, so GitHub updated its branch; nothing was merged: run "
+                      "`job merge` again when its checks are green")
+    unseen = reviewed_head(job)
+    if unseen:
+        hand_to_owner(job, f"{unseen} The owner's feedback starts a round in which every reviewer runs.")
+    pushed_refusal(job)
+    require(state == "green", f"PR #{job['pr']} has no checks yet, or one is still pending")
     gh("pr", "merge", str(job["pr"]), "--merge", "--match-head-commit", git(job, "rev-parse", "HEAD").stdout.strip())
     job["merged_by"] = "factory"
     save(job)

@@ -4,7 +4,7 @@ import re
 
 from lib import checkskey
 from lib.config import CONFIG, FACTORY
-from lib.paths import changed_paths, matching, not_from_base, round_base
+from lib.paths import changed_paths, clean_base_merge, is_ancestor, matching, not_from_base, round_base
 from lib.reports import header, reviewers, round_reviewers, section_in, unfenced, verdict
 from lib.store import read_events, round_dir
 from lib.tools import BASE, git, require
@@ -42,8 +42,7 @@ def routed_pick(job):
     missing or malformed. A resolver round (small_conflict.round) is measured from the head before the merge, counts
     the conflicted files too and keeps the older rule, where the base's version of a file doesn't count. A round
     that doesn't start at the commit last round's gate passed (code pushed during review, or a base merge made when the
-    round started) gets every routed one, also when a base sync gated that code after the reviews (unreviewed in
-    job.json names last round)."""
+    round started) gets every routed one."""
     routed, n = reviewers(job), job["round"]
     if n <= 1:
         return routed
@@ -52,8 +51,6 @@ def routed_pick(job):
     start = sc["head"] if resolver else round_base(job)
     gated = round_dir(job, n - 1) / "checks.md"
     if not gated.exists() or header(gated).get("COMMIT") != start:  # code reached the branch after last round's gate
-        return routed
-    if job.get("unreviewed") == n - 1:  # so did this code, before a base sync gated it
         return routed
     prose = (job.get("owners") or {}).get("prose", [])
     paths = changed_paths(job, f"{start}..HEAD") + (sc["files"] if resolver else [])  # a conflict kept as the branch's
@@ -108,6 +105,21 @@ def head_moved(job):
     if gated == git(job, "rev-parse", "HEAD").stdout.strip():
         return None
     return f"HEAD isn't the commit round {job['round']}'s checks.md gated ({(gated or 'none')[:7]})"
+
+
+def reviewed_head(job):
+    """Why HEAD may hold code no reviewer of the round saw, or None when the round's gate passed HEAD, or an ancestor
+    of it with only clean merges of the base on top. Reads the local origin/<base>."""
+    checks = round_dir(job) / "checks.md"
+    fields = header(checks) if checks.exists() else {}
+    gated = fields.get("COMMIT", "")
+    known = re.fullmatch(r"[0-9a-f]{40}", gated)
+    if known and fields.get("GATE") == "PASS" and is_ancestor(job, gated, "HEAD") and all(
+            clean_base_merge(job, c)
+            for c in git(job, "rev-list", "--first-parent", f"{gated}..HEAD").stdout.split()):
+        return None
+    return (f"HEAD isn't the commit round {job['round']}'s checks.md gated ({gated[:7] if known else 'none'}) with "
+            "GATE: PASS, nor that commit with only clean merges of the base on top.")
 
 
 def review_target(job):

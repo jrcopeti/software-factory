@@ -8,6 +8,8 @@ amended_by: PR #293, 2026-12-17. File escalations come only from `escalate_paths
 `.github/*` on both path lists.
 amended_by: PR #571, 2026-12-29. `job merge` now sends a job to the owner when its newest commit wasn't gated
 or its round is unreviewed.
+amended_by: issue #579, 2027-01-02. `job merge` updates a branch through GitHub, runs no gate of its own, and reads
+from the commits whether the code was reviewed.
 
 [ADR 4](0004-only-the-owner-merges.md) says only the owner merges. That is still the default. The owner
 may turn on `auto_merge.enabled` in `factory/config.json`, a protected path, so no agent can switch it
@@ -28,20 +30,20 @@ only when it matches `escalate_paths`. The template's list also has the ADRs, th
 touches only those files is not escalated for the files it touches.
 
 One more case differs from those refusals: `job merge` moves the job to `needs-human` instead of leaving it
-`approved`. It does so when `unreviewed` in `job.json` names the job's round, or when HEAD isn't the commit the
-round's `checks.md` gated and that commit doesn't contain HEAD. The check runs before the PR's checks are read
-and before the sync, so nothing is synced, pushed or merged. The owner's feedback then starts a round in which
-every reviewer runs. The exception is a resolver's unpushed merge that waits for `job resolve-check`: the job
-stays `approved`.
+`approved`. It does so when anything but clean base merges lies on top of the commit the round's `checks.md`
+gated with a pass. The check runs after the failing-check refusal and after the branch is known to hold the newest
+base, so nothing is merged. The owner's feedback then starts a round in which every reviewer runs.
 
 The template lists `.github/*` on both lists. The gate fails a branch that modifies or deletes a CI file,
 but it lets a new one through, and the approver reads only `escalate_paths`. With the entry on both, the
 approver hands a new workflow to the owner itself, instead of approving it and being refused at
 `job advance approved`.
 
-Before it merges, `job merge` syncs the branch with the base by a merge commit, runs the gate again and
-pushes the job branch with a plain `git push`. It never rebases, never force-pushes and never pushes to
-the base. A conflict is aborted and a failing gate stops it; either way the job goes to `needs-human`
-and nothing merges. The push names the job branch, the PR branch on origin must equal the local HEAD, checks are read again after a sync push, and `gh pr merge` pins the head commit. `job.json` records `merged_by`, `factory` or `owner`. The cost is that a merge
+`job merge` merges the PR. It runs no gate and pushes no commit, and the only merge it commits in the worktree is the
+conflict merge that starts a round, which it doesn't push. The protected and escalate paths are checked again after it
+takes in GitHub's merges of the base. A branch that is behind the base is updated with
+`gh pr update-branch`. A conflict starts a round, or goes to the owner when git can't mark it, and the merge waits
+for green checks on the updated head. Only checks GitHub reports for the branch's commit on origin count as green. The PR branch on origin must equal the local HEAD, and `gh pr merge` pins
+the head commit ([ADR 18](0018-the-base-reaches-a-branch-by-a-clean-merge-or-a-round.md)). `job.json` records `merged_by`, `factory` or `owner`. The cost is that a merge
 made without the owner reading the diff is a merge the owner did not review: the paths above and the
 green checks are what stand in for that.

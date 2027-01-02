@@ -45,17 +45,40 @@ class OrchestratorMergeSkillTest(unittest.TestCase):
         self.assertIn("failing checks", self.approve)
         self.assertNotIn("refuses\nor sends the job to `needs-human`, report it", self.approve)
 
-    def test_an_unseen_commit_is_reported_once_with_its_reason(self):
+    def auto_merge(self):
         start = self.approve.index("**Auto-merge.**")
-        passage = " ".join(self.approve[start : self.approve.index("**Conflicts with the base.**")].split())
-        self.assertIn("When `job merge` moves the job to `needs-human` because its newest commit wasn't gated or its "
-                      "round is unreviewed, report that once with no retry too, and show the owner the reason it "
-                      "printed.", passage)
+        return flat(self.approve[start : self.approve.index("**Conflicts with the base.**")])
 
-    def test_exit_3_follows_resolver_path(self):
-        self.assertRegex(
-            self.approve, r"(?is)exit 3.{0,200}SMALL-CONFLICT.{0,300}resolver"
-        )
+    def test_an_unseen_commit_is_reported_once_with_its_reason(self):
+        self.assertIn("When `job merge` moves the job to `needs-human` because its newest commits weren't reviewed, show "
+                      "the owner the reason it printed.", self.auto_merge())
+        self.assertIn("or another `needs-human` result: report it once with no retry.", self.auto_merge())
+        self.assertNotIn("unreviewed", self.text)
+
+    def test_an_update_is_retried_inside_the_call_limit(self):
+        self.assertIn('**The branch was updated** ("GitHub updated its branch") or **the checks aren\'t green yet** ("no '
+                      'checks yet, or one is still pending"): wait with `gh pr checks <pr> --watch` and run `job merge` '
+                      "again, within the same limit of calls.", self.auto_merge())
+        self.assertIn("counting every call, including any made after a conflict round or a resolver and re-approval",
+                      self.auto_merge())
+
+    def test_the_quoted_refusals_are_the_ones_job_merge_prints(self):
+        source = (SOURCE / "factory/lib/commands.py").read_text()
+        for words in ("GitHub updated its branch", "no checks yet, or one is still pending", "has a failing check",
+                      "conflicts with"):
+            self.assertIn(f'("{words}")', self.auto_merge())
+            self.assertIn(words, source[source.index("def cmd_merge") :])
+
+    def test_a_conflict_follows_the_stage_job_merge_left(self):
+        self.assertIn("Read the stage in `job.json` and act on it as **Conflicts with the base** says: follow `job next` in "
+                      "`build`, give the owner the PR comment once in `needs-human`, and report the refusal in `approved`.",
+                      self.auto_merge())
+        self.assertIn("If the job is `build`, a conflict round started: skip steps 3 and 4 and follow `job next`.",
+                      flat(self.approve))
+
+    def test_job_merge_never_leads_to_the_resolver(self):
+        self.assertNotRegex(flat(self.text), r"(?i)exits? 3|SMALL-CONFLICT`? (line )?from")
+        self.assertNotIn("resolve-check", self.auto_merge())
 
     def test_end_of_run_list_names_merged_prs(self):
         step5 = self.run_section[self.run_section.index("5. When nothing is queued") :]
@@ -201,7 +224,7 @@ class FeedbackSyncSkillTest(unittest.TestCase):
     def test_a_conflicting_approved_job_gets_a_conflict_round(self):
         for text in (self.conflicts, self.reference):
             self.assertIn("run `factory/bin/job advance <id> build`", text)
-            self.assertIn("A small conflict already recorded by exit 3 from `job merge` follows the",
+            self.assertIn("A small conflict already recorded in `job.json` with no `merge` follows",
                           text.replace("a small conflict", "A small conflict"))
             self.assertIn("read the stage in `job.json`, not only the exit code", text)
             self.assertIn("`### Factory: conflict for the owner` once", text)
