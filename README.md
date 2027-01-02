@@ -49,8 +49,8 @@ asks it what runs next and does what it prints.
 
 You need Python 3.10 or newer first on your PATH, `gh` logged in and a SHA-1 Git repository.
 Git 2.38 or newer is needed when `job feedback` merges the base or tests for a conflict, which
-all-`[prose]` feedback does too, when `job advance` tests an approved job for a conflict, and when `job next` runs for a job in build whose branch holds a
-merge of the base.
+all-`[prose]` feedback does too. It is also needed when `job advance` tests an approved job for a
+conflict, and when `job next` runs for a job in build whose branch holds a merge of the base.
 
 Open Claude Code in the repo you want the factory in, and ask it to follow the install guide:
 
@@ -158,7 +158,9 @@ gates it again. If the gate fails, an `approved` job gets its branch back and go
 A `needs-human` job keeps the merge, so the next round can fix it. It doesn't run before your
 feedback: feedback starts a round on the newest base by itself. On a conflict `job` commits the
 merge with git's markers and the builder resolves them by editing. The builder never merges
-the base. When an approved PR conflicts with the base, the job goes back to the builder in a new
+the base.
+
+When an approved PR conflicts with the base, the job goes back to the builder in a new
 round without your feedback. A conflict git can't mark goes to you instead, with the files and the
 commands in a PR comment. See [Sync-base](docs/agents.md#sync-base).
 
@@ -299,8 +301,8 @@ The reasons are in the [ADRs](docs/adr/) and the [threat model](docs/threat-mode
 - **`job feedback` refuses a conflict git can't mark.** A binary file, a file one side deleted and a
   file the two sides renamed to different names get no markers. Run the printed command, resolve,
   commit, push, send the feedback again. An approved job can also reach `needs-human` this way, when
-  its PR conflicts with the base. Run the commands in the PR comment from the main checkout, resolve,
-  commit, push, then send any feedback.
+  its PR conflicts with the base. Run the commands in the PR comment from the main checkout,
+  resolve, commit, push, then send any feedback.
 - **A job stays in one stage.** Run `factory/bin/job next <id>` to see what runs next. Then run
   `/factory run <n>` to resume it.
 - **Preflight prints FAIL.** Run `factory/bin/preflight` and fix the line it prints.
