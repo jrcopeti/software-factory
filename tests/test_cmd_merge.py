@@ -507,9 +507,10 @@ class MergeTest(Env):
     def test_a_gated_merge_that_was_undone_goes_to_the_owner(self):
         wt = self.at_approved()
         self.push_to_main({"other.txt": "theirs\n"})
-        hook = self.failing_push()
-        self.assertIn("push declined", self.job("sync-base", JOB).stderr)  # checks.md names the merge it then undid
-        hook.unlink()
+        head = self.tip()
+        self.git("merge", "-q", "--no-ff", "-m", "undone later", "origin/main", cwd=wt)
+        self.write_checks(self.git("rev-parse", "HEAD", cwd=wt))
+        self.git("reset", "-q", "--hard", head, cwd=wt)
         self.github_merges_main()
         self.git("fetch", "-q", "origin", cwd=wt)
         self.git("merge", "-q", "--ff-only", f"origin/{BRANCH}", cwd=wt)
@@ -539,42 +540,19 @@ class MergeTest(Env):
         self.write_job(**{**self.job_state(), "unreviewed": 1})
         self.assert_merges(self.tip())
 
-    def test_a_merge_sync_base_gated_and_pushed_merges(self):
+    def test_a_base_merge_the_gate_passed_merges(self):
         wt = self.at_approved()
         before = self.tip()
         self.push_to_main({"other.txt": "theirs\n"})
-        res = self.job("sync-base", JOB)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        head = self.git("rev-parse", "HEAD", cwd=wt)
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=wt)
+        self.git("push", "-q", "origin", BRANCH, cwd=wt)
+        head = self.tip()
         self.assertNotEqual(head, before)
-        res = self.job("merge", JOB)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(self.merge_calls(), [["pr", "merge", "5", "--merge", "--match-head-commit", head]])
-        self.assertEqual(self.job_state()["stage"], "merged")
+        self.write_checks(head)
+        self.assert_merges(head)
 
-    def failing_push(self):
-        """Origin declines every push until the returned hook is deleted."""
-        hook = self.origin / "hooks" / "pre-receive"
-        hook.parent.mkdir(exist_ok=True)
-        hook.write_text("#!/bin/sh\necho push declined >&2\nexit 1\n")
-        hook.chmod(0o755)
-        return hook
-
-    def test_a_job_sync_base_retried_after_a_failed_push_merges(self):
-        self.at_approved()
-        self.push_to_main({"other.txt": "theirs\n"})
-        hook = self.failing_push()
-        self.assertIn("push declined", self.job("sync-base", JOB).stderr)
-        hook.unlink()
-        res = self.job("sync-base", JOB)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        res = self.job("merge", JOB)
-        self.assertEqual(self.job_state()["stage"], "merged", res.stderr)
-
-    def test_a_resolvers_merge_nobody_checked_goes_to_the_owner(self):
+    def test_an_ungated_merge_of_a_conflict_goes_to_the_owner(self):
         wt = self.conflicting()
-        self.assertEqual(self.job("sync-base", JOB).returncode, 3)
-        self.assertNotIn("merge", self.job_state()["small_conflict"])
         self.assertNotEqual(self.run_cmd(["git", "merge", "--no-edit", "origin/main"], cwd=wt).returncode, 0)
         self.commit(wt, {"notes.txt": "mine\ntheirs\n"}, "merge")
         self.assert_sent_to_owner(wt, NOT_GATED)
@@ -600,8 +578,9 @@ class MergeTest(Env):
         self.commit(other, {"late.txt": "late\n"})
         self.git("push", "-q", "origin", f"test/other:{BRANCH}", cwd=other)
         self.commit(wt, {"local.txt": "local\n"})
-        res = self.job("sync-base", JOB)
+        res = self.job("merge", JOB)
         self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.job_state()["stage"], "approved")
         self.assertIn("the worktree has commits that aren't on origin", res.stderr)
         self.assertIn("`job merge` then sends an approved job to needs-human if the round's gate never checked those "
                       "commits", res.stderr)

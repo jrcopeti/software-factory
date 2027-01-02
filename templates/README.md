@@ -88,8 +88,6 @@ it. These are the defaults the installer copies from `templates/config.json`.
 | `auto_merge.enabled` | `false` | The factory merges approved PRs itself ([ADR 6](../docs/adr/0006-auto-merge-is-opt-in.md)) |
 | `max_rounds` | `3` | Build rounds per job before it goes to `needs-human` |
 | `max_fix_passes` | `2` | Fix passes after a gate failure within one round before the job goes to `needs-human` |
-| `conflicts.small_lines` | `20` | Optional `conflicts` block: largest conflict (in lines) `job sync-base` hands to a resolver agent |
-| `conflicts.model` | `sonnet` | Model for that resolver |
 | `base_branch` | `main` | The branch PRs target |
 | `prose_paths` | empty | Globs, relative to the repo root, of public prose files such as the README; the builder never edits them, and the prose-writer writes the files in `owners.prose` (the spec's Docs brief plus any the builder adds with `job brief-add`) before the gate; a missing key means an empty list |
 | `test_paths` | `tests/*`, `test/*`, `*/tests/*`, `*/test/*`, `spec/*`, `*/spec/*`, `__tests__/*`, `*/__tests__/*`, `*Tests/*`, `test_*`, `*/test_*`, `*_test.*`, `*.test.*`, `*.spec.*`, `*_spec.*`, `*Test.*` | Globs of test files, matched as `protected_paths` is, so `*` also matches `/`; a routed `mutant` reviewer runs only in a job whose spec's files or branch diff match one, and a missing or empty list means no job has tests |
@@ -135,14 +133,12 @@ Go through the keys in this order:
 4. **`max_rounds`**: build rounds per job before it comes to you.
 5. **`max_fix_passes`**: how many fix passes a gate failure gets within one round before the
    job comes to you.
-6. **`conflicts.small_lines`** and **`conflicts.model`**: the largest merge conflict (in lines) one
-   resolver agent may fix, and the model that resolver runs on. The `conflicts` block is optional.
-7. **`base_branch`**: the branch PRs target and jobs branch from. Use the repo's default branch:
+6. **`base_branch`**: the branch PRs target and jobs branch from. Use the repo's default branch:
    `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`.
-8. **`frontend`**: `true` only when the project renders pages people use. It adds the UX and UI
+7. **`frontend`**: `true` only when the project renders pages people use. It adds the UX and UI
    reviewers and gives agents ports. It also needs `agent-browser` on PATH
    (`npm install -g agent-browser`, then `agent-browser install`), and `preflight` fails without it.
-9. **`labels`**: the four label names. The queue label is the trust boundary: only issues with it
+8. **`labels`**: the four label names. The queue label is the trust boundary: only issues with it
    run, so only people you trust should be able to add it. Each label must exist on GitHub, or
    `preflight` fails. Create them from the config:
 
@@ -152,9 +148,9 @@ Go through the keys in this order:
      while read -r label; do grep -qxF -- "$label" <<<"$have" || gh label create "$label"; done
    ```
 
-10. **`branch_types`**: the Conventional Commits types a job branch may have. Intake picks one per
+9. **`branch_types`**: the Conventional Commits types a job branch may have. Intake picks one per
     issue, and `job` refuses any other.
-11. **`models`, `pr_tour`, `recheck`, `routing`, `surface_reviewers`**: the model for each agent, as a model
+10. **`models`, `pr_tour`, `recheck`, `routing`, `surface_reviewers`**: the model for each agent, as a model
     alias the Agent tool accepts. `models` also holds `plan-epic` and `add-step`, the planning
     skills that run in your own session. `pr_tour.model` is the model for the reading tour, and
     `pr_tour.when_files_over` is how many files a PR needs before it gets one. `recheck.enabled`
@@ -165,12 +161,12 @@ Go through the keys in this order:
     them must have a `.claude/agents/reviewer-<name>.md`. Read the next section before you change a model.
     `routing` may also list the `mutant` reviewer under a risk. [The mutant reviewer](#the-mutant-reviewer)
     below explains how.
-12. **`protected_paths`**: files no job may change. Keep `factory/checks.sh` and
+11. **`protected_paths`**: files no job may change. Keep `factory/checks.sh` and
     `factory/config.json` on it. Add your CI, git hooks and secret-scan rules. Don't add code or
     tests the factory is meant to change: a job that must touch one can only stop. The template
     lists `.github/*` here. The gate fails a job that modifies or deletes a CI file, but it lets a
-    new file under a protected path through, so `.github/*` is on `escalate_paths` too (item 13).
-13. **`escalate_paths`**: files a job may change, but whose PR always goes to you and never merges
+    new file under a protected path through, so `.github/*` is on `escalate_paths` too (item 12).
+12. **`escalate_paths`**: files a job may change, but whose PR always goes to you and never merges
     by itself: the agent and skill prompts, `factory/project.md`, `CLAUDE.md`, and any doc you want
     to approve line by line. `job merge` refuses to run while this list is empty. This list is the
     only place that says which files escalate: for files, the approver reads it and nothing else.
@@ -179,16 +175,16 @@ Go through the keys in this order:
     `job advance approved`. `preflight` prints a warning, never a failure, while this list has no
     `.github/*` entry or the key is missing. The approver doesn't escalate public prose by itself,
     so put any prose you want to approve in each PR on this list.
-14. **`ports`**: only used with `frontend` on. A job's builder gets `base + step * job number`,
+13. **`ports`**: only used with `frontend` on. A job's builder gets `base + step * job number`,
     and its UX and UI reviewers the next two ports. Move `base` if that range is busy on your
     machine.
-15. **`prices_usd_per_mtok`**: the price per million tokens of each model id the agents run on,
+14. **`prices_usd_per_mtok`**: the price per million tokens of each model id the agents run on,
     used for each job's cost. Every model id that shows up in a job needs a row, or
     `factory/bin/job` stops with `no price for model` when it updates the job. Check the prices against Anthropic's published
     pricing when you install.
-16. **`prices_checked`**: the date you last checked those prices, as `YYYY-MM-DD`. Nothing reads it:
+15. **`prices_checked`**: the date you last checked those prices, as `YYYY-MM-DD`. Nothing reads it:
     it tells you when to check again.
-17. **`brain`**: optional, off while `path` is `null`. Apart from `preflight` fast-forwarding a clean
+16. **`brain`**: optional, off while `path` is `null`. Apart from `preflight` fast-forwarding a clean
     checkout, the factory never writes to the brain.
     - `path` is where your private second brain is cloned. It must start with `~/`, because this
       file is public and an absolute path fails `preflight`. `preflight` checks it, fetches it and
@@ -198,12 +194,12 @@ Go through the keys in this order:
     - `rules` is a list of globs for the owner's rules, and `index` is the file that lists the
       notes. `job create` records the files they match in the job's `job.json`. The spec-writer
       reads them. The builder, the prose-writer, the code, spec, adversarial and mutant reviewers and the approver get
-      the rules the spec says apply through `digest.md`. Intake, recheck, the conflict-resolver and the security,
+      the rules the spec says apply through `digest.md`. Intake, recheck and the security,
       UI and UX reviewers never read that file.
     - `context` is a list of globs. The spec-writer may pick notes from them with `job brain-add`. `digest.md` gives
       each of the seven agents that read it only the passages the spec-writer marked for its role. Every picked
       passage is also in `spec.md` under Brain context, so any agent that reads `spec.md` whole can see them
-      all: the seven, the conflict-resolver and the security, UI and UX reviewers. See the
+      all: the seven and the security, UI and UX reviewers. See the
       [threat model](../docs/threat-model.md).
     - `leak_extra` is an optional list of globs for private folders the jobs don't read, such as
       `intents/` and `inbox/`. Only the leak check scans the files they match. `preflight` checks
@@ -218,7 +214,7 @@ Go through the keys in this order:
       missing. `git push --no-verify` and a clone with no `core.hooksPath` skip it. See
       [INSTALL.md](../INSTALL.md) for how to add it.
     - `leak_allow` lists phrases the leak check lets through. Only the owner edits it.
-18. **`dashboard`**: how the dashboard and `/factory run` treat finished jobs.
+17. **`dashboard`**: how the dashboard and `/factory run` treat finished jobs.
     - `pr_state_cache_seconds` is how often the dashboard asks `gh` for PR status.
     - `eur_per_usd` is the euros per US dollar that the dashboard uses to show costs in euro, with a
       toggle back to dollars. Leave it out, or set something that isn't a number above 0, and the

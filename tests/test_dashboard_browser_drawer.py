@@ -25,6 +25,11 @@ DRAWER = ("JSON.stringify({num: document.getElementById('d-num').textContent,"
           " verdict: [...document.querySelectorAll('#d-doc .verdict')].map(v => [v.className, v.textContent]),"
           " status: document.getElementById('status').className,"
           " statusText: document.getElementById('status').textContent})")
+# Records each banner the drawer draws from now on: its class, its text and the images in it.
+BANNERS = ("(() => { const doc = document.getElementById('d-doc'); window.banners = []; window.ran = false;"
+           " new MutationObserver(() => doc.querySelectorAll('.verdict').forEach((v) =>"
+           " window.banners.push([v.className, v.textContent, v.querySelectorAll('img').length])))"
+           ".observe(doc, {childList: true}); return JSON.stringify('recording') })()")
 # Every fetch whose URL names the job is held until window.releaseHeld() runs; later ones then pass straight through.
 HOLD = ("(() => { const real = window.fetch; window.held = []; window.settled = 0; window.released = false;"
         " window.fetch = (url, opts) => {"
@@ -199,11 +204,12 @@ class DashboardDrawerBrowserTest(Env):
                                  ["SPAN", "Mergeable", None]])
 
     def test_the_banner_takes_its_tone_from_the_server(self):
+        (self.job_dir("008-approved") / "build.md").write_text("STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
         self.open_board()
         self.open_drawer("008-approved")
-        self.click('[data-file="resolver-2.md"]')
-        shown = self.wait_for(DRAWER, lambda d: d["on"] == ["resolver-2.md"] and d["verdict"], "the resolver-2 banner")
-        self.assertEqual(shown["verdict"], [["verdict stop", "RESOLVE: BLOCKED"]])
+        self.click('[data-file="build.md"]')
+        shown = self.wait_for(DRAWER, lambda d: d["on"] == ["build.md"] and d["verdict"], "the build banner")
+        self.assertEqual(shown["verdict"], [["verdict stop", "STATUS: BLOCKED"]])
         self.click('[data-file="decision-1.md"]')
         shown = self.wait_for(DRAWER, lambda d: d["on"] == ["decision-1.md"] and d["verdict"]
                               and "good" in d["verdict"][0][0], "the decision-1 banner")
@@ -224,6 +230,24 @@ class DashboardDrawerBrowserTest(Env):
         shown = self.wait_for(DRAWER, lambda d: d["verdict"] == [["verdict warn", "VERDICT: CHANGES"]],
                               "the banner to turn warn")
         self.assertEqual(shown["dots"]["round-1/review-code.md"], "v warn")
+
+    def test_a_first_line_rewritten_to_markup_between_the_two_fetches_is_drawn_as_text(self):
+        self.write_job("096-flip", stage="review", round=1)
+        review = self.job_dir("096-flip") / "round-1" / "review-code.md"
+        review.parent.mkdir()
+        review.write_text("VERDICT: PASS\n\nAll good.\n")
+        self.open_board()
+        self.open_drawer("096-flip", lambda d: d["verdict"] == [["verdict good", "VERDICT: PASS"]])
+        self.page(BANNERS)
+        self.page(HOLD % "review-code.md")
+        self.wait_for(HELD, lambda h: h["held"] > 0, "a held text fetch")
+        markup = '<img src=x onerror="window.ran=true">'
+        review.write_text(markup + "\n\nAll good.\n")
+        self.page("JSON.stringify(window.releaseHeld())")
+        banners = self.wait_for("JSON.stringify(window.banners)", lambda b: b, "a banner with the old tone")
+        self.assertEqual(banners, [["verdict good", markup, 0]])
+        self.wait_for(DRAWER, lambda d: d["verdict"] == [], "the next poll to clear the tone")
+        self.assertFalse(self.page("JSON.stringify(window.ran)"))
 
     def test_a_removed_job_folder_leaves_the_drawer_and_the_status_bar_alone(self):
         self.write_job("095-gone", stage="build")

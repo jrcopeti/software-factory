@@ -173,7 +173,7 @@ On a window 640px wide or less the page's side padding drops to `--space-4`.
   One card per row at 360px, and the cards of a row are the same height.
 - **Archived card:** the Done card, with the unarchive button in place of the archive button and
   the end date last in the meta row (`ended 22 Dec`, class `ended`). It keeps its links, its PR
-  status chip, its rounds and its resolver rows.
+  status chip and its rounds.
 - **Empty archive:** the tray stays and shows a dash, as an empty column does.
 - **Archive requests:** the status line names a request while it runs
   (`unarchive 152-DSB-6-one-pr-status…`). A failed one shows its error in `--human` with the
@@ -213,18 +213,14 @@ On a window 640px wide or less the page's side padding drops to `--space-4`.
 
 - **Shape:** `--radius-chip`, `--text-xs` in `--mono`, padding `2px 3px`, 3px apart. Chips grow to
   fill the row and never shrink, as today. The gate chip is 38px wide.
-- **Round label:** 40px wide, up from 38px, so `Res 10` still fits at 11px. Step 14 updates the
-  test that pins 38px.
+- **Round label:** 40px wide on every row, so the chips of a card start at the same place.
 - **Fit:** eight chips, the gate and seven reviewers, fit one line in a 376px column with about
   29px spare: the row needs 297px of the 326px inside a card. The browser test asks for 16px.
 - **Pending:** a dashed `--faint` border and `--faint` text. Dashed means not started, and it never moves.
 - **PASS, CHANGES, FAIL:** `--pass`, `--changes` or `--human` text on that colour's tint, no border.
 - **Unreadable report:** a solid `--human` border and `--human` text, no fill.
-- **Running stage or resolver:** a solid `--active` border and `--active` text, pulsing. That covers the builder and
-  prose badges, a resolver chip, and a gate or reviewer chip whose stage is working, which takes the badge's class.
-- **Resolver chip:** drawn in lower case like every other chip, with `text-transform: lowercase` on
-  the chip of a resolver row: `resolved 1a2b3c4` on the PASS tint, `resolve: blocked` with the red
-  outline. The board's label and the chip's tooltip keep the report's own line.
+- **Running stage:** a solid `--active` border and `--active` text, pulsing. That covers the builder and prose badges,
+  and a gate or reviewer chip whose stage is working, which takes the badge's class.
 - **Motion:** the pulse stops under `prefers-reduced-motion`. Step 14a removed the breathe, so the pulse is the one
   working look.
 

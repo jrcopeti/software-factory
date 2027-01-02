@@ -21,9 +21,5 @@
   "reviews": {},
   "cost_usd": 4.0,
   "started": "2026-01-01T00:00:00Z",
-  "ended": null,
-  "resolver_bases": [
-    "1a2b3c4d",
-    "5e6f7a8b"
-  ]
+  "ended": null
 }

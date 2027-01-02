@@ -45,6 +45,18 @@ class QueueNoArchiveTest(Env):
         self.assertFalse((self.job_dir("001-a") / "events.jsonl").exists())
 
 
+class QueueOldConflictsBlockTest(Env):
+    def test_queue_ignores_a_conflicts_block(self):
+        self.add_issue(1, "Add dark mode to the app")
+        before = self.job("queue").stdout
+        self.assertTrue(before.startswith("new\t1\t"), before)
+        for block in ({"small_lines": 20, "model": "sonnet"}, {"small_lines": 0, "model": "two words"}, 5, None):
+            with self.subTest(block=block):
+                self.set_config(conflicts=block)
+                res = self.job("queue")
+                self.assertEqual((res.returncode, res.stdout), (0, before), res.stderr)
+
+
 class QueueHoldNoteTest(Env):
     def rows(self):
         res = self.job("queue")

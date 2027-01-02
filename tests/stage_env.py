@@ -101,6 +101,11 @@ class NextEnv(Env):
         self.commit(self.wt, files)
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
 
+    def merge_main(self):
+        """A merge of origin/main on the worktree, pushed."""
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+
     def on_conflict_merge(self, **fields):
         """Feedback starts round 2 of a needs-human job on the conflict merge of the base commits made since."""
         self.write_job(**{**self.job_state(), "stage": "needs-human", **fields})
@@ -185,13 +190,6 @@ class NextEnv(Env):
         self.at("review", pr=5, round=n)
         self.write(f"round-{n}/review-code.md", "VERDICT: CHANGES\n\n## Findings\n1. [build] fix it\n")
         self.write(f"round-{n}/review-adversarial.md", ADVERSARIAL_PASS)
-
-    def small_conflict(self, **fields):
-        """An approved job whose recorded small conflict starts at the worktree's real HEAD."""
-        self.set_config(conflicts={"small_lines": 20, "model": "resolver-model"})
-        self.at("approved", pr=5)
-        sc = {"base": "a" * 40, "head": self.head(), "files": ["app.py"], "lines": 2, "small_lines": 20, **fields}
-        self.write_job(**{**self.job_state(), "small_conflict": sc})
 
 
 class RouteEnv(NextEnv):

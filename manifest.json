@@ -2,7 +2,6 @@
   "files": [
     ".claude/agents/approver.md",
     ".claude/agents/builder.md",
-    ".claude/agents/conflict-resolver.md",
     ".claude/agents/intake.md",
     ".claude/agents/prose-writer.md",
     ".claude/agents/recheck.md",
@@ -17,7 +16,6 @@
     ".claude/skills/add-step/SKILL.md",
     ".claude/skills/add-step/scripts/next-number.py",
     ".claude/skills/factory/SKILL.md",
-    ".claude/skills/factory/references/conflicts.md",
     ".claude/skills/plan-epic/SKILL.md",
     ".claude/skills/plan-epic/scripts/convert-table.py",
     ".claude/skills/plan-epic/scripts/sync-issues.py",
@@ -45,7 +43,6 @@
     "factory/lib/closeout.py",
     "factory/lib/commands.py",
     "factory/lib/config.py",
-    "factory/lib/conflicts.py",
     "factory/lib/cost.py",
     "factory/lib/dashboard_server.py",
     "factory/lib/digest.py",
@@ -67,7 +64,6 @@
     "factory/lib/stages/spec.py",
     "factory/lib/stages/waiting.py",
     "factory/lib/store.py",
-    "factory/lib/syncbase.py",
     "factory/lib/tools.py"
   ]
 }

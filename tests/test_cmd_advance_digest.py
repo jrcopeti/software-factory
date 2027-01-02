@@ -375,16 +375,6 @@ class LaterRoundTest(DigestEnv):
         self.set_brain("~/absent")
         self.assert_kept(self.job("feedback", JOB, stdin="Go on.\n"))
 
-    def test_a_resolver_merge_writes_the_file_again(self):
-        self.small_conflict(checked="")
-        state = self.job_state()
-        state["small_conflict"]["checked"] = self.head()
-        self.write_job(**{**state, "brain": self.pin})
-        self.write_spec()
-        self.advance()
-        self.assertEqual((self.job_state()["stage"], self.job_state()["round"]), ("gate", 2))
-        self.assertIn(FILES["rules/a.md"], self.digest.read_text())
-
     def test_a_brain_that_cannot_be_read_keeps_the_file(self):
         self.in_review(pin={**self.pin, "commit": "0" * 40})
         self.assert_kept(self.job("advance", JOB))

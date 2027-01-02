@@ -70,12 +70,6 @@ function stageBadge(badge) {
   return `<span class="chip ${cls}" title="${esc(badge.title)}">${esc(badge.label)}</span>`
 }
 
-// One row per resolver attempt: flashing while it works, else green or red.
-function resolverRow(res) {
-  const cls = res.state === 'run' ? 'resolver-run' : res.state === 'PASS' ? 'PASS' : 'bad'
-  return `<div class="round res"><span class="r">Res ${esc(res.n)}</span><span class="chip ${cls}" title="${esc(res.title)}">${esc(res.label)}</span></div>`
-}
-
 const FLAG_TONE = { approved: 'approved', 'needs-info': 'info', rejected: 'wait' }
 
 // A token count as one short figure: 870, 12.3k, 1.2M.
@@ -120,7 +114,6 @@ function card(job, archive) {
   ].join('')
   const stages = stageBadge(job.builder) + stageBadge(job.prose)
   const rounds = job.rounds.map((r) => roundRow(job, r)).join('')
-  const resolver = job.resolvers.map(resolverRow).join('')
   const brain = job.brain ? brainLine(job.brain) : ''
   return `
     <article class="card ${job.live ? 'live' : ''} ${job.owner ? 'human' : ''} ${done ? 'done' : ''} ${esc(job.stage)}"
@@ -133,7 +126,7 @@ function card(job, archive) {
       </div>
       <p class="feature">${esc(job.title)}</p>
       <div class="links">${links(job)}</div>
-      ${stages || rounds || resolver ? `<div class="rounds">${stages ? `<div class="round"><span class="r">B</span>${stages}</div>` : ''}${rounds}${resolver}</div>` : ''}
+      ${stages || rounds ? `<div class="rounds">${stages ? `<div class="round"><span class="r">B</span>${stages}</div>` : ''}${rounds}</div>` : ''}
       <div class="meta">${meta}</div>
       ${brain}
       ${job.owner ? `<div class="hint">${job.pr ? `Review PR #${esc(job.pr)} on GitHub<br>` : ''}or give feedback: /factory &lt;anything&gt;</div>` : ''}

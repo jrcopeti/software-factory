@@ -3,8 +3,8 @@
 
 Usage: preflight [--planning] [--offline] [--leaks]
 
-Checks Python 3.10+, gh logged in, the factory labels, a SHA-1 repository, concurrency, the
-conflicts block, and the skills the agents read outside this repo: pr-tour, and humanizer when
+Checks Python 3.10+, gh logged in, the factory labels, a SHA-1 repository, concurrency,
+and the skills the agents read outside this repo: pr-tour, and humanizer when
 `prose_paths` is not empty. --planning also checks the grilling and
 domain-modeling skills that plan-epic calls. Prints one line per check and
 exits 1 if any fails. With `frontend` true it also checks `agent-browser` is on PATH.
@@ -317,13 +317,6 @@ def main(argv):
     n = CONFIG["concurrency"]
     check("concurrency is a positive whole number", isinstance(n, int) and not isinstance(n, bool) and n >= 1,
           "set concurrency to a positive whole number (1 or more) in factory/config.json")
-    block = CONFIG.get("conflicts", {})
-    small, model = (block.get("small_lines", 20), block.get("model", "sonnet")) if isinstance(block, dict) else (None, None)
-    check("conflicts: small_lines a positive whole number, model a name",
-          isinstance(small, int) and not isinstance(small, bool) and small >= 1
-          and isinstance(model, str) and bool(MODEL_NAME.fullmatch(model)),
-          "set conflicts.small_lines to a positive whole number (1 or more) and conflicts.model to a model name "
-          "(an alias the Agent tool takes: one word of letters, digits and . _ [ ] -, starting with a letter or digit) in factory/config.json")
     dash = CONFIG.get("dashboard")
     secs = dash["pr_state_cache_seconds"] if isinstance(dash, dict) and "pr_state_cache_seconds" in dash else 60
     check("dashboard.pr_state_cache_seconds a whole number from 30 to 300",

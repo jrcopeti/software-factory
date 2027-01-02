@@ -50,7 +50,7 @@ Columns are rounded trays that scroll sideways on a wide window and stack as one
   long the job has run, such as `45m` or `1h05m`. Once the job has ended, the time stops there.
 - A B row shows the builder and prose-writer badges. Each round (R1, R2, ...) has a row with the
   gate chip and, once the gate passed, a chip per drawn reviewer (code, spec, adv, ux, ui, sec,
-  mut). A Res row appears for each conflict-resolver attempt.
+  mut).
 - A card whose job read the brain shows `brain @ <short commit>, <n> files used`. The count is the
   owner's rules that apply to the job plus the notes added for it, both as the accepted spec has
   them. One file reads `1 file used`. A job whose spec isn't accepted yet, or was accepted before the

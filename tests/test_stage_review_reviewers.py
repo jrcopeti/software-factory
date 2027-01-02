@@ -4,7 +4,7 @@ runs spec plus each reviewer that said VERDICT: CHANGES last round."""
 import json
 import unittest
 
-from tests.stage_env import ADVERSARIAL_PASS, BRANCH, JOB, OWNERS, PROSE_OWNERS, WHERE_I_RAN, NextEnv
+from tests.stage_env import ADVERSARIAL_PASS, JOB, OWNERS, PROSE_OWNERS, WHERE_I_RAN, NextEnv
 
 ROUTED = {"reviewers": {"code": "sonnet", "spec": "sonnet", "adversarial": "sonnet"}}
 EVERY = "reviewer-code, reviewer-spec, reviewer-adversarial"
@@ -211,49 +211,16 @@ class FewerReviewersTest(NextEnv):
         self.assert_next("review", "reviewer-code", "reviewer-code: Rewrite round-2/review-code.md: finding 1 has "
                                                     "tag none, not [build] or [prose].")
 
-    def resolver_round(self, resolution):
-        """A gate in the round a resolver's merge of a conflict in app.py began, resolved as resolution."""
-        self.round_two(code=PASS)
-        head = self.head()
-        self.base_commit({"app.py": "x = 'base'\n"})
-        self.assertNotEqual(self.run_cmd(["git", "merge", "-q", "origin/main"], cwd=self.wt).returncode, 0)
-        (self.wt / "app.py").write_text(resolution)
-        self.git("add", "app.py", cwd=self.wt)
-        self.git("commit", "-q", "--no-edit", cwd=self.wt)
-        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
-        merge = self.head()
-        sc = {"base": self.git("rev-parse", "origin/main"), "head": head, "files": ["app.py"], "lines": 2,
-              "small_lines": 20, "merge": merge, "round": 2}
-        self.write_job(**{**self.job_state(), "round_head": merge, "small_conflict": sc})
-
-    def test_a_resolver_round_that_settled_code_its_own_way_names_every_routed_reviewer(self):
-        self.resolver_round("x = 'both'\n")
-        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
-
-    def test_a_resolver_round_whose_gate_failed_first_names_every_routed_reviewer(self):
-        self.resolver_round("x = 'both'\n")
-        sc = self.job_state()["small_conflict"]
-        self.write_job(**{**self.job_state(), "fix": {"head": sc["merge"], "passes": 1, "rerun": []}})
-        self.push({"README.md": "# Reworded\n"})
-        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
-
-    def test_a_resolver_round_that_kept_the_branch_side_names_every_routed_reviewer(self):
-        self.resolver_round("x = 1\n")
-        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
-
-    def test_a_resolver_round_that_took_the_base_names_spec(self):
-        self.resolver_round("x = 'base'\n")
-        self.gate_passes("reviewer-spec", ["spec"])
-
-    def test_the_round_after_a_resolver_round_is_not_measured_from_before_the_merge(self):
-        self.resolver_round("x = 'both'\n")
+    def test_the_round_after_a_conflict_round_is_measured_from_its_own_start(self):
+        self.round_two_on_a_conflict({"app.py": "x = 2\n"}, {"app.py": "x = 'main'\n"})
+        self.push({"app.py": "x = 'both'\n"})
+        self.in_gate()
         self.gate_passes(EVERY, ["code", "spec", "adversarial"])
         for r in ("code", "spec"):
             self.write(f"round-2/review-{r}.md", PASS)
         self.write("round-2/review-adversarial.md",
                    "VERDICT: CHANGES\n\n## Caused by this change\n1. [prose] README.md reword it\n" + WHERE_I_RAN)
         self.assert_next("prose", "prose-writer", "<header> Prose round 3.")
-        self.assertEqual(self.job_state()["round_head"], self.job_state()["small_conflict"]["merge"])
         self.write_job(**{**self.job_state(), "stage": "gate"})
         self.push({"README.md": "# Reworded\n"})
         self.gate_passes("reviewer-spec, reviewer-adversarial", ["spec", "adversarial"])

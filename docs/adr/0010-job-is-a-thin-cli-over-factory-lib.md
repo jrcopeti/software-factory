@@ -5,6 +5,8 @@ Status: accepted, 2026-12-17
 amended_by: [ADR 14](0014-the-dashboard-server-builds-the-board.md), 2026-12-20. `factory/lib/board.py` reads
 `job.json` read-only for the dashboard; `store` is still the one module that writes it.
 
+amended_by: issue #580, 2027-01-02. The modules `conflicts` and `syncbase` are removed.
+
 `factory/bin/job` grew to 2,224 lines in one file and changed in 86 commits in December 2026. It
 held the job files, the GitHub and git calls, the routes, the moves, conflict resolution, the brain
 pin and the cost count together, and any function could call any other. A change to one stage was
@@ -18,9 +20,9 @@ So the code moves into a package, `factory/lib/`, and three rules hold it in sha
   nothing else. `factory/bin/dashboard` follows the rule too: it keeps only `main` and imports the
   server code (the HTTP handler, the port choice and the PR state cache) from `lib.dashboard_server`.
 - **Imports point one way.** The modules are in one ordered list, and a module imports only from
-  modules earlier in it: `config`, `checkskey`, `leakcheck`, `reports`, `board`, `dashboard_server` and `conflicts`, then
+  modules earlier in it: `config`, `checkskey`, `leakcheck`, `reports`, `board`, and `dashboard_server`, then
   `tools`, then `paths` and `store`, then `issue`, `cost`, `brain`, `digest` and `reviews`, then `owners`, `stages`,
-  `syncbase`, `closeout` and `commands`. `tests/test_repo_lib_layers.py` holds the list and fails on an import that
+  `closeout` and `commands`. `tests/test_repo_lib_layers.py` holds the list and fails on an import that
   points the other way. BRN-14 dropped its 400-line limit, because the limit made a new command need a module made to fit a number. `reviewers` and `round_reviewers` live in
   `reports`, so `board` can pick a round's reviewers without importing `reviews`. `reviews` imports them
   from `reports`, and `stages.shared` and `stages.review` still import them from `lib.reviews`.

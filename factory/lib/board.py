@@ -179,7 +179,7 @@ def file_rank(path):
     if m:
         name = m.group(2)
         return 2, int(m.group(1)) * 10 + (ROUND_ORDER.index(name) if name in ROUND_ORDER else -1), path
-    return 1, 0, path  # intake-<k>.md, feedback-<k>.md, resolver-<k>.md
+    return 1, 0, path  # intake-<k>.md, feedback-<k>.md
 
 
 def file_group(path):
@@ -190,15 +190,14 @@ def file_group(path):
 def tone(line):
     """The colour of a file's first line: good, warn, stop or None."""
     line = line or ""
-    if re.fullmatch(r"VERDICT:\s*PASS|GATE:\s*PASS|APPROVE|STATUS:\s*READY|DECISION:\s*ACCEPT|RESOLVED \S+", line):
+    if re.fullmatch(r"VERDICT:\s*PASS|GATE:\s*PASS|APPROVE|STATUS:\s*READY|DECISION:\s*ACCEPT", line):
         return "good"
     if re.fullmatch(r"VERDICT:\s*CHANGES|DECISION:\s*NEEDS-INFO", line):
         return "warn"
     m = re.fullmatch(r"RECHECK:\s*([0-9]+) follow-up, [0-9]+ skip,(?: [0-9]+ done,)? [0-9]+ not judged", line)
     if m:  # a report from before the done count was dropped still gets its colour
         return "warn" if m.group(1).strip("0") else "good"  # no int(): a count can be too long to convert
-    if line.startswith("BLOCKED:") or re.fullmatch(
-            r"ESCALATE|REJECTED|STATUS:\s*BLOCKED|GATE:\s*FAIL|DECISION:\s*REJECT", line):
+    if re.fullmatch(r"ESCALATE|REJECTED|STATUS:\s*BLOCKED|GATE:\s*FAIL|DECISION:\s*REJECT", line):
         return "stop"
     return None
 
@@ -238,7 +237,6 @@ def card(folder, job, answers=None):
         "builder": stage_badge(folder, stage, "build", "builder"),
         "prose": stage_badge(folder, stage, "prose", "prose"),
         "rounds": [round_entry(folder, job, n) for n in range(1, last + 1)],
-        "resolvers": resolver_entries(folder, job),
         "pr_status": pr_status((answers or {}).get(pr)) if pr is not None else None,
         "tour": tour(folder, job),
     }
@@ -335,22 +333,6 @@ def stage_badge(folder, stage, own, label):
         return None
     text = line or f"{own}.md empty"
     return {"label": label, "state": "PASS" if text == "STATUS: READY" else "bad", "title": text}
-
-
-def resolver_entries(folder, job):
-    """One entry per resolver attempt with a report, plus a running one for the last attempt of a small conflict."""
-    bases = job.get("resolver_bases") or []
-    entries = []
-    for i in range(len(bases)):
-        line = line_of(folder / f"resolver-{i + 1}.md")
-        if line is None:
-            if job.get("small_conflict") and i == len(bases) - 1:
-                entries.append({"n": i + 1, "state": "run", "label": "resolver", "title": "resolver working"})
-            continue
-        text = line or "resolver report empty"
-        entries.append({"n": i + 1, "state": "PASS" if text.startswith("RESOLVED ") else "bad",
-                        "label": "RESOLVE: BLOCKED" if text.startswith("BLOCKED") else text, "title": text})
-    return entries
 
 
 def repo(jobs_dir, jobs):

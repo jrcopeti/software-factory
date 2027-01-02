@@ -7,7 +7,7 @@ import os
 import re
 from datetime import datetime, timezone
 
-from lib.config import CONFIG, JOBS, MODEL_NAME
+from lib.config import JOBS
 
 # lib.tools is imported inside the functions that use it: it indexes config keys as it is imported, and gate and
 # preflight must run without them.
@@ -21,7 +21,7 @@ TRANSITIONS = {
     "gate": {"review", "build", "prose", "needs-human"},
     "review": {"approve", "build", "prose", "needs-human"},
     "approve": {"approved", "needs-human"},
-    "approved": {"build", "rejected", "needs-human", "gate", "prose"},
+    "approved": {"build", "rejected", "needs-human", "prose"},
     "needs-human": {"build", "prose", "rejected"},
 }
 TERMINAL = {"merged", "rejected"}
@@ -235,23 +235,9 @@ def check_concurrency():
             f"concurrency must be a positive whole number (1 or more) in factory/config.json, not {CONCURRENCY!r}")
 
 
-def check_conflicts():
-    """Validate the optional conflicts block; returns (small_lines, model), defaults filled in."""
-    from lib.tools import require
-    block = CONFIG.get("conflicts", {})
-    require(isinstance(block, dict), f"conflicts must be an object in factory/config.json, not {block!r}")
-    small, model = block.get("small_lines", 20), block.get("model", "sonnet")
-    require(isinstance(small, int) and not isinstance(small, bool) and small >= 1,
-            f"conflicts.small_lines must be a positive whole number (1 or more) in factory/config.json, not {small!r}")
-    require(isinstance(model, str) and MODEL_NAME.fullmatch(model),
-            f"conflicts.model must be a model name (an alias the Agent tool takes: one word of letters, digits and . _ [ ] -, starting with a letter or digit) in factory/config.json, not {model!r}")
-    return small, model
-
-
 def require_slot(job_id):
     from lib.tools import CONCURRENCY, require
     check_concurrency()
-    check_conflicts()
     busy = [j["id"] for j in running(all_jobs()) if j["id"] != job_id]
     require(len(busy) < CONCURRENCY,
             f"concurrency {CONCURRENCY} reached; running: {', '.join(busy)}")

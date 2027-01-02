@@ -26,10 +26,6 @@ Usage:
                                  both texts; adds a missing `Closes #<issue>` and refuses a branch with an open PR
   job pr-body <job>              post the job's pr-body.md as the PR body of an approved or needs-human job, after the leak, secret and private-value checks
   job merge <job>                merge an approved PR, only when auto_merge.enabled and the PR is safe
-  job sync-base <job>            merge the base into an approved or needs-human job's branch, gate and push it, never merge the PR;
-                                 exits 3 with a SMALL-CONFLICT line when a small conflict goes to the resolver agent
-  job resolve-check <job>        check the resolver's merge commit of a small conflict, gate and push it, then review it;
-                                 when it fixes a public prose file, stop at prose for the prose-writer instead
   job close-out                  list the merged jobs that no plan row or changelog shows yet; changes no tracked file
   job close-out --yes            write their plan rows, devlog entries and changelog lines on a new branch from the
                                  fetched base and open one PR for the owner, after the leak, secret and private-value checks
@@ -61,7 +57,6 @@ from lib.commands import (cmd_advance, cmd_archive, cmd_archive_all, cmd_archive
                           cmd_route, cmd_summary, cmd_sync)
 from lib.stages.shared import sync
 from lib.store import issue_for_step, resolve, step_name
-from lib.syncbase import SmallConflict, cmd_resolve_check, cmd_sync_base
 from lib.tools import Refused, die
 
 
@@ -97,10 +92,6 @@ def main(argv):
             cmd_pr_body(resolve(args[0]))
         elif cmd == "merge" and len(args) == 1:
             cmd_merge(sync(resolve(args[0])))
-        elif cmd == "sync-base" and len(args) == 1:
-            cmd_sync_base(sync(resolve(args[0])))
-        elif cmd == "resolve-check" and len(args) == 1:
-            cmd_resolve_check(sync(resolve(args[0])))
         elif cmd == "close-out" and args in ([], ["--yes"], ["--here"]):
             cmd_close_out(*args)
         elif cmd == "next" and len(args) == 1:
@@ -119,9 +110,6 @@ def main(argv):
             cmd_archive(args, cmd == "archive")
         else:
             die(f"bad arguments: {' '.join(argv)}\n\n{__doc__.strip()}")
-    except SmallConflict as e:
-        print(e)
-        sys.exit(3)
     except Refused as e:
         die(str(e))
 

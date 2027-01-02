@@ -396,7 +396,7 @@ class ProseTest(Env):
         self.assertEqual(self.stage(), "build")
 
     def start_round_here(self):
-        """The round begins at HEAD, as after `job sync-base` and feedback."""
+        """The round begins at HEAD, as after a merge of the base and feedback."""
         state = self.job_state()
         state["round_head"] = self.head()
         (self.job_dir(JOB) / "job.json").write_text(json.dumps(state))
@@ -575,7 +575,7 @@ class ProseTest(Env):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("README.md", res.stderr)
 
-    def test_approved_job_cannot_go_to_prose_without_resolve_check(self):
+    def test_approved_job_cannot_go_to_prose_without_feedback(self):
         self.write_job(stage="approved", branch=BRANCH, round=1, pr=5, worktree=str(self.wt),
                        owners={"prose": ["README.md"], "build": ["app.py"]})
         res = self.advance("prose")

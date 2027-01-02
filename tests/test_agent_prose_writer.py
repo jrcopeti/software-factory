@@ -1,5 +1,6 @@
 """Tests of the prose-writer agent's status words."""
 
+import re
 import unittest
 from pathlib import Path
 
@@ -39,16 +40,16 @@ class ProseStatusWordsTest(unittest.TestCase):
         self.assertNotIn("bash <main checkout>/factory/checks.sh", writer)
         self.assertIn("Never run the full `checks.sh`", writer)
         self.assertRegex(writer, r"can't be supported by either brief, the spec or the code, write\s+`STATUS: BLOCKED`")
-        self.assertEqual(writer.count("Reword only that text"), 1)
-        brief_mode, conflict_mode = writer.split("### Conflict mode")
-        self.assertNotIn("Reword only that text", brief_mode)
-        self.assertIn("Reword only that text", conflict_mode)
-        self.assertIn("`prose.mode`", writer)
+
+    def test_writer_has_a_brief_and_a_fix_mode(self):
+        writer = (self.ROOT / ".claude" / "agents" / "prose-writer.md").read_text()
+        self.assertIn("Pick the mode from `prose.mode` in `job.json`: `brief` or `fix`.", writer)
+        self.assertEqual(re.findall(r"^### (.+) mode$", writer, re.M), ["Brief", "Fix"])
 
     def test_writer_fixes_stale_claims_in_brief_mode_only(self):
         writer = (self.ROOT / ".claude" / "agents" / "prose-writer.md").read_text()
         body = writer.split("\n---\n", 1)[1]
-        brief_mode = body.split("### Brief mode", 1)[1].split("### Conflict mode", 1)[0]
+        brief_mode = body.split("### Brief mode", 1)[1].split("### Fix mode", 1)[0]
         rule = [l for l in brief_mode.splitlines() if "makes false" in l and "even when the brief doesn't name" in l]
         self.assertTrue(rule)
         self.assertEqual(body.count("makes false"), brief_mode.count("makes false"))

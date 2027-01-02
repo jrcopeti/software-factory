@@ -1,9 +1,14 @@
 """Tests of the `job next` command and the rounds it walks."""
 
+import sys
 import unittest
 
+from tests.harness import SOURCE
 from tests.prompt_text import digest_line
-from tests.stage_env import GATE, JOB, PROSE_OWNERS, NextEnv, RouteEnv
+from tests.stage_env import ADVERSARIAL_PASS, GATE, JOB, PROSE_OWNERS, NextEnv, RouteEnv
+
+sys.path.insert(0, str(SOURCE / "factory"))
+from lib.board import board, job_files
 
 
 class NextNextTest(NextEnv):
@@ -276,6 +281,101 @@ class NextDigestTest(RouteEnv):
         self.write_job(**{**self.job_state(), "stage": "build", "round": 2, "round_head": self.head()})
         self.checks("FAIL")
         self.assert_prompt("build", "builder", "<header> Build round 2." + self.GATE_FAILED)
+
+
+class OldConflictKeysTest(RouteEnv):
+    """A job.json from before the resolver was removed: its keys and its report change nothing."""
+
+    def add_old_keys(self, **record):
+        """The keys a small conflict left in job.json, with these fields in its record."""
+        conflict = {"base": "a" * 40, "head": self.head(), "files": ["app.py"], "lines": 2, "small_lines": 20, **record}
+        self.write_job(**{**self.job_state(), "small_conflict": conflict, "resolver_bases": ["a" * 40], "unreviewed": 1})
+
+    def assert_same_with_old_keys(self, read, *records):
+        """read() returns the same without the old keys and with each of these records."""
+        before = read()
+        for record in records:
+            with self.subTest(record=sorted(record)):
+                self.add_old_keys(**record)
+                self.assertEqual(read(), before)
+        return before
+
+    def next(self):
+        res = self.job("next", JOB)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        return res.stdout.splitlines()
+
+    def approved(self):
+        """An approved job, and the records of a conflict that waits, was accepted and was merged."""
+        self.at("approved", pr=5)
+        self.write("decision-1.md", "APPROVE\n\nFine.\n")
+        return {}, {"checked": self.head()}, {"merge": self.head(), "round": 1}
+
+    def test_an_approved_job_still_waits_for_the_owner(self):
+        self.assertEqual(self.assert_same_with_old_keys(self.next, *self.approved()),
+                         ["stage: approved", "run: none", "prompt: none"])
+
+    def test_an_approved_jobs_queue_row_still_waits(self):
+        def queue():
+            res = self.job("queue")
+            self.assertEqual(res.returncode, 0, res.stderr)
+            return res.stdout
+        self.assertEqual(self.assert_same_with_old_keys(queue, *self.approved()),
+                         f"wait\t1\t{JOB}\tapproved\towner: merge PR #5, or give feedback\n")
+
+    def test_an_approved_jobs_card_is_the_same(self):
+        card = self.assert_same_with_old_keys(lambda: board(self.d.parent)["jobs"], *self.approved())
+        self.assertEqual([c["id"] for c in card], [JOB])
+
+    def test_an_approved_job_with_an_accepted_merge_cannot_move_to_the_gate(self):
+        self.approved()
+        self.add_old_keys(checked=self.head())
+        before = self.job_bytes()
+        res = self.job("advance", JOB, "gate")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("approved → gate is not a legal transition", res.stderr)
+        self.assertEqual((self.job_bytes(), self.events()), (before, []))
+
+    def test_a_gate_with_no_verdict_still_runs(self):
+        self.at("gate", pr=5)
+        self.assertEqual(self.assert_same_with_old_keys(self.next, {}, {"merge": self.head(), "round": 1}),
+                         ["stage: gate", f"run: {GATE}", "prompt: none"])
+
+    def test_a_passed_gate_still_picks_the_same_reviewers(self):
+        self.at("gate", pr=5, round=2, owners=PROSE_OWNERS)
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.checks("PASS", 1)
+        self.review("code", "VERDICT: CHANGES\n\n## Findings\n1. [prose] README.md reword it\n")
+        self.review("adversarial", ADVERSARIAL_PASS)
+        self.push({"README.md": "# Reworded\n"})
+        self.checks("PASS", 2)
+        older = {"round": 2, "head": self.git("rev-parse", "origin/main")}
+        self.assertEqual(self.assert_same_with_old_keys(self.next, older, {**older, "merge": self.head()}),
+                         ["stage: review", "run: reviewer-code", "prompt: <header> Review round 2."])
+
+    def test_the_removed_commands_get_the_usage_text(self):
+        for name in ("sync-base", "resolve-check"):
+            with self.subTest(name):
+                res = self.job(name, JOB)
+                self.assertEqual(res.returncode, 1)
+                error, usage = res.stderr.split("\n", 1)
+                self.assertEqual(error, f"job: bad arguments: {name} {JOB}")
+                self.assertIn("Usage:\n  job queue", usage)
+                self.assertNotIn(name, usage)
+
+    def test_an_old_report_does_not_send_the_prose_writer_back(self):
+        self.prose_round_two("STATUS: READY\n\n## Log\n### Round 1\nwritten\n")
+        before = self.next()
+        self.assertEqual(before[0], "stage: gate")
+        self.write("resolver-1.md", "RESOLVED 1a2b3c4\n")
+        self.assertEqual(self.next(), before)
+
+    def test_an_old_report_is_listed_as_an_ordinary_file(self):
+        self.approved()
+        self.write("resolver-1.md", "RESOLVED 1a2b3c4\n")
+        self.write("resolver-2.md", "BLOCKED: both sides changed the rule\n")
+        files = {f["path"]: (f["group"], f["tone"]) for f in job_files(self.d.parent, JOB)["files"]}
+        self.assertEqual([files[f"resolver-{k}.md"] for k in (1, 2)], [("Job", None)] * 2)
 
 
 if __name__ == "__main__":

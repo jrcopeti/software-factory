@@ -79,11 +79,10 @@ _Avoid_: plan. Don't confuse it with `job route <job>`, which picks the agents.
 
 **Move**:
 One change of a job's stage. `job advance` makes it, and so do the commands that change a stage
-(`job queue`, `job feedback`, `job reject`, `job merge`, `job resolve-check`, `job close-out`), each after checking the
+(`job queue`, `job feedback`, `job reject`, `job merge`, `job close-out`), each after checking the
 files that justify it. A move that fails its checks is refused and changes nothing. Most moves are the
 one **Next** picks. The exempt moves are the owner's commands, the orchestrator's retry rule for a
-missing or malformed review, and the conflict round the orchestrator starts. `job sync-base` also moves an `approved` job to `needs-human`, when the
-gate fails or crashes on the merge or a clash needs the owner.
+missing or malformed review, and the conflict round the orchestrator starts.
 _Avoid_: hop, jump
 
 **Prose-writer**:
@@ -92,7 +91,7 @@ with prose files, a round after a review with a `[prose]` finding, a round with 
 failure pinned on prose. It writes the files in `owners.prose` from the spec's Docs brief, `brief-add.md`, the spec and the
 diff with the humanizer skill and states only claims they support. It never runs the full `checks.sh`, which
 the gate runs, but it may run a single test that reads a file it changed. It ticks the `[prose]`
-acceptance criteria in `prose.md`, which has the same shape as `build.md`, with a Log. After a small-conflict fix it only rewords what the branch changed and never changes a claim.
+acceptance criteria in `prose.md`, which has the same shape as `build.md`, with a Log.
 _Avoid_: copy editor
 
 **Docs brief**:
@@ -146,9 +145,7 @@ tagged, every numbered item must carry exactly one of the two, and a `[prose]` i
 refuses, names the item and writes nothing. When every item is `[prose]` and the job has a PR and a build
 that starts with `STATUS: READY`, the job goes to the prose-writer with no builder run, unless the branch
 conflicts with the base or a file still holds markers from an earlier conflict merge. Then it goes to the builder first, because only the builder resolves the markers of a conflict merge, and the
-items are passed on to the prose-writer. Otherwise it goes to the builder, and the `[prose]` items still reach the prose-writer. On an approved job whose resolver merge
-`resolve-check` accepted but that hasn't moved yet, `job feedback` refuses all-`[prose]` feedback and says
-to run `job advance <id>` first. Untagged feedback goes to the builder, as
+items are passed on to the prose-writer. Otherwise it goes to the builder, and the `[prose]` items still reach the prose-writer. Untagged feedback goes to the builder, as
 before, and the orchestrator adds no tag the owner didn't write.
 _Avoid_: feedback label
 
@@ -169,16 +166,9 @@ _Avoid_: iteration, attempt
 **Gate**:
 The deterministic check between build and review: the profile's checks and the protected paths. It also runs the leak check when the brain is set. Its verdict is PASS or FAIL, written to `checks.md`.
 A gate that can't check, for example because it can't read the PR body for the leak check, gives no verdict. It exits 2 with a `gate:` message before `checks.sh` runs and writes no `checks.md`. An unreadable PR body is not a leak finding.
-The orchestrator runs a gate with no verdict once more. After a second one it reports the gate's message and stops that job. `sync-base` also retries once. After a second no-verdict it puts the branch back as it was before the merge and refuses, and the job's stage doesn't change.
-After a FAIL on a base merge, `sync-base` puts the branch back as it was before the merge and sends the job to the owner, but only when the job is `approved`. A `needs-human` job keeps the merge, which is pushed with its failing gate, and its stage doesn't change. After a second no-verdict the merge is undone in either stage.
+The orchestrator runs a gate with no verdict once more. After a second one it reports the gate's message and stops that job.
 The round's own gate judges the merge made when that round started.
 _Avoid_: CI, tests
-
-**Sync-base**:
-`job sync-base <job>` merges the base into a job's branch, gates the merge and pushes it. It never merges the PR. The orchestrator no longer runs it for a conflicting PR, and the command itself still works as described here. The base also reaches a job's branch through the update GitHub makes when `job merge` asks for it, through the merge `job feedback` makes by script when the owner's feedback starts a round, through the conflict merge `job feedback` commits for a base that conflicts (the builder resolves its markers), through the conflict merge of a conflict round, through the conflict-resolver's merge of a small conflict, and through a merge the owner makes by hand, for example on GitHub or for a job with no PR.
-It takes an `approved` or `needs-human` job only. `job feedback` doesn't need it first and no longer refuses a branch that is behind the base.
-A clash the script can't settle puts the branch back and sends the job to the owner. A gate FAIL does so only for an `approved` job. For a `needs-human` job the merge is pushed and the next round fixes the failure. Only an `approved` job's small conflict goes to the resolver. A `git push` that reports failure is undone only when origin doesn't hold the merge.
-_Avoid_: rebase
 
 **Conflict merge**:
 The merge of the base that `job` commits with git's conflict markers left in, when a round starts on

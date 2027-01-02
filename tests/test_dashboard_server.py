@@ -527,7 +527,7 @@ class JobJsonTest(Env):
         self.assertEqual((status, ctype), (200, "application/json"))
         self.assertEqual(body["card"]["id"], "008-approved")
         paths = [f["path"] for f in body["files"]]
-        self.assertLess(paths.index("decision-1.md"), paths.index("resolver-1.md"))
+        self.assertLess(paths.index("decision-1.md"), paths.index("round-1/checks.md"))
 
     def test_an_id_that_is_not_a_job_folder_gets_404(self):
         shutil.copytree(FIXTURES, self.repo / "factory" / "jobs", dirs_exist_ok=True)

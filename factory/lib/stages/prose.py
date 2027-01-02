@@ -17,7 +17,7 @@ def route(job):
     n, jid, d = job["round"], job["id"], job_dir(job["id"])
     fix = job.get("fix")
     failed = [round_dir(job) / "checks.md"] if fix else []  # a fix pass's agent writes after the failed gate
-    earlier = [d / "brief-add.md", *d.glob("resolver-*.md"), *earlier_round_files(job, n), *failed]
+    earlier = [d / "brief-add.md", *earlier_round_files(job, n), *failed]
     status = first_line(d / "prose.md") if written_this_round(d / "prose.md", earlier) else None
     if status == "STATUS: BLOCKED":
         return "needs-human", "none", "none"

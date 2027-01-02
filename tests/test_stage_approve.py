@@ -123,7 +123,7 @@ class RoundLimitTest(RouteEnv):
         self.assertEqual(self.job_bytes(), before)
 
     def test_a_move_without_the_route_check_is_refused_too(self):
-        """`job merge`, `job resolve-check` and others call the shared advance() without asking `job next` first."""
+        """`job feedback`, `job queue` and others call the shared advance() without asking `job next` first."""
         self.at_the_limit("APPROVE\n\nFine.\n")
         before = self.job_bytes()
         code = ("import sys; sys.path.insert(0, 'factory')\n"

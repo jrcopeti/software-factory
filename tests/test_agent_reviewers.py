@@ -338,7 +338,6 @@ class MutantAgentTest(unittest.TestCase):
         later = flat(section(self.text, "## Later runs"))
         self.assertIn("mutates only lines of `git diff <base>...<branch>` that changed since its last review", later)
         self.assertIn("Code a merge brought in from the base is never in the first diff", later)
-        self.assertIn("only such lines in the conflicted files", later)
         self.assertIn("Replant every survivor of your last review", later)
         self.assertIn("through a public entry point", later)
 
