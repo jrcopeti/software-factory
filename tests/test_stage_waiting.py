@@ -204,6 +204,36 @@ class ConflictRoundTest(BehindTheBaseEnv):
         self.assert_conflict_round(old, old)
         self.assertEqual(self.comments()[1:], [self.COMMENT])
 
+    def test_a_commit_made_on_github_after_a_kept_merge_brings_no_markers_to_origin(self):
+        old, kept = self.retried(["issue", "edit"])
+        self.git("reset", "-q", "--hard", old, cwd=self.wt)
+        self.push({"github.py": "g = 1\n"})
+        github = self.head()
+        self.git("reset", "-q", "--hard", kept, cwd=self.wt)
+        res = self.assert_refused_unchanged("it has commits the worktree lacks", "Don't push: app.py still holds")
+        [command] = re.findall(r"`(git -C [^`]+)`", res.stderr)
+        self.assertEqual(self.run_cmd(["sh", "-c", command], cwd=self.repo).returncode, 0)
+        self.assertEqual(self.on_origin(), github)
+        self.ok("advance", JOB, "build")
+        state = self.job_state()
+        self.assertEqual((state["stage"], state["round"], state["round_head"]), ("build", 2, self.head()))
+        self.assertEqual(self.on_origin(), github)
+        self.assertEqual(self.comments(), [self.COMMENT])
+        self.assert_next("build", "builder", "<header> Build round 2." + self.conflict())
+
+    def test_a_kept_merge_gets_its_round_when_the_base_took_the_branchs_text(self):
+        self.retried(["issue", "edit"])
+        self.base_commit({"app.py": "x = 1\n"})
+        self.ok("advance", JOB, "build")
+        self.assertEqual((self.job_state()["stage"], self.job_state()["round"]), ("build", 2))
+        self.assertEqual(self.comments(), [self.COMMENT])
+
+    def test_a_kept_merge_resolved_on_origin_is_refused_as_not_conflicting(self):
+        _, kept = self.retried(["issue", "edit"])
+        self.push({"app.py": "x = 'both'\n"})
+        self.git("reset", "-q", "--hard", kept, cwd=self.wt)
+        self.assert_refused_unchanged(f"{BRANCH} doesn't conflict with origin/main", f"`job feedback {JOB}`")
+
     def test_a_kept_merge_takes_in_a_newer_base(self):
         old, kept = self.retried(["issue", "edit"])
         self.base_commit({"other.py": "y = 1\n"})

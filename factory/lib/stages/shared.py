@@ -104,6 +104,12 @@ def require_origins_commits(job):
     later = "`job merge` then sends an approved job to needs-human if the round's gate never checked those commits"
     behind = git(job, "merge-base", "--is-ancestor", "HEAD", theirs, check=False).returncode == 0
     require(not behind, f"{lacks}. Look at them, run `{by_hand(job, f'merge --ff-only {theirs}')}`, then try again. {later}")
+    marked = unresolved(job)
+    if marked:  # a printed push would put these on origin, and the round that follows needs none
+        raise Refused(f"{lacks}, and the worktree has commits that aren't on origin. Look at both, run "
+                      f"`{by_hand(job, f'merge --no-edit {theirs}')}`, which keeps them all, then try again. If the "
+                      f"merge conflicts, resolve and commit it. Don't push: {', '.join(marked)} still holds conflict markers "
+                      f"from an earlier try, which the next round's builder resolves. {later}")
     command = by_hand(job, f"merge --no-edit {theirs}", f"push origin HEAD:refs/heads/{branch}")
     raise Refused(f"{lacks}, and the worktree has commits that aren't on origin. Look at both, run `{command}`, which "
                   "keeps and pushes them all, then try again. If the merge conflicts, resolve and commit it, then run "

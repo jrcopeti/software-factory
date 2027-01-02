@@ -214,6 +214,11 @@ class FeedbackSyncSkillTest(unittest.TestCase):
             self.assertIn("start nothing. Tell the owner that the job's next round resolves the conflict and that any "
                           "feedback starts it, for example `resolve the conflict with the base`.", text)
 
+    def test_a_refused_conflict_round_is_tried_again_whatever_the_pr_shows(self):
+        self.assertIn("run `factory/bin/job advance <id> build` again when it was the conflict round that refused, "
+                      "whether or not the PR still conflicts.", self.reference)
+        self.assertIn("the command is only the merge, and nothing is pushed by hand", self.reference)
+
     def test_nothing_sends_a_conflict_to_sync_base(self):
         self.assertNotIn("sync-base", self.text)
         self.assertNotIn("sync-base", self.reference)

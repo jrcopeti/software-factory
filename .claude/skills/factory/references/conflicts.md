@@ -105,12 +105,13 @@ Report the command and wait: the orchestrator never runs these itself.
   conflict on GitHub. `job feedback` takes in a clean merge of the base that GitHub made, without the owner,
   when the worktree is only behind, and so does the conflict round. Otherwise both refuse and print the command that
   takes the commits in. After the owner has run it, send the feedback again, or run `factory/bin/job advance <id> build`
-  again when it was the conflict round that refused and the PR still conflicts. The printed command depends on the
+  again when it was the conflict round that refused, whether or not the PR still conflicts. The printed command depends on the
   worktree:
   - It is only behind: a fast-forward.
   - It has diverged, because it also has commits that aren't on origin: a merge of origin's branch
     and a push, which keeps the commits of both sides. If the merge conflicts, the owner resolves and
-    commits it, then runs the push.
+    commits it, then runs the push. When an earlier try left conflict markers in the worktree, the command is
+    only the merge, and nothing is pushed by hand: the next round's builder resolves the markers.
 
   A builder blocked on such commits writes `STATUS: BLOCKED`, and the job goes to `needs-human`. Send the
   owner's feedback then, and give them the command if `job feedback` prints one.
