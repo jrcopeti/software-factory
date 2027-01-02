@@ -235,3 +235,157 @@
   second try of CLO-5's move after a kept conflict merge, the merged base commit as the version a
   prose file is compared with, a conflict in a file the close-out writes, a file both sides added,
   and CLO-6's sentence that it makes no merge.
+
+## 2027-01-02: CLO-4 A feedback round starts on the newest base (#632)
+
+- **Round start.** `job feedback` brings the branch to the newest base before its round starts. `take_base` in
+  `factory/lib/stages/shared.py` takes in clean base merges that only origin has, merges the base, and pushes when
+  origin has the branch. It runs no gate and saves nothing in `job.json`. A failed push, uncommitted changes or an
+  untracked file in the way refuses, and no round starts.
+- **Conflict merge.** When the base conflicts, `commit_conflict` commits the merge with git's markers left in and doesn't
+  push it. The round starts on that commit, and the builder's prompt names the files to resolve by editing.
+  All-`[prose]` feedback goes to the builder in that case. A conflict git can't mark, in a binary file, a file one side
+  deleted or a file the two sides renamed differently, starts no round, and the refusal prints the commands for the owner.
+- **Unresolved files.** Once the branch holds a merge of the base that conflicted, `unresolved` in `factory/lib/paths.py`
+  looks for git's markers in every file the branch changed, under the name the file has now. It works from the commits
+  alone. The builder's prompt, the stage pick, the push of a later clean merge and the move out of `build` all read it, and
+  the round can't leave `build` while it names a file.
+- **Prose and close-out files.** The builder settles such a conflict with the merged base's version, which the checks on
+  those files accept only for a file that held markers when the round began. The prompt names the merged base commit. When
+  the branch renamed the file, the base's text goes under the new name, unless the base has that name too.
+- **Prompts.** The builder's prompt says that only `job` merges the base. The factory skill and its conflicts reference no
+  longer sync before feedback.
+- **Decisions.** When a conflict is left over two merges of the base, the version the checks accept is the newest merged
+  base's, so an older one can't drop a newer change. A clean merge made on top of unresolved markers isn't pushed either,
+  because the push would carry the markers to origin. The owner chose to check every file the branch changed for markers,
+  not only the ones that conflicted, so a rename can't hide them. The accepted cost is that a file the branch changed that
+  holds such a line on purpose also keeps the round in `build`.
+- **Checks.** The tests of `job feedback`, of the build and review stages and of the prompts pass. Hand-made changes to the
+  new code each made a test fail.
+- **Round 1 reviews.** Feedback on a job with an unsettled small conflict started a round that could not leave its gate:
+  the move now drops the record, and the skill holds feedback while a resolver runs. A test now shows that feedback pushes
+  nothing when the branch already has the newest base. The changelog gained the git version and two refusals. The security
+  review found that a builder's merge could drop base code without widening the reviewer pick. Round 3 closes that.
+- **Round 3 feedback.** The owner changed the plan: only `job` merges the base. The builder's merge of a conflicting base,
+  built in round 1, is gone, and every base commit a builder brings in is refused again. `job` commits the conflict merge
+  instead. A round on it doesn't start at the commit the last gate passed, so every routed reviewer runs with no change to
+  the pick's rules.
+- **Round 3 reviews.** A conflict in a prose file the branch renamed could not be settled, and deleting the file was
+  accepted: the checks now find the base's text under its old name. The command in the builder's prompt could read the
+  wrong merge, so the prompt now names the commit the checks use. Three new tests cover a fix pass that puts old prose
+  back, a conflict settled in the base's own history, and a conflict that only `git merge` sees.
+- **Round 4 reviews.** A file the branch renamed, with markers from two merges, could not be settled once the base took the
+  same new name: the checks now look for the file's own name first. A merge of the base no longer replays resolutions git
+  recorded earlier, which left no markers and refused the feedback for a false reason. Three more tests cover which base
+  commit the prompt, the refusal and the prose check use.
+- **Round 5 reviews.** Markers in a file that the base or the builder renamed after the conflict merge were no longer found,
+  so they could reach origin and the gate: the check now covers every file the branch changed. Two more tests cover a prose
+  file the base emptied, and a file whose own text names a path the base doesn't have.
+- **Round 6 reviews.** One more test covers a conflict that first comes in during a round: it doesn't make a prose edit count
+  as a settled conflict. The code was already right.
+- **Left open.** The Decisions bullet of `docs/improvements/PLAN.md` that says only `job sync-base` brings the base in is
+  stale. The pull request names it for the owner.
+
+## 2027-01-02: CLO-5 An approved job that conflicts gets a round (#634)
+
+- **The conflict round.** `job advance <job> build` on an approved job needs no feedback when the branch conflicts
+  with the base or still holds conflict markers. It uses the same code as the feedback round: the conflict merge,
+  a fresh round limit and the approved label off. Its last side effect is one PR comment headed
+  `### Factory: conflict round`.
+- **The handover.** A conflict git can't mark is now the refusal type `Unmarkable`, which carries a second text
+  for a public comment. `cmd_advance` catches it and hands the approved job to the owner with one comment headed
+  `### Factory: conflict for the owner`. `job feedback` still only refuses.
+- **The factory skill.** `SKILL.md` and `references/conflicts.md` send a conflicting approved job to this move, and
+  a `needs-human` one to the owner's feedback. Neither names `sync-base` any more.
+- **Decisions.** The commands in the comment name the worktree as `.worktrees/<job-id>`, because the absolute path
+  holds the owner's home folder. An approved job with newer feedback keeps the feedback path, so a conflict git
+  can't mark is then only refused.
+- **Checks.** The tests run `job advance` against a local origin and a fake `gh`. They cover the round, the handover,
+  the refusals, a retry after a failed `gh` call, and the commands of the comment run as written. Fifteen
+  changes made by hand to the code each failed a test. Later rounds made four more, with the same result.
+- **Round 1 reviews.** A handover after a failed try told the owner to push without naming the files that still held
+  conflict markers, and now it names them. A merge made on GitHub that had already settled the conflict still started
+  a round with no work, and now the move tests the branch on origin when the worktree is only behind it. Two gaps in
+  the tests, on feedback as old as the decision and on a prose move, each got a test.
+- **Round 2 reviews.** After a failed try, the command printed for a branch with new commits on origin merged and
+  pushed in one line, which put conflict markers on the PR. While markers are left it no longer pushes with the
+  merge, also for `job feedback`. Two gaps in the tests of a kept conflict merge each got a test.
+- **Round 3 reviews.** The text from the round before told the owner not to push at all. An owner who resolved every
+  marker was then told that the branch doesn't conflict, while the PR still did. No test had markers in two files.
+  Both were fixed in the next round.
+- **Round 4 feedback.** The owner asked for those fixes in text, docs and tests only. The refusal and
+  `references/conflicts.md` now say not to push while a file still holds markers, and to push once all are resolved.
+  The refusal prints the push as its own command. A test runs the printed steps and ends with a PR that no longer
+  conflicts, and another checks that every file with markers is named.
+- **Round 4 reviews.** No test checked that the printed merge commits without opening an editor, as it must in a
+  terminal. A test now runs it with an editor that fails.
+- **Left open.** `job merge` still makes its own sync, and `job sync-base` still exists. They are later steps of this plan.
+
+## 2027-01-02: CLO-6 job merge updates through GitHub and reads the commits (#635)
+
+- **Merge.** `cmd_merge` no longer calls `sync_with_base`. It takes in the clean base merges only origin has, through
+  `take_origins_merges`, which `take_base` now uses too. A branch that conflicts with the base gets the same move as
+  `job advance <id> build` (`advance_and_save`, shared by both commands). A branch that is only behind is updated with
+  `gh pr update-branch`. Both refuse with exit 1, and the merge happens on a later call once the checks are green.
+- **Reviewed commits.** `reviewed_head` in `factory/lib/reviews.py` replaces `require_reviewed` and `head_ungated`: the
+  commit the round's gate passed must be HEAD, or have only clean base merges on top. The `unreviewed` key is no
+  longer written or read.
+- **Skill.** The factory skill retries after an update inside the same limit of calls, and follows the job's stage
+  after a conflict. The small-conflict steps for `job merge` are gone. What a recorded small conflict still needs moved
+  to "Resuming a small conflict" in `references/conflicts.md`.
+- **Decisions.** The conflict test is `branch_conflicts`, the one the conflict round makes, so the two can't disagree.
+  An unpushed HEAD is refused before an update and before the merge. A resolver's unpushed merge now goes to the owner.
+- **Checks.** The tests of `job merge`, `job feedback`, the waiting stages, `job sync-base`, `job resolve-check`, the
+  skill and the reference pass. Thirteen items were flipped by hand over three rounds, and a
+  test failed on each.
+- **Round 1 reviews.** A base that renames a file could move the branch's change of it onto a protected or escalated
+  path after the path check, so `job merge` checks the paths again once it has taken in GitHub's update. Green checks
+  of the commit before the update could count for the updated one, so only the checks GitHub reports for the branch's
+  commit on origin count. A conflict round that failed partway and is retried by `job merge` has a test now.
+- **Round 2 reviews.** Two gaps in the tests of `job merge`: nothing noticed when it stopped asking GitHub for the
+  pull request's head commit, and a `null` list of checks was never tried. The fake `gh pr view` now prints only the
+  fields asked for, and both cases have a test. No code changed.
+- **Left open.** No pull request shows yet that `gh pr update-branch` starts the repo's checks, so the owner checks it
+  on the first one that `job merge` updates. Until CLO-7, `job sync-base` run by hand on a branch with unreviewed
+  commits records a gate pass for them, which `job merge` then accepts.
+
+## 2027-01-02: CLO-7 Remove sync-base and the resolver (#636)
+
+- **Commands and modules.** `job sync-base`, `job resolve-check` and exit code 3 are gone, with
+  `factory/lib/syncbase.py` and `factory/lib/conflicts.py`. Either command now gets the usage text.
+- **State.** Nothing reads `small_conflict`, `resolver_bases`, `unreviewed` or a resolver's report any more. An
+  old `job.json` that has them keeps working, and an approved job can no longer move to `gate`.
+- **Config.** The `conflicts` block left the template, `preflight` and `job`. This repo's protected
+  `factory/config.json` still has it, and the two tests that compare the files pass with and without it.
+- **Agents and skill.** The conflict-resolver and the skill's reference file are deleted. **Conflicts with the base**
+  in the factory skill is one section, the prose-writer has two modes, and the small-conflict rule left the conventions.
+- **Dashboard.** The card has no Res row and the drawer no special banner for a resolver's report. An old
+  report is still listed as an ordinary file.
+- **Diagram.** The sync-base box is gone, and the arrow back to build says a base conflict starts a new round too.
+- **Tests.** Cases about behaviour that stays now run `job feedback`, `job merge` or plain git. The pull request lists
+  each case that moved and each that went.
+- **Decisions.** No migration and no warning for the old keys, since ignoring them is enough. The case of an old
+  report in the drawer sits with the old-key tests, so only one test file names the removed parts.
+- **Checks.** Every changed test module passes. The first gate found one stale assertion on the mutant reviewer's
+  prompt, which was dropped. The fixture board was looked at in a browser at 1440, 390 and 360 px wide.
+- **Round 1 reviews.** The dashboard design doc still described the resolver's rows and chip, and the factory skill
+  still named a worktree to clean. Both are corrected. No test noticed when the drawer's banner stopped escaping a
+  file's first line, so one now rewrites the line to markup between the drawer's two reads.
+- **Left open.** The owner deletes the `conflicts` block from `factory/config.json` after the merge.
+
+## 2027-01-02: step 2b planned, the no-commit round with prose findings
+
+- **Where it comes from.** Job 200's recheck proposed three follow-ups. CLO-2a built the first, a round that only
+  corrects `bookkeeping.md`. The two doc fixes stayed open, and a check of CLO-2a's rule found three cases it leaves out.
+- **The cases.** Each was run on `main` after CLO-7. An answered `bookkeeping.md` finding or equivalent claim beside a
+  `[prose]` finding names the builder again with nothing to commit. So does a `bookkeeping.md` finding from the spec
+  review. A leak in `bookkeeping.md` goes to the prose-writer, who can't edit it, when only prose files changed.
+- **Decisions.** `[prose]` findings are left out of the rule, because the prose-writer answers them in the same round.
+  The spec review counts, because the spec turns a plan's `CHANGELOG.md` rows into requirements on `bookkeeping.md`.
+- **Turned down:** a `[BOOKKEEPING]` marker in place of the file's name. CLO-2a chose the name, and the reviewer that
+  asked runs again in that round, so a code problem in such a finding can still fail it.
+- **CLO-4 to CLO-7 change little here.** The rule and the choice of who fixes a failed gate are as they were. Conflict
+  rounds are new and also start in `build`, so a test will show that they still need a commit.
+- **The code review of the row found two problems, both fixed.** A spec review finding quotes the spec line it rests on,
+  and that line can name `bookkeeping.md`, so the row now reads the finding's path there and not its text. The builder's
+  prompt states the rule in three places, not two.
