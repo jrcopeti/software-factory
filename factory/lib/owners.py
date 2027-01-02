@@ -13,7 +13,7 @@ from lib.tools import Refused, git, require
 def round_prose_files(job):
     """Prose files this round changed, from the round's first HEAD (the merge base for an older job), or from
     fix.head once a gate failure in this round started a fix pass, less the files not_from_base leaves out, a
-    conflicted file settled with the merged base's version (not_settled), and the close-out's, which the build stage
+    file with markers settled with the merged base's version (not_settled), and the close-out's, which the build stage
     checks over the whole round."""
     start = job["fix"]["head"] if job.get("fix") else round_base(job)
     changed = changed_paths(job, f"{start}..HEAD")

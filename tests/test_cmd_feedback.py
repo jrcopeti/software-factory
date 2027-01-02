@@ -405,6 +405,15 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.assert_on_a_conflict_merge(kept, old)
         self.assert_next("build", "builder", self.BUILDER + self.conflict())
 
+    def test_markers_in_a_file_the_base_then_renamed_are_named_in_the_prompt(self):
+        self.base_renames_a_marked_file("old.py", "new.py")
+        self.assertIn(f"`job` merged {self.merged_base} of origin/main and left conflict markers in new.py:",
+                      self.job("next", JOB).stdout)
+
+    def test_markers_in_a_file_the_base_then_renamed_stay_off_origin(self):
+        pushed = self.base_renames_a_marked_file("old.py", "new.py")
+        self.assertEqual(self.on_origin(), pushed)
+
     def test_the_conflict_sentence_comes_before_the_failed_gates(self):
         self.parked(pr=5, base={"app.py": "x = 'main'\n"})
         self.ok("feedback", JOB, stdin="Go on.\n")

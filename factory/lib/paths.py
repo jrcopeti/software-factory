@@ -1,5 +1,5 @@
 """The paths a branch changed, matching paths against config.json patterns, whether a path is a regular file, and
-whether git can merge two commits by itself, and which files still hold the conflict markers of a base merge."""
+whether git can merge two commits by itself, and which changed files hold conflict markers after a base merge."""
 
 import fnmatch
 import os
@@ -93,15 +93,17 @@ def read_blob(job, commit, name):
 
 
 def unresolved(job, commit="HEAD"):
-    """The files that conflicted in a merge of the base and still hold one of git's conflict markers at commit."""
-    files = {name for ours, theirs in base_merges(job, commit) if conflicts(job, ours, theirs)
-             for name in git(job, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", ours, theirs,
-                             check=False).stdout.split("\0")[1:-1]}
-    return [name for name in sorted(files) if MARKERS.search(read_blob(job, commit, name) or b"")]
+    """Every file the branch changed that holds one of git's conflict markers at commit, whether or not it conflicted,
+    once the branch up to commit holds a merge of the base that conflicted. Else none."""
+    if not any(conflicts(job, ours, theirs) for ours, theirs in base_merges(job, commit)):
+        return []
+    # three dots: a fetch that moves origin/<base> doesn't make a file only the base changed the branch's
+    changed = changed_paths(job, f"origin/{BASE}...{commit}")
+    return [name for name in sorted(changed) if MARKERS.search(read_blob(job, commit, name) or b"")]
 
 
 def not_settled(job, start, paths):
-    """The paths, less each that was unresolved at start and holds at HEAD the version of the base merged by then. A
+    """The paths, less each that unresolved names at start and holds at HEAD the version of the base merged by then. A
     file that base doesn't have under its own name is read from the first path in git's markers at start that it has."""
     settled = set()
     for name in set(unresolved(job, start)) & set(paths):

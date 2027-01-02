@@ -114,6 +114,27 @@ class NextEnv(Env):
         """Keep the commit the builder's prompt says `job` merged."""
         self.merged_base = re.search(r"`job` merged (\w+) of origin/main", self.job("next", JOB).stdout)[1]
 
+    def base_renames_a_marked_file(self, old, new, **fields):
+        """Round 3 after a builder blocked with markers left in old: the base renamed old to new, and the clean merge of
+        that moved the markers to new. Returns origin's head of the branch from before the conflict merge."""
+        lines = [f"line {i} = {i}\n" for i in range(12)]
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {old: "".join(lines)})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.at("build", pr=5, **fields)
+        self.push({old: "".join(["ours = 1\n", *lines[1:]])})
+        pushed, based = self.head(), "".join(["base = 1\n", *lines[1:]])
+        self.base_commit({old: based})
+        self.on_conflict_merge()
+        self.assertIn(f"left conflict markers in {old}:", self.job("next", JOB).stdout)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich line?\n")
+        self.ok("advance", JOB)
+        self.base_commit({old: None, new: based})
+        self.ok("feedback", JOB, stdin="Keep ours.\n")
+        self.assertIn("<<<<<<< HEAD\n", (self.wt / new).read_text())
+        self.merged_base = self.git("rev-parse", "HEAD^2", cwd=self.wt)[:7]
+        return pushed
+
     def take_base_version(self, path, base_path=None):
         """Run the command builder.md gives for a conflicted prose or close-out file, and commit and push it."""
         command = TAKE_BASE_VERSION
