@@ -116,6 +116,21 @@ class CommentLeakTest(LeakBase):
         self.assertIn("notes/idea.md", res.stderr)
         self.assertEqual([], self.posts())
 
+    def test_a_copy_with_punctuation_or_markdown_posts_nothing(self):
+        for name, text in self.copies().items():
+            with self.subTest(name):
+                res = self.intake(text)
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn("notes/idea.md", res.stderr)
+                self.assertEqual([], self.posts())
+
+    def test_known_limits_post(self):
+        for count, (name, text) in enumerate(self.missed_copies().items(), 1):
+            with self.subTest(name):
+                res = self.intake(text)
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(count, len(self.posts()))
+
     def test_clean_comment_posts(self):
         res = self.intake("Nothing private here.")
         self.assertEqual(res.returncode, 0, res.stderr)

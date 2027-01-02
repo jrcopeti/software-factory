@@ -118,6 +118,15 @@ class LeakPreflightTest(LeakBase):
         self.assertEqual({f"docs/f{i:02d}.md:{j + 1}" for i in range(25) for j in range(i + 1)},
                          {l.split()[3] for l in listed})
 
+    def test_leaks_flag_gives_the_file_line_of_a_punctuated_copy(self):
+        self.commit(self.repo, {"docs/old.md": f"# Title\n\n---\n{self.copies()['quote']}\n"}, "add old")
+        self.git("push", "-q", "origin", "main")
+        self.git("fetch", "-q", "origin")
+        res = self.run_cmd([sys.executable, self.repo / "factory" / "bin" / "preflight", "--offline", "--leaks"])
+        lines = self.leak_lines(res)
+        self.assertEqual(1, len(lines), res.stdout)
+        self.assertIn(f'docs/old.md:4 copies brain file notes/idea.md: "{self.secret}"', lines[0])
+
     def test_no_run_gives_no_warning(self):
         self.assertEqual([], self.leak_lines(self.preflight()))
 

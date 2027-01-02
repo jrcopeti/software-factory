@@ -78,6 +78,30 @@ class GateLeakTest(LeakBase):
         res, checks = self.run_gate({"a.txt": "  ".join(self.run_words).upper() + "\n"})
         self.assert_leak(res, checks, "notes/idea.md", self.secret)
 
+    def drop_worktree(self):
+        self.git("worktree", "remove", "--force", self.repo / ".worktrees" / JOB)
+        self.git("branch", "-D", BRANCH)
+
+    def test_a_copy_with_punctuation_or_markdown_fails(self):
+        for name, text in self.copies().items():
+            with self.subTest(name):
+                res, checks = self.run_gate({"a.txt": f"{text}\n"})
+                self.drop_worktree()
+                self.assert_leak(res, checks, "notes/idea.md", self.secret)
+
+    def test_known_limits_pass(self):
+        short = ", ".join(self.run_words[:-1]) + "."
+        for name, text in {"one word short": short, **self.missed_copies()}.items():
+            with self.subTest(name):
+                res, checks = self.run_gate({"a.txt": f"{text}\n"})
+                self.drop_worktree()
+                self.assertEqual(res.returncode, 0, checks)
+
+    def test_text_of_punctuation_only_passes(self):
+        res, checks = self.run_gate({"a.txt": "--- ** | > `` ...\n" * self.n}, pr_body="***")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertTrue(checks.startswith("GATE: PASS"), checks)
+
     def test_run_across_added_lines_fails(self):
         half = self.n // 2
         text = " ".join(self.run_words[:half]) + "\n\n" + " ".join(self.run_words[half:]) + "\n"
@@ -102,6 +126,24 @@ class GateLeakTest(LeakBase):
         self.git("fetch", "-q", "origin")
         res, checks = self.run_gate({"a.txt": f"{self.secret}\n"})
         self.assertEqual(res.returncode, 0, checks)
+
+    def test_run_in_base_with_other_punctuation_passes(self):
+        copies = self.copies()
+        self.commit(self.repo, {"old.txt": f"{copies['quote']}\n"}, "add old")
+        self.git("push", "-q", "origin", "main")
+        self.git("fetch", "-q", "origin")
+        res, checks = self.run_gate({"a.txt": f"{copies['bold']}\n"})
+        self.assertEqual(res.returncode, 0, checks)
+
+    def test_punctuation_in_an_allow_phrase_does_not_matter(self):
+        self.set_brain("~/mybrain", leak_allow=[f"**{self.run_words[2].upper()}**, `{self.run_words[3]}`."])
+        res, checks = self.run_gate({"a.txt": f"{self.secret}\n"})
+        self.assertEqual(res.returncode, 0, checks)
+
+    def test_allow_phrase_of_punctuation_only_excuses_nothing(self):
+        self.set_brain("~/mybrain", leak_allow=["** -- |"])
+        res, checks = self.run_gate({"a.txt": f"{self.secret}\n"})
+        self.assert_leak(res, checks, "notes/idea.md", self.secret)
 
     def test_source_fails_until_allowed(self):
         res, checks = self.run_gate({"a.txt": f"{self.source_words}\n"})
