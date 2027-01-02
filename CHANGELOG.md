@@ -102,6 +102,13 @@ under Upgrading. Each entry links to the pull request that made it.
 - A job in `build` whose issue is an epic step needs labelled items in the Devlog of its `bookkeeping.md`, as in
   `- **The parser.** Built.`, and one labelled `**Checks.**`. `job advance` refuses it until the file has them
   ([#630](https://github.com/jrcopeti/software-factory/pull/630)).
+- Feedback that merges the base, or that is all `[prose]`, needs git 2.38 or newer. So does a job whose branch holds a
+  merge of the base. With an older git, `job` stops with an error that says so
+  ([#632](https://github.com/jrcopeti/software-factory/pull/632)).
+- Before you update, finish any job that waits for a conflict resolver, or that is in a round a resolver's merge
+  started. The new version doesn't know that state ([#636](https://github.com/jrcopeti/software-factory/pull/636)).
+- You may delete the `conflicts` block from `factory/config.json`. Nothing reads it any more
+  ([#636](https://github.com/jrcopeti/software-factory/pull/636)).
 
 ### Added
 
@@ -202,6 +209,31 @@ under Upgrading. Each entry links to the pull request that made it.
 
 ### Changed
 
+- `job sync-base`, `job resolve-check`, the conflict-resolver agent and the script that resolved plan, devlog and
+  changelog conflicts are gone. The builder resolves a conflict with the base in an ordinary round, which your
+  feedback, `job advance <id> build` or `job merge` starts
+  ([#636](https://github.com/jrcopeti/software-factory/pull/636)).
+- `job merge` no longer merges the base, runs the gate or pushes. It has GitHub update a branch that is behind and
+  merges on a later call once the checks are green. A branch that conflicts with the base goes back to the builder in
+  a new round. Code on top of the commit the gate passed, other than clean merges of the base, goes to the owner
+  ([#635](https://github.com/jrcopeti/software-factory/pull/635)).
+- An approved job whose branch conflicts with the base goes back to the builder in a new round, without your
+  feedback. A conflict git can't mark goes to you, with the files and the commands in a PR comment
+  ([#634](https://github.com/jrcopeti/software-factory/pull/634)).
+- `job feedback` merges the newest base into the job's branch before it starts the round, so it needs no
+  `job sync-base` first. When the base conflicts, `job` commits the merge with git's conflict markers, and the builder
+  resolves them in that round by editing the files. From then on the round can't leave `build` while any file the branch
+  changed holds a line like those markers, also one that is there on purpose
+  ([#632](https://github.com/jrcopeti/software-factory/pull/632)).
+- `job feedback` starts no round when git can't mark a conflict, as in a binary file, a file one side deleted or a file
+  the two sides renamed differently. It prints the commands to merge the base by hand
+  ([#632](https://github.com/jrcopeti/software-factory/pull/632)).
+- `job feedback` takes in a clean merge of the base made on GitHub. It still refuses any other commit that only
+  origin has, and prints the command that takes it in ([#632](https://github.com/jrcopeti/software-factory/pull/632)).
+- `job feedback` refuses while tracked files in the job's worktree have uncommitted changes
+  ([#632](https://github.com/jrcopeti/software-factory/pull/632)).
+- `job feedback` also checks a job with no pull request for commits that only origin has
+  ([#632](https://github.com/jrcopeti/software-factory/pull/632)).
 - The factory skill tells the owner at the start and end of a run how many merged jobs wait for a
   close-out, and `plan-epic` and `add-step` run the close-out on their branch right after making it
   ([#624](https://github.com/jrcopeti/software-factory/pull/624)).
