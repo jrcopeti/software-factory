@@ -178,6 +178,9 @@ too. The gate checks every job's branch again after the push.
 
 The `brain` item in `templates/README.md` says what each key does. Step 4 confirms the setup:
 `preflight` passes, and the brain line from `doctor` shows a commit, not `missing`.
+`preflight` may also print one `warn brain leak:` line when files on the base branch already hold runs
+of brain text. It gives the number of runs and of tracked files and never fails `preflight`.
+`factory/bin/preflight --leaks` lists each `file:line`.
 
 ## 3. Labels and the project's docs
 

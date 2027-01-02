@@ -33,6 +33,23 @@ class LeakBase(Env):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(" ".join(words) + "\n")
 
+    def copies(self):
+        """The secret in each form the leak check still finds, by name."""
+        a, b, *rest = self.run_words
+        tail = " ".join(rest)
+        return {"comma": f"{a}, {b} {tail}",
+                "bold": f"{a} **{b}** {tail}",
+                "quote": f"> {a} {b}\n> {' '.join(rest[:3])}\n> {' '.join(rest[3:])}",
+                "table bar": f"{a} | {b} {tail}",
+                "backticks": f"{a} `{b}` {tail}"}
+
+    def missed_copies(self):
+        """The secret in each form the leak check is known to let through, by name."""
+        a, b, *rest = self.run_words
+        tail = " ".join(rest)
+        return {"swapped word": " ".join([*self.run_words[:-2], "other", self.run_words[-1]]),
+                "joined words": f"{a}\u2014{b} {tail}"}
+
     def set_brain(self, path, **changes):
         self.set_config(brain={**self.block, "path": path, **changes})
 

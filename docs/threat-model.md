@@ -107,7 +107,8 @@ all three, and says below which limits are weak.
   close-out later copies that text into public files) copy a run of
   `brain.leak_words` words from the brain. The gate is the second check. All of them use
   `factory/lib/leakcheck.py`. It sits there because the agents that read the brain or the digest
-  can also write public text, so the check watches where that text leaves.
+  can also write public text, so the check watches where that text leaves. It compares words by their
+  letters and digits only, so case, punctuation, markdown marks and line breaks don't hide a copy.
 - The builder opens its PR with `job open-pr`, which also runs gitleaks and the private-values check
   on the title and body. That an agent opens PRs only this way is a prompt rule, since it could still
   run `gh`.
@@ -175,8 +176,10 @@ all three, and says below which limits are weak.
 8. **Parallel jobs.** Above `concurrency` 1, jobs build on a base that may be stale. `job` does not check
    for conflicts when starting them (ADR 5); a conflict is found when `job merge` or `job advance <id> build` tests the branch against the newest base, and it starts a round.
 
-9. **A paraphrase gets past the leak check.** `factory/lib/leakcheck.py` matches only verbatim runs of
-   words, so brain content put in other words is not caught. `leak-push` also reads only the net added
+9. **A paraphrase gets past the leak check.** `factory/lib/leakcheck.py` matches runs of `brain.leak_words`
+   words, compared by letters and digits. It still misses a paraphrase, a copy shorter than that, a copy
+   with a word changed every few words, and a copy that joins two words with punctuation and no space.
+   `leak-push` also reads only the net added
    lines of a push, so text added in one commit and removed in a later commit of the same push goes
    out in the history unseen. It checks the messages of commits and the added lines, not the message of an
    annotated tag, a ref name or a file name, so a copy in one of those is not caught.

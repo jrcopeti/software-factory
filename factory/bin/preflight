@@ -33,8 +33,8 @@ It also prints how many files the leak scan reads: only the files `brain.rules`,
 
 It warns about each brain run of `brain.leak_words` words, found in those files, that a file tracked
 on the base branch already holds and `brain.leak_allow` doesn't cover (see leakcheck.py). That is
-one line per tracked file, the 10 with most runs first, then a line counting the rest. --leaks prints
-every `file:line` instead. That reads local refs only, so --offline runs it too, and it never fails.
+one line with the number of runs and the number of tracked files that hold them. --leaks prints every
+`file:line` instead. That reads local refs only, so --offline runs it too, and it never fails.
 
 With a brain set it also warns, and never fails, when git's hooks folder has no executable `pre-push` file
 that names `leak-push`, the script that checks a push for brain text.
@@ -280,16 +280,10 @@ def brain_leaks(all_leaks):
         for path, line, rel, run in findings:
             warn(f'brain leak: {path}:{line} copies brain file {rel}: "{run}"; remove it or add a phrase to brain.leak_allow')
         return
-    by_file = {}
-    for path, line, rel, run in findings:
-        by_file.setdefault(path, []).append((line, rel))
-    top = sorted(by_file.items(), key=lambda item: (-len(item[1]), item[0]))
-    for path, hits in top[:10]:
-        line, rel = hits[0]
-        warn(f"brain leak: {path} runs {len(hits)}, first at line {line} copies brain file {rel}; "
-             "remove them or add phrases to brain.leak_allow")
-    if len(top) > 10:
-        warn(f"brain leak: {len(top) - 10} more files; run preflight --leaks to list every one")
+    if findings:
+        files = {path for path, *_ in findings}
+        warn(f"brain leak: runs {len(findings)}, tracked files {len(files)}; "
+             "run factory/bin/preflight --leaks to list every one")
 
 
 def main(argv):

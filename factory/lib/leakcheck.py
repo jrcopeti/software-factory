@@ -2,10 +2,11 @@
 
 A text leaks when it holds a run of config.json `brain.leak_words` consecutive words that also
 appears in a text file that `brain.rules`, `brain.index`, `brain.context` or `brain.leak_extra` matches under
-`brain.path`, not in every text file there. Texts and files are lowercased and split on whitespace
-first, so case, line breaks and extra spaces don't hide a copy. A run is let through when the base
-branch's tracked files already hold it, or when it holds a phrase in `brain.leak_allow`. With no
-brain set, `load` and `check` return None and the callers do nothing. Everything is read from local state.
+`brain.path`, not in every text file there. Words are split on whitespace and compared by their letters
+and digits only, so case, punctuation, markdown marks and line breaks don't hide a copy. Two words
+joined by punctuation with no space count as one word. A run is let through when the base branch's
+tracked files already hold it, or when it holds a phrase in `brain.leak_allow`. With no brain set,
+`load` and `check` return None and the callers do nothing. Everything is read from local state.
 """
 
 import subprocess
@@ -21,8 +22,9 @@ class GitFailed(LeakCheckError):
 
 
 def normalize(text):
-    """The words of a text: lowercased, every run of whitespace a separator."""
-    return text.lower().split()
+    """The words of a text: lowercased, split on whitespace, only letters and digits kept, empty words dropped."""
+    words = ("".join(filter(str.isalnum, word)) for word in text.lower().split())
+    return [word for word in words if word]
 
 
 def read_text(data):
@@ -99,7 +101,7 @@ class Brain:
     def _scan_base(self, repo, base, lines):
         seen = set()
         for path, text in tracked_texts(repo, base):
-            numbered = [(n, w) for n, row in enumerate(text.lower().splitlines(), 1) for w in row.split()]
+            numbered = [(n, w) for n, row in enumerate(text.splitlines(), 1) for w in normalize(row)]
             words = [w for _, w in numbered]
             for i, run in runs_of(words, self.n):
                 key = (path, numbered[i][0], run) if lines else run
