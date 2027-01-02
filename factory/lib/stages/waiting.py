@@ -5,8 +5,8 @@ import json
 from lib.config import CONFIG
 from lib.issue import write_issue_md
 from lib.owners import start_prose, write_brief_add
-from lib.paths import conflicts, matching, unresolved
-from lib.stages.shared import Unmarkable, next_round, take_base
+from lib.paths import matching
+from lib.stages.shared import Unmarkable, branch_conflicts, next_round, take_base
 from lib.store import WAITING, check_conflicts, job_dir, last_move_into, require_slot
 from lib.tools import BASE, LABELS, Refused, comment, gh, git, label, require, run
 
@@ -79,11 +79,8 @@ def move(job, to):
         fed = any(f.stat().st_mtime > since for f in d.glob("feedback-*.md"))
         require(fed or (old, to) == ("approved", "build"), f"use `job feedback {job['id']}` to send a job back to the "
                 + ("builder" if to == "build" else "prose-writer"))
-        if not fed:
-            git(job, "fetch", "origin", BASE)
-            require(conflicts(job, "HEAD", f"origin/{BASE}") or unresolved(job),
-                    f"{job['branch']} doesn't conflict with origin/{BASE}, so no round starts: use "
-                    f"`job feedback {job['id']}` to start one")
+        require(fed or branch_conflicts(job), f"{job['branch']} doesn't conflict with origin/{BASE}, so no round "
+                                              f"starts: use `job feedback {job['id']}` to start one")
         try:
             take_base(job)
         except Unmarkable as e:

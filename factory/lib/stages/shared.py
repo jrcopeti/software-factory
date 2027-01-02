@@ -110,14 +110,28 @@ def require_origins_commits(job):
                   f"the push. {later}")
 
 
+def fetch_tips(job):
+    """Fetch the base, and the job's branch when origin has it. Returns whether origin has it."""
+    pushed = bool(origin_head(job))
+    git(job, "fetch", "origin", BASE, *([job["branch"]] if pushed else []))
+    return pushed
+
+
+def branch_conflicts(job):
+    """Whether the branch conflicts with the newest base or holds markers of a conflict merge. Fetches first, and tests
+    the branch on origin when the worktree is only behind it, as after a merge of the base made on GitHub."""
+    theirs = f"origin/{job['branch']}"
+    tip = theirs if fetch_tips(job) and is_ancestor(job, "HEAD", theirs) else "HEAD"
+    return conflicts(job, tip, f"origin/{BASE}") or bool(unresolved(job, tip))
+
+
 def take_base(job):
     """Bring the job's branch to the newest base for a round: take in the clean base merges only origin's branch has,
     merge the base, and push when origin has the branch. A conflict is committed with git's markers and not pushed.
     Any other failure refuses and undoes the merge. It runs no gate and saves nothing."""
     unfinished = git(job, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0
     require(not unfinished and not git(job, "status", "--porcelain", "--untracked-files=no").stdout.strip(), UNCOMMITTED)
-    base, theirs, pushed = f"origin/{BASE}", f"origin/{job['branch']}", origin_head(job)
-    git(job, "fetch", "origin", BASE, *([job["branch"]] if pushed else []))
+    base, theirs, pushed = f"origin/{BASE}", f"origin/{job['branch']}", fetch_tips(job)
     if pushed and not is_ancestor(job, theirs, "HEAD"):
         lacks = git(job, "rev-list", "--first-parent", f"HEAD..{theirs}").stdout.split()
         if is_ancestor(job, "HEAD", theirs) and all(clean_base_merge(job, c) for c in lacks):
@@ -139,11 +153,14 @@ def take_base(job):
 
 
 def unmarkable(job, names):
-    """The refusal of a conflict with the base that git can't mark in these files."""
-    base = f"origin/{BASE}"
+    """The refusal of a conflict with the base that git can't mark in these files. It also names the files that hold
+    markers from an earlier try, since the push it prints would publish them."""
+    base, marked = f"origin/{BASE}", unresolved(job)
+    resolve = "resolve the conflict" + (f" and the conflict markers an earlier try left in {', '.join(marked)}"
+                                        if marked else "")
 
     def steps(worktree):
-        return (f"`{git_steps(worktree, f'merge --no-edit {base}')}`, resolve the conflict and commit it, run "
+        return (f"`{git_steps(worktree, f'merge --no-edit {base}')}`, {resolve} and commit it, run "
                 f"`{git_steps(worktree, 'push origin HEAD:refs/heads/' + job['branch'])}`, then")
     found = (f"{base} conflicts with {job['branch']} in a way git can't mark in the file, for example because it is "
              f"binary or one side deleted or renamed it: {', '.join(names)}.")

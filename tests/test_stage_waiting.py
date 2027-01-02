@@ -155,6 +155,14 @@ class ConflictRoundTest(BehindTheBaseEnv):
         self.assertEqual(self.comments(), [self.COMMENT])
         self.assert_next("build", "builder", "<header> Build round 2." + self.conflict())
 
+    def test_feedback_as_old_as_the_decision_does_not_count(self):
+        self.parked("approved", base=self.CONFLICT, pr=5)
+        self.write("feedback-1.md", "# Feedback 1\n\nold\n")
+        for name in ("feedback-1.md", "decision-1.md"):
+            os.utime(self.d / name, (1000, 1000))
+        self.ok("advance", JOB, "build")
+        self.assertEqual((self.job_state()["stage"], self.comments()), ("build", [self.COMMENT]))
+
     def test_newer_feedback_keeps_the_feedback_path(self):
         self.parked("approved", pr=5)  # only behind, which a conflict round refuses
         self.write("feedback-1.md", "# Feedback 1\n\nnew\n")
@@ -213,6 +221,44 @@ class ConflictRoundTest(BehindTheBaseEnv):
                     self.write("decision-1.md", "APPROVE\n\nFine.\n")
                 self.assert_refused_unchanged(f"{BRANCH} doesn't conflict with origin/main", f"`job feedback {JOB}`")
 
+    def settled_on_github(self):
+        """Origin's branch has a clean merge of the base that the worktree lacks, and main has a later commit that
+        conflicts only without that merge. Returns the merge."""
+        self.at("approved", pr=5)
+        self.write("decision-1.md", "APPROVE\n\nFine.\n")
+        old = self.head()
+        self.base_commit({"app.py": "x = 1\n"})  # the branch's own change
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        merge = self.head()
+        self.git("reset", "-q", "--hard", old, cwd=self.wt)
+        self.base_commit({"app.py": "x = 3\n"})
+        return merge
+
+    def test_a_branch_whose_merge_on_github_settled_the_conflict_is_refused(self):
+        self.settled_on_github()
+        self.git("update-ref", f"refs/remotes/origin/{BRANCH}", self.head(), cwd=self.wt)  # not fetched yet
+        self.assert_refused_unchanged(f"{BRANCH} doesn't conflict with origin/main")
+
+    def test_a_branch_deleted_on_origin_is_tested_in_the_worktree(self):
+        merge = self.settled_on_github()
+        self.git("push", "-q", "origin", "--delete", BRANCH, cwd=self.wt)
+        self.git("update-ref", f"refs/remotes/origin/{BRANCH}", merge, cwd=self.wt)  # as left by a delete made elsewhere
+        old = self.head()
+        self.ok("advance", JOB, "build")
+        self.assert_conflict_round(old, "")
+
+    def test_a_branch_that_conflicts_after_a_merge_on_github_gets_a_round_on_it(self):
+        self.parked("approved", pr=5)
+        old = self.head()
+        self.git("merge", "-q", "--no-edit", self.on_origin("main"), cwd=self.wt)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        merge = self.head()
+        self.git("reset", "-q", "--hard", old, cwd=self.wt)
+        self.base_commit(self.CONFLICT)
+        self.ok("advance", JOB, "build")
+        self.assert_conflict_round(merge, merge)
+
     def test_a_missing_decision_is_refused(self):
         self.parked("approved", base=self.CONFLICT, pr=5)
         (self.d / "decision-1.md").unlink()
@@ -264,15 +310,32 @@ class ConflictRoundTest(BehindTheBaseEnv):
         self.assertFalse((self.d / "round-2").exists())
         self.assertEqual((self.head(), self.on_origin()), (old, old))
         self.assert_no_merge_left()
-        self.assertEqual(self.labels(), [["--remove-label", "factory:approved"], ["--add-label", "factory:needs-human"]])
+        self.assertEqual(self.labels(),
+                         [["--remove-label", "factory:approved"], ["--add-label", "factory:needs-human"]])
         [comment] = self.comments()
         self.assertTrue(comment.startswith("### Factory: conflict for the owner\n\n"), comment)
         self.assertIn("deleted or renamed it: old.py. From the main checkout, run `git -C ", comment)
         self.assertIn("then give any feedback, which starts the next round.", comment)
+        self.assertNotIn("conflict markers", comment)
         self.assertNotIn("again", comment)
         for text in (comment, (self.d / "decision-1.md").read_text()):
             self.assertNotIn(str(self.tmp), text)
             self.assertIn(f"git -C .worktrees/{JOB} merge", text)
+
+    def test_the_handover_names_the_files_an_earlier_try_left_markers_in(self):
+        self.seeded({"old.py": "a = 1\n"})
+        self.parked("approved", base=self.CONFLICT, pr=5)
+        self.push({"old.py": "a = 2\n"})
+        self.fixtures["fail_once"] = [["issue", "edit"]]
+        self.save_fixtures()
+        self.assertNotEqual(self.job("advance", JOB, "build").returncode, 0)  # keeps the merge, with markers in app.py
+        self.base_commit({"old.py": None})
+        self.assertNotEqual(self.job("advance", JOB, "build").returncode, 0)
+        self.assertEqual(self.job_state()["stage"], "needs-human")
+        [comment] = self.comments()
+        self.assertIn("renamed it: old.py. From", comment)
+        self.assertIn("resolve the conflict and the conflict markers an earlier try left in app.py and commit it",
+                      comment)
 
     def test_the_commands_in_the_handover_comment_bring_the_base_in(self):
         self.unmarkable()

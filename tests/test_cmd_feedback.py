@@ -117,6 +117,19 @@ class FeedbackRouteTest(RouteEnv):
         self.assertEqual(self.job_state()["stage"], "approved")
         self.assertEqual(list(self.d.glob("feedback-*.md")), [])
 
+    def test_prose_feedback_older_than_the_decision_is_refused_as_a_feedback_move(self):
+        self.at("approved", pr=5, owners=PROSE_OWNERS)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.write("decision-1.md", "APPROVE\n\nFine.\n")
+        later = datetime.now().timestamp() + 3600  # the clock was set back since
+        os.utime(self.d / "decision-1.md", (later, later))
+        before = self.job_bytes()
+        res = self.job("feedback", JOB, stdin="1. [prose] README.md: fix the intro\n")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn(f"use `job feedback {JOB}` to send a job back to the prose-writer", res.stderr)
+        self.assertNotIn("conflict", res.stderr)
+        self.assertEqual(self.job_bytes(), before)
+
     def test_a_refused_feedback_leaves_the_conflict_path_working(self):
         self.set_config(conflicts={"small_lines": 20, "model": "resolver-model"})
         self.at("approved", pr=5)
