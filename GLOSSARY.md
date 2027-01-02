@@ -145,7 +145,7 @@ tagged, every numbered item must carry exactly one of the two, and a `[prose]` i
 `owners.prose`, as a whole path: `templates/README.md` doesn't name `README.md`. Otherwise `job feedback`
 refuses, names the item and writes nothing. When every item is `[prose]` and the job has a PR and a build
 that starts with `STATUS: READY`, the job goes to the prose-writer with no builder run, unless the branch
-conflicts with the base. Then it goes to the builder first, because only the builder resolves the markers of a conflict merge, and the
+conflicts with the base or a file still holds markers from an earlier conflict merge. Then it goes to the builder first, because only the builder resolves the markers of a conflict merge, and the
 items are passed on to the prose-writer. Otherwise it goes to the builder, and the `[prose]` items still reach the prose-writer. On an approved job whose resolver merge
 `resolve-check` accepted but that hasn't moved yet, `job feedback` refuses all-`[prose]` feedback and says
 to run `job advance <id>` first. Untagged feedback goes to the builder, as

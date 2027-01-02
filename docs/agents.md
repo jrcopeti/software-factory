@@ -77,8 +77,9 @@ and each stage leaves one file in the job folder that the next stage reads.
 - **Notes:** the builder never edits a file in `prose_paths`. It passes the facts a prose file needs
   to the prose-writer with `job brief-add`. It never merges, rebases onto or cherry-picks from
   the base, and any such commit in a round is refused: only `job` brings the base in. When its prompt names
-  files with conflict markers, it resolves them by editing before other work, and the round can't leave
-  build while a marker is left. For a `prose_paths` file with markers it writes the base's version, which its prompt points to in the
+  files with conflict markers, it resolves them by editing before other work. Once the branch holds a merge of the base that
+  conflicted, `job` looks for markers in every file the branch changed, also one renamed since, and the round can't leave
+  build while a marker is left. A file the branch changed that holds a line like git's markers on purpose also keeps the round in build. For a `prose_paths` file with markers it writes the base's version, which its prompt points to in the
   merged base commit, and passes the branch's facts on with `job brief-add`. When the branch renamed
   the file, the base's text goes under the new name. A `prose_paths` file git merged by itself beside a conflict is
   already in the conflict merge, so it leaves that file alone. When it needs something from the base and its
@@ -248,10 +249,10 @@ both sides.
 
 When the merge conflicts, `job feedback` commits it with git's conflict markers and doesn't push it. The round
 starts on that commit, every routed reviewer runs, and the builder resolves the markers of that conflict merge before its other work.
-All-`[prose]` feedback goes to the builder then. A conflict git can't mark, because the file is binary or one
-side deleted or renamed it, starts no round: the command refuses, names the files and prints the command that
+All-`[prose]` feedback goes to the builder then. A conflict git can't mark, because the file is binary, one
+side deleted it or the two sides renamed it to different names, starts no round: the command refuses, names the files and prints the command that
 merges the base in the worktree. Resolve, commit, push and send the feedback again. A conflict merge a refused
-try left behind is kept and the next feedback starts on it. While its markers are unresolved, `job feedback`
+try left behind is kept and the next feedback starts on it. While its markers are unresolved, in any file the branch changed, also one renamed since, `job feedback`
 pushes no merge made on top of it. A builder blocked on something from the
 base, or on commits only origin has, writes `STATUS: BLOCKED`, and the owner's feedback starts a new round at the new head.
 
