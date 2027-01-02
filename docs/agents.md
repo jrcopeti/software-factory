@@ -253,7 +253,10 @@ It refuses, and starts no round, for uncommitted changes to tracked files, for a
 origin has, and for a failed push, which puts the branch back. For a commit from origin it prints the
 command that takes it in. `git merge --ff-only` does it when the worktree is only behind. When the worktree
 also has commits that aren't on origin, the command is a merge of origin's branch plus a push, which keeps
-both sides.
+both sides. When an earlier try left conflict markers in the worktree, the refusal names every such file and
+prints the merge and the push as two separate commands. While any file still holds markers, don't push: try
+again, and the next round's builder resolves them. Once you have resolved and committed them all, run the
+printed push, then try again.
 
 When the merge conflicts, `job feedback` commits it with git's conflict markers and doesn't push it. The round
 starts on that commit, every routed reviewer runs, and the builder resolves the markers of that conflict merge before its other work.
