@@ -66,6 +66,35 @@ class FewerReviewersTest(NextEnv):
         self.push({"README.md": "# Reworded\n"})
         self.gate_passes("reviewer-code, reviewer-spec", ["code", "spec"])
 
+    def round_two_on_a_conflict(self, ours, theirs):
+        """Round 1 passed its gate with ours, then feedback starts round 2 on the conflict merge with theirs. Main
+        had lib.py before the branch."""
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"lib.py": "fixed = False\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.round_two()
+        self.push(ours)
+        self.checks("PASS", 1)
+        self.base_commit(theirs)
+        self.write_job(**{**self.job_state(), "round": 1})
+        self.on_conflict_merge()
+
+    def in_gate(self):
+        self.write_job(**{**self.job_state(), "stage": "gate"})
+
+    def test_a_conflicted_code_file_settled_as_the_branch_had_it_names_every_routed_reviewer(self):
+        self.round_two_on_a_conflict({"app.py": "x = 2\n"}, {"app.py": "x = 'main'\n"})
+        self.push({"app.py": "x = 2\n"})
+        self.in_gate()
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
+    def test_old_code_put_back_beside_a_prose_conflict_names_every_routed_reviewer(self):
+        self.round_two_on_a_conflict({"README.md": "# Ours\n"}, {"README.md": "# Base\n", "lib.py": "fixed = True\n"})
+        self.take_base_version("README.md")
+        self.push({"lib.py": "fixed = False\n"})
+        self.in_gate()
+        self.gate_passes(EVERY, ["code", "spec", "adversarial"])
+
     def test_code_merged_in_from_the_base_counts_as_prose_only_after_branch_code_in_round_one(self):
         self.round_two()
         self.push({"app.py": "x = 2\n"})  # round 1's reviewed change, to a file the base never touches

@@ -6,7 +6,8 @@ from lib.config import JOBS
 from lib.issue import epic_marker
 from lib.owners import (check_owners_route, check_owners_state, prose_work, require_ticked, round_prose_files,
                         start_prose, write_brief_add)
-from lib.paths import changed_paths, close_out_files, is_regular, not_from_base, round_base
+from lib.paths import (changed_paths, close_out_files, is_ancestor, is_regular, merged_base, not_from_base, not_settled,
+                       round_base, unresolved)
 from lib.reports import first_line, read_bookkeeping, section, section_in, unfenced, verdict
 from lib.reviews import fix_pin, fix_prompt, is_rerun, review_findings, start_rerun
 from lib.stages.shared import (build_prompt, earlier_round_files, escalate, feedback_round, open_pr,
@@ -76,6 +77,10 @@ def check_build_ready(job):
     require(not git(job, "status", "--porcelain").stdout.strip(), "the worktree has uncommitted changes")
     check_owners_state(job)
     base_refusal(job)  # before the push check, whose refusal would invite a forced push of a rewritten branch
+    marked = unresolved(job)
+    if marked:
+        raise Refused(f"conflict markers are left in {', '.join(marked)}: resolve them by editing the files, then "
+                      f"commit and push. The merged base is {merged_base(job)[:7]}")
     if builds_branch(job):
         require(int(git(job, "rev-list", "--count", f"origin/{BASE}..HEAD").stdout) > 0,
                 f"{job['branch']} has no commits on top of origin/{BASE}")
@@ -97,11 +102,12 @@ def check_build_ready(job):
 
 
 def check_records(job):
-    """Refuse a round that changes a file only the close-out writes, and a bookkeeping.md the close-out can't record:
-    missing, of another shape, or, for an epic step, with no Devlog item, an item with no bold label ending in a
-    period, or no item labelled `**Checks.**`."""
+    """Refuse a round that changes a file only the close-out writes, except to settle a conflict with the merged
+    base's version, and a bookkeeping.md the close-out can't record: missing, of another shape, or, for an epic step,
+    with no Devlog item, an item with no bold label ending in a period, or no item labelled `**Checks.**`."""
     start = round_base(job)
-    shared = not_from_base(job, start, close_out_files(changed_paths(job, f"{start}..HEAD")))
+    shared = not_settled(job, start, not_from_base(job, start,
+                                                   close_out_files(changed_paths(job, f"{start}..HEAD"))))
     require(not shared, f"the round's commits change {', '.join(shared)}, which only `job close-out` writes, after the "
                         "merge: undo the change in a new commit and put the text in bookkeeping.md")
     require(is_regular(JOBS, f"{job['id']}/bookkeeping.md"),
@@ -128,7 +134,7 @@ def base_refusal(job):
     """Refuse a round in which the base came in: the commit it began at left the branch, or a commit since then is
     on the base or has the same patch as one there, empty commits aside. Reads the local origin/<base>."""
     start, base = round_base(job), f"origin/{BASE}"
-    if git(job, "merge-base", "--is-ancestor", start, "HEAD", check=False).returncode != 0:
+    if not is_ancestor(job, start, "HEAD"):
         found = f"the branch no longer holds {start[:7]}, the commit this round began at, so its history was rewritten"
     else:
         own = git(job, "rev-list", "HEAD", f"^{start}", f"^{base}").stdout.split()
@@ -141,9 +147,9 @@ def base_refusal(job):
             found = f"this round's commit {picked[0][:7]} has the same patch as a commit of {base}"
         else:
             return
-    raise Refused(f"{found}: only `job sync-base` brings {BASE} into a job's branch. Undo it if it isn't pushed yet. "
-                  "If it is pushed, never force-push: write `STATUS: BLOCKED` in build.md and say what you need "
-                  f"from {BASE}")
+    raise Refused(f"{found}: only `job` merges {BASE}, when a round from the owner's feedback starts, and the builder "
+                  "never does. Undo it if it isn't pushed yet. If it is pushed, never force-push: write "
+                  f"`STATUS: BLOCKED` in build.md and say what you need from {BASE}")
 
 
 def builds_branch(job):

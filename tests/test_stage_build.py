@@ -2,6 +2,7 @@
 
 import os
 import re
+import shutil
 import unittest
 
 from tests.harness import BOOKKEEPING, SOURCE
@@ -68,6 +69,46 @@ class BuildNextTest(NextEnv):
     def test_build_round_one_without_build_md(self):
         self.at("build")
         self.assert_next("build", "builder", "<header> Build round 1.")
+
+    def marked(self):
+        """The prompt's sentence on a conflict merge in app.py."""
+        return (f" `job` merged {self.git('rev-parse', 'origin/main')[:7]} of origin/main and left conflict markers in "
+                "app.py: resolve them by editing the files before the round's other work, and never run a merge.")
+
+    def marked_base(self):
+        """Commit a merge of a base that conflicts in app.py, with git's markers left in, as `job feedback` does."""
+        self.base_commit({"app.py": "x = 'main'\n"})
+        self.assertEqual(self.run_cmd(["git", "merge", "--no-edit", "origin/main"], cwd=self.wt).returncode, 1)
+        self.commit(self.wt, {})
+
+    def test_files_with_markers_are_named_in_round_one_but_not_in_a_fix_pass(self):
+        self.at("build")
+        self.marked_base()
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.assert_next("build", "builder", "<header> Build round 1." + self.marked())
+        self.write_job(**{**self.job_state(), "fix": {"head": self.head(), "passes": 1, "rerun": []}})
+        prompt = self.job("next", JOB).stdout
+        self.assertIn("fix pass 1", prompt)
+        self.assertNotIn("conflict markers", prompt)
+
+    def test_a_base_that_conflicts_but_is_not_merged_is_not_named(self):
+        self.at("build")
+        self.base_commit({"app.py": "x = 'main'\n"})
+        self.assert_next("build", "builder", "<header> Build round 1.")
+
+    def test_a_git_that_cannot_try_the_merge_is_an_error_and_not_a_conflict(self):
+        self.at("build")
+        self.marked_base()
+        fake = self.tmp / "fakebin" / "git"
+        fake.write_text('#!/bin/sh\nif [ "$1" = merge-tree ]; then echo "usage: git merge-tree" >&2; exit 129; fi\n'
+                        f'exec "{shutil.which("git")}" "$@"\n')
+        fake.chmod(0o755)
+        self.assert_fails("git merge-tree failed (it needs git 2.38 or newer): usage: git merge-tree")
+
+    def test_files_with_markers_are_named_after_review_changes_too(self):
+        self.changes(1)
+        self.marked_base()
+        self.assertIn("update build.md for round 2." + self.marked(), self.job("next", JOB).stdout)
 
     def test_build_round_one_with_no_commit(self):
         self.at("build")
@@ -599,9 +640,11 @@ class BuildNextTest(NextEnv):
         """next sends the builder back with found and the way out, and advance takes no other stage."""
         lines = self.job("next", JOB).stdout.splitlines()
         self.assertEqual(lines[:2], ["stage: build", "run: builder"])
-        for text in (found, "`job sync-base`", "`STATUS: BLOCKED`"):
+        way_out = ("only `job` merges main, when a round from the owner's feedback starts, and the builder never does. "
+                   "Undo it if it isn't pushed yet. If it is pushed, never force-push: write `STATUS: BLOCKED`")
+        for text in (found, way_out):
             self.assertIn(text, lines[2])
-        for text in ("isn't pushed:", "prose files"):
+        for text in ("isn't pushed:", "prose files", "sync-base"):
             self.assertNotIn(text, lines[2])
         for stage in ("gate", "prose"):
             self.assertNotEqual(self.job("advance", JOB, stage).returncode, 0)
@@ -613,6 +656,431 @@ class BuildNextTest(NextEnv):
         self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
         self.push({"app.py": "x = 2\n"})
         self.assert_base_refused(f"brought in {self.git('rev-parse', 'origin/main')[:7]}, a commit of origin/main")
+
+    def test_a_builders_merge_of_a_base_that_conflicts_is_refused(self):
+        self.at_round_two()
+        self.base_commit({"other.py": "y = 1\n"})
+        self.base_commit({"app.py": "x = 'main'\n"})
+        self.assertEqual(self.run_cmd(["git", "merge", "origin/main"], cwd=self.wt).returncode, 1)
+        self.push({"app.py": "x = 'both'\n"})
+        self.assert_base_refused(f"brought in {self.git('rev-parse', 'origin/main')[:7]}, a commit of origin/main")
+
+    def test_a_builders_second_merge_in_a_round_on_a_conflict_merge_is_refused(self):
+        self.at("build", pr=5)
+        self.base_commit({"app.py": "x = 'main'\n"})
+        self.on_conflict_merge()
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.push({"app.py": "x = 'both'\n"})
+        self.base_commit({"other.py": "y = 1\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
+        self.assert_base_refused(f"brought in {self.git('rev-parse', 'origin/main')[:7]}, a commit of origin/main")
+
+    def test_a_fast_forward_to_the_base_is_refused(self):
+        self.at_round_two()
+        self.git("push", "-q", "origin", "HEAD:main", cwd=self.wt)
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        self.base_commit({"other.py": "y = 1\n"})
+        self.git("merge", "-q", "--ff-only", "origin/main", cwd=self.wt)
+        self.assert_base_refused(f"brought in {self.head()[:7]}, a commit of origin/main")
+
+    def assert_markers_left(self, *names):
+        """next sends the builder back with these files, and advance takes no other stage."""
+        lines = self.job("next", JOB).stdout.splitlines()
+        self.assertEqual(lines[:2], ["stage: build", "run: builder"])
+        self.assertIn(f"conflict markers are left in {', '.join(names)}: resolve them by editing the files", lines[2])
+        self.assertIn(f"The merged base is {self.merged_base}", lines[2])
+        for stage in ("gate", "prose"):
+            self.assertNotEqual(self.job("advance", JOB, stage).returncode, 0)
+        self.assertEqual(self.job_state()["stage"], "build")
+
+    def conflict_round(self, ours, theirs, **fields):
+        """Round 2 on the conflict merge of a branch that changed ours and a base that changed theirs, with a READY
+        build.md."""
+        self.at("build", pr=5, **fields)
+        self.push(ours)
+        self.base_commit(theirs)
+        self.on_conflict_merge()
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+
+    def test_a_round_stays_in_build_until_every_conflicted_file_is_resolved(self):
+        self.conflict_round({"app.py": "x = 2\n", "lib.py": "a = 2\n"}, {"app.py": "x = 3\n", "lib.py": "a = 3\n"})
+        self.push({"other.py": "y = 1\n"})
+        self.assert_markers_left("app.py", "lib.py")
+        self.push({"app.py": "x = 5\n"})
+        self.assert_markers_left("lib.py")
+        self.push({"lib.py": None})
+        self.assert_next("gate", GATE, "none")
+
+    def test_one_marker_left_of_either_kind_keeps_the_round_in_build(self):
+        self.conflict_round({"app.py": "x = 2\n"}, {"app.py": "x = 3\n"})
+        for left in ("<<<<<<< HEAD\nx = 5\n", "x = 5\n>>>>>>> origin/main\n", "x = 5\n>>>>>>> origin/main"):
+            with self.subTest(left):
+                self.push({"app.py": left})
+                self.assert_markers_left("app.py")
+
+    def test_the_prompt_and_the_refusal_name_the_merged_base_after_the_base_moved_on(self):
+        self.at("build", pr=5)
+        self.push({"app.py": "x = 2\n"})
+        self.base_commit({"app.py": "x = 3\n"})
+        self.on_conflict_merge()
+        merged = self.git("rev-parse", "HEAD^2", cwd=self.wt)[:7]
+        self.base_commit({"other.py": "y = 1\n"})
+        self.assertIn(f"`job` merged {merged} of origin/main and left conflict markers", self.job("next", JOB).stdout)
+        self.push({"mine.py": "m = 1\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_markers_left("app.py")
+        self.assertEqual(self.merged_base, merged)
+
+    def test_lines_that_only_look_like_a_marker_leave_build(self):
+        self.conflict_round({"app.py": "x = 2\n"}, {"app.py": "x = 3\n"})
+        self.push({"app.py": "Title\n=======\n <<<<<<< HEAD\n<<<<<<< HEADER\n>>>>>>> origin/main2\n"})
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_marker_in_a_file_that_did_not_conflict_keeps_the_round_in_build(self):
+        self.conflict_round({"app.py": "x = 2\n"}, {"app.py": "x = 3\n"})
+        self.push({"app.py": "x = 5\n", "notes.md": "An example:\n<<<<<<< HEAD\n"})
+        self.assert_markers_left("notes.md")
+        self.push({"notes.md": "An example:\n"})
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_marker_on_a_branch_whose_merge_of_the_base_was_clean_leaves_build(self):
+        self.at("needs-human", pr=5)
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.base_commit({"other.py": "y = 1\n"})
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assertEqual(self.git("rev-parse", "HEAD^2", cwd=self.wt), self.git("rev-parse", "origin/main"))
+        self.push({"notes.md": "An example:\n<<<<<<< HEAD\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_marker_in_a_file_only_the_base_has_changed_leaves_build(self):
+        self.conflict_round({"app.py": "x = 2\n"}, {"app.py": "x = 3\n", "guide.md": "An example:\n<<<<<<< HEAD\n"})
+        self.push({"app.py": "x = 5\n"})
+        self.assert_next("gate", GATE, "none", advance=False)
+        self.base_commit({"guide.md": "An example:\n"})
+        self.assertIn("<<<<<<< HEAD\n", (self.wt / "guide.md").read_text())
+        self.assert_next("gate", GATE, "none")
+
+    def test_markers_in_a_file_the_base_then_renamed_keep_the_round_in_build(self):
+        self.base_renames_a_marked_file("old.py", "new.py")
+        self.push({"other.py": "y = 1\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_markers_left("new.py")
+        self.push({"new.py": "ours = 1\n"})
+        self.assert_next("gate", GATE, "none")
+
+    def test_markers_in_a_file_the_builder_renamed_keep_the_round_in_build(self):
+        self.conflict_round({"app.py": "x = 2\n"}, {"app.py": "x = 3\n"})
+        self.push({"app.py": None, "moved.py": (self.wt / "app.py").read_text()})
+        self.assert_markers_left("moved.py")
+        self.push({"moved.py": "x = 5\n"})
+        self.assert_next("gate", GATE, "none")
+
+    def test_markers_with_crlf_line_ends_in_another_encoding_keep_the_round_in_build(self):
+        def write(tree, last):
+            (tree / "old.py").write_bytes(b"caf\xe9\r\n" + last + b"\r\n")
+        seed = self.make_worktree("seed", "test/seed")
+        write(seed, b"x = 1")
+        self.commit(seed, {})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.at("build", pr=5)
+        write(self.wt, b"x = 2")
+        self.push({})
+        write(seed, b"x = 3")
+        self.base_commit({})
+        self.on_conflict_merge()
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assertIn(b"<<<<<<< HEAD\r\n", (self.wt / "old.py").read_bytes())
+        self.push({"other.py": "y = 1\n"})
+        self.assert_markers_left("old.py")
+        write(self.wt, b"x = 5")
+        self.push({})
+        self.assert_next("gate", GATE, "none")
+
+    def test_markers_in_a_file_the_branch_renamed_keep_the_round_in_build(self):
+        lines = [f"line {i}\n" for i in range(12)]
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"old.py": "".join(lines)})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.conflict_round({"old.py": None, "new.py": "".join(["ours\n", *lines[1:]])},
+                            {"old.py": "".join(["base\n", *lines[1:]])})
+        text = (self.wt / "new.py").read_text()
+        self.assertIn("<<<<<<< HEAD:new.py\n", text)
+        self.assertIn(">>>>>>> origin/main:old.py\n", text)
+        self.push({"other.py": "y = 1\n"})
+        self.assert_markers_left("new.py")
+        self.push({"new.py": "".join(["both\n", *lines[1:]])})
+        self.assert_next("gate", GATE, "none")
+
+    def test_markers_from_a_merge_of_another_branch_are_not_the_bases(self):
+        self.at("build", pr=5)
+        self.git("checkout", "-q", "-b", "side", "origin/main", cwd=self.wt)
+        self.commit(self.wt, {"app.py": "x = 'side'\n"})
+        self.git("checkout", "-q", BRANCH, cwd=self.wt)
+        self.assertEqual(self.run_cmd(["git", "merge", "side"], cwd=self.wt).returncode, 1)
+        self.push({})
+        self.assertIn("<<<<<<< HEAD\n", (self.wt / "app.py").read_text())
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_merge_of_the_base_and_another_branch_at_once_has_no_markers(self):
+        self.at("build", pr=5)
+        self.base_commit({"other.py": "y = 1\n"})
+        self.git("branch", "-q", "side", cwd=self.wt)
+        self.git("checkout", "-q", "side", cwd=self.wt)
+        self.commit(self.wt, {"side.py": "z = 1\n"})
+        self.git("checkout", "-q", BRANCH, cwd=self.wt)
+        self.commit(self.wt, {"mine.py": "m = 1\n"})
+        self.git("merge", "-q", "--no-edit", "origin/main", "side", cwd=self.wt)
+        self.assertEqual(len(self.git("rev-list", "--parents", "-n", "1", "HEAD", cwd=self.wt).split()), 4)
+        self.push({"app.py": "x = 2\n"})
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.assert_next("build", "builder", "<header> Build round 1.")
+
+    def conflict_in_prose(self):
+        """Round 2 on a conflict merge in README.md."""
+        self.conflict_round({"README.md": "# Ours\n"}, {"README.md": "# Base\n"}, owners=PROSE_OWNERS)
+
+    def test_a_prose_conflict_settled_with_the_merged_bases_version_goes_to_prose(self):
+        self.conflict_in_prose()
+        self.take_base_version("README.md")
+        self.ok("brief-add", JOB, "README.md", "the title was Ours")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+
+    def test_a_prose_conflict_is_judged_by_the_merged_base_after_the_base_moved_on(self):
+        self.conflict_in_prose()
+        self.base_commit({"README.md": "# Newer\n"})
+        self.push({"README.md": "# Newer\n"})
+        self.ok("brief-add", JOB, "README.md", "the title was Ours")
+        self.assertIn("the round's commits change prose files (README.md)", self.job("next", JOB).stdout)
+        self.take_base_version("README.md")
+        self.assertEqual((self.wt / "README.md").read_text(), "# Base\n")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+
+    def test_a_prose_conflict_settled_any_other_way_is_refused(self):
+        self.conflict_in_prose()
+        self.ok("brief-add", JOB, "README.md", "the title was Ours")
+        for settled in ("# Both\n", "# Ours\n"):
+            with self.subTest(settled):
+                self.push({"README.md": settled})
+                self.assertIn("the round's commits change prose files (README.md)", self.job("next", JOB).stdout)
+
+    def test_a_later_round_may_not_put_the_merged_bases_prose_back(self):
+        self.conflict_in_prose()
+        self.push({"README.md": "# Written by the prose-writer\n"})
+        self.write_job(**{**self.job_state(), "round_head": self.head()})
+        self.push({"README.md": "# Base\n"})
+        self.assertIn("the round's commits change prose files (README.md)", self.job("next", JOB).stdout)
+
+    def test_a_fix_pass_may_not_put_the_merged_bases_prose_back(self):
+        self.conflict_in_prose()
+        self.take_base_version("README.md")
+        self.push({"README.md": "# Written by the prose-writer\n"})
+        self.write_job(**{**self.job_state(), "fix": {"head": self.head(), "passes": 1, "rerun": []}})
+        self.checks("FAIL", 2)
+        self.push({"README.md": "# Base\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assertIn("the round's commits change prose files (README.md)", self.job("next", JOB).stdout)
+        self.assertEqual(self.job_state()["stage"], "build")
+
+    def renamed_prose_conflict(self, eol="\n", first=""):
+        """Round 2 on a conflict in a prose file the branch renamed and the base edited under its old name. The branch's
+        file begins with first. Returns the base's text."""
+        self.set_config(prose_paths=["guide/*.md"])
+        lines = [f"line {i}{eol}" for i in range(12)]
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"guide/old.md": "".join(lines)})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.conflict_round({"guide/old.md": None, "guide/new.md": "".join([first, f"ours{eol}", *lines[1:]])},
+                            {"guide/old.md": "".join([f"base{eol}", *lines[1:]])},
+                            owners={"prose": ["guide/old.md", "guide/new.md"], "build": ["app.py"]})
+        self.ok("brief-add", JOB, "guide/new.md", "the first line was ours")
+        return "".join([f"base{eol}", *lines[1:]]).encode()
+
+    def settle_renamed_prose(self, base):
+        name = re.search(r"^>>>>>>> origin/main:(.+)$", (self.wt / "guide/new.md").read_text(), re.M)[1]
+        self.take_base_version("guide/new.md", name)
+        self.assertEqual((self.wt / "guide/new.md").read_bytes(), base)
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+
+    def test_a_conflict_in_renamed_prose_settled_with_the_merged_bases_version_goes_to_prose(self):
+        self.settle_renamed_prose(self.renamed_prose_conflict())
+
+    def test_a_conflict_in_renamed_prose_with_crlf_line_ends_goes_to_prose(self):
+        self.settle_renamed_prose(self.renamed_prose_conflict("\r\n"))
+
+    def test_a_path_in_the_files_own_text_that_the_base_does_not_have_is_skipped(self):
+        base = self.renamed_prose_conflict(first=">>>>>>> origin/main:guide/example.md\n")
+        self.take_base_version("guide/new.md", "guide/old.md")
+        self.assertEqual((self.wt / "guide/new.md").read_bytes(), base)
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+
+    def test_a_prose_conflict_in_a_file_the_base_then_renamed_is_settled_under_its_new_name(self):
+        self.set_config(prose_paths=["guide/*.md"])
+        self.base_renames_a_marked_file("guide/old.md", "guide/new.md",
+                                        owners={"prose": ["guide/old.md"], "build": ["app.py"]})
+        self.assertIn("left conflict markers in guide/new.md:", self.job("next", JOB).stdout)
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("brief-add", JOB, "guide/new.md", "the first line was ours")
+        self.push({"guide/new.md": "ours = 1\n"})
+        self.assertIn("the round's commits change prose files (guide/new.md)", self.job("next", JOB).stdout)
+        self.take_base_version("guide/new.md")
+        self.assertIn("base = 1\n", (self.wt / "guide/new.md").read_text())
+        self.assert_next("prose", "prose-writer", "<header> Prose round 3.")
+
+    def base_takes_the_new_name(self, **old):
+        """The base then has guide/new.md too, with guide/old.md as given, and a second conflict merge starts round 3.
+        Returns the base's guide/new.md."""
+        self.renamed_prose_conflict()
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich line?\n")
+        self.ok("advance", JOB)
+        newest = "".join(["base two\n", *[f"line {i}\n" for i in range(1, 12)]])
+        self.base_commit({"guide/new.md": newest, **old})
+        self.ok("feedback", JOB, stdin="The new one.\n")
+        self.assertIn(">>>>>>> origin/main:guide/old.md\n", (self.wt / "guide/new.md").read_text())
+        self.read_merged_base()
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("brief-add", JOB, "guide/new.md", "the first line was ours")
+        return newest
+
+    def test_a_renamed_prose_file_the_base_then_renamed_too_is_settled_with_its_newest_version(self):
+        newest = self.base_takes_the_new_name(**{"guide/old.md": None})
+        self.take_base_version("guide/new.md")
+        self.assertEqual((self.wt / "guide/new.md").read_text(), newest)
+        self.assert_next("prose", "prose-writer", "<header> Prose round 3.")
+
+    def test_the_old_names_text_is_refused_when_the_base_has_the_new_name_too(self):
+        self.base_takes_the_new_name(**{"guide/old.md": "another document\n"})
+        self.push({"guide/new.md": "another document\n"})
+        self.assertIn("the round's commits change prose files (guide/new.md)", self.job("next", JOB).stdout)
+        self.take_base_version("guide/new.md")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 3.")
+
+    def test_a_base_commit_merged_in_the_round_is_not_the_one_a_prose_conflict_is_judged_by(self):
+        self.at("build", pr=5, owners=PROSE_OWNERS)
+        self.push({"README.md": "# Ours\n"})
+        before = self.head()
+        self.base_commit({"README.md": "# Older\n"})
+        older = self.git("rev-parse", "origin/main")
+        self.base_commit({"README.md": "# Newer\n"})
+        self.on_conflict_merge()
+        began = self.head()
+        self.git("reset", "-q", "--hard", before, cwd=self.wt)
+        for ref in (older, began):  # the newest merge of the base now holds the older commit
+            self.assertEqual(self.run_cmd(["git", "merge", ref], cwd=self.wt).returncode, 1)
+            self.commit(self.wt, {"README.md": "# Both\n"})
+        self.push({"README.md": "# Mine\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("brief-add", JOB, "README.md", "the title was Ours")
+        self.push({"README.md": "# Older\n"})
+        self.assertIn("the round's commits change prose files (README.md)", self.job("next", JOB).stdout)
+        self.take_base_version("README.md")
+        self.assertEqual((self.wt / "README.md").read_text(), "# Newer\n")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+
+    def test_a_conflict_merged_in_the_round_does_not_settle_prose_that_had_none_when_it_began(self):
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"README.md": "# Old\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.at("needs-human", pr=5, owners=PROSE_OWNERS)
+        self.push({"README.md": "# Ours\n<<<<<<< HEAD\n"})
+        before = self.head()
+        self.base_commit({"README.md": "# Older\n"})
+        older = self.git("rev-parse", "origin/main")
+        self.base_commit({"README.md": "# Old\n"})
+        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        began = self.head()
+        self.assertEqual((self.wt / "README.md").read_text(), "# Ours\n<<<<<<< HEAD\n")  # a clean merge
+        self.git("reset", "-q", "--hard", before, cwd=self.wt)
+        for ref in (older, began):
+            self.assertEqual(self.run_cmd(["git", "merge", ref], cwd=self.wt).returncode, 1)
+            self.commit(self.wt, {"README.md": "# Both\n"})
+        self.push({"README.md": "# Old\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("brief-add", JOB, "README.md", "the title was Ours")
+        lines = self.job("next", JOB).stdout.splitlines()
+        self.assertEqual(lines[:2], ["stage: build", "run: builder"])
+        self.assertIn("the round's commits change prose files (README.md)", lines[2])
+
+    def conflict_with_emptied_prose(self):
+        """Round 2 on a conflict in README.md, which the branch changed and the base emptied."""
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"README.md": "# Old\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.conflict_round({"README.md": "# Ours\n"}, {"README.md": ""}, owners=PROSE_OWNERS)
+
+    def test_a_prose_file_the_base_emptied_may_not_be_deleted(self):
+        self.conflict_with_emptied_prose()
+        self.push({"README.md": None})
+        self.assertIn("the round's commits change prose files (README.md)", self.job("next", JOB).stdout)
+
+    def test_a_prose_file_the_base_emptied_is_settled_with_the_empty_version(self):
+        self.conflict_with_emptied_prose()
+        self.take_base_version("README.md")
+        self.assertEqual((self.wt / "README.md").read_bytes(), b"")
+        self.ok("brief-add", JOB, "README.md", "the title was Ours")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
+
+    def test_a_conflict_in_renamed_prose_settled_by_deleting_the_file_is_refused(self):
+        self.renamed_prose_conflict()
+        self.push({"guide/new.md": None})
+        self.assertIn("the round's commits change prose files (guide/new.md)", self.job("next", JOB).stdout)
+
+    def test_a_conflict_settled_in_the_bases_own_history_is_not_the_builders(self):
+        seed = self.make_worktree("seed", "test/seed")
+        self.commit(seed, {"guide.md": "one\n"})
+        self.git("checkout", "-q", "-b", "feature", cwd=seed)
+        self.commit(seed, {"guide.md": "feature\n"})
+        self.git("checkout", "-q", "test/seed", cwd=seed)
+        self.commit(seed, {"guide.md": "main\n"})
+        self.assertEqual(self.run_cmd(["git", "merge", "feature"], cwd=seed).returncode, 1)
+        self.commit(seed, {"guide.md": "An example:\n<<<<<<< HEAD\n"})
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.at("build")
+        self.assert_next("build", "builder", "<header> Build round 1.")
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_marker_on_a_branch_from_a_base_with_a_conflict_in_its_own_history_leaves_build(self):
+        seed = self.make_worktree("seed", "test/seed")
+        self.git("checkout", "-q", "-b", "feature", cwd=seed)
+        self.commit(seed, {"guide.md": "feature\n"})
+        self.git("checkout", "-q", "test/seed", cwd=seed)
+        self.commit(seed, {"guide.md": "main\n"})
+        self.git("merge", "-q", "--no-edit", "-X", "ours", "feature", cwd=seed)
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.at("build", pr=5)
+        self.push({"notes.md": "An example:\n<<<<<<< HEAD\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("gate", GATE, "none")
+
+    def test_a_prose_conflict_left_over_two_merges_takes_the_newest_merged_base(self):
+        self.conflict_in_prose()
+        self.base_commit({"README.md": "# Newer\n"})
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich title?\n")
+        self.ok("advance", JOB)
+        self.ok("feedback", JOB, stdin="The new one.\n")
+        self.read_merged_base()
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("brief-add", JOB, "README.md", "the title was Ours")
+        self.push({"README.md": "# Base\n"})
+        self.assertIn("the round's commits change prose files (README.md)", self.job("next", JOB).stdout)
+        self.take_base_version("README.md")
+        self.assertEqual((self.wt / "README.md").read_text(), "# Newer\n")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 3.")
+
+    def test_a_conflicted_changelog_leaves_build_only_with_the_merged_bases_version(self):
+        self.conflict_round({"CHANGELOG.md": "- ours\n"}, {"CHANGELOG.md": "- base\n"})
+        self.base_commit({"CHANGELOG.md": "- newer\n"})
+        for settled in ("- ours\n- base\n", "- newer\n"):
+            with self.subTest(settled):
+                self.push({"CHANGELOG.md": settled})
+                self.assertIn("the round's commits change CHANGELOG.md, which only `job close-out` writes",
+                              self.job("next", JOB).stdout)
+        self.take_base_version("CHANGELOG.md")
+        self.assertEqual((self.wt / "CHANGELOG.md").read_text(), "- base\n")
+        self.assert_next("gate", GATE, "none")
 
     def test_a_builders_rebase_in_a_later_round_is_refused(self):
         self.at_round_two()

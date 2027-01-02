@@ -174,41 +174,40 @@ class FeedbackSyncSkillTest(unittest.TestCase):
         start = text.index("**Conflicts with the base.**")
         cls.conflicts = " ".join(text[start : text.index("## Before you start", start)].split())
 
-    def test_sync_base_runs_before_job_feedback(self):
-        self.assertLess(self.feedback.index("run `factory/bin/job sync-base <n>`"),
-                        self.feedback.index("factory/bin/job feedback <n> <<"))
-        self.assertIn("`git ls-remote origin refs/heads/<branch>` prints a line", self.feedback)
-        self.assertIn("Exit 0: send the feedback.", self.feedback)
-        self.assertIn("A job with no PR or no pushed branch gets its feedback with no sync.", self.feedback)
-        self.assertIn("tell the owner to merge the base into the worktree by hand", self.feedback)
+    def test_feedback_is_sent_without_a_sync(self):
+        self.assertIn("Send it without a sync: `job feedback` merges the newest base into the branch itself, and `job "
+                      "next` gives the builder any conflict.", self.feedback)
+        for gone in ("sync-base", "git ls-remote", "Exit 0", "Exit 3", "resolve-check"):
+            self.assertNotIn(gone, self.feedback)
+        self.assertIn("When the owner has given feedback, send it without a sync", self.conflicts)
 
-    def test_every_other_result_sends_no_feedback(self):
-        self.assertIn("Exit 3: the feedback waits, so tell the owner it hasn't been sent yet.", self.feedback)
-        self.assertIn("then sync again and send the feedback after exit 0", self.feedback)
-        self.assertIn("`approved`, unchanged after `resolve-check` is a refusal, never a success: tell the owner and "
-                      "send no feedback.", self.feedback)
-        self.assertIn("Any other result: tell the owner and send no feedback.", self.feedback)
-        self.assertIn("the base moved in between: sync again under these same rules", self.feedback)
+    def test_refused_feedback_is_sent_again_only_once_the_owner_fixed_it(self):
+        self.assertIn("When `job feedback` refuses, tell the owner the reason and any command it printed. Send the same "
+                      "words again only once the owner says it is fixed.", self.feedback)
+        self.assertIn("never while feedback that `job feedback` refused is still unsent", self.approve)
 
-    def test_feedback_is_sent_after_a_sync_with_a_failing_gate(self):
-        self.assertIn("When its line says `failing gate`, send the feedback too, and tell the owner that the PR now "
-                      "holds a merge whose gate failed.", self.feedback)
+    def test_feedback_waits_for_a_running_resolver(self):
+        self.assertIn("While `resolver-<id>` is still running, the feedback waits", self.feedback)
+        self.assertIn("send the feedback as soon as the job is `approved` or `needs-human` again, before any `job "
+                      "merge`",
+                      self.feedback)
 
-    def test_an_approved_job_whose_sync_failed_its_gate_syncs_once_more(self):
-        self.assertIn("The sync of an `approved` job failed its gate", self.feedback)
-        self.assertIn("the job is now `needs-human` and its merge is undone. Run `factory/bin/job sync-base <n>` once "
-                      "more, which now pushes the merge, and send the feedback after exit 0. This holds only for a gate "
-                      "failure, never for a conflict, and only while feedback waits.", self.feedback)
+    def test_prose_feedback_on_a_conflicting_branch_goes_to_build(self):
+        self.assertIn("goes to `prose`, except when the branch conflicts with the base or still holds "
+                      "conflict markers: then it goes to `build`.",
+                      self.feedback)
 
-    def test_a_failing_gate_with_no_feedback_waiting_warns_the_owner(self):
-        self.assertIn("When `sync-base` ran with no feedback waiting and its line says `failing gate`, tell the owner "
-                      "that the PR's last gate failed and that the PR must not be merged until a round has fixed it.",
-                      self.conflicts)
+    def test_a_failing_gate_warns_the_owner(self):
+        self.assertIn("When `sync-base`'s line says `failing gate`, tell the owner that the PR's last gate failed and "
+                      "that the PR must not be merged until a round has fixed it.", self.conflicts)
 
-    def test_waiting_feedback_holds_job_merge(self):
-        self.assertIn("While feedback waits, skip the **approve.** steps for that pass, so `job merge` can't merge "
-                      "the PR first.", self.feedback)
-        self.assertIn("never while the owner's feedback waits for a sync", self.approve)
+    def test_the_conflicts_reference_has_no_sync_before_feedback(self):
+        text = flat((SOURCE / ".claude/skills/factory/references/conflicts.md").read_text())
+        for gone in ("before the owner's feedback", "feedback waits", "With feedback waiting", "sync again and send"):
+            self.assertNotIn(gone, text)
+        self.assertIn("`job feedback` takes in a clean merge of the base that GitHub made, without the owner", text)
+        self.assertIn("The owner's feedback is enough once the job is `needs-human`, because the round starts on the "
+                      "newest base.", text)
 
 
 class RoundLimitSkillTest(unittest.TestCase):

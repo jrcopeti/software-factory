@@ -41,8 +41,9 @@ def routed_pick(job):
     gets each reviewer last round picked (last_picked, or every routed one when job.json has none) whose review is
     missing or malformed. A resolver round (small_conflict.round) is measured from the head before the merge, counts
     the conflicted files too and keeps the older rule, where the base's version of a file doesn't count. A round
-    that doesn't start at the commit last round's gate passed (code pushed during review) gets every routed one, also
-    when a base sync gated that code after the reviews (unreviewed in job.json names last round)."""
+    that doesn't start at the commit last round's gate passed (code pushed during review, or a base merge made when the
+    round started) gets every routed one, also when a base sync gated that code after the reviews (unreviewed in
+    job.json names last round)."""
     routed, n = reviewers(job), job["round"]
     if n <= 1:
         return routed

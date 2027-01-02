@@ -1,13 +1,21 @@
-"""The paths a branch changed, matching paths against config.json patterns, and whether a path is a regular file."""
+"""The paths a branch changed, matching paths against config.json patterns, whether a path is a regular file, and
+whether git can merge two commits by itself, and which changed files hold conflict markers after a base merge."""
 
 import fnmatch
+import os
+import re
 import stat
+import subprocess
 from pathlib import PurePosixPath
 
 from lib.config import CONFIG
-from lib.tools import BASE, git
+from lib.tools import BASE, ToolFailed, git
 
 CLOSE_OUT_FILES = ("docs/*/PLAN.md", "docs/*/DEVLOG.md", "CHANGELOG.md")
+# The lines git puts around a conflict with the base. It adds `:<path>` when the two sides name the file differently.
+MARKERS = re.compile(rb"^(?:<<<<<<< HEAD|>>>>>>> " + re.escape(f"origin/{BASE}").encode() + rb")(?:[:\r]|$)", re.M)
+# The base's path for a file, from each closing line where git adds one.
+BASE_PATH = re.compile(rb"^>>>>>>> " + re.escape(f"origin/{BASE}").encode() + rb":(.+?)\r?$", re.M)
 
 
 def changed_paths(job, span):
@@ -50,6 +58,69 @@ def not_from_base(job, start, paths, *, branch_side=False):
                   f"^origin/{BASE}").stdout.split("\0")) if merged else set()
     return [p for p in paths if p in own or not any(p in touched and git(job, "diff", "--quiet", sha, "HEAD", "--", p,
                                                     check=False).returncode == 0 for sha, touched in merged)]
+
+
+def is_ancestor(job, commit, of):
+    """Whether `of` holds commit."""
+    return git(job, "merge-base", "--is-ancestor", commit, of, check=False).returncode == 0
+
+
+def conflicts(job, ours, theirs):
+    """Whether merging two commits conflicts, read-only. A merge git can't try raises ToolFailed."""
+    res = git(job, "merge-tree", "--write-tree", ours, theirs, check=False)
+    if res.returncode not in {0, 1}:
+        raise ToolFailed(f"git merge-tree failed (it needs git 2.38 or newer): {(res.stderr or res.stdout).strip()}")
+    return res.returncode == 1
+
+
+def base_merges(job, commit):
+    """The two parents of each merge of the base in the branch up to commit, newest first."""
+    merges = [line.split()[1:] for line in git(job, "rev-list", "--merges", "--parents", commit,
+                                               f"^origin/{BASE}").stdout.splitlines()]
+    return [m for m in merges if len(m) == 2 and is_ancestor(job, m[1], f"origin/{BASE}")]
+
+
+def merged_base(job, commit="HEAD"):
+    """The newest base commit a merge brought into the branch up to commit. Another job's fetch doesn't move it."""
+    return base_merges(job, commit)[0][1]
+
+
+def read_blob(job, commit, name):
+    """The bytes of a file at commit, or None when it isn't there. git() decodes text, which drops carriage returns and
+    fails on other encodings."""
+    res = subprocess.run(["git", "cat-file", "blob", f"{commit}:{name}"], cwd=job["worktree"], capture_output=True)
+    return res.stdout if res.returncode == 0 else None
+
+
+def unresolved(job, commit="HEAD"):
+    """Every file the branch changed that holds one of git's conflict markers at commit, whether or not it conflicted,
+    once the branch up to commit holds a merge of the base that conflicted. Else none."""
+    if not any(conflicts(job, ours, theirs) for ours, theirs in base_merges(job, commit)):
+        return []
+    # three dots: a fetch that moves origin/<base> doesn't make a file only the base changed the branch's
+    changed = changed_paths(job, f"origin/{BASE}...{commit}")
+    return [name for name in sorted(changed) if MARKERS.search(read_blob(job, commit, name) or b"")]
+
+
+def not_settled(job, start, paths):
+    """The paths, less each that unresolved names at start and holds at HEAD the version of the base merged by then. A
+    file that base doesn't have under its own name is read from the first path in git's markers at start that it has."""
+    settled = set()
+    for name in set(unresolved(job, start)) & set(paths):
+        names = [name, *map(os.fsdecode, BASE_PATH.findall(read_blob(job, start, name)))]
+        versions = [v for v in (read_blob(job, merged_base(job, start), n) for n in names) if v is not None]
+        if read_blob(job, "HEAD", name) in versions[:1]:
+            settled.add(name)
+    return [p for p in paths if p not in settled]
+
+
+def clean_base_merge(job, commit):
+    """Whether commit is a merge of the base exactly as git makes it with no conflict. Reads the local origin/<base>."""
+    parents = git(job, "rev-list", "--parents", "-n", "1", commit).stdout.split()[1:]
+    if len(parents) != 2 or not is_ancestor(job, parents[1], f"origin/{BASE}"):
+        return False
+    res = git(job, "merge-tree", "--write-tree", *parents, check=False)
+    return res.returncode == 0 and res.stdout.strip() == git(job, "rev-parse", f"{commit}^{{tree}}").stdout.strip()
 
 
 def segments_match(rel, pattern):

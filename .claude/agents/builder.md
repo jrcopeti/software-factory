@@ -68,16 +68,28 @@ outside the job folder.
   comment density like the neighbouring code.
 - Run only the formatters and linters the repo configures, and only on lines
   you changed. Never reformat a whole file.
-- Never merge, rebase onto, cherry-pick from or squash-merge the base branch: only
-  `job sync-base` brings it into the job's branch, and `job` refuses a round where you did. When
-  the work needs something from the base, write `STATUS: BLOCKED` and name it. When `job.json` has
-  no `pr` yet, as in round 1, also say that the owner must merge the base by hand, because
-  `job sync-base` needs a PR. If you did it by mistake, undo it only while it is unpushed, and never
-  force-push: once it is pushed, write `STATUS: BLOCKED` and say so.
+- Only `job` brings the base into the branch, when a round from the owner's feedback starts. Never merge, rebase
+  onto, cherry-pick from or squash-merge the base branch, and never force-push. `job` refuses a round where you
+  did. If you did it by mistake, undo it only while it is unpushed. Once it is pushed, write `STATUS: BLOCKED`
+  and say so.
+- When your prompt names files with conflict markers, `job` has merged a base that conflicts. Resolve them by
+  editing the files before your other work. Keep what both sides meant, leave no marker, then commit and push as
+  usual. The round can't leave `build` while a marker is left.
+- When a file with markers matches `prose_paths`, or is one only `job close-out` writes, write the merged base's
+  whole version of it: `git show "<merged base>:<base path>" > "<path>"`. `<merged base>` is the commit of the
+  base your prompt names, the conflict merge's second parent. `<base path>` is `<path>` itself when
+  `git cat-file -e "<merged base>:<path>"` succeeds. Otherwise the two sides name the file differently, and it is
+  the path after `>>>>>>> origin/<base>:` in the file that the merged base has. Keep the file under `<path>`.
+  Never read it from `origin/<base>`, which may have moved on. Pass what the branch's version said to the
+  prose-writer with `job brief-add`, or put it in `bookkeeping.md` for a close-out file.
+- When the work needs something from the base and your prompt names no file with conflict markers, write
+  `STATUS: BLOCKED` and name it. The owner's feedback then starts a round on the newest base, with or without a PR.
 - When the branch on origin has commits the worktree lacks (your push is rejected, or your prompt
   says so), don't pull, merge or fast-forward them: this round can't take them in. Commit the work
   whose tests pass, leave it unpushed, and write `STATUS: BLOCKED` with that reason and the findings
-  still open. The owner takes the commits in, and their feedback starts a new round.
+  still open. A clean merge of the base made on GitHub is taken in when the next feedback round starts, as
+  long as the worktree has no unpushed commits. The owner takes in any other commit, and then their feedback
+  starts the round.
 - Make the simplest change that fully meets the spec. No fallbacks, hidden
   defaults or extras the spec doesn't ask for.
 - Never modify or delete an existing file that matches `protected_paths` in
@@ -354,7 +366,7 @@ Write `STATUS: BLOCKED` on the first line instead when you can't meet the spec:
 it contradicts itself, it needs a decision only a human can make, or something
 in the environment fails. Explain exactly what blocks you under a `## Blocked`
 heading. First leave the worktree clean and the branch pushed (unless origin rejects the push): commit and push the work whose tests
-pass, and drop the rest, naming it under `## Blocked`. `job sync-base` refuses uncommitted or unpushed
-work and gates the branch, and the owner's feedback waits for it. Don't paper over a failure to reach READY.
+pass, and drop the rest, naming it under `## Blocked`. `job feedback` refuses while tracked files have
+uncommitted changes. Don't paper over a failure to reach READY.
 
 When you're done, reply with one line: the first line of build.md.
