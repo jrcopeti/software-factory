@@ -404,6 +404,7 @@ class SyncBaseTest(Env):
         decision = (self.job_dir(JOB) / "decision-1.md").read_text()
         posted = [c[-1] for c in self.gh_calls() if c[:3] == ["pr", "comment", "5"]]
         self.assertEqual(len(posted), 1)
+        self.assertIn("### Factory: needs a human\n", posted[0])
         for text in (decision, *posted):  # the gate's error can hold local paths, so it is only printed
             self.assertIn("The gate gave no FAIL verdict for the merge", text)
             self.assertNotIn("gate crashed", text)
