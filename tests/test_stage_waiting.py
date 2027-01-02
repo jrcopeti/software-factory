@@ -230,6 +230,15 @@ class ConflictRoundTest(BehindTheBaseEnv):
         self.assertEqual(self.comments(), [self.COMMENT])
         self.assert_next("build", "builder", "<header> Build round 2." + self.conflict())
 
+    def test_the_merge_printed_after_a_kept_merge_commits_without_an_editor(self):
+        github, said = self.diverged({"github.py": "g = 1\n"})
+        kept, merge = self.head(), re.findall(r"`(git -C [^`]+)`", said)[0]
+        terminal = ["env", "GIT_MERGE_AUTOEDIT=yes", "GIT_EDITOR=false"]  # git opens the editor, and it fails
+        res = self.run_cmd([*terminal, "sh", "-c", merge], cwd=self.repo)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assert_no_merge_left()
+        self.assertEqual(self.git("rev-list", "--parents", "-n", "1", "HEAD", cwd=self.wt).split()[1:], [kept, github])
+
     def test_the_steps_printed_after_a_kept_merge_settle_the_pr_when_every_marker_is_resolved(self):
         _, said = self.diverged({"app.py": "x = 2\n"})
         self.assertIn("Once you have resolved and committed them all, run `git -C ", said)
