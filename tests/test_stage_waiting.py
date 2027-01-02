@@ -176,9 +176,12 @@ class ConflictRoundTest(BehindTheBaseEnv):
         os.utime(self.d / "decision-1.md", (0, 0))
         self.assert_refused_unchanged("old.py", "then send the feedback again")
 
-    def retried(self, call):
-        """The first try fails on this gh call and keeps the conflict merge. Returns that merge."""
-        self.parked("approved", base=self.CONFLICT, pr=5)
+    def retried(self, call, also={}):
+        """The first try fails on this gh call and keeps the conflict merge, which also conflicts in the branch's files
+        `also`. Returns the head before it and that merge."""
+        self.parked("approved", base={**self.CONFLICT, **dict.fromkeys(also, "x = 'main'\n")}, pr=5)
+        if also:
+            self.push(also)
         old, before = self.head(), self.job_bytes()
         self.fixtures["fail_once"] = [call]
         self.save_fixtures()
@@ -204,15 +207,21 @@ class ConflictRoundTest(BehindTheBaseEnv):
         self.assert_conflict_round(old, old)
         self.assertEqual(self.comments()[1:], [self.COMMENT])
 
-    def test_a_commit_made_on_github_after_a_kept_merge_brings_no_markers_to_origin(self):
-        old, kept = self.retried(["issue", "edit"])
+    def diverged(self, files, also={}):
+        """A kept conflict merge, and a commit of files on origin's branch that the worktree lacks. Returns that commit,
+        and the refusal the next try gets."""
+        old, kept = self.retried(["issue", "edit"], also)
         self.git("reset", "-q", "--hard", old, cwd=self.wt)
-        self.push({"github.py": "g = 1\n"})
+        self.push(files)
         github = self.head()
         self.git("reset", "-q", "--hard", kept, cwd=self.wt)
-        res = self.assert_refused_unchanged("it has commits the worktree lacks", "Don't push: app.py still holds")
-        [command] = re.findall(r"`(git -C [^`]+)`", res.stderr)
-        self.assertEqual(self.run_cmd(["sh", "-c", command], cwd=self.repo).returncode, 0)
+        return github, self.assert_refused_unchanged("it has commits the worktree lacks").stderr
+
+    def test_a_commit_made_on_github_after_a_kept_merge_brings_no_markers_to_origin(self):
+        github, said = self.diverged({"github.py": "g = 1\n"})
+        self.assertIn("conflict markers in app.py. While any file still holds markers, don't push: try again", said)
+        merge = re.findall(r"`(git -C [^`]+)`", said)[0]
+        self.assertEqual(self.run_cmd(["sh", "-c", merge], cwd=self.repo).returncode, 0)
         self.assertEqual(self.on_origin(), github)
         self.ok("advance", JOB, "build")
         state = self.job_state()
@@ -220,6 +229,22 @@ class ConflictRoundTest(BehindTheBaseEnv):
         self.assertEqual(self.on_origin(), github)
         self.assertEqual(self.comments(), [self.COMMENT])
         self.assert_next("build", "builder", "<header> Build round 2." + self.conflict())
+
+    def test_the_steps_printed_after_a_kept_merge_settle_the_pr_when_every_marker_is_resolved(self):
+        _, said = self.diverged({"app.py": "x = 2\n"})
+        self.assertIn("Once you have resolved and committed them all, run `git -C ", said)
+        merge, push = re.findall(r"`(git -C [^`]+)`", said)
+        self.assertEqual(self.run_cmd(["sh", "-c", merge], cwd=self.repo).returncode, 1)
+        self.commit(self.wt, {"app.py": "x = 'both'\n"})
+        self.assertEqual(self.run_cmd(["sh", "-c", push], cwd=self.repo).returncode, 0)
+        self.assertEqual(self.on_origin(), self.head())
+        tree = self.run_cmd(["git", "merge-tree", "--write-tree", self.on_origin(), self.on_origin("main")], cwd=self.wt)
+        self.assertEqual(tree.returncode, 0)  # the PR no longer conflicts
+        self.assert_refused_unchanged(f"{BRANCH} doesn't conflict with origin/main")
+
+    def test_the_refusal_names_every_file_an_earlier_try_left_markers_in(self):
+        _, said = self.diverged({"github.py": "g = 1\n"}, also={"b.py": "b = 1\n"})
+        self.assertIn("conflict markers in app.py, b.py. While", said)
 
     def test_a_kept_merge_gets_its_round_when_the_base_took_the_branchs_text(self):
         self.retried(["issue", "edit"])

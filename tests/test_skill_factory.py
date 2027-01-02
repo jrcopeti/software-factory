@@ -217,7 +217,8 @@ class FeedbackSyncSkillTest(unittest.TestCase):
     def test_a_refused_conflict_round_is_tried_again_whatever_the_pr_shows(self):
         self.assertIn("run `factory/bin/job advance <id> build` again when it was the conflict round that refused, "
                       "whether or not the PR still conflicts.", self.reference)
-        self.assertIn("the command is only the merge, and nothing is pushed by hand", self.reference)
+        self.assertIn("While any file still holds markers, the owner doesn't push: the next round's builder resolves "
+                      "them. Once the owner has resolved and committed them all, they run the push.", self.reference)
 
     def test_nothing_sends_a_conflict_to_sync_base(self):
         self.assertNotIn("sync-base", self.text)

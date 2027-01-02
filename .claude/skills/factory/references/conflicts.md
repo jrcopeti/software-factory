@@ -110,8 +110,10 @@ Report the command and wait: the orchestrator never runs these itself.
   - It is only behind: a fast-forward.
   - It has diverged, because it also has commits that aren't on origin: a merge of origin's branch
     and a push, which keeps the commits of both sides. If the merge conflicts, the owner resolves and
-    commits it, then runs the push. When an earlier try left conflict markers in the worktree, the command is
-    only the merge, and nothing is pushed by hand: the next round's builder resolves the markers.
+    commits it, then runs the push. When an earlier try left conflict markers in the
+    worktree, the merge and the push are printed as two commands. While any file still holds markers, the
+    owner doesn't push: the next round's builder resolves them. Once the owner has resolved and committed
+    them all, they run the push.
 
   A builder blocked on such commits writes `STATUS: BLOCKED`, and the job goes to `needs-human`. Send the
   owner's feedback then, and give them the command if `job feedback` prints one.
