@@ -42,7 +42,7 @@ elif args[:2] == ["pr", "view"]:
     if "headRefName" in pr and "headRefOid" not in pr:  # the branch's commit on origin, unless the test sets another
         pr["headRefOid"] = subprocess.run(["git", "--git-dir", fx["origin"], "rev-parse", pr["headRefName"]],
                                           capture_output=True, text=True).stdout.strip()
-    if "--json" in args:  # as gh does, only the fields asked for
+    if "--json" in args and isinstance(pr, dict):  # as gh does, only the fields asked for
         asked = args[args.index("--json") + 1].split(",")
         pr = {{k: v for k, v in pr.items() if k in asked}}
     print(json.dumps(pr))
