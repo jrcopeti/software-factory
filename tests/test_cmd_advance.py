@@ -2,11 +2,13 @@
 
 import json
 import os
+import re
 import shutil
 import unittest
 
 from tests.harness import Env
-from tests.stage_env import ADVERSARIAL_PASS, BRANCH, JOB, ROUTED, WHERE_I_RAN, NextEnv, RouteEnv
+from tests.stage_env import (ADVERSARIAL_PASS, BRANCH, JOB, OWNERS, ROUTED, WHERE_I_RAN, BehindTheBaseEnv, NextEnv,
+                             RouteEnv)
 
 
 class AdvanceByIdTest(NextEnv):
@@ -170,6 +172,27 @@ class AdvanceRouteTest(RouteEnv):
         self.ok("next", JOB)
         self.assertNotEqual(self.job("advance", JOB, "prose").returncode, 0)
         self.assertFalse((self.d / "events.jsonl").exists())
+
+
+class ConflictRoundWalkTest(BehindTheBaseEnv):
+    """A conflict round from its start to the next approval."""
+
+    def test_a_conflict_round_goes_through_the_gate_and_the_reviewers_to_approval(self):
+        self.parked("approved", base={"app.py": "x = 'main'\n"}, pr=5)
+        self.write_job(**{**self.job_state(), "owners": OWNERS})
+        self.ok("advance", JOB, "build")
+        self.ready_build(2)
+        self.ok("advance", JOB)
+        self.checks("PASS", 2)
+        self.ok("advance", JOB)
+        self.write("round-2/review-code.md", "VERDICT: PASS\n")
+        self.write("round-2/review-adversarial.md", ADVERSARIAL_PASS)
+        self.ok("advance", JOB)
+        self.write("decision-2.md", "APPROVE\n\nFine.\n")
+        self.ok("advance", JOB)
+        self.assertEqual(self.stages(), ["build", "gate", "review", "approve", "approved"])
+        headings = [re.search(r"### Factory: .*", c[-1])[0] for c in self.gh_calls() if c[:2] == ["pr", "comment"]]
+        self.assertEqual(headings, ["### Factory: conflict round", "### Factory: approved, the owner merges"])
 
 
 class TransitionTest(Env):

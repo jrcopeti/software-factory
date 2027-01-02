@@ -5,10 +5,10 @@ import json
 from lib.config import CONFIG
 from lib.issue import write_issue_md
 from lib.owners import start_prose, write_brief_add
-from lib.paths import matching
-from lib.stages.shared import next_round, take_base
+from lib.paths import conflicts, matching, unresolved
+from lib.stages.shared import Unmarkable, next_round, take_base
 from lib.store import WAITING, check_conflicts, job_dir, last_move_into, require_slot
-from lib.tools import LABELS, comment, gh, git, label, require, run
+from lib.tools import BASE, LABELS, Refused, comment, gh, git, label, require, run
 
 
 def route(job):
@@ -67,7 +67,7 @@ def move(job, to):
         if to == "prose":
             start_prose(job, matching(job["small_conflict"]["files"], CONFIG.get("prose_paths", [])), "conflict")
 
-    elif old in {"needs-human", "approved"}:  # → build or prose, made by `job feedback`
+    elif old in {"needs-human", "approved"}:  # → build or prose: `job feedback`, or an approved job's conflict round
         # feedback newer than the last move into needs-human, or than the round's decision when none is recorded
         since = last_move_into(job, "needs-human") if old == "needs-human" else None
         if since is None:
@@ -76,10 +76,20 @@ def move(job, to):
                                        f"decision to measure the feedback against: restore it, or reject the job "
                                        f"with `job reject {job['id']}`")
             since = decision.stat().st_mtime
-        require(any(f.stat().st_mtime > since for f in d.glob("feedback-*.md")),
-                f"use `job feedback {job['id']}` to send a job back to the "
+        fed = any(f.stat().st_mtime > since for f in d.glob("feedback-*.md"))
+        require(fed or (old, to) == ("approved", "build"), f"use `job feedback {job['id']}` to send a job back to the "
                 + ("builder" if to == "build" else "prose-writer"))
-        take_base(job)
+        if not fed:
+            git(job, "fetch", "origin", BASE)
+            require(conflicts(job, "HEAD", f"origin/{BASE}") or unresolved(job),
+                    f"{job['branch']} doesn't conflict with origin/{BASE}, so no round starts: use "
+                    f"`job feedback {job['id']}` to start one")
+        try:
+            take_base(job)
+        except Unmarkable as e:
+            if fed:  # only the conflict round hands the job to the owner
+                raise Refused(str(e))
+            raise
         job.pop("small_conflict", None)  # settled in the round: left here, it sends the gate to resolve-check
         job["round_limit"] = job["round"] + CONFIG["max_rounds"]
         next_round(job)
@@ -87,6 +97,9 @@ def move(job, to):
         if to == "prose":  # job feedback already put the [prose] items in brief_add
             start_prose(job, job["owners"]["prose"], "brief")
             write_brief_add(job)
+        if not fed:  # last, so a try that failed before it leaves no comment to repeat
+            comment("pr", job["pr"], f"### Factory: conflict round\n\nThe branch conflicts with the base, `{BASE}`. The "
+                                     f"builder will resolve the conflict in round {job['round']}.")
 
 
 def resolved(job):

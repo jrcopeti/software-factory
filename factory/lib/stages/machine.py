@@ -38,10 +38,11 @@ def require_legal(job, stage):
             f"{job['id']}: {old} → {stage} is not a legal transition")
 
 
-def advance(job, stage, why=None):
+def advance(job, stage, why=None, heading="needs a human"):
     """Check and make one move, with its side effects. The CLI's `job advance` first checks the move is the one
     `job next` picks, or exempt (route_target). `job feedback`, `job reject`, `job queue`, `job merge`,
-    `job resolve-check`, hand_to_owner and take_merged (`job queue`, `job close-out`) call this directly."""
+    `job resolve-check`, hand_to_owner and take_merged (`job queue`, `job close-out`) call this directly.
+    `heading` is the title of the comment a move to needs-human posts."""
     old = job["stage"]
     require_legal(job, stage)
     require("owners" in job or old not in {"build", "prose", "gate", "review"} or stage in {"needs-human", "merged"},
@@ -69,9 +70,9 @@ def advance(job, stage, why=None):
         stage = STAGES[old].move(job, stage) or stage  # a move that escalates returns the stage it entered
 
     if stage in {"needs-human", "approved"}:
-        heading = "needs a human" if stage == "needs-human" else "approved, the owner merges"
+        title = heading if stage == "needs-human" else "approved, the owner merges"
         decision = (d / f"decision-{job['round']}.md").read_text().split("\n", 1)[1].strip()
-        body = f"### Factory: {heading}\n\n{decision}"
+        body = f"### Factory: {title}\n\n{decision}"
         if job["pr"]:
             view = gh_json("pr", "view", str(job["pr"]), "--json", "isDraft,state")
             if view["isDraft"] and view["state"] == "OPEN":
@@ -153,7 +154,8 @@ def exempt(job, stage):
         stage == "merged",  # `advance <id> merged` from any open stage: needs the PR merged on GitHub
         # `advance <id> rejected`: needs rejection.md
         stage == "rejected" and old in {"needs-info", "needs-human", "approved"},
-        # `advance <id> build`: needs a newer feedback file. Feedback to prose goes only through `job feedback`
+        # `advance <id> build`: needs a newer feedback file, or for an approved job a conflict with the base, which
+        # starts a conflict round. Feedback to prose goes only through `job feedback`
         stage == "build" and old in {"needs-human", "approved"},
         (old, stage) == ("approved", "needs-human"),  # `advance <id> needs-human`: needs the PR closed unmerged
         (old, stage) == ("needs-info", "intake"),  # `advance <id> intake`: once the author replied
@@ -186,9 +188,9 @@ def route_target(job, stage=None):
     return stage
 
 
-def hand_to_owner(job, why):
-    """Send an approved job to needs-human, because the merge can't go ahead, and exit non-zero.
-    A job already in needs-human stays there."""
+def hand_to_owner(job, why, heading="needs a human"):
+    """Send an approved job to needs-human, because the merge or its conflict round can't go ahead, and exit non-zero.
+    `heading` is the title of its comment. A job already in needs-human stays there."""
     if job["stage"] != "needs-human":
-        save(advance(sync(job), "needs-human", why=why))
+        save(advance(sync(job), "needs-human", why=why, heading=heading))
     die(f"{job['id']}: {why} The job is needs-human; nothing was merged.")

@@ -16,6 +16,15 @@ UNCOMMITTED = ("the worktree has uncommitted changes, which undoing a failed mer
                "them, or discard them, then sync again")
 
 
+class Unmarkable(Refused):
+    """git can't mark a conflict with the base. `handover` tells the owner the same for a public comment: it holds no
+    absolute path."""
+
+    def __init__(self, msg, handover):
+        super().__init__(msg)
+        self.handover = handover
+
+
 def sync(job):
     d = job_dir(job["id"])
     intake = d / "intake.md"
@@ -77,7 +86,12 @@ def origin_head(job):
 
 def by_hand(job, *steps):
     """These git steps in the job's worktree as one shell line, for a refusal to print for the owner."""
-    return " && ".join(f"git -C {shlex.quote(job['worktree'])} {step}" for step in steps)
+    return git_steps(job["worktree"], *steps)
+
+
+def git_steps(worktree, *steps):
+    """These git steps in the worktree at this path as one shell line."""
+    return " && ".join(f"git -C {shlex.quote(worktree)} {step}" for step in steps)
 
 
 def require_origins_commits(job):
@@ -124,6 +138,20 @@ def take_base(job):
             raise
 
 
+def unmarkable(job, names):
+    """The refusal of a conflict with the base that git can't mark in these files."""
+    base = f"origin/{BASE}"
+
+    def steps(worktree):
+        return (f"`{git_steps(worktree, f'merge --no-edit {base}')}`, resolve the conflict and commit it, run "
+                f"`{git_steps(worktree, 'push origin HEAD:refs/heads/' + job['branch'])}`, then")
+    found = (f"{base} conflicts with {job['branch']} in a way git can't mark in the file, for example because it is "
+             f"binary or one side deleted or renamed it: {', '.join(names)}.")
+    return Unmarkable(f"{found} Run {steps(job['worktree'])} send the feedback again",
+                      f"{found} From the main checkout, run {steps('.worktrees/' + job['id'])} give any feedback, which "
+                      "starts the next round.")
+
+
 def commit_conflict(job, said):
     """Commit the merge of the base that stopped on a conflict, with git's markers left in the files. Abort it and
     refuse when git can't mark a file, when a hook refuses the commit, or when the merge failed for another reason,
@@ -138,12 +166,8 @@ def commit_conflict(job, said):
     try:
         # git merge exits 1 for a conflict and for an untracked file in the way, which leaves no unmerged path
         require(stages and conflicts(job, "HEAD", base), f"merging {base} into {job['branch']} failed: {said}")
-        require(not unmarked, f"{base} conflicts with {job['branch']} in a way git can't mark in the file, for "
-                              "example because it is binary or one side deleted or renamed it: "
-                              f"{', '.join(unmarked)}. Run "
-                              f"`{by_hand(job, f'merge --no-edit {base}')}`, resolve the conflict and commit it, run "
-                              f"`{by_hand(job, 'push origin HEAD:refs/heads/' + job['branch'])}`, then send the "
-                              "feedback again")
+        if unmarked:
+            raise unmarkable(job, unmarked)
         git(job, "commit", "-a", "--no-edit")
     except Refused:
         git(job, "merge", "--abort", check=False)  # a merge git refused to start leaves nothing to abort

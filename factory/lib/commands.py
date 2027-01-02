@@ -16,8 +16,8 @@ from lib.issue import fetch_issue, replied_since_question, write_issue_md
 from lib.owners import check_owners_state, check_path, feedback_items, no_owners, spec_owners
 from lib.paths import conflicts, matching, path_matches, unresolved
 from lib.reports import first_line
-from lib.stages.machine import advance, route_next, route_target, take_merged
-from lib.stages.shared import create_pr, open_prs, slugify, sync
+from lib.stages.machine import advance, hand_to_owner, route_next, route_target, take_merged
+from lib.stages.shared import Unmarkable, create_pr, open_prs, slugify, sync
 from lib.stages.waiting import resolved
 from lib.store import (TERMINAL, WAITING, job_dir, save, all_jobs, running, check_concurrency, check_conflicts,
                        require_finished, require_slot, resolve, set_archived)
@@ -184,10 +184,14 @@ def cmd_reject(job, text):
 
 
 def cmd_advance(job_ref, stage):
-    """Move a job to the stage `job next` picks, or to the given one when allowed."""
+    """Move a job to the stage `job next` picks, or to the given one when allowed. A conflict round that git can't
+    mark sends the job to the owner instead."""
     job = sync(resolve(job_ref))
     brain_drift(job)
-    job = advance(job, route_target(job, stage))
+    try:
+        job = advance(job, route_target(job, stage))
+    except Unmarkable as e:
+        hand_to_owner(job, e.handover, "conflict for the owner")
     save(sync(job))
     print(f"{job['id']}: {job['stage']} (round {job['round']})")
 

@@ -7,7 +7,7 @@ import unittest
 from datetime import datetime
 
 from tests.conflict_env import SEED, ConflictEnv
-from tests.stage_env import ADVERSARIAL_PASS, BRANCH, GATE, JOB, OWNERS, PROSE_OWNERS, RouteEnv
+from tests.stage_env import ADVERSARIAL_PASS, BRANCH, GATE, JOB, OWNERS, PROSE_OWNERS, BehindTheBaseEnv, RouteEnv
 
 
 class FeedbackRouteTest(RouteEnv):
@@ -131,39 +131,17 @@ class FeedbackRouteTest(RouteEnv):
         self.assertEqual(self.job_state()["stage"], "gate")
 
 
-class FeedbackBehindTheBaseTest(RouteEnv):
+class FeedbackBehindTheBaseTest(BehindTheBaseEnv):
     """`job feedback` starts its round on the newest base, and refuses commits that only origin has."""
-
-    def conflict(self):
-        """The prompt's sentence on a conflict merge in app.py."""
-        return (f" `job` merged {self.on_origin('main')[:7]} of origin/main and left conflict markers in app.py: "
-                "resolve them by editing the files before the round's other work, and never run a merge.")
 
     BUILDER = ("<header> Build round 2. The user gave feedback: read feedback-1.md and address it, push, and update "
                "build.md for round 2.")
-
-    def parked(self, stage="needs-human", base={"other.py": "y = 1\n"}, **fields):
-        """A waiting job whose base moved on by a commit of these files, with origin/main stale in the checkout."""
-        self.at(stage, owners=PROSE_OWNERS, **fields)
-        self.write("build.md", "STATUS: READY\n\n# Build\n")
-        self.write("decision-1.md", "ESCALATE\n\nThe owner decides.\n")
-        old = self.git("rev-parse", "origin/main")
-        self.base_commit(base)
-        self.git("update-ref", "refs/remotes/origin/main", old)
-
-    def on_origin(self, ref=BRANCH):
-        return self.run_cmd(["git", "rev-parse", "-q", "--verify", f"refs/heads/{ref}"], cwd=self.origin).stdout.strip()
 
     def assert_merges_the_base(self, old):
         """HEAD is a merge of origin's main into old, with both trees."""
         self.assertEqual(self.git("rev-list", "--parents", "-n", "1", "HEAD", cwd=self.wt).split()[1:],
                          [old, self.on_origin("main")])
         self.assertEqual((self.wt / "other.py").read_text(), "y = 1\n")
-
-    def assert_no_merge_left(self):
-        res = self.run_cmd(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd=self.wt)
-        self.assertNotEqual(res.returncode, 0)
-        self.assertEqual(self.git("status", "--porcelain", "--untracked-files=no", cwd=self.wt), "")
 
     def assert_refused_unchanged(self, says, text="Go on.\n"):
         """job feedback refuses with says and starts nothing: same HEAD, origin branch, job files and gh state."""
@@ -279,6 +257,16 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.assertEqual((self.job_state()["round_head"], self.on_origin()), (self.head(), self.head()))
         self.assert_next("build", "builder", self.BUILDER)
 
+    def test_feedback_on_an_approved_job_whose_conflict_git_cannot_mark_posts_nothing(self):
+        self.seeded({"old.py": "a = 1\n"})
+        self.parked("approved", pr=5)
+        self.push({"old.py": "a = 2\n"})
+        self.base_commit({"old.py": None})
+        self.assert_refused_unchanged(f"deleted or renamed it: old.py. Run `git -C {self.wt} merge --no-edit")
+        self.assert_no_merge_left()
+        self.assertEqual(self.job_state()["stage"], "approved")
+        self.assertEqual([c for c in self.gh_calls() if "comment" in c], [])
+
     def test_a_conflict_with_a_file_the_base_deleted_starts_no_round(self):
         self.unmarkable("data.bin", b"\0two\n", None)
 
@@ -290,13 +278,6 @@ class FeedbackBehindTheBaseTest(RouteEnv):
 
     def test_a_conflict_in_a_binary_file_starts_no_round(self):
         self.unmarkable("data.bin", b"\0two\n", b"\0three\n")
-
-    def seeded(self, files):
-        """The seed worktree, with these files pushed to main before the branch starts."""
-        seed = self.make_worktree("seed", "test/seed")
-        self.commit(seed, files)
-        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
-        return seed
 
     def test_a_file_each_side_renamed_differently_starts_no_round(self):
         lines = [f"line {i}\n" for i in range(12)]

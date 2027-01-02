@@ -147,9 +147,9 @@ def base_refusal(job):
             found = f"this round's commit {picked[0][:7]} has the same patch as a commit of {base}"
         else:
             return
-    raise Refused(f"{found}: only `job` merges {BASE}, when a round from the owner's feedback starts, and the builder "
-                  "never does. Undo it if it isn't pushed yet. If it is pushed, never force-push: write "
-                  f"`STATUS: BLOCKED` in build.md and say what you need from {BASE}")
+    raise Refused(f"{found}: only `job` merges {BASE}, when a round from the owner's feedback or a conflict round "
+                  "starts, and the builder never does. Undo it if it isn't pushed yet. If it is pushed, never "
+                  f"force-push: write `STATUS: BLOCKED` in build.md and say what you need from {BASE}")
 
 
 def builds_branch(job):

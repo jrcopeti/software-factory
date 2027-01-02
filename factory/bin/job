@@ -11,7 +11,8 @@ Usage:
   job queue                      what /factory run should do with each labeled issue
   job create <issue>             new job for an open `factory` issue, by issue number or step name; prints the job id
   job advance <job> [<stage>]    without <stage>, move a job to the stage `job next` picks; a <stage> next didn't
-                                 pick is refused unless the move is exempt (the owner's commands, the review retry rule)
+                                 pick is refused unless the move is exempt (the owner's commands, an approved job's
+                                 conflict round, the review retry rule)
   job feedback <job>             needs-human or approved → build or prose, with your feedback (stdin) as feedback-<k>.md;
                                  merges the newest base first, and leaves a conflict to the builder
   job reject <job>               needs-info or needs-human → rejected, with your reason (stdin) as rejection.md

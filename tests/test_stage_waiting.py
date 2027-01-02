@@ -1,10 +1,13 @@
 """Tests of the waiting stage of `job next` and `job advance`."""
 
+import json
+import os
+import re
 import unittest
 from pathlib import Path
 
 from tests.harness import Env
-from tests.stage_env import BRANCH, JOB, NextEnv, RouteEnv
+from tests.stage_env import BRANCH, JOB, BehindTheBaseEnv, NextEnv, RouteEnv
 
 
 class WaitingNextTest(NextEnv):
@@ -78,6 +81,211 @@ class WaitingRouteTest(RouteEnv):
         self.assertIn(f"job feedback {JOB}", res.stderr)
         self.assertEqual(self.job_bytes(), before)
         self.assertEqual(self.events(), events)
+
+
+class ConflictRoundTest(BehindTheBaseEnv):
+    """`job advance <id> build` on an approved job with no newer feedback: a round when its branch conflicts."""
+
+    CONFLICT = {"app.py": "x = 'main'\n"}
+
+    def comments(self):
+        return [c[c.index("--body") + 1].split("\n", 1)[1] for c in self.gh_calls() if c[:3] == ["pr", "comment", "5"]]
+
+    def labels(self):
+        return [c[3:] for c in self.gh_calls() if c[:2] == ["issue", "edit"]]
+
+    def unmarkable(self, **fields):
+        """An approved job whose branch changed a file that the base deleted."""
+        self.seeded({"old.py": "a = 1\n"})
+        self.parked("approved", pr=5, **fields)
+        self.push({"old.py": "a = 2\n"})
+        self.base_commit({"old.py": None})
+
+    def max_rounds(self):
+        return json.loads((self.repo / "factory" / "config.json").read_text())["max_rounds"]
+
+    def state(self):
+        files = {p.name: p.read_bytes() for p in self.d.rglob("*") if p.is_file() and p.name != ".lock"}
+        folders = sorted(p.name for p in self.d.glob("round-*"))
+        return self.head(), self.on_origin(), files, folders, self.labels(), self.comments()
+
+    def assert_refused_unchanged(self, *says):
+        before = self.state()
+        res = self.job("advance", JOB, "build")
+        self.assertNotEqual(res.returncode, 0)
+        for text in says:
+            self.assertIn(text, res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertEqual(self.state(), before)
+        return res
+
+    def assert_conflict_round(self, old, pushed):
+        """Round 2 began on a merge of origin's main into old that origin lacks, with one comment."""
+        state = self.job_state()
+        self.assertEqual((state["stage"], state["round"], state["round_head"]), ("build", 2, self.head()))
+        self.assertEqual(state["round_limit"], 1 + self.max_rounds())
+        self.assertEqual(self.git("rev-list", "--parents", "-n", "1", "HEAD", cwd=self.wt).split()[1:],
+                         [old, self.on_origin("main")])
+        self.assertIn("<<<<<<< HEAD\n", (self.wt / "app.py").read_text())
+        self.assertEqual(self.on_origin(), pushed)
+        self.assert_no_merge_left()
+        self.assertEqual(list(self.d.glob("feedback-*.md")), [])
+
+    COMMENT = ("### Factory: conflict round\n\nThe branch conflicts with the base, `main`. The builder will resolve the "
+               "conflict in round 2.")
+
+    def test_a_conflict_starts_a_round_without_feedback(self):
+        self.parked("approved", base=self.CONFLICT, pr=5)
+        old, keys = self.head(), set(self.job_state())
+        self.assert_next("approved", "none", "none")
+        self.ok("advance", JOB, "build")
+        self.assert_conflict_round(old, old)
+        self.assertEqual(set(self.job_state()) - keys, {"last_picked", "tokens"})  # what every new round saves
+        self.assertEqual(self.labels(), [["--remove-label", "factory:approved"]])
+        self.assertEqual(self.comments(), [self.COMMENT])
+        self.assertEqual(self.stages(), ["build"])
+        self.assert_next("build", "builder", "<header> Build round 2." + self.conflict())
+
+    def test_older_feedback_does_not_count(self):
+        self.parked("approved", base=self.CONFLICT, pr=5)
+        self.write("feedback-1.md", "# Feedback 1\n\nold\n")
+        os.utime(self.d / "feedback-1.md", (0, 0))
+        self.review("code", "VERDICT: PASS\n")  # round 1's reports are newer than the feedback that started it
+        self.ok("advance", JOB, "build")
+        self.assertEqual(self.comments(), [self.COMMENT])
+        self.assert_next("build", "builder", "<header> Build round 2." + self.conflict())
+
+    def test_newer_feedback_keeps_the_feedback_path(self):
+        self.parked("approved", pr=5)  # only behind, which a conflict round refuses
+        self.write("feedback-1.md", "# Feedback 1\n\nnew\n")
+        os.utime(self.d / "decision-1.md", (0, 0))
+        self.ok("advance", JOB, "build")
+        self.assertEqual((self.job_state()["stage"], self.comments()), ("build", []))
+
+    def test_newer_feedback_on_a_conflict_git_cannot_mark_is_only_refused(self):
+        self.unmarkable()
+        self.write("feedback-1.md", "# Feedback 1\n\nnew\n")
+        os.utime(self.d / "decision-1.md", (0, 0))
+        self.assert_refused_unchanged("old.py", "then send the feedback again")
+
+    def retried(self, call):
+        """The first try fails on this gh call and keeps the conflict merge. Returns that merge."""
+        self.parked("approved", base=self.CONFLICT, pr=5)
+        old, before = self.head(), self.job_bytes()
+        self.fixtures["fail_once"] = [call]
+        self.save_fixtures()
+        self.assertNotEqual(self.job("advance", JOB, "build").returncode, 0)
+        self.assertEqual(self.job_bytes(), before)
+        kept = self.head()
+        self.assertEqual(self.git("rev-parse", "HEAD^1", cwd=self.wt), old)
+        return old, kept
+
+    def test_a_try_that_failed_at_the_label_is_taken_up_on_its_merge(self):
+        old, kept = self.retried(["issue", "edit"])
+        self.assertEqual(self.comments(), [])
+        self.ok("advance", JOB, "build")
+        self.assertEqual(self.head(), kept)
+        self.assert_conflict_round(old, old)
+        self.assertEqual(self.comments(), [self.COMMENT])
+
+    def test_a_try_that_failed_at_the_comment_leaves_one_comment(self):
+        old, kept = self.retried(["pr", "comment"])
+        self.assertEqual(len(self.comments()), 1)  # the call that failed
+        self.ok("advance", JOB, "build")
+        self.assertEqual(self.head(), kept)
+        self.assert_conflict_round(old, old)
+        self.assertEqual(self.comments()[1:], [self.COMMENT])
+
+    def test_a_kept_merge_takes_in_a_newer_base(self):
+        old, kept = self.retried(["issue", "edit"])
+        self.base_commit({"other.py": "y = 1\n"})
+        self.ok("advance", JOB, "build")
+        self.assert_conflict_round(kept, old)
+        self.assertEqual((self.wt / "other.py").read_text(), "y = 1\n")
+
+    def test_a_branch_that_does_not_conflict_is_refused(self):
+        for base in ({}, {"other.py": "y = 1\n"}):
+            with self.subTest(base=base):
+                if base:
+                    self.base_commit(base)
+                else:
+                    self.at("approved", pr=5)
+                    self.write("decision-1.md", "APPROVE\n\nFine.\n")
+                self.assert_refused_unchanged(f"{BRANCH} doesn't conflict with origin/main", f"`job feedback {JOB}`")
+
+    def test_a_missing_decision_is_refused(self):
+        self.parked("approved", base=self.CONFLICT, pr=5)
+        (self.d / "decision-1.md").unlink()
+        self.assert_refused_unchanged("decision-1.md is missing from the job folder")
+
+    def test_uncommitted_changes_leave_the_job_approved(self):
+        self.parked("approved", base=self.CONFLICT, pr=5)
+        (self.wt / "app.py").write_text("x = 'mine'\n")
+        self.assert_refused_unchanged("the worktree has uncommitted changes")
+        self.assertEqual((self.wt / "app.py").read_text(), "x = 'mine'\n")
+
+    def test_a_commit_only_origin_has_leaves_the_job_approved(self):
+        self.parked("approved", base=self.CONFLICT, pr=5)
+        old = self.head()
+        self.push({"github.py": "g = 1\n"})
+        self.git("reset", "-q", "--hard", old, cwd=self.wt)
+        self.assert_refused_unchanged("it has commits the worktree lacks")
+
+    def test_an_untracked_file_in_the_way_leaves_the_job_approved(self):
+        self.parked("approved", base={**self.CONFLICT, "other.py": "y = 1\n"}, pr=5)
+        (self.wt / "other.py").write_text("mine\n")
+        self.assert_refused_unchanged("untracked working tree files would be overwritten")
+        self.assert_no_merge_left()
+
+    def test_a_needs_human_job_is_not_moved(self):
+        self.at("build", pr=5)
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich colour?\n")
+        self.ok("advance", JOB)
+        self.base_commit(self.CONFLICT)
+        self.assert_refused_unchanged(f"use `job feedback {JOB}` to send a job back to the builder")
+
+    def test_an_old_small_conflict_record_is_dropped(self):
+        record = {"base": "a" * 40, "head": "b" * 40, "files": ["app.py"], "lines": 2, "small_lines": 20,
+                  "merge": "c" * 40, "round": 1}
+        self.parked("approved", base=self.CONFLICT, pr=5, small_conflict=record)
+        self.ok("advance", JOB, "build")
+        self.assertNotIn("small_conflict", self.job_state())
+        self.assert_next("build", "builder", "<header> Build round 2." + self.conflict())
+
+    def test_a_conflict_git_cannot_mark_goes_to_the_owner(self):
+        self.unmarkable()
+        old = self.head()
+        res = self.job("advance", JOB, "build")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertNotIn("Traceback", res.stderr)
+        state = self.job_state()
+        self.assertEqual((state["stage"], state["round"]), ("needs-human", 1))
+        self.assertEqual(self.stages(), ["needs-human"])
+        self.assertFalse((self.d / "round-2").exists())
+        self.assertEqual((self.head(), self.on_origin()), (old, old))
+        self.assert_no_merge_left()
+        self.assertEqual(self.labels(), [["--remove-label", "factory:approved"], ["--add-label", "factory:needs-human"]])
+        [comment] = self.comments()
+        self.assertTrue(comment.startswith("### Factory: conflict for the owner\n\n"), comment)
+        self.assertIn("deleted or renamed it: old.py. From the main checkout, run `git -C ", comment)
+        self.assertIn("then give any feedback, which starts the next round.", comment)
+        self.assertNotIn("again", comment)
+        for text in (comment, (self.d / "decision-1.md").read_text()):
+            self.assertNotIn(str(self.tmp), text)
+            self.assertIn(f"git -C .worktrees/{JOB} merge", text)
+
+    def test_the_commands_in_the_handover_comment_bring_the_base_in(self):
+        self.unmarkable()
+        self.assertNotEqual(self.job("advance", JOB, "build").returncode, 0)
+        merge, push = re.findall(r"`(git -C [^`]+)`", self.comments()[0])
+        self.assertEqual(self.run_cmd(["sh", "-c", merge], cwd=self.repo).returncode, 1)
+        self.commit(self.wt, {"old.py": "a = 'both'\n"})
+        self.assertEqual(self.run_cmd(["sh", "-c", push], cwd=self.repo).returncode, 0)
+        self.assertEqual(self.on_origin(), self.head())
+        self.assertEqual(self.git("rev-parse", "HEAD^2", cwd=self.wt), self.on_origin("main"))
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        state = self.job_state()
+        self.assertEqual((state["stage"], state["round"], state["round_head"]), ("build", 2, self.head()))
 
 
 class WaitingNoMergeTest(Env):
