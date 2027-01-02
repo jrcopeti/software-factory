@@ -144,7 +144,7 @@ Then edit `brain` in `factory/config.json`:
 
 With the brain on, seven agents read the applying rules and picked passages from `digest.md`: the builder, the
 prose-writer, the code, spec, adversarial and mutant reviewers and the approver. All seven can run `Bash`. Intake,
-recheck, the conflict-resolver and the security, UI and UX reviewers never read it. See the
+recheck and the security, UI and UX reviewers never read it. See the
 [threat model](docs/threat-model.md).
 
 Then add the hook that checks each push for brain text. First look at `git config core.hooksPath`,

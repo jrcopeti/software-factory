@@ -55,7 +55,7 @@ and each stage leaves one file in the job folder that the next stage reads.
   pinned commit and two repairs: make the commit, and any file it names, readable in the brain again, or delete the
   `brain` key from `job.json` to run the job without the brain. A script uses the roles to place each passage in
   `digest.md`. Seven agents read the digest: the builder, the prose-writer, reviewer-code, reviewer-spec,
-  reviewer-adversarial, reviewer-mutant and the approver. Intake, recheck, the conflict-resolver, the security, UI
+  reviewer-adversarial, reviewer-mutant and the approver. Intake, recheck, the security, UI
   and UX reviewers, and the PR-body and tour agents never read it.
 
 ## Build
@@ -241,11 +241,7 @@ commit, as they can be just after an update, count as not green yet. After these
    in which every reviewer runs.
 5. It merges only when HEAD is the branch's commit on origin, which it checks again here, and the checks are green.
 
-## Sync-base
-
-`job sync-base` merges the base branch into a job's branch, gates it and pushes it. It never merges
-the PR. `job sync-base` takes a job in `approved` or
-`needs-human`. No step of a factory run calls it.
+## Conflicts with the base
 
 When an approved PR conflicts with the base, `job advance <job> build` needs no feedback. It fetches the base, commits
 the conflict merge and doesn't push it, then starts a round with a fresh round limit. The PR gets a comment headed
@@ -253,14 +249,16 @@ the conflict merge and doesn't push it, then starts a round with a fresh round l
 kept, and the next try starts on its merge. A conflict git can't mark moves the approved job to `needs-human`, with
 no round and one comment headed `### Factory: conflict for the owner`. `job merge` makes the same move that
 `job advance <job> build` makes for an approved job. Every other failure leaves the job approved. A
-`needs-human` job waits for feedback, which starts the round that resolves the conflict. No step of a factory run records a new small conflict: only `job sync-base` run by hand does.
+`needs-human` job waits for feedback, which starts the round that resolves the conflict.
 
-`job feedback` doesn't need a sync first. Before it starts a round, it takes in the clean base merges that
-GitHub made, merges the newest base and pushes the result when origin has the branch. A job with no
-branch on origin keeps the merge in its worktree. It runs no gate. When the merge moved the branch, every routed reviewer runs in
-the round, also for prose-only work. When the branch already had the newest base, no merge is made and the
-usual smaller pick can apply. It refuses a merge that fails with no conflict, for example when an
-untracked file is in the way.
+Before `job feedback` starts a round, it takes in the clean base merges that
+GitHub made, merges the newest base and pushes the result when origin has the branch. It runs no gate. When the merge
+moved the branch, every routed reviewer runs in the round, also for prose-only work. When the branch already had the
+newest base, no merge is made and the usual smaller pick can apply. It refuses a merge that fails with no conflict,
+for example when an untracked file is in the way.
+
+A job with no PR needs only feedback: the round starts on the newest base, and the merge stays in the worktree when
+the branch isn't on origin.
 
 `job feedback` takes in a clean base merge made on GitHub only when the worktree has no unpushed commits.
 It refuses, and starts no round, for uncommitted changes to tracked files, for any other commit that only
@@ -281,29 +279,9 @@ try left behind is kept and the next feedback starts on it. While its markers ar
 pushes no merge made on top of it. A builder blocked on something from the
 base, or on commits only origin has, writes `STATUS: BLOCKED`, and the owner's feedback starts a new round at the new head.
 
-A `job sync-base` run differs: it refuses uncommitted changes to tracked files, every commit only origin has
-(GitHub's clean base merges too) and local unpushed commits, settles some conflicts by script, and then gates
-the merge. A failed push undoes the merge and keeps the job's stage, unless
-origin already holds the merge: then the merge stays. A clash the script can't settle puts the branch back and sends the job to the owner. A failed gate
-does so only for an `approved` job. For a `needs-human` job the merge stays and is pushed,
-`job sync-base` exits 0 and prints `<job-id>: pushed <short sha> to <branch> with a failing gate: see round-<N>/checks.md`,
-and the stage doesn't change. A gate that crashes and gives no FAIL
-verdict for the merge still undoes it. When the next round starts at that merge, the first prompt of
-the builder and of the prose-writer includes `The gate failed on the commit this round began at: read
-round-<N-1>/checks.md and checks.log, and fix what is yours to fix.` Fix-pass prompts never have it,
-and a round that starts after a script merge doesn't either, since it doesn't begin at the commit that failed.
-A PR that holds such a merge must not be merged until a round has fixed it. `job merge` never pushes
-a failing merge. When code was pushed after the round's gate, the sync's own gate makes that code look
-reviewed, so don't run `job sync-base` on a branch with such commits.
-
-A job with no PR can't be synced, but its feedback is enough: the round starts on the newest base, and the
-merge stays in the worktree when the branch isn't on origin.
-
-On a small conflict of an `approved` job the command exits with a `SMALL-CONFLICT` line. The
-resolver is for `approved` jobs only. Then `.claude/agents/conflict-resolver.md`,
-on the model set by `conflicts.model`, makes one merge commit and writes `resolver-<k>.md`.
-`job resolve-check` checks that commit, gates it, pushes it and sends it to review. When the
-resolver fixed a public prose file, the job goes to prose instead.
+When a round starts at a commit the last gate failed on, the first prompt of the builder and of the prose-writer
+says so and names the round's `checks.md` and `checks.log`. It is not said after a new merge of the base, and
+fix-pass prompts never have it.
 
 ## Close-out
 
@@ -383,7 +361,6 @@ job's folder:
 - `pr-body.md`: the PR body the pr-body agent wrote, posted by `job pr-body`.
 - `pr-tour/`: the reading tour the tour agent wrote.
 - `recheck.md`: the recheck agent's report for the owner.
-- `resolver-<k>.md`: the conflict-resolver's report on a small conflict.
 - `feedback-<k>.md`: the owner's feedback on a needs-human or approved job.
 - `rejection.md`: the owner's reason for rejecting or benching a job.
 - `events.jsonl`: one line for each move `job advance` made, with the time, kind, from, to and round.
@@ -398,7 +375,6 @@ The `job` commands come from the usage text at the top of `factory/bin/job`. Whe
 The owner runs these:
 
 - `job feedback`: sends a needs-human or approved job back to build or prose, with your feedback as `feedback-<k>.md`. It merges the newest base first and no longer refuses a branch behind the base. All-`[prose]` feedback goes to build when the base conflicts or a file on the branch still holds conflict markers from a merge of the base.
-- `job sync-base`: merges the base into an approved or needs-human job's branch, gates it and pushes it. No step of a factory run calls it.
 - `job reject`: moves a needs-info or needs-human job to rejected, with your reason as `rejection.md`.
 - `job archive <job>...`: marks each named merged or rejected job as archived. An unfinished job refuses the run.
 - `job archive --all`: archives every merged or rejected job not archived yet.
@@ -420,7 +396,6 @@ The orchestrator runs these:
 - `job sync`: refreshes reviews, gate and cost from the job's files.
 - `job pr-body`: posts `pr-body.md` as the PR body, after the leak, secret and private-value checks.
 - `job merge`: merges an approved PR, only when `auto_merge.enabled` is on and the PR is safe. It runs no gate and pushes nothing. A branch that is behind the base gets a conflict round or GitHub's update, and the command refuses until the checks are green. It sends the job to `needs-human` instead of merging when anything but clean base merges lies on top of the commit the round's gate passed.
-- `job resolve-check`: checks the resolver's merge commit, gates and pushes it, then sends it to review or to prose.
 
 Agents run these:
 

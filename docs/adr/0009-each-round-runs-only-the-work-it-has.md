@@ -11,7 +11,8 @@ at the round limit `job next` names the approver. Amended 2027-01-01
 ([#630](https://github.com/jrcopeti/software-factory/pull/630)): a round that only corrects `bookkeeping.md`
 needs no commit. Amended 2027-01-02
 ([#634](https://github.com/jrcopeti/software-factory/pull/634)): an approved job whose branch conflicts with the base
-gets a conflict round. Amended 2027-01-02 (#579): `unreviewed` is no longer recorded, and `job merge` reads the commits instead.
+gets a conflict round. Amended 2027-01-02 (#579): `unreviewed` is no longer recorded, and `job merge` reads the commits instead. Amended 2027-01-02 (#580): the resolver round is gone, and a conflict with the
+base is an ordinary round.
 
 Steps 34 and 34a split a job's files between the builder and the prose-writer, but the round
 around them stayed fixed. Every round ran the builder, then the prose-writer (34a sent every round
@@ -27,8 +28,7 @@ So a round runs only the agents that have work, and one script decides which:
 - **`job next <id>` is the only route, for every stage.** One function reads `owners`, the round,
   the finding tags in the last reviews, `brief_add`, the gate result, the files changed and the
   recorded `checks.sh` runs. `job next` prints the stage, what to run (agents or a script) and the
-  prompt line to send. `advance <id>` with no target takes that transition, and `resolve-check`
-  uses the same function. Only these happen outside it: the owner's commands (`→ merged`, `job reject`,
+  prompt line to send. `advance <id>` with no target takes that transition. Only these happen outside it: the owner's commands (`→ merged`, `job reject`,
   `job feedback` to build or prose, `approved → needs-human` for a closed PR or with a reason,
   `needs-info → intake` when `job queue` sees the author's reply) and the
   orchestrator's retry rule (`review → needs-human` for a review

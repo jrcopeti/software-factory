@@ -117,7 +117,7 @@ Planning feeds the queue. `plan-epic` or `add-step` writes a plan and opens a pl
 and each step becomes one labelled issue. Then `/factory run` takes the issues, `concurrency` at
 a time.
 
-![The workflow: planning files one issue per step in the issue queue, and each issue runs through intake, spec, build, prose, gate, review and approve, then the PR extras (PR body, tour and recheck) and the merge, by the owner or by auto-merge. A gate FAIL goes back to build as a fix pass, and a failed review starts a new round. The review lenses are code, spec, adversarial, mutant, security, UX and UI. Intake, build, gate, review, approve and approved can park at needs-human, intake at needs-info, and intake, needs-info, needs-human and approved can end at rejected. sync-base runs if the base moves](docs/assets/workflow.png)
+![The workflow: planning files one issue per step in the issue queue, and each issue runs through intake, spec, build, prose, gate, review and approve, then the PR extras (PR body, tour and recheck) and the merge, by the owner or by auto-merge. A gate FAIL goes back to build as a fix pass, and a failed review or a conflict with the base starts a new round. The review lenses are code, spec, adversarial, mutant, security, UX and UI. Intake, build, gate, review, approve and approved can park at needs-human, intake at needs-info, and intake, needs-info, needs-human and approved can end at rejected.](docs/assets/workflow.png)
 
 ## Stages
 
@@ -155,16 +155,11 @@ a safe PR. It asks GitHub to update a branch that is behind the base and merges 
 the updated branch are green. A branch that conflicts goes back to the builder in a new round.
 See [Merge](docs/agents.md#merge).
 
-**Sync-base.** A script. When the base branch moves, it merges the base into the job's branch and
-gates it again. If the gate fails, an `approved` job gets its branch back and goes to `needs-human`.
-A `needs-human` job keeps the merge, so the next round can fix it. It doesn't run before your
-feedback: feedback starts a round on the newest base by itself. On a conflict `job` commits the
-merge with git's markers and the builder resolves them by editing. The builder never merges
-the base.
-
-When an approved PR conflicts with the base, the job goes back to the builder in a new
-round without your feedback. A conflict git can't mark goes to you instead, with the files and the
-commands in a PR comment. See [Sync-base](docs/agents.md#sync-base).
+**Conflicts with the base.** Feedback starts a round on the newest base. On a conflict `job` commits
+the merge with git's markers and the builder resolves them by editing. The builder never merges the
+base. When an approved PR conflicts with the base, the job goes back to the builder in a new round
+without your feedback. A conflict git can't mark goes to you instead, with the files and the
+commands in a PR comment. See [Conflicts with the base](docs/agents.md#conflicts-with-the-base).
 
 ## Follow one issue
 
@@ -274,7 +269,7 @@ local machine.
 
 The builder, the prose-writer, the code, spec, adversarial and mutant reviewers
 and the approver read their part of it, and the code reviewer fails a branch that breaks a rule.
-Intake, recheck, the conflict-resolver and the security, UI and UX reviewers never read it. See
+Intake, recheck and the security, UI and UX reviewers never read it. See
 [Configuration](templates/README.md#configuration), [INSTALL.md](INSTALL.md)
 and the [threat model](docs/threat-model.md).
 
@@ -298,10 +293,9 @@ The reasons are in the [ADRs](docs/adr/) and the [threat model](docs/threat-mode
 
 - **A card says needs-human.** Read the job's last report in the drawer, then send feedback with
   `/factory <feedback>` or `factory/bin/job feedback <id> < feedback.txt`. It merges the newest base
-  itself, so run no `job sync-base` first. A clean merge made on GitHub is taken in. After you
-  resolve a conflict on GitHub by hand, it still refuses until you run the printed command in the
-  worktree. `sync-base` can push a merge whose gate failed: send the feedback anyway, and don't
-  merge the PR before a round fixes it. See [Sync-base](docs/agents.md#sync-base).
+  itself. A clean merge made on GitHub is taken in. After you resolve a conflict on GitHub by hand,
+  it still refuses until you run the printed command in the worktree. See
+  [Conflicts with the base](docs/agents.md#conflicts-with-the-base).
 - **`job feedback` refuses a conflict git can't mark.** A binary file, a file one side deleted and a
   file the two sides renamed to different names get no markers. Run the printed command, resolve,
   commit, push, send the feedback again. An approved job can also reach `needs-human` this way, when
