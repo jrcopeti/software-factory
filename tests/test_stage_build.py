@@ -1017,6 +1017,19 @@ class BuildNextTest(NextEnv):
         self.write("build.md", "STATUS: READY\n\n# Build\n")
         self.assert_next("gate", GATE, "none")
 
+    def test_a_marker_on_a_branch_from_a_base_with_a_conflict_in_its_own_history_leaves_build(self):
+        seed = self.make_worktree("seed", "test/seed")
+        self.git("checkout", "-q", "-b", "feature", cwd=seed)
+        self.commit(seed, {"guide.md": "feature\n"})
+        self.git("checkout", "-q", "test/seed", cwd=seed)
+        self.commit(seed, {"guide.md": "main\n"})
+        self.git("merge", "-q", "--no-edit", "-X", "ours", "feature", cwd=seed)
+        self.git("push", "-q", "origin", "test/seed:main", cwd=seed)
+        self.at("build", pr=5)
+        self.push({"notes.md": "An example:\n<<<<<<< HEAD\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_next("gate", GATE, "none")
+
     def test_a_prose_conflict_left_over_two_merges_takes_the_newest_merged_base(self):
         self.conflict_in_prose()
         self.base_commit({"README.md": "# Newer\n"})
