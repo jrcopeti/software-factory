@@ -123,7 +123,7 @@ def take_origins_merges(job):
     commit it lacks, as require_origins_commits does. Reads the fetched origin/<branch> and origin/<base>."""
     theirs = f"origin/{job['branch']}"
     lacks = git(job, "rev-list", "--first-parent", f"HEAD..{theirs}").stdout.split()
-    if lacks and is_ancestor(job, "HEAD", theirs) and all(clean_base_merge(job, c) for c in lacks):
+    if is_ancestor(job, "HEAD", theirs) and all(clean_base_merge(job, c) for c in lacks):
         git(job, "merge", "--ff-only", theirs)
     require_origins_commits(job)
 
