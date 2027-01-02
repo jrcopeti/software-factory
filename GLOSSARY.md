@@ -170,7 +170,7 @@ _Avoid_: iteration, attempt
 The deterministic check between build and review: the profile's checks and the protected paths. It also runs the leak check when the brain is set. Its verdict is PASS or FAIL, written to `checks.md`.
 A gate that can't check, for example because it can't read the PR body for the leak check, gives no verdict. It exits 2 with a `gate:` message before `checks.sh` runs and writes no `checks.md`. An unreadable PR body is not a leak finding.
 The orchestrator runs a gate with no verdict once more. After a second one it reports the gate's message and stops that job. `sync-base` also retries once. After a second no-verdict it puts the branch back as it was before the merge and refuses, and the job's stage doesn't change.
-After a FAIL on a base merge, `sync-base` puts the branch back as it was before the merge and send the job to the owner, but only when the job is `approved`. A `needs-human` job keeps the merge, which is pushed with its failing gate, and its stage doesn't change. After a second no-verdict the merge is undone in either stage.
+After a FAIL on a base merge, `sync-base` puts the branch back as it was before the merge and sends the job to the owner, but only when the job is `approved`. A `needs-human` job keeps the merge, which is pushed with its failing gate, and its stage doesn't change. After a second no-verdict the merge is undone in either stage.
 The round's own gate judges the merge made when that round started.
 _Avoid_: CI, tests
 
@@ -192,7 +192,7 @@ A merge commit whose second parent is on the base and whose content is exactly w
 
 **Conflict round**:
 The round an `approved` job gets when its branch conflicts with the base. `job advance <job> build` starts it with no
-feedback, and `job merge` starts one too when auto-merge is on, on the conflict merge, with a fresh round limit. The approved label comes off, and the usual gate and
+feedback, on the conflict merge, with a fresh round limit. `job merge` starts one too when auto-merge is on. The approved label comes off, and the usual gate and
 reviewers follow. The branch must conflict, or still hold markers from an earlier conflict merge: otherwise the command
 refuses and names `job feedback`. A `needs-human` job is never moved this way.
 _Avoid_: sync round

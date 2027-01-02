@@ -39,9 +39,11 @@ but it lets a new one through, and the approver reads only `escalate_paths`. Wit
 approver hands a new workflow to the owner itself, instead of approving it and being refused at
 `job advance approved`.
 
-`job merge` makes no merge, runs no gate and pushes nothing. A branch that is behind the base is updated with
+`job merge` merges the PR. It runs no gate and pushes no commit, and the only merge it commits in the worktree is the
+conflict merge that starts a round, which it doesn't push. The protected and escalate paths are checked again after it
+takes in GitHub's merges of the base. A branch that is behind the base is updated with
 `gh pr update-branch`. A conflict starts a round, or goes to the owner when git can't mark it, and the merge waits
-for green checks on the updated head. The PR branch on origin must equal the local HEAD, and `gh pr merge` pins
+for green checks on the updated head. Only checks GitHub reports for the branch's commit on origin count as green. The PR branch on origin must equal the local HEAD, and `gh pr merge` pins
 the head commit ([ADR 18](0018-the-base-reaches-a-branch-by-a-clean-merge-or-a-round.md)). `job.json` records `merged_by`, `factory` or `owner`. The cost is that a merge
 made without the owner reading the diff is a merge the owner did not review: the paths above and the
 green checks are what stand in for that.
