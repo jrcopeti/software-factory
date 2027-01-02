@@ -303,6 +303,13 @@ class BookkeepingSkillTest(unittest.TestCase):
             self.assertNotIn(old, flat(text))
 
 
+class DigestFileSkillTest(unittest.TestCase):
+    def test_the_file_list_names_the_digest(self):
+        self.assertRegex(section((SOURCE / SKILL).read_text(), "## Files"),
+                         r"(?m)^<repo>/factory/jobs/<job-id>/digest\.md .*read by seven agents and written by a script, "
+                         r"only for a job with a brain pin$")
+
+
 class CloseOutReminderSkillTest(unittest.TestCase):
     """The reminder runs at both ends of a run and never writes a close-out."""
 
