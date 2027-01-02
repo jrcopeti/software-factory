@@ -90,6 +90,14 @@ class CorruptJobTest(Env):
         self.corrupt("[" * 200000)
         self.assert_refuses("summary")
 
+    def test_summary_refuses_a_cost_that_is_nan(self):
+        self.corrupt(full_job(cost_usd=float("nan")))
+        self.assertIn("cannot read or parse", self.assert_refuses("summary").stderr)
+
+    def test_summary_refuses_a_cost_beyond_a_float(self):
+        self.corrupt(full_job(cost_usd="COST").replace('"COST"', "1e999"))
+        self.assertIn("cannot read or parse", self.assert_refuses("summary").stderr)
+
     def test_create_refuses_and_makes_no_folder(self):
         self.corrupt("{")
         folders = sorted((self.repo / "factory" / "jobs").iterdir())
@@ -136,6 +144,11 @@ class CorruptJobTest(Env):
 
     def test_a_job_with_a_whole_number_cost_still_loads(self):
         self.corrupt(full_job(cost_usd=3))
+        res = self.job("summary")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_a_job_that_starts_with_a_byte_order_mark_loads(self):
+        self.corrupt("\ufeff" + full_job())
         res = self.job("summary")
         self.assertEqual(res.returncode, 0, res.stderr)
 

@@ -47,6 +47,7 @@
     "factory/lib/dashboard_server.py",
     "factory/lib/digest.py",
     "factory/lib/issue.py",
+    "factory/lib/jsonfile.py",
     "factory/lib/leakcheck.py",
     "factory/lib/owners.py",
     "factory/lib/paths.py",

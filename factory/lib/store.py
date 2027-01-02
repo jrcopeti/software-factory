@@ -8,6 +8,7 @@ import re
 from datetime import datetime, timezone
 
 from lib.config import JOBS
+from lib.jsonfile import BadJson, read_json
 
 # lib.tools is imported inside the functions that use it: it indexes config keys as it is imported, and gate and
 # preflight must run without them.
@@ -37,8 +38,8 @@ def job_dir(job_id):
 
 
 def read(job_id):
-    """A job.json, parsed without the lock. Raises OSError or ValueError on a file it can't read or parse."""
-    return json.loads((job_dir(job_id) / "job.json").read_text())
+    """A job.json, parsed without the lock. Raises OSError or BadJson on a file it can't read or parse."""
+    return read_json(job_dir(job_id) / "job.json")
 
 
 _locks = {}
@@ -86,7 +87,7 @@ def load(job_id, lock=True):
     fix = f"repair it or move factory/jobs/{job_id} out of factory/jobs/"
     try:
         job = read(job_id)
-    except (OSError, ValueError, RecursionError):
+    except (OSError, BadJson):
         raise Refused(f"cannot read or parse {path}: {fix}") from None
     if not isinstance(job, dict):
         raise Refused(f"{path} is not a JSON object: {fix}")
