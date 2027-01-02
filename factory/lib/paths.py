@@ -14,7 +14,7 @@ from lib.tools import BASE, ToolFailed, git
 CLOSE_OUT_FILES = ("docs/*/PLAN.md", "docs/*/DEVLOG.md", "CHANGELOG.md")
 # The lines git puts around a conflict with the base. It adds `:<path>` when the two sides name the file differently.
 MARKERS = re.compile(rb"^(?:<<<<<<< HEAD|>>>>>>> " + re.escape(f"origin/{BASE}").encode() + rb")(?:[:\r]|$)", re.M)
-# The base's path for a file, from the closing line when git adds one.
+# The base's path for a file, from each closing line where git adds one.
 BASE_PATH = re.compile(rb"^>>>>>>> " + re.escape(f"origin/{BASE}").encode() + rb":(.+?)\r?$", re.M)
 
 
@@ -101,13 +101,13 @@ def unresolved(job, commit="HEAD"):
 
 
 def not_settled(job, start, paths):
-    """The paths, less each that was unresolved at start and holds at HEAD the version of the base merged by then. When
-    the branch renamed the file, git's marker at start names the base's path for it."""
+    """The paths, less each that was unresolved at start and holds at HEAD the version of the base merged by then. A
+    file that base doesn't have under its own name is read from the first path in git's markers at start that it has."""
     settled = set()
     for name in set(unresolved(job, start)) & set(paths):
-        renamed = BASE_PATH.search(read_blob(job, start, name))
-        theirs = os.fsdecode(renamed[1]) if renamed else name
-        if read_blob(job, "HEAD", name) == read_blob(job, merged_base(job, start), theirs):
+        names = [name, *map(os.fsdecode, BASE_PATH.findall(read_blob(job, start, name)))]
+        versions = [v for v in (read_blob(job, merged_base(job, start), n) for n in names) if v is not None]
+        if read_blob(job, "HEAD", name) in versions[:1]:
             settled.add(name)
     return [p for p in paths if p not in settled]
 

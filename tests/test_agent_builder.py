@@ -36,8 +36,9 @@ class BuilderBaseBranchTest(unittest.TestCase):
         self.assertIn("When a file with markers matches `prose_paths`, or is one only `job close-out` writes, write the "
                       f"merged base's whole version of it: `{TAKE_BASE_VERSION}`.", self.text)
         self.assertIn("`<merged base>` is the commit of the base your prompt names", self.text)
-        self.assertIn("`<base path>` is the path after `>>>>>>> origin/<base>:` in the file when git wrote one there",
+        self.assertIn('`<base path>` is `<path>` itself when `git cat-file -e "<merged base>:<path>"` succeeds.',
                       self.text)
+        self.assertIn("it is the path after `>>>>>>> origin/<base>:` in the file that the merged base has", self.text)
         self.assertIn("with `job brief-add`, or put it in `bookkeeping.md` for a close-out file", self.text)
 
     def test_a_builder_that_needs_the_base_with_no_conflict_blocks(self):

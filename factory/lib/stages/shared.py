@@ -112,7 +112,8 @@ def take_base(job):
     if is_ancestor(job, base, "HEAD"):
         return
     head = git(job, "rev-parse", "HEAD").stdout.strip()
-    merged = git(job, "merge", "--no-edit", base, check=False)
+    # with the owner's rerere on, git would replay an old resolution and leave no marker
+    merged = git(job, "-c", "rerere.enabled=false", "merge", "--no-edit", base, check=False)
     if merged.returncode != 0:
         commit_conflict(job, (merged.stderr or merged.stdout).strip())
     elif pushed and not unresolved(job):  # markers from an earlier try stay off origin
@@ -137,8 +138,9 @@ def commit_conflict(job, said):
     try:
         # git merge exits 1 for a conflict and for an untracked file in the way, which leaves no unmerged path
         require(stages and conflicts(job, "HEAD", base), f"merging {base} into {job['branch']} failed: {said}")
-        require(not unmarked, f"{base} conflicts with {job['branch']} in a way git can't mark in the file, because it "
-                              f"is binary or one side deleted or renamed it: {', '.join(unmarked)}. Run "
+        require(not unmarked, f"{base} conflicts with {job['branch']} in a way git can't mark in the file, for "
+                              "example because it is binary or one side deleted or renamed it: "
+                              f"{', '.join(unmarked)}. Run "
                               f"`{by_hand(job, f'merge --no-edit {base}')}`, resolve the conflict and commit it, run "
                               f"`{by_hand(job, 'push origin HEAD:refs/heads/' + job['branch'])}`, then send the "
                               "feedback again")

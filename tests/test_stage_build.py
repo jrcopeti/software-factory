@@ -718,6 +718,19 @@ class BuildNextTest(NextEnv):
                 self.push({"app.py": left})
                 self.assert_markers_left("app.py")
 
+    def test_the_prompt_and_the_refusal_name_the_merged_base_after_the_base_moved_on(self):
+        self.at("build", pr=5)
+        self.push({"app.py": "x = 2\n"})
+        self.base_commit({"app.py": "x = 3\n"})
+        self.on_conflict_merge()
+        merged = self.git("rev-parse", "HEAD^2", cwd=self.wt)[:7]
+        self.base_commit({"other.py": "y = 1\n"})
+        self.assertIn(f"`job` merged {merged} of origin/main and left conflict markers", self.job("next", JOB).stdout)
+        self.push({"mine.py": "m = 1\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.assert_markers_left("app.py")
+        self.assertEqual(self.merged_base, merged)
+
     def test_lines_that_only_look_like_a_marker_leave_build(self):
         self.conflict_round({"app.py": "x = 2\n"}, {"app.py": "x = 3\n"})
         self.push({"app.py": "Title\n=======\n <<<<<<< HEAD\n<<<<<<< HEADER\n>>>>>>> origin/main2\n"})
@@ -859,6 +872,56 @@ class BuildNextTest(NextEnv):
 
     def test_a_conflict_in_renamed_prose_with_crlf_line_ends_goes_to_prose(self):
         self.settle_renamed_prose(self.renamed_prose_conflict("\r\n"))
+
+    def base_takes_the_new_name(self, **old):
+        """The base then has guide/new.md too, with guide/old.md as given, and a second conflict merge starts round 3.
+        Returns the base's guide/new.md."""
+        self.renamed_prose_conflict()
+        self.write("build.md", "STATUS: BLOCKED\n\n## Blocked\nwhich line?\n")
+        self.ok("advance", JOB)
+        newest = "".join(["base two\n", *[f"line {i}\n" for i in range(1, 12)]])
+        self.base_commit({"guide/new.md": newest, **old})
+        self.ok("feedback", JOB, stdin="The new one.\n")
+        self.assertIn(">>>>>>> origin/main:guide/old.md\n", (self.wt / "guide/new.md").read_text())
+        self.read_merged_base()
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("brief-add", JOB, "guide/new.md", "the first line was ours")
+        return newest
+
+    def test_a_renamed_prose_file_the_base_then_renamed_too_is_settled_with_its_newest_version(self):
+        newest = self.base_takes_the_new_name(**{"guide/old.md": None})
+        self.take_base_version("guide/new.md")
+        self.assertEqual((self.wt / "guide/new.md").read_text(), newest)
+        self.assert_next("prose", "prose-writer", "<header> Prose round 3.")
+
+    def test_the_old_names_text_is_refused_when_the_base_has_the_new_name_too(self):
+        self.base_takes_the_new_name(**{"guide/old.md": "another document\n"})
+        self.push({"guide/new.md": "another document\n"})
+        self.assertIn("the round's commits change prose files (guide/new.md)", self.job("next", JOB).stdout)
+        self.take_base_version("guide/new.md")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 3.")
+
+    def test_a_base_commit_merged_in_the_round_is_not_the_one_a_prose_conflict_is_judged_by(self):
+        self.at("build", pr=5, owners=PROSE_OWNERS)
+        self.push({"README.md": "# Ours\n"})
+        before = self.head()
+        self.base_commit({"README.md": "# Older\n"})
+        older = self.git("rev-parse", "origin/main")
+        self.base_commit({"README.md": "# Newer\n"})
+        self.on_conflict_merge()
+        began = self.head()
+        self.git("reset", "-q", "--hard", before, cwd=self.wt)
+        for ref in (older, began):  # the newest merge of the base now holds the older commit
+            self.assertEqual(self.run_cmd(["git", "merge", ref], cwd=self.wt).returncode, 1)
+            self.commit(self.wt, {"README.md": "# Both\n"})
+        self.push({"README.md": "# Mine\n"})
+        self.write("build.md", "STATUS: READY\n\n# Build\n")
+        self.ok("brief-add", JOB, "README.md", "the title was Ours")
+        self.push({"README.md": "# Older\n"})
+        self.assertIn("the round's commits change prose files (README.md)", self.job("next", JOB).stdout)
+        self.take_base_version("README.md")
+        self.assertEqual((self.wt / "README.md").read_text(), "# Newer\n")
+        self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
 
     def test_a_prose_file_the_base_emptied_may_not_be_deleted(self):
         seed = self.make_worktree("seed", "test/seed")

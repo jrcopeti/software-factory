@@ -351,6 +351,27 @@ class FeedbackBehindTheBaseTest(RouteEnv):
         self.take_base_version("README.md")
         self.assert_next("prose", "prose-writer", "<header> Prose round 2.")
 
+    def settled_before(self, autoupdate):
+        """Feedback on a conflict whose resolution git recorded, with this rerere.autoupdate."""
+        self.git("config", "rerere.enabled", "true", cwd=self.repo)
+        self.git("config", "rerere.autoupdate", autoupdate, cwd=self.repo)
+        self.parked(pr=5, base={"app.py": "x = 'main'\n"})
+        self.git("fetch", "-q", "origin", cwd=self.wt)
+        old = self.head()
+        self.assertEqual(self.run_cmd(["git", "merge", "origin/main"], cwd=self.wt).returncode, 1)
+        self.commit(self.wt, {"app.py": "x = 'both'\n"})  # git records the resolution, and its merge is undone
+        self.git("reset", "-q", "--hard", old, cwd=self.wt)
+        self.ok("feedback", JOB, stdin="Go on.\n")
+        self.assert_on_a_conflict_merge(old, old)
+        self.assertIn("<<<<<<< HEAD\n", (self.wt / "app.py").read_text())
+        self.assert_next("build", "builder", self.BUILDER + self.conflict())
+
+    def test_a_conflict_git_settled_before_still_gets_its_markers(self):
+        self.settled_before("false")
+
+    def test_a_conflict_git_settled_and_staged_before_still_gets_its_markers(self):
+        self.settled_before("true")
+
     def test_a_hook_that_refuses_the_conflict_merge_refuses_the_feedback(self):
         self.parked(pr=5, base={"app.py": "x = 'main'\n"})
         hooks = self.tmp / "hooks"

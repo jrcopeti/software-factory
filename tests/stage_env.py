@@ -18,7 +18,7 @@ GATE = f"factory/bin/gate {JOB}"
 WHERE_I_RAN = f"\n## Where I ran\n- Worktree: .worktrees/{JOB}-adversarial\n- Ran: python3 -m unittest → OK\n"
 ADVERSARIAL_PASS = "VERDICT: PASS\n" + WHERE_I_RAN
 # The command builder.md gives for a conflicted prose or close-out file.
-TAKE_BASE_VERSION = "git show <merged base>:<base path> > <path>"
+TAKE_BASE_VERSION = 'git show "<merged base>:<base path>" > "<path>"'
 
 
 class NextEnv(Env):
