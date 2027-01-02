@@ -227,12 +227,14 @@ class ConflictRoundTest(BehindTheBaseEnv):
         self.at("approved", pr=5)
         self.write("decision-1.md", "APPROVE\n\nFine.\n")
         old = self.head()
-        self.base_commit({"app.py": "x = 1\n"})  # the branch's own change
+        self.base_commit({"app.py": "x = 1\n", "other.py": "y = 1\n"})  # the branch's own change, and one more
         self.git("merge", "-q", "--no-edit", "origin/main", cwd=self.wt)
         self.git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
         merge = self.head()
         self.git("reset", "-q", "--hard", old, cwd=self.wt)
         self.base_commit({"app.py": "x = 3\n"})
+        tree = self.run_cmd(["git", "merge-tree", "--write-tree", "HEAD", "origin/main"], cwd=self.wt)
+        self.assertEqual(tree.returncode, 1)  # the worktree alone conflicts
         return merge
 
     def test_a_branch_whose_merge_on_github_settled_the_conflict_is_refused(self):
@@ -243,7 +245,7 @@ class ConflictRoundTest(BehindTheBaseEnv):
     def test_a_branch_deleted_on_origin_is_tested_in_the_worktree(self):
         merge = self.settled_on_github()
         self.git("push", "-q", "origin", "--delete", BRANCH, cwd=self.wt)
-        self.git("update-ref", f"refs/remotes/origin/{BRANCH}", merge, cwd=self.wt)  # as left by a delete made elsewhere
+        self.git("update-ref", f"refs/remotes/origin/{BRANCH}", merge, cwd=self.wt)  # a delete made elsewhere
         old = self.head()
         self.ok("advance", JOB, "build")
         self.assert_conflict_round(old, "")
