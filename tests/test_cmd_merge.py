@@ -100,6 +100,15 @@ class MergeTest(Env):
         self.at_approved(checks=[])
         self.assert_refused("no checks yet, or one is still pending")
 
+    def test_a_null_list_of_checks_refuses(self):
+        self.at_approved()
+        self.set_pr(5, statusCheckRollup=None)
+        self.assert_refused("no checks yet, or one is still pending")
+
+    def test_an_escalated_path_is_named_before_a_failing_check(self):
+        self.at_approved(files={".claude/agents/x.md": "x\n"}, checks=[FAILED])
+        self.assert_refused(".claude/agents/x.md")
+
     def test_added_protected_file_refuses(self):
         self.at_approved(files={".github/workflows/new.yml": "name: new\n"})
         self.assert_refused(".github/workflows/new.yml")
